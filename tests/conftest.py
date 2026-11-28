@@ -6,6 +6,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 
+import deps_record
 import home_guard
 import pytest
 import test_shard
@@ -25,6 +26,15 @@ def _scratch(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     root: Path = tmp_path_factory.mktemp("scratch")
     yield root
     shutil.rmtree(root, ignore_errors=True)
+
+
+_DEPS = deps_record.plugin()  # `make fast`'s record of what each test file runs (scripts/deps_record.py)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Record the units each test file runs when `TODOIMPL_DEPS_DIR` is set."""
+    if _DEPS is not None:
+        config.pluginmanager.register(_DEPS, "todoimpl-deps")
 
 
 _cov = os.environ.get("COVERAGE_FILE")
@@ -232,16 +242,42 @@ def _no_real_transcripts(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(subagent, "PROJECTS", _scratch / "claude-projects")
 
 
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """`TODOIMPL_TEST_SHARD=k/N` keeps shard k's files (`make test-shard`, T2416); unset, every test runs.
+def _kept(config: pytest.Config) -> set[str] | None:
+    """Return the test files this run keeps, repo-relative, or None for all of them (computed once per run).
 
-    The shard collects all of `tests` and filters here: given as file arguments, pytest loads every dir's
-    `conftest` up front and `from conftest import X` picks the wrong one.
+    `TODOIMPL_TEST_SHARD=k/N` keeps shard k's files (`make test-shard`, T2416); `TODOIMPL_TEST_ONLY=<file>` keeps
+    the files listed in it, one per line (`make fast` runs only the tests a change can reach,
+    scripts/fast_affected.py). Both set: the files in both.
     """
-    shard = os.environ.get(test_shard.SHARD_VAR)
-    if not shard:
-        return
-    root = Path(config.rootpath)
-    k, n = (int(part) for part in shard.split("/"))
-    keep = set(test_shard.files(root, k, n))
-    items[:] = [item for item in items if str(item.path.relative_to(root)) in keep]
+    cached: set[str] | None | bool = getattr(config, "_todoimpl_kept", False)
+    if cached is not False:
+        return cached  # type: ignore[return-value]
+    keep: set[str] | None = None
+    if shard := os.environ.get(test_shard.SHARD_VAR):
+        k, n = (int(part) for part in shard.split("/"))
+        keep = set(test_shard.files(Path(config.rootpath), k, n))
+    if only := os.environ.get(ONLY_VAR):
+        listed = {line.strip() for line in Path(only).read_text(encoding="utf-8").splitlines() if line.strip()}
+        keep = listed if keep is None else keep & listed
+    config._todoimpl_kept = keep  # type: ignore[attr-defined]  # noqa: SLF001 - per-run memo
+    return keep
+
+
+ONLY_VAR = "TODOIMPL_TEST_ONLY"
+
+
+def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
+    """Skip, unimported, every test file outside the kept set (a shard or `make fast`'s pick).
+
+    The run still collects all of `tests` and only skips files here: given as file arguments, pytest loads every
+    dir's `conftest` up front and `from conftest import X` picks the wrong one. Skipping here, not filtering the
+    collected items, saves each xdist worker importing and collecting the whole suite (about 4 CPU-s a worker).
+    """
+    keep = _kept(config)
+    if keep is None or not collection_path.name.startswith("test_") or collection_path.suffix != ".py":
+        return None
+    try:
+        rel = str(collection_path.relative_to(config.rootpath))
+    except ValueError:
+        return None
+    return True if rel not in keep else None

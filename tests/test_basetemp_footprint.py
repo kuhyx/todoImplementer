@@ -19,7 +19,7 @@ def test_t2412_a_green_run_leaves_few_files_in_its_basetemp(tmp_path: Path) -> N
     run = subprocess.run(
         [*argv, f"--basetemp={base}", "-p", "no:cacheprovider"],
         cwd=REPO,
-        env={k: v for k, v in os.environ.items() if k != "TODOIMPL_TEST_SHARD"},  # the whole set, not a shard
+        env={k: v for k, v in os.environ.items() if not k.startswith("TODOIMPL_TEST_")},  # the whole set
         capture_output=True,
         text=True,
         check=False,
