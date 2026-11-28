@@ -57,7 +57,7 @@ def item(ctx: PromptContext) -> str:
         lines.append(body)
     if files := images.copy_into(pictures, ctx.run_dir):  # the run dir's own copy outlives the dufs folder
         lines.append(
-            f"Files attached to this item: open each with the Read tool: {', '.join(map(str, files))}"
+            f"Files attached to this item: {', '.join(map(str, files))}"
         )
     lines += [f"done_check: {ctx.done_check or 'none'}", *nolimitctx.pointer(ctx.run_dir)]
     if ctx.spec_answers:

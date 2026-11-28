@@ -42,8 +42,8 @@ BYPASS = "bypassPermissions"  # the mode whose turns reach every path without --
 READONLY_ROLES = frozenset({"classify", "closing"})
 KEY_VAR = "ANTHROPIC_API_KEY"
 SETTING_SOURCES = "project"  # only the repo's settings, none of ~/.claude (CLAUDE.md is off: LEAN_ENV)
-TOOLS = "Read,Bash"  # built-in tools offered: Bash edits (sed, heredocs); Read stays for images
-# (attached pictures, screenshots). MCP ones: --mcp-config. Edit dropped: kuhy's trial, 2026-11-28
+TOOLS = "Bash"  # the one built-in tool offered: Bash reads (cat, rg) and edits (sed, heredocs). MCP ones:
+# --mcp-config. Read and Edit dropped (kuhy's trial, 2026-11-28): no image viewing in a turn
 # First-call context a board turn never uses: auto memory lives per cwd, so a worktree's dies with it,
 # and the git status snapshot is one `git status` away. CLAUDE.md is not loaded (~1,660 tokens a turn;
 # kuhy's trial, 2026-11-28: the session reads the file when it needs it, the server still reads its
