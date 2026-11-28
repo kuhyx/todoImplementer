@@ -24,7 +24,7 @@ MAX_INLINE = 6 * uploads.MB  # 8 of them as base64 fit the 40 MB new-task body
 MAX_IMAGES = 1000  # no real cap (kuhy, 2026-11-21): the bytes are capped, uploads.MAX_TASK (T2426)
 KINDS = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF87a", "gif"), (b"GIF89a", "gif"))
 NOT_IMAGE = "is not a PNG, JPEG, WebP or GIF"
-LEGEND = "(runner) kuhy attached images; open each with the Read tool:"
+LEGEND = "(runner) kuhy attached images:"
 
 
 type Ref = bytes | str  # inline bytes, or a staged upload id

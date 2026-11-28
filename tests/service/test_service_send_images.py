@@ -53,7 +53,7 @@ def test_t2320_send_copies_each_image_into_the_inbox_and_names_its_path(rig: Rig
     assert card == "t1"
     assert note == (
         "[Image #1] is cut off, [Image #2] is fine\n\n"
-        "(runner) kuhy attached images; open each with the Read tool:\n"
+        "(runner) kuhy attached images:\n"
         f"[Image #1] = {first}\n[Image #2] = {second}"
     )
     assert first.is_absolute()
@@ -103,7 +103,7 @@ def test_t2320_a_model_command_carries_the_images_to_the_rerun(rig: Rig, staging
     rig.backend.send("t1", "rerun on opus", (one,))
     ((kind, card, model, rest),) = rig.scheduler.calls
     assert (kind, card, model) == ("set_model", "t1", "claude-opus-5-5")
-    assert rest.startswith("(runner) kuhy attached images; open each with the Read tool:\n[Image #1] = /")
+    assert rest.startswith("(runner) kuhy attached images:\n[Image #1] = /")
     assert rest.endswith("-1.gif")
 
 

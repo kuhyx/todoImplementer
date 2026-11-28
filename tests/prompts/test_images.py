@@ -47,7 +47,7 @@ def test_a_prompt_names_local_image_paths_and_tells_the_session_to_read_them(
     assert URL not in text
     assert "![](/imgs/f-1/1.jpg)" in text
     assert (
-        "Files attached to this item: open each with the Read tool: /imgs/f-1/1.jpg, /imgs/f-1/2.jpg" in text
+        "Files attached to this item: /imgs/f-1/1.jpg, /imgs/f-1/2.jpg" in text
     )
 
 
@@ -66,7 +66,7 @@ def test_a_prompt_copies_attached_files_into_the_run_dir_and_lists_the_copies(
     text = build("plan", replace(ctx, body=body, run_dir=run))
     copy = run / "attachments" / "f-1" / "a.pdf"
     assert copy.read_bytes() == b"%PDF"
-    assert f"open each with the Read tool: {copy}, {root / 'f-1' / 'gone.png'}" in text
+    assert f"Files attached to this item: {copy}, {root / 'f-1' / 'gone.png'}" in text
     build("plan", replace(ctx, body=body, run_dir=run))  # a second build copies nothing new
     assert copy.read_bytes() == b"%PDF"
 
