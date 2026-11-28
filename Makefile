@@ -7,26 +7,38 @@ CAP ?= $(HOME)/.claude/scripts/capped.sh
 UV := $(CAP) uv run --frozen
 MESSAGE ?=
 
-.PHONY: fast fast-steps lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-lint web-test apk
+.PHONY: fast fast-steps fast-tests lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-lint web-test apk
 
 # The tree's key is taken before the steps run and stored once they pass; pre-commit skips the gate for a
 # tree that already passed (scripts/fast_stamp.py, T2410). A suite that already passed on this tree (the board's
 # `make test` right before its `pre-commit run --all-files`) is not run a second time (T2485).
 fast:
-	@k=$$(python3 scripts/fast_stamp.py key); $(MAKE) --no-print-directory -j$(JOBS) -O fast-steps; \
-	python3 scripts/fast_stamp.py tested . "$$k" || $(MAKE) --no-print-directory test; \
+	@if python3 scripts/fast_stamp.py check 2>/dev/null; then echo "make fast: green (this tree passed already)"; exit 0; fi; \
+	k=$$(python3 scripts/fast_stamp.py key); export FAST_KEY="$$k"; \
+	$(MAKE) --no-print-directory -j$(JOBS) -O fast-steps; \
+	python3 scripts/fast_stamp.py tested . "$$k" || $(MAKE) --no-print-directory fast-tests; \
 	python3 scripts/fast_stamp.py record . "$$k"; echo "make fast: green"
 
 # Every gate step marks the tree it passed on (KEY before, MARK after), so the steps a board session runs one
 # per call count as a green `make fast` for the pre-commit hook too (T2485).
 # Fail-soft: outside a git tree (a test's copy of this file) there is no key and nothing is marked.
-KEY := k=$$(python3 scripts/fast_stamp.py key 2>/dev/null || true)
+KEY := k=$${FAST_KEY:-$$(python3 scripts/fast_stamp.py key 2>/dev/null || true)}
 STAMP_MARK := [[ -z "$$k" ]] || python3 scripts/fast_stamp.py mark .
-MARK = $(STAMP_MARK) $@ "$$k"
+MARK = $(STAMP_MARK) $@ "$$k"; [[ -z "$$k" ]] || python3 scripts/fast_affected.py remember $@ "$$k"
+# A step whose inputs did not change since a tree it passed on passes again (scripts/fast_affected.py skip).
+SKIP = { [[ -n "$$k" ]] && python3 scripts/fast_affected.py skip $@ "$$k" && echo "$@: no input changed since a green tree"; }
 
 # The checks run side by side; `test` runs after them on its own, because every capped job of one session
 # shares one 20 % CPU pool and the xdist run needs all of it to stay under the 60 s scope cap.
 fast-steps: private md web
+
+# Only the test files a change can reach since the nearest green tree (scripts/fast_affected.py), in capped runs
+# of under 60 s each. Exit 3 (a pin, the Makefile or a gate script changed, or no record yet) runs `make test`,
+# whose shards record what every test file runs, for the next pick.
+fast-tests:
+	@$(KEY); $(DEPS_PTH); rc=0; python3 scripts/fast_affected.py run "$$k" -- $(TESTCAP) || rc=$$?; \
+	if [[ $$rc -eq 3 ]]; then $(MAKE) --no-print-directory test; elif [[ $$rc -ne 0 ]]; then exit $$rc; fi; \
+	$(STAMP_MARK) test "$$k"
 
 # lines, regressions, lint, types and web-lint stay as on-demand targets; the gate no longer runs them.
 lines:
@@ -64,7 +76,11 @@ TEST_JOBS ?= 6
 # then the tool inside starts at once under the held lock.
 TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 WEBCAP := pnpm --dir web exec $(CAP) pnpm
+# The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
+DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || uv run --frozen python scripts/deps_record.py >/dev/null; }
 COV_DIR ?= .
+# A shard records what each test file runs into COV_DIR/deps (nothing for the default COV_DIR, the worktree).
+SHARD_DEPS = $(if $(filter .,$(COV_DIR)),,$(COV_DIR)/deps)
 
 test:
 	@$(KEY); d=$$(mktemp -d "$${TMPDIR:-/tmp}/todoimpl-cov.XXXXXX"); trap 'rm -rf "$$d"' EXIT; \
@@ -79,7 +95,8 @@ SHARD_FILES = $(foreach k,$(shell seq 1 $(SHARDS)),$(COV_DIR)/.shard$(k)of$(SHAR
 test-shard:
 	@$(KEY); mkdir -p "$(COV_DIR)" && python3 scripts/test_shard.py $(SHARD) $(SHARDS) >/dev/null && \
 	t=$$(mktemp -d "$${TMPDIR:-/tmp}/todoimpl-shard.XXXXXX") && trap 'rm -rf "$$t"' EXIT && \
-	$(TESTCAP) env TODOIMPL_TEST_SHARD=$(SHARD)/$(SHARDS) \
+	deps="$(SHARD_DEPS)" && { [[ -z "$$deps" ]] || $(DEPS_PTH); } && \
+	$(TESTCAP) env -u FAST_KEY TODOIMPL_TEST_SHARD=$(SHARD)/$(SHARDS) TODOIMPL_DEPS_DIR="$$deps" \
 	pytest -n $(TEST_JOBS) --dist worksteal --basetemp="$$t/tmp" -q && \
 	: >"$(COV_DIR)/.shard$(SHARD)of$(SHARDS)" && \
 	{ $(STAMP_MARK) shard$(SHARD)of$(SHARDS) "$$k"; }
@@ -87,7 +104,8 @@ test-shard:
 test-cov:
 	@$(KEY); for f in $(SHARD_FILES); do [[ -f "$$f" ]] || { echo "test-cov: missing $$f" >&2; exit 1; }; done; \
 	echo "shards $(SHARDS) of $(SHARDS)" && \
-	{ $(STAMP_MARK) cov-of-$(SHARDS) "$$k"; }
+	{ $(STAMP_MARK) cov-of-$(SHARDS) "$$k"; } && \
+	if [[ -n "$$k" && -d "$(COV_DIR)/deps" ]]; then python3 scripts/fast_affected.py store "$$k" "$(COV_DIR)/deps"; fi
 
 cov-clean:
 	@rm -f .coverage .coverage.* .shard*of*
@@ -103,7 +121,7 @@ web:
 	@$(MAKE) --no-print-directory web-test
 
 web-build:
-	@$(KEY); if [[ -f web/package.json ]]; then $(WEBCAP) build; else echo "web: no web/package.json yet"; fi; $(MARK)
+	@$(KEY); $(SKIP) || if [[ -f web/package.json ]]; then $(WEBCAP) build; else echo "web: no web/package.json yet"; fi; $(MARK)
 
 # Both keep the default 10 % CPU. web-lint gets 4 GiB for eslint's two threads, each holding the TS program;
 # web-test stays at the 2 GiB default (vmThreads on 3 workers peaks at 1.25 GB) (T2520).
@@ -111,7 +129,7 @@ web-lint:
 	@$(KEY); if [[ -f web/package.json ]]; then CAP_MEM=4G $(WEBCAP) lint; else echo "web: no web/package.json yet"; fi; $(MARK)
 
 web-test:
-	@$(KEY); if [[ -f web/package.json ]]; then $(WEBCAP) test; else echo "web: no web/package.json yet"; fi; $(MARK)
+	@$(KEY); $(SKIP) || if [[ -f web/package.json ]]; then $(WEBCAP) test; else echo "web: no web/package.json yet"; fi; $(MARK)
 
 # Release APK for a live check (T2483/T2506): the Pixel is arm64 and the emulator x64, so no 32-bit arm AOT.
 # Lint disabled keeps warm at ~13 s and cold at ~24 s (was 67 s). CI still builds every ABI for the published APK.
