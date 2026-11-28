@@ -49,7 +49,7 @@ def test_a_turn_prints_the_cli_stream_and_passes_the_options(
     assert opt["setting_sources"] == ["project"]
     assert opt["tools"] == ["Read", "Bash"]
     assert opt["extra_args"] == {"disable-slash-commands": None}
-    assert opt["system_prompt"] == {"type": "preset", "preset": "claude_code"}
+    assert opt["system_prompt"] == ""  # no Claude Code system prompt
     assert opt["prompt"] == "do it"
 
 
@@ -134,9 +134,9 @@ def test_runs_as_main(
     assert lines(capsys)[-1]["type"] == "result"
 
 
-def test_the_peer_line_is_appended_to_the_preset(world: Env, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_credit_turn_sends_no_system_prompt(world: Env, capsys: pytest.CaptureFixture[str]) -> None:
     world.script("abcd1234", {"_fake": "result", "text": "ok"})
-    assert sdkturn.main([spec(world, system_append="peer line")]) == 0
+    assert sdkturn.main([spec(world)]) == 0
     capsys.readouterr()
     (opt,) = options(world)
-    assert opt["system_prompt"] == {"type": "preset", "preset": "claude_code", "append": "peer line"}
+    assert opt["system_prompt"] == ""

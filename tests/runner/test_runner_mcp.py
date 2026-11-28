@@ -111,9 +111,13 @@ def test_every_board_turn_gets_the_peer_server_by_path_never_by_secret(world: En
     assert token not in " ".join(inv.argv)
     argv = list(inv.argv)
     assert "mcp__peer" in argv[argv.index("--allowedTools") :]
-    line = argv[argv.index("--append-system-prompt") + 1]
-    assert "not from kuhy" in line
-    assert "reply_peer" in line
+    assert "--append-system-prompt" not in argv  # no peer note: the messaging tools are not offered
+    assert argv[argv.index("--system-prompt") + 1] == ""
+    denied = argv[argv.index("--disallowedTools") :]
+    messaging = {f"mcp__peer__{name}" for name in ("send_peer", "await_reply", "inbox", "reply_peer")}
+    assert set(mcpconf.PEER_DENY) == messaging
+    assert messaging <= set(denied)
+    assert "mcp__peer__run_job" not in denied
 
 
 def test_peer_server_url_follows_the_server_env(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,8 +127,8 @@ def test_peer_server_url_follows_the_server_env(world: Env, monkeypatch: pytest.
     assert env["TODOIMPL_PEER_URL"] == "http://127.0.0.1:9999/api/peer"
 
 
-def test_credit_turn_gets_the_peer_line_too(world: Env) -> None:
+def test_credit_turn_gets_only_run_job_of_the_peer_tools(world: Env) -> None:
     _peer_venv(world)
     opt = claude.options("implement", "go", worktree(world, None))
-    assert "not from kuhy" in opt.system_append
+    assert "mcp__peer__send_peer" in opt.deny
     assert "mcp__peer" in opt.allow
