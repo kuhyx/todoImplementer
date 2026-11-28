@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import orphans, peerpipe, turnclock
+from . import orphans, peerpipe, trimproxy, turnclock
 from .files import EXIT_SUFFIX, STREAM_SUFFIX, sibling, write_json
 
 if TYPE_CHECKING:
@@ -130,6 +130,7 @@ def run(run_dir: Path, stem: str, stop: Stop) -> int:
     ):  # declared lost while this host was starting: do not run beside its successor
         return _finish(run_dir, stem, SUPERSEDED, None, "the server no longer waits for this turn")
     pipe, argv = _peer_pipe(run_dir, argv) if inv.get("peer") else (None, argv)  # absent: an older server
+    env = trimproxy.serve(env)  # a thread of this host: it lives exactly as long as the turn
     try:
         with (
             sibling(run_dir, stem, STREAM_SUFFIX).open("ab") as out,
