@@ -38,10 +38,22 @@ DENY_ALWAYS = ("Bash(git push:*)", "Bash(git push *)")
 DENY_READONLY = ("Edit", "Write", "NotebookEdit")
 # Waiting costs tokens (13% of a day's spend): builds, suites, deploys and APK builds go through `run_job`
 # (runner/jobs.py), and the turn ends. `waitdeny.rules` stays under a loose session policy: no safety rule.
+BYPASS = "bypassPermissions"  # the mode whose turns reach every path without --add-dir
 READONLY_ROLES = frozenset({"classify", "closing"})
 KEY_VAR = "ANTHROPIC_API_KEY"
-SETTING_SOURCES = "project"  # only the repo's CLAUDE.md and settings, none of ~/.claude
-TOOLS = "Read,Edit,Write,Bash,Grep,Glob"  # built-in tools offered; MCP tools come from --mcp-config
+SETTING_SOURCES = "project"  # only the repo's settings, none of ~/.claude (CLAUDE.md is off: LEAN_ENV)
+TOOLS = "Read,Bash"  # built-in tools offered: Bash edits (sed, heredocs); Read stays for images
+# (attached pictures, screenshots). MCP ones: --mcp-config. Edit dropped: kuhy's trial, 2026-11-28
+# First-call context a board turn never uses: auto memory lives per cwd, so a worktree's dies with it,
+# and the git status snapshot is one `git status` away. CLAUDE.md is not loaded (~1,660 tokens a turn;
+# kuhy's trial, 2026-11-28: the session reads the file when it needs it, the server still reads its
+# deploy line), and the billing line at the top of the system prompt is dropped.
+LEAN_ENV = {
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
+}
 RESEARCH_TOOLS = f"{TOOLS},WebFetch,WebSearch"  # a research card reads the note's URLs (prompts/research.py)
 
 
@@ -83,7 +95,6 @@ class Options:
     notes: tuple[str, ...]
     effort: str = "medium"
     mcp_servers: dict[str, Any] = field(default_factory=dict)  # strict: only these start (mcpconf.py)
-    system_append: str = ""  # one line appended to Claude Code's system prompt (the peer envelope)
 
 
 def claude_bin() -> str:
@@ -113,6 +124,7 @@ def turn_env(worktree: Path) -> dict[str, str]:
     return env | {
         "PATH": f"{symindex.BIN}{os.pathsep}{env.get('PATH', '')}",  # `sym` (scripts/bin)
         "CLAUDE_AUTO_CONTINUE": "0",
+        **LEAN_ENV,
         BG_WAIT_VAR: "0",
         "PHONE_LEASE_OWNER": f"todoimpl:{worktree.parent.name}",
         **buildlock.turn_env(worktree.parent.name),
@@ -135,17 +147,18 @@ def options(  # noqa: PLR0913, PLR0917 - one set of turn options, built in one p
     deny = (DENY_ALWAYS if pol.deny is None else pol.deny) + (DENY_READONLY if role in READONLY_ROLES else ())
     deny += policy.src_deny_for(worktree)  # kuhy's checkouts, even with a loose policy (T2515)
     env = turn_env(worktree)
-    dirs = (
+    dirs = () if pol.permission_mode == BYPASS else (
         str(worktree),
         *map(str, (*extra_dirs, *images.session_dirs(), policy.shrink_dir())),
         *pol.add_dirs,
-    )  # images: the note's
+    )  # images: the note's; bypass reaches every path, so its turns list none (first-call tokens)
     hooks = policy.turn_settings(hooks_off=pol.disable_hooks)
     notes = (pol.warning,) if pol.warning else ()
     servers = mcpconf.servers(worktree)
     peer = mcpconf.PEER in servers
     deny += waitdeny.rules() if peer else ()  # without the peer server there is no `run_job` to wait through
     allow = (*allow, *(mcpconf.PEER_ALLOW if peer else ()))
+    deny += mcpconf.PEER_DENY if peer else ()  # of the peer server only run_job is offered
     return Options(
         prompt,
         model or model_for(role),
@@ -160,7 +173,6 @@ def options(  # noqa: PLR0913, PLR0917 - one set of turn options, built in one p
         notes,
         effort_for(role, effort),
         servers,
-        mcpconf.PEER_LINE if peer else "",
     )
 
 
@@ -178,7 +190,8 @@ def build(  # noqa: PLR0913, PLR0917 - one argv, built in one place
     opt = options(role, prompt, worktree, resume, extra_dirs, allow, model, effort)
     argv = [claude_bin(), "-p", prompt, "--model", opt.model, "--output-format", "stream-json", "--verbose"]
     argv += ["--include-partial-messages"]  # a long answer streams lines as it goes (T2452)
-    argv += ["--permission-mode", opt.permission_mode, "--add-dir", *opt.add_dirs]
+    argv += ["--permission-mode", opt.permission_mode]
+    argv += ["--add-dir", *opt.add_dirs] if opt.add_dirs else []
     argv += ["--effort", opt.effort]
     argv += ["--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": opt.mcp_servers})]
     # Lean context: no ~/.claude user config, no skills, only the tools a session uses.
@@ -186,8 +199,7 @@ def build(  # noqa: PLR0913, PLR0917 - one argv, built in one place
     if resume:
         argv += ["--resume", resume]
     argv += ["--settings", opt.settings]
-    if opt.system_append:
-        argv += ["--append-system-prompt", opt.system_append]
+    argv += ["--system-prompt", ""]  # no Claude Code system prompt: the board's prompt says what a turn does
     if opt.allow:
         argv += ["--allowedTools", *opt.allow]
     if opt.deny:

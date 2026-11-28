@@ -32,17 +32,23 @@ def test_build_has_the_agreed_argv_and_env(world: Env, tmp_path: Path) -> None:
         "project",
         "--disable-slash-commands",
         "--tools",
-        "Read,Edit,Write,Bash,Grep,Glob",
+        "Read,Bash",
         "--resume",
         "s1",
         "--settings",
         policy.turn_settings(hooks_off=False),
+        "--system-prompt",
+        "",
         "--disallowedTools",
         "Bash(git push:*)",
         "Bash(git push *)",
         *policy.src_deny(),
     )
     assert inv.env["CLAUDE_AUTO_CONTINUE"] == "0"
+    assert inv.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"  # no memory section, no git status snapshot
+    assert inv.env["CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS"] == "1"
+    assert inv.env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"  # no CLAUDE.md in the first call
+    assert inv.env["CLAUDE_CODE_ATTRIBUTION_HEADER"] == "0"  # no billing line in the system prompt
     assert inv.cwd == tmp_path
 
 

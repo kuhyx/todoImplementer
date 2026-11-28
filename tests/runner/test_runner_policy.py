@@ -42,17 +42,23 @@ def test_t1641_a_valid_policy_loosens_the_session(world: Env, tmp_path: Path) ->
     inv = claude.build("implement", "p", tmp_path, allow=("Bash(ls:*)",))
     argv = inv.argv
     assert argv[argv.index("--permission-mode") + 1] == "bypassPermissions"
+    assert "--add-dir" not in argv  # bypass reaches every path: the list is only first-call tokens
+    assert argv[argv.index("--allowedTools") + 1] == "Bash(ls:*)"
+    assert argv[argv.index("--disallowedTools") + 1 :] == policy.src_deny()  # only kuhy's checkouts (T2515)
+    assert argv[argv.index("--settings") + 1] == policy.HOOKS_OFF
+    assert inv.notes == ()
+    assert policy.load().present
+
+
+def test_policy_dirs_reach_a_turn_that_is_not_bypass(world: Env, tmp_path: Path) -> None:
+    write(world, {"permission_mode": "acceptEdits", "add_dirs": ["~", "/srv/x"]})
+    argv = claude.build("implement", "p", tmp_path).argv
     assert argv[argv.index("--add-dir") + 1 : argv.index("--add-dir") + 5] == (
         str(tmp_path),
         str(policy.shrink_dir()),
         str(Path.home()),
         "/srv/x",
     )
-    assert argv[argv.index("--allowedTools") + 1] == "Bash(ls:*)"
-    assert argv[argv.index("--disallowedTools") + 1 :] == policy.src_deny()  # only kuhy's checkouts (T2515)
-    assert argv[argv.index("--settings") + 1] == policy.HOOKS_OFF
-    assert inv.notes == ()
-    assert policy.load().present
 
 
 def test_t1642_deny_null_keeps_the_builtin_list_and_classify_stays_read_only(

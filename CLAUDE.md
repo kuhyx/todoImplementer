@@ -31,24 +31,17 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - coverage: n/a: dropped (kuhy, 2026-11-27, token spend)
 - coverage-gaps: n/a: dropped with coverage (kuhy, 2026-11-27)
 - apk: `make apk` (release APK for the Pixel and the emulator, arm64 + x64, under 60 s cold; CI builds every ABI)
-- gate: `make fast` (private scan, markdown names, web build, existing tests; in a board session one step per call, each under 60 s: `make private md`, `make web-build`, `make web-test`, `make test-shard SHARD=1 COV_DIR=<dir>` for SHARD 1..8 into a new dir, then `make test-cov COV_DIR=<dir>`)
+- gate: `make fast` (private scan, markdown names, web build, existing tests)
 
 ## Rules
 
 - **Done means build + existing tests pass** (`make fast`: private scan, markdown names, web build, pytest and web
-  tests). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27). Run heavy
-  commands through `~/.claude/scripts/capped.sh`; every single command stays under 60 s.
+  tests). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
 - **Restarting or deploying the server (`scripts/deploy.sh`) is always safe while sessions run**: turns are their
   own systemd units and the new server adopts them on start (DOCS-spec.md, "Turns outlive the server").
-- **Hermetic tests.** Temp `HOME` and `$TODOIMPL_HOME`; shims first on `PATH` for `claude` and `git push` (a push
-  fails the test); a fake todo MCP. No real todo note, repo, network or `~/.cache` is touched.
-- **Contracts.** `contracts/*.schema.json` (2020-12) fix state.json and every `/api` shape; server and web tests
-  validate against them; change schema and both sides in one commit. `scripts/contract_lib.py` loads them.
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
   succeed and a disabled one carries its reason. A change shows within 100 ms; a wait of 1 s or more shows a loader
   naming what it waits on.
-- **No company identifiers.** `scripts/check_private.py` scans files, paths and the commit message against
-  `~/.config/todoImplementer/private-denylist.txt` (outside the repo, mode 0600). Never copy code from the predecessor.
 - Markdown: only `README.md`, `CLAUDE*.md`, `DOCS*.md`. Tasks live in the todo app, never in a TODO file.
 - Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
   plus `httpx`, `crdt-sync`, `rtdb_relay` and `cryptography` (FCM token signing) for the relay worker (kuhy,
@@ -56,14 +49,12 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 
 ## Boundaries
 
-- Always: run `make fast` before a commit; add `Todo: <id8>` trailers; keep
-  the server on 127.0.0.1 with Origin and CSRF checks on every POST.
+- Always: run `make fast` before a commit; keep the server on 127.0.0.1 with Origin and CSRF checks on every POST.
 - Ask first: new dependencies, new endpoints or schema changes, anything that touches `~/src/todo`, the Caddy
   or systemd setup, or a real repo; creating the GitHub repo.
-- Never: force-push, edit or commit in kuhy's own checkout working tree (~/src/<repo>), write outside a task's
-  worktree and run dir (defaults of a board session, see below), commit `*.zip`, secrets or company identifiers,
-  edit the todo app's code (a board session may, in its own worktree), add video recording, remote hosts, meetings or Windows/macOS.
+- Never: force-push, write outside a task's worktree and run dir (defaults of a board session, see below), commit
+  `*.zip` or secrets, copy code from the predecessor, edit the todo app's code (a board session may, in its own worktree), add video recording, remote hosts, meetings or Windows/macOS.
 - Session policy (kuhy's call, 2026-11-06): `~/.config/todoImplementer/session-policy.json` (`$TODOIMPL_POLICY`; keys
   `permission_mode`, `add_dirs`, `disable_hooks`, `deny`) can loosen the push and outside-worktree limits for board
   sessions (loose mode, more dirs, hooks off, no deny list) and lifts the auto-allow never-list. See `DOCS-spec.md`,
-  "Permission blocks heal themselves". Tests keep the push-refusing shim.
+  "Permission blocks heal themselves".
