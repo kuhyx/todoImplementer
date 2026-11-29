@@ -21,6 +21,9 @@ BOARD_APP = "todoimplementer"  # the board's own report (stalls, parse misses)
 # Signatures the board files against any repo: slow gate steps, heavy builds, no-limit reds, stray edits
 BOARD_SIGNATURE = re.compile(r"^(?:stall-|slow-|heavy-|nolimit-)|-stray$")
 NOLIMIT_PREFIX = "nolimit-"  # a red step the no-limit runner found (kind `nolimit.red`, DOCS-nolimit.md)
+# A no-limit step the runner cut at 60 s (`nolimit/tickets.slow`): its finding too, so it joins the one note.
+# Left out, each old "Fix nolimit.red" umbrella kept one such child and never closed (T2630).
+NOLIMIT_CUT = f"slow-{NOLIMIT_PREFIX}"
 
 
 def signatures(text: str) -> list[str]:
@@ -29,8 +32,8 @@ def signatures(text: str) -> list[str]:
 
 
 def nolimit_key(key: str) -> bool:
-    """Say whether an errors-loop key is a no-limit red (`<app>:nolimit-...`)."""
-    return key.partition(":")[2].startswith(NOLIMIT_PREFIX)
+    """Say whether an errors-loop key is a no-limit finding: a red (`<app>:nolimit-...`) or a cut step."""
+    return key.partition(":")[2].startswith((NOLIMIT_PREFIX, NOLIMIT_CUT))
 
 
 def nolimit_only(text: str) -> bool:

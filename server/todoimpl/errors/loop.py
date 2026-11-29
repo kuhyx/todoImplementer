@@ -220,9 +220,11 @@ class ErrorLoop:
             keys = [key for key, _found in parts]
             if not self._resting(card) or (idle.app_only(keys) and idle.busy(self.root, card)):
                 continue
-            stall = any(is_stall(key) for key in keys)
-            # the one no-limit note starts on the free models while they may take it (T2623)
-            free = onenote.is_one(parts[0][1].text) and self.free(parts[0][1].text)
+            # the one no-limit note starts on the free models while they may take it (T2623); its cut no-limit
+            # steps read as stalls, but they never start it past the free check or the gate (T2630)
+            one = onenote.is_one(parts[0][1].text)
+            stall = not one and any(is_stall(key) for key in keys)
+            free = one and self.free(parts[0][1].text)
             repo = str(data[keys[0]]["repo"])
             reason = "stall" if stall else "free" if free else self.gate.check(self.root, repo, now)
             if reason is None:
