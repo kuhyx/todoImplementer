@@ -111,7 +111,8 @@ kuhy, 2026-11-30: "all that are NOT archived but are private should be handled b
 one card". The same code (`errors/onenote.py`, `Kind` `PRIVATE`) keeps a second one-note, title "Fix private
 repos' errors: Haiku works them", header `Tier: haiku` and `Private: all`, its id in `<run root>/private-note.json`.
 Every error ticket of a private, not archived repo goes on it (any owner: `Sepci0/cleanup-plate` too); the fold
-moves a private repo card's ticket parts and other umbrellas' private ticket children onto it, and `offfree.evict`
+moves a private repo card's ticket parts (from a resting card, or from a card that waits with no drive and holds only
+such tickets, which is then retired) and other umbrellas' private ticket children onto it, and `offfree.evict`
 drops a public child from it. Like `Tier: free` it runs no manager (`rounds.direct_tier`) with up to
 `FREE_PARALLEL` children at once, but no free model: each child skips the gateway check and runs on Haiku 5.5
 (`repotask/ticketmodel.py`) on the plan or the credits, so the note waits for the start gate like any card.
