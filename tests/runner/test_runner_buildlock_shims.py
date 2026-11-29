@@ -129,3 +129,14 @@ def test_missing_tool_and_no_tool_fail_loudly(shims: Path, tmp_path: Path) -> No
     assert (missing.returncode, missing.stderr) == (127, "buildlock: no-such-tool-x not found on PATH\n")
     bare = subprocess.run([wrapper], capture_output=True, text=True, timeout=5, check=False)
     assert bare.returncode == 2
+
+
+def test_t2623_a_parallel_turns_temp_shim_is_never_swept(tmp_path: Path) -> None:
+    # two umbrella children start turns at once: one's sweep of stale shims deleted the other's temp file
+    shims = buildlock.ensure(tmp_path)
+    in_flight = shims / ".cmake.1.2.tmp"
+    in_flight.write_text("x", encoding="utf-8")
+    (shims / "gone-tool").write_text("x", encoding="utf-8")
+    buildlock.ensure(tmp_path)
+    assert in_flight.exists()
+    assert not (shims / "gone-tool").exists()

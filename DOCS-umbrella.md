@@ -34,7 +34,7 @@ Tier: cheap
   record, its round and the card's counts; a drive stops its turn and frees its repo. Its section stays, so the
   positional ids of the rest hold. A child whose repo `gh api repos/<r>` reports archived (every push refused) is
   dropped when a round would claim it, once per drive; a gh failure reads as not archived.
-- `Tier:` is read (`note.tier`) and shown in the record; every umbrella uses the ramp.
+- `Tier:` is read (`note.tier`) and shown in the record; every umbrella but `Tier: free` uses the ramp.
 - **Written by "Merge similar tasks"** (`DOCS-merge.md`, `merge/text.py`): the heading label is the source note id8,
   or the card id `<id8>-<n>` when two children are sections of one note (that label is then the child id as it
   stands). A member's `done_check:` line arrives renamed `member done_check:`; inside an umbrella it is the child's
@@ -45,6 +45,42 @@ Tier: cheap
   ledger `<run root>/merge.json` `created` (a merged umbrella reaches the board with no step by kuhy) and (2)
   `~/.config/todoImplementer/umbrellas.txt` (`$TODOIMPL_UMBRELLAS`; one id per line, `#` comments) for one made by
   hand. Each is fetched with `get_task`. A note with a repo needs no entry.
+
+## `Tier: free`: the one no-limit note (T2623)
+
+kuhy, 2026-11-29: every "Fix nolimit.red" task is ONE card, worked by free models on public repos. The errors loop
+(`errors/onenote.py`) files each no-limit red (`<app>:nolimit-...`, `DOCS-nolimit.md`) as a child of one repo-less
+note, never as a repo part:
+
+```
+# Fix nolimit.red: the no-limit runner's red steps
+Umbrella: per-repo
+Tier: free
+Nolimit: all
+- [ ] kuhyx/<repo> (<8 hex of sha1(signature)>)
+## kuhyx/<repo> (<8 hex of sha1(signature)>)
+<ticket title>
+
+<ticket text>
+```
+
+- **One note.** Its id sits in `<run root>/nolimit-note.json`; lost, the repo-less listing finds it by title. The
+  CLI makes it when absent (read back before anything moves onto it). A tick's new reds go on in one read-modify-
+  write (`TodoClient.edit_body`, under the lock `tick_child` takes). A red an open child holds is never added twice;
+  one seen again after its child was ticked gets a new child.
+- **The fold.** Each tick also moves every open no-limit child of another umbrella and every open no-limit part of a
+  repo card onto it: box `[-]` (an umbrella with nothing open left is closed, its run rested at `done_manually`), or
+  the part closed with "moved into <id>". A source whose drive runs, or a repo card mid-cycle, waits a tick. A red
+  leaves its card only once the one note holds it. Merge (`DOCS-merge.md`) never takes a no-limit red as a member.
+- **No manager.** A `Tier: free` round runs no Claude manager, free worker or round checks: each child gets verdict
+  `direct` and goes straight to its own implement stage (`rounds._direct`). A public child is marked
+  `free_first`: its turns take the free route even while the plan has room (`chain._first`, before any claim). A
+  private child waits for the plan or credits like any card, without holding the public ones back.
+- **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC.
+- **Grows mid-drive.** Before closing, the drive reads the note again; a child added since is worked first.
+- **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
+  public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit
+  red is free-eligible (`marks.free_ok`); any other `Error-Signature:` keeps a card off free models (T2445).
 
 ## Order and rounds
 

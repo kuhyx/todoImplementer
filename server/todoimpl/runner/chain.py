@@ -22,11 +22,20 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 
+def _free(root: Path, st: RunState | None) -> bool:
+    """Say whether the run may go free now; a repo card's error tickets live in its parts (T2622)."""
+    return st is not None and freeroute.eligible(st) and not files.error_fix(root / st.task_id)
+
+
+def _first(root: Path, st: RunState | None) -> bool:
+    """Say whether a `Tier: free` umbrella's child goes free even while the plan could take it (T2623)."""
+    return st is not None and bool(st.extra.get(freeroute.FREE_FIRST)) and _free(root, st)
+
+
 def _or_free(root: Path, choice: route.Choice, st: RunState | None) -> route.Choice:
-    if choice.route is not None or not freeroute.eligible(st) or st is None:
+    if choice.route is not None or not _free(root, st):
         return choice
-    # a repo card's error tickets live in its parts, not in note_body (T2622)
-    return choice if files.error_fix(root / st.task_id) else route.Choice(freeroute.FREE)
+    return route.Choice(freeroute.FREE)
 
 
 def _hold(root: Path, now: float, choice: route.Choice, card: str | None) -> route.Choice:
@@ -40,12 +49,16 @@ def _hold(root: Path, now: float, choice: route.Choice, card: str | None) -> rou
 
 def choose(root: Path, now: float, st: RunState | None, card: str | None = None) -> route.Choice:
     """Return the route a turn of `st` (of `card` with no saved state) would take now; None = it waits."""
+    if _first(root, st):
+        return route.Choice(freeroute.FREE)
     found = st.task_id if st is not None else card
     return _or_free(root, _hold(root, now, route.choose(root, now), found), st)
 
 
 def claim(root: Path, now: float, card: str, st: RunState | None) -> route.Choice:
     """`route.claim` (counts a credit turn as running), else `free` when the run may go free."""
+    if _first(root, st):  # before the claim: a credit turn counted as running would never end
+        return route.Choice(freeroute.FREE)
     return _or_free(root, _hold(root, now, route.claim(root, now, card), card), st)
 
 

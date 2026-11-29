@@ -1,7 +1,8 @@
 """May a card go on the free models now? Never blocks: the engine's queue and the board ask it (T2531).
 
 Repo visibility comes from the cache `free-llm-check-dir` keeps (`~/.cache/omniroute_offload`), the gateway
-answer from a probe at most a minute old, run off the caller. Stdlib only, so the board may import it.
+answer from a probe at most a minute old, run off the caller. Stdlib and two import-free text modules only
+(`errors.marks`, `umbrella.note`), so the board may import it.
 """
 
 from __future__ import annotations
@@ -11,11 +12,13 @@ import threading
 import time
 from pathlib import Path
 
+from todoimpl.errors.marks import free_ok
+from todoimpl.umbrella import note
+
 from . import freegate
 
 VISIBILITY = Path(".cache") / "omniroute_offload" / "visibility.json"
 GATEWAY_TTL = 60.0
-ERROR_LINE = "Error-Signature:"  # an app-error fix never goes to the free models (T2445)
 _gate: dict[str, float | bool] = {"at": float("-inf"), "up": False}
 _lock = threading.Lock()
 
@@ -50,6 +53,24 @@ def gateway_up() -> bool:
     return up
 
 
+def free_umbrella(body: str | None) -> bool:
+    """Say whether a note is a `Tier: free` umbrella with an open child of a public repo (T2623).
+
+    Such an umbrella runs no Claude manager: each public child's turns go on the free models, so the
+    umbrella itself may start while the plan is out. Only the header's boxes are read: a long note's
+    state copy is clipped, its header never.
+    """
+    text = body or ""
+    if not note.is_umbrella(text) or note.tier(text) != note.FREE_TIER:
+        return False
+    return any(mark == " " and public(repo) for repo, _key, mark in note.boxes(text))
+
+
+def free_text(repo: str | None, body: str | None) -> bool:
+    """Say whether a card may go free but for the gateway: public, no app-error ticket but no-limit reds."""
+    return free_umbrella(body) or (public(repo) and free_ok(body or ""))
+
+
 def may_go_free(repo: str | None, body: str | None) -> bool:
     """Say whether a card of `repo` with this note body may run on the free models now."""
-    return public(repo) and ERROR_LINE not in (body or "") and gateway_up()
+    return free_text(repo, body) and gateway_up()

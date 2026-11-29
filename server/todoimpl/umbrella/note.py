@@ -22,6 +22,7 @@ _BOX = re.compile(r"^- \[(?P<mark>[ xX-])\] (?P<repo>kuhyx/[\w.-]+) \((?P<key>[A
 _SCAN = re.compile(r"Scan[^:\n]*:\s*(\d+)\s+items?", re.IGNORECASE)
 _CHECK = re.compile(r"^(?:member )?done_check:\s*`?(.*?)`?\s*$", re.IGNORECASE)
 _FENCE = "```"
+FREE_TIER = "free"  # `Tier: free`: no Claude manager, each public child on the free models (T2623)
 
 
 def _cid(key: str, occ: int) -> str:
@@ -115,6 +116,36 @@ def _boxes(lines: list[str], open_: list[bool], end: int) -> list[tuple[int, str
         if found:
             out.append((i, found.group("key"), found.group("mark")))
     return out
+
+
+def boxes(body: str) -> list[tuple[str, str, str]]:
+    """Return (repo, label key, mark) of every header checkbox, in order; mark ` ` is open."""
+    lines = body.split("\n")
+    open_ = _outside_fences(lines)
+    out = []
+    for i, line in enumerate(lines[: _header_end(lines, open_)]):
+        found = _BOX.match(line.strip()) if open_[i] else None
+        if found:
+            out.append((found.group("repo"), found.group("key"), found.group("mark").lower()))
+    return out
+
+
+def add_children(body: str, new: list[tuple[str, str, str]]) -> str:
+    """Return the body with each (repo, label, text) appended: its box after the last one, its section last.
+
+    Positions of the children already there hold (their run ids are positional). A label already used counts
+    as a repeat (`occ`), matched by order on both sides, so boxes and sections stay paired.
+    """
+    if not new:
+        return body
+    lines = body.rstrip("\n").split("\n")
+    open_ = _outside_fences(lines)
+    end = _header_end(lines, open_)
+    found = _boxes(lines, open_, end)
+    at = found[-1][0] + 1 if found else end
+    boxes = [f"- [ ] {repo} ({label})" for repo, label, _text in new]
+    sections = [line for repo, label, text in new for line in (f"## {repo} ({label})", text.strip())]
+    return "\n".join([*lines[:at], *boxes, *lines[at:], *sections])
 
 
 def children(body: str, umbrella: str = "") -> list[Child]:

@@ -100,7 +100,8 @@ now, whatever the trigger.
 - **Red step**: one record per failing test the output names (pytest `FAILED <id>`, vitest `FAIL <file>`),
   else one for the step. File: `<error state>/app-errors/nolimit.json`, kind `nolimit.red`, signature
   `nolimit-<step>[-<sha8 of the test id>]`, app the repo's directory name. The same failure seen again counts
-  up; the errors loop makes one ticket per `<app>:<signature>` (`DOCS-errors.md`).
+  up; the errors loop makes one ticket per `<app>:<signature>`, every one a child of the single `Tier: free`
+  umbrella that free models work on public repos (T2623, `DOCS-umbrella.md`, "`Tier: free`").
 - **Cut step**: `stall.slowstep.file`, signature `slow-nolimit-<step>`, the same ticket a stalled card's gate
   step files (starts first, ungated).
 

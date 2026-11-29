@@ -36,7 +36,7 @@
         "status": {"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/status"},
         "stage": {"anyOf": [{"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/stage"}, {"type": "null"}]},
         "round": {"type": ["integer", "null"]},
-        "verdict": {"enum": ["clean", "coached", "fixed", "escalate", null]},
+        "verdict": {"enum": ["clean", "coached", "fixed", "escalate", "direct", null]},
         "free": {"type": ["boolean", "null"]},
         "elapsed": {"type": ["number", "null"], "minimum": 0, "description": "Seconds since the child started; frozen at its last save once it rests at the gate or is done."},
         "issues": {"type": "integer", "minimum": 0},
@@ -65,7 +65,7 @@
             "properties": {
               "id": {"type": "string"},
               "repo": {"type": "string"},
-              "verdict": {"enum": ["clean", "coached", "fixed", "escalate"]},
+              "verdict": {"enum": ["clean", "coached", "fixed", "escalate", "direct"]},
               "detail": {"type": "string"},
               "free": {"type": "boolean"},
               "checks": {"type": ["boolean", "null"]},

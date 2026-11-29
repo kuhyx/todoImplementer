@@ -172,6 +172,10 @@ class Pool:
         finally:
             locks.release(cid)
 
+    def live(self) -> int:
+        """Return how many child drives are still running (or waiting for their repo)."""
+        return sum(thread.is_alive() for thread in self.threads.values())
+
     def wait(self) -> None:
         """Block until every child thread has ended."""
         for thread in list(self.threads.values()):

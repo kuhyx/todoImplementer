@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board.state import run_dir, run_root
 from todoimpl.credits import ledger
 from todoimpl.errors.loop import ErrorLoop
+from todoimpl.errors.onenote import Ports, SchedulerRetire
 from todoimpl.http.main import REPO, git_build_id
 from todoimpl.nolimit.tick import Loop as NoLimitLoop
 from todoimpl.peer import service as peer
@@ -159,7 +160,7 @@ def build_backend(
         # App errors: one ticket per identical error, started by the gate (DOCS-errors.md).
         ErrorLoop(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,
-            starter=scheduler, refresh=cache.refresh,
+            starter=scheduler, refresh=cache.refresh, reds=Ports(retire=SchedulerRetire(scheduler)),
         ).start()  # fmt: skip
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
         # A running card quiet over 60 s is logged and filed (DOCS-errors.md, "Stalls").

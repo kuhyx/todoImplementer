@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.board.parts import TICKS
-from todoimpl.errors.marks import signatures
+from todoimpl.errors.marks import free_ok
 from todoimpl.runner.files import read_json, write_json
 
 from . import lane
@@ -74,7 +74,8 @@ def snapshot(run_dir: Path, item: Item, note_priority: str = "medium") -> None:
     first = lane.first(item.parts, item.body)
     own = note_priority if item.parts else lane.priority(note_priority, item.body)
     level = _top([own, *(p.priority for p in item.parts)])
-    fix = any(signatures(text) for text in (item.body, *(p.body for p in item.parts if p.actionable)))
+    # a no-limit red may go free (T2623); any other app-error ticket keeps the run off free models (T2445)
+    fix = any(not free_ok(text) for text in (item.body, *(p.body for p in item.parts if p.actionable)))
     write_json(run_dir / PRIORITY, {"priority": level, "lane": first, "error_fix": fix})
 
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from todoimpl.errors.marks import nolimit_only
 from todoimpl.http.backend import BackendError
 from todoimpl.service.repocards import section_cards
 from todoimpl.todo_mcp.model import TodoError
@@ -78,11 +79,17 @@ class MergeService:
 
     # ---- classification (background) ----
     def eligible(self) -> list[CardTask]:
-        """Open cards of a repo that a human has not claimed (manual work is never merged away)."""
+        """Open cards of a repo that a human has not claimed (manual work is never merged away).
+
+        A no-limit red is never a member: the errors loop keeps them all on one note of their own (T2623).
+        """
         return [
             card
             for card in section_cards(list(self.cache.snapshot().tasks))
-            if card.status in OPEN and card.repo and not card.title.startswith("MANUAL WORK REQUIRED:")
+            if card.status in OPEN
+            and card.repo
+            and not card.title.startswith("MANUAL WORK REQUIRED:")
+            and not nolimit_only(card.body)
         ]
 
     def refresh_if_due(self) -> bool:
