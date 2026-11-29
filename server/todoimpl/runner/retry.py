@@ -30,7 +30,10 @@ SHOWN = 120
 NO_RESULT = "claude exited without a result"
 # A free model's provider resting its key ("All credentials ... are cooling down (reset after 3s)", 429): it
 # passes, so it waits on the ladder like a 5xx, bounded the same way, never spending the crash budget (T2628).
-FREE_BUSY = r"free model error:[^\n]*(?:cooling down|too many requests|rate[- ]?limit|\b429\b)"
+FREE_BUSY = (
+    r"free model error:[^\n]*(?:cooling down|too many requests|rate[- ]?limit|\b429\b"
+    r"|temporarily unavailable|reset after \d+\s*s)"
+)
 TRANSIENT = re.compile(
     r"ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE"
     r"|getaddrinfo"

@@ -20,6 +20,7 @@ COOLING = "free model error: All credentials for model nvidia/x are cooling down
         COOLING,
         "free model error: 429 groq/openai/gpt-oss-120b: Too Many Requests",
         "free model error: rate limited",
+        "free model error: Service temporarily unavailable: all targets were skipped (reset after 10s)",
     ],
 )
 def test_t2628_a_busy_free_provider_reads_as_transient(text: str) -> None:
