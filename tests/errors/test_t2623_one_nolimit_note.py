@@ -135,7 +135,7 @@ def test_t2623_a_new_note_that_does_not_read_back_raises(fake: FakeTodoMcp, tmp_
     client = TodoClient(fake.url, fake.token)
     with pytest.raises(TodoError):
         onenote.file(client, tmp_path, [onenote.entry("kuhyx/a", "x", ticket(RED))], lambda _t: fake.seed(None, "x"))
-    assert not (tmp_path / onenote.FILE).exists()
+    assert onenote.find(client, tmp_path) is None  # its id is kept, but it is not the one note
 
 
 def test_t2623_fold_moves_umbrella_children_and_repo_parts_into_the_one_note(
@@ -208,3 +208,47 @@ def test_t2623_the_free_umbrella_may_go_free_while_a_public_child_is_open(
     monkeypatch.setattr(freeok, "public", lambda _repo: False)
     assert not freeok.free_umbrella(body)
     assert not freeok.free_text("kuhyx/kartka", f"Error-Signature: {APP}")
+
+
+class LiveCli(Creator):
+    """The real CLI as seen live (2026-11-29): the list shows `# <title>`, the MCP misses the note at first."""
+
+    def __call__(self, text: str) -> str:
+        head, _, body = text.partition("\n")
+        made = self.fake.seed(None, head, body)  # first line kept raw, as the repo-less list shows it
+        self.made.append(made)
+        self.fake.force_text("get_task", f"id: no live note with id {made}", is_error=True)
+        return made
+
+
+def test_t2623_a_note_the_mcp_misses_at_first_is_read_again_and_never_made_twice(
+    fake: FakeTodoMcp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(onenote, "READ_BACK", (0.0, None))
+    client, create = TodoClient(fake.url, fake.token), LiveCli(fake)
+    one = onenote.file(client, tmp_path, [onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))], create)
+    assert one is not None
+    (tmp_path / onenote.FILE).unlink()  # the listing finds it by its `# ` title too
+    assert onenote.file(client, tmp_path, [onenote.entry("kuhyx/b", "Fix b", ticket(RED2))], create) == one
+    assert len(create.made) == 1
+
+
+def test_t2623_a_note_that_never_reads_back_still_keeps_its_id(
+    fake: FakeTodoMcp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(onenote, "READ_BACK", (None,))
+    client, create = TodoClient(fake.url, fake.token), LiveCli(fake)
+    with pytest.raises(TodoError):
+        onenote.file(client, tmp_path, [onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))], create)
+    onenote.file(client, tmp_path, [onenote.entry("kuhyx/b", "Fix b", ticket(RED2))], create)
+    assert len(create.made) == 1
+
+
+def test_t2623_a_card_the_todo_app_cannot_read_never_stops_the_others(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    client, create = TodoClient(fake.url, fake.token), Creator(fake)
+    old = f"Umbrella: per-repo\n- [ ] kuhyx/alpha (aaaa1111)\n## kuhyx/alpha (aaaa1111)\n{ticket(RED)}"
+    umb = fake.seed(None, "Fix nolimit.red in alpha", old)
+    gone = Card("deadbeef-0", "todo", old, None, ItemRef("deadbeef"))
+    card = Card(f"{umb[:8]}-0", "todo", old, None, ItemRef(umb[:8]))
+    assert onenote.fold(tmp_path, [as_card(gone), as_card(card)], client, onenote.Ports(create=create)) == 1
+    assert fake.store.notes[umb].status == "done"

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -51,6 +52,7 @@ log = logging.getLogger("todoimpl.errors")
 TITLE = "Fix nolimit.red: the no-limit runner's red steps"
 MARKER = "Nolimit: all"
 FILE = "nolimit-note.json"  # in the run root: {"id": <note id8>} of the one note
+READ_BACK = (1.0, 2.0, 4.0, None)  # seconds between reads of a new note (live, 2026-11-29: not there at once)
 MOVED = "moved into {id}: every no-limit red is one card on the free models (T2623)"
 
 
@@ -122,8 +124,8 @@ def find(tasks: Tasks, root: Path) -> Task | None:
             task = None
         if task is not None and _open(task):
             return task
-    for listed in tasks.list_tasks(no_repo=True):
-        if listed.title == TITLE and _open(task := tasks.get_task(listed.id)):
+    for listed in tasks.list_tasks(no_repo=True):  # the list shows a CLI note's first line raw: `# <title>`
+        if listed.title.removeprefix("# ").strip() == TITLE and _open(task := tasks.get_task(listed.id)):
             write_json(root / FILE, {"id": task.id})
             return task
     return None
@@ -142,12 +144,24 @@ def file(
     if found is not None:
         tasks.edit_body(found.id, lambda body: grow(body, entries))
         return found.id
-    made = create(text(entries))
-    if not is_one(tasks.get_task(made).body):  # fail closed: nothing is moved onto a note that is not there
+    made = create(text(entries))[:8]
+    write_json(root / FILE, {"id": made})  # first: a later tick must find it, never make a second note
+    if not is_one(_read_back(tasks, made)):  # fail closed: nothing is moved onto a note that is not there
         msg = f"the new no-limit note {made} does not read back"
         raise TodoError(msg)
-    write_json(root / FILE, {"id": made[:8]})
-    return made[:8]
+    return made
+
+
+def _read_back(tasks: Tasks, made: str) -> str:
+    """Return the new note's body; the MCP may not serve a note the CLI just wrote for a moment."""
+    for wait in READ_BACK:
+        try:
+            return tasks.get_task(made).body
+        except TodoError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+    return ""
 
 
 def _quiet(root: Path, card: str, retire: Retirer | None) -> bool:
@@ -240,20 +254,20 @@ def _reds(card: CardTask) -> bool:
 def fold(root: Path, cards: Sequence[CardTask], tasks: Tasks, ports: Ports | None = None) -> int:
     """Move every open no-limit red outside the one note into it (made when needed); return how many moved.
 
-    A todo error leaves the rest to the next tick.
+    A todo error leaves that card to the next tick.
     """
     ports = ports or Ports()
     moved = 0
-    try:
-        for card in cards:
-            if card.status in CLOSED or is_one(card.body):
-                continue
+    for card in cards:
+        if card.status in CLOSED or is_one(card.body):
+            continue
+        try:  # one card the todo app cannot answer for never holds the others back
             if card.parts:
                 moved += sum(_part(tasks, root, card, part, ports) for part in _parts(root, card))
             elif _reds(card):
                 moved += _umbrella(tasks, root, card, ports)
-    except TodoError as exc:
-        log.warning("no-limit reds not folded: %s", exc)
+        except TodoError as exc:
+            log.warning("no-limit reds of %s not folded: %s", card.id, exc)
     return moved
 
 
