@@ -83,9 +83,10 @@ def test_t1966_a_running_unit_is_waited_for_not_started_twice(
     monkeypatch.setattr(deploy, "_start", lambda *_a: starts.append("x"))
     monkeypatch.setattr(deploy, "POLL", 0.01)
     commit = sh(wt, "git", "rev-parse", "HEAD").strip()
+    command = deploy.command_of(wt, "kuhyx/demo")  # a record counts only for the command it ran (T2635)
 
     def finish(_s: float) -> None:  # the unit that outlived a server restart finishes while we wait
-        row = {"commit": commit, "ok": True, "exit": 0, "command": "c", "tail": "t", "log": "l"}
+        row = {"commit": commit, "ok": True, "exit": 0, "command": command, "tail": "t", "log": "l"}
         (run_dir / "deploy" / "exit.json").write_text(json.dumps(row), encoding="utf-8")
 
     (run_dir / "deploy").mkdir(parents=True)
