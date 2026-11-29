@@ -51,6 +51,15 @@ AGENT = "pi-agent"
 LOST = "No conversation found with session ID: {sid}"  # Claude's words: session.LOST knows them
 CHECKER = "free-llm-check-dir"
 STOP_GRACE = 3.0
+# The 32K fit (T2631): OmniRoute caps `free-best` at its smallest member, and free models with a 32K input
+# window are welcome in it. pi is told that window, compacts against it between prompts, and `pi/fit.ts`
+# cuts every request to it inside a turn. ANSWER is kept for the reply (and its thinking).
+WINDOW = 32_000  # the gateway floor (utils `_gw_combo.MIN_CONTEXT`): no member takes less
+ANSWER = 8_192
+COMPACTION = {"enabled": True, "reserveTokens": ANSWER, "keepRecentTokens": 8_000}
+CONTEXT_CHARS = 6_000  # AGENTS.md / CLAUDE.md above this are named in the prompt, not loaded whole
+REPEAT_MIN = 40  # a prompt line this long given once already is dropped (ten parts of one ticket text)
+CONTEXT_NAMES = ("AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD")
 NO_PI, REFUSED = 4, 2
 
 
@@ -100,15 +109,56 @@ def agent_dir(run: Path) -> Path:
         "api": "openai-completions",
         "apiKey": KEY_VAR,
         "compat": {"supportsDeveloperRole": False, "supportsReasoningEffort": False},
-        "models": [{"id": MODEL, "contextWindow": 128000, "maxTokens": 16000, "cost": zero}],
+        "models": [{"id": MODEL, "contextWindow": WINDOW, "maxTokens": ANSWER, "cost": zero}],
     }
     _write(home / "models.json", {"providers": {PROVIDER: provider}})
-    _write(home / "settings.json", {"quietStartup": True})
+    _write(home / "settings.json", {"quietStartup": True, "compaction": COMPACTION})
     return home
 
 
 def _write(path: Path, data: object) -> None:
     atomic.write_text(path, json.dumps(data, indent=1), durable=False)
+
+
+def context_files(cwd: Path) -> list[Path]:
+    """Return the AGENTS.md / CLAUDE.md pi would load for `cwd`: one per directory, the worktree up to /."""
+    found = []
+    for folder in (cwd, *cwd.parents):
+        hit = next((folder / n for n in CONTEXT_NAMES if (folder / n).is_file()), None)
+        if hit is not None:
+            found.append(hit)
+    return found
+
+
+def lean(prompt: str, cwd: Path) -> tuple[str, bool]:
+    """Return the prompt a free turn sends and whether pi may load the context files itself.
+
+    A line of `REPEAT_MIN`+ characters said once already goes (a repo card repeats each ticket's boiler
+    lines per part). Context files over `CONTEXT_CHARS` in all are not loaded into the system prompt:
+    the prompt names them so the model reads the parts it needs.
+    """
+    seen: set[str] = set()
+    kept = []
+    for line in prompt.splitlines():
+        key = line.strip()
+        if len(key) >= REPEAT_MIN and key in seen:
+            continue
+        seen.add(key)
+        kept.append(line)
+    text = "\n".join(kept)
+    files = context_files(cwd)
+    sizes = [_size(f) for f in files]
+    if sum(sizes) <= CONTEXT_CHARS:
+        return text, True
+    named = ", ".join(f"{f} ({n} chars)" for f, n in zip(files, sizes, strict=True))
+    return f"{text}\n\nRepo rules, not loaded to fit the free model's 32K window: {named}. Grep or read the parts you need.", False
+
+
+def _size(path: Path) -> int:
+    try:
+        return len(path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return 0
 
 
 def session_file(sessions: Path, sid: str) -> Path | None:
@@ -140,12 +190,15 @@ def _key() -> str:
         return ""
 
 
-def pi_argv(pi: tuple[str, str], sessions: Path, resume: Path | None, *, peer: bool) -> list[str]:
+def pi_argv(
+    pi: tuple[str, str], sessions: Path, resume: Path | None, *, peer: bool, context: bool = True
+) -> list[str]:
     """Return pi's argv: RPC mode, the board's extension and tools only, none of kuhy's own pi setup."""
     tools = ",".join((*TOOLS, *(("run_job",) if peer else ())))
     argv = [*pi, "--mode", "rpc", "--provider", PROVIDER, "--model", MODEL, "--session-dir", str(sessions)]
     argv += ["--session", str(resume)] if resume else []
     argv += ["--no-extensions", "-e", str(EXTENSION), "--no-skills", "--no-prompt-templates", "--no-themes"]
+    argv += [] if context else ["--no-context-files"]
     return [*argv, "--tools", tools]
 
 
@@ -176,6 +229,8 @@ def main(argv: list[str]) -> int:
         "PI_TELEMETRY": "0",
         "TODOIMPL_PI_DENY": json.dumps(bash_rules(args.deny)),
         "TODOIMPL_PI_BASH_CAP": str(args.bash_cap),
+        "TODOIMPL_PI_WINDOW": str(WINDOW),
+        "TODOIMPL_PI_ANSWER": str(ANSWER),
     }
     if peer:
         env["TODOIMPL_PI_PEER"] = json.dumps(peer)
@@ -186,9 +241,10 @@ def main(argv: list[str]) -> int:
     if not prompt or not prompt[0].strip():
         turn.fail("no prompt")
         return 1
+    text, context = lean(prompt[0], cwd)
     try:
         turn.proc = subprocess.Popen(  # noqa: S603 - pi's own argv, no shell
-            pi_argv(pi, sessions, resume, peer=peer is not None),
+            pi_argv(pi, sessions, resume, peer=peer is not None, context=context),
             cwd=cwd,
             env=env,
             text=True,
@@ -203,7 +259,7 @@ def main(argv: list[str]) -> int:
     assert turn.proc.stdout is not None  # noqa: S101 - PIPE above
     threading.Thread(target=pump, args=(turn, turn.proc.stdout), daemon=True).start()
     turn.send({"id": "state", "type": "get_state"})
-    turn.send({"id": "prompt", "type": "prompt", "message": prompt[0]})
+    turn.send({"id": "prompt", "type": "prompt", "message": text})
     turn.done.wait()
     if turn.result is None:  # pi died before agent_end
         code = turn.proc.poll()

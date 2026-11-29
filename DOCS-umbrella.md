@@ -146,6 +146,17 @@ non-public repo itself. The extension `runner/pi/board.ts` adds what pi lacks: t
 the Bash timeout cap and the peer server's `run_job` tool. `--output-format text` prints only the answer (the
 worker's log). The feed's turn line names the harness (`through pi`).
 
+**Every free request fits 32K tokens (T2631).** OmniRoute caps `free-best` at its smallest member, and free models
+with a 32K input window are welcome in it (the gateway floor, utils `_gw_combo.MIN_CONTEXT`, is 32,000). pi is told a
+32,000-token window with 8,192 kept for the answer (`piturn.WINDOW`, `ANSWER`) and compacts against it between
+prompts. Inside a turn `runner/pi/fit.ts` cuts in code, with no model call: each tool result keeps its head and tail,
+12,000 characters in all, and before each request the oldest tool results are emptied (then old long texts and
+tool-call arguments cut) until the messages fit the window less the answer, the tools and the system prompt, counted
+at 3 characters a token. The task and the newest 4 messages stay. The board's own share stays small too
+(`piturn.lean`): a prompt line of 40+ characters said once already is dropped (a repo card repeats each ticket's
+boiler lines per part), and AGENTS.md / CLAUDE.md over 6,000 characters are named in the prompt instead of loaded.
+Measured 2026-11-29: first requests run 2.8K to 9K tokens.
+
 **Waiting is code.** A worker marks itself beside its log: `<log>.pid` while it runs, `<log>.exit` (its exit code)
 when it is over (`runner/workerwait.py`; starting on a log drops an old `.exit`). The manager does not poll with
 Bash calls (each was a full model round trip): it runs `<worker command> wait <log> <log> ...` with the Bash tool

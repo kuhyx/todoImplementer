@@ -5,6 +5,8 @@
  *   runs the build as its own unit, ends this turn at its next boundary and resumes the session with the result.
  * - the turn's Bash deny rules (`--disallowedTools Bash(<prefix>...)`): a matching command is blocked.
  * - the board's Bash cap: no shell call runs longer than `$TODOIMPL_PI_BASH_CAP` seconds.
+ * - the 32K fit (`fit.ts`, T2631): each tool result is clipped and each request cut to the window
+ *   (`$TODOIMPL_PI_WINDOW` tokens, `$TODOIMPL_PI_ANSWER` of them kept for the answer).
  *
  * Inputs come by env from piturn.py: TODOIMPL_PI_PEER (JSON {command, args, env} of the peer server, absent:
  * no run_job), TODOIMPL_PI_DENY (JSON list of {p, w} command prefixes), TODOIMPL_PI_BASH_CAP (seconds).
@@ -13,6 +15,7 @@
 import { execFile } from "node:child_process";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
+import { budget, clip, fit, type Message } from "./fit.ts";
 
 function json<T>(name: string, fallback: T): T {
 	try {
@@ -60,6 +63,21 @@ export default function (pi: ExtensionAPI) {
 		if (cap > 0 && (input.timeout === undefined || input.timeout > cap)) input.timeout = cap;
 		return undefined;
 	});
+
+	const window = Number(process.env.TODOIMPL_PI_WINDOW || "0");
+	const answer = Number(process.env.TODOIMPL_PI_ANSWER || "0");
+	if (window > 0) {
+		pi.on("tool_result", async (event) => {
+			const content = (event.content ?? []) as { type?: string; text?: string }[];
+			if (!content.some((b) => b.type === "text" && clip(String(b.text ?? "")) !== b.text)) return undefined;
+			return { content: content.map((b) => (b.type === "text" ? { ...b, text: clip(String(b.text ?? "")) } : b)) };
+		});
+		pi.on("context", async (event, ctx) => {
+			const messages = event.messages as unknown as Message[];
+			const room = budget(window, answer, ctx.getSystemPrompt());
+			return { messages: fit(messages, room) as unknown as typeof event.messages };
+		});
+	}
 
 	if (!peer) return;
 	pi.registerTool({
