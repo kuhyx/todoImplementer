@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
+from todoimpl.board import state as store
 from todoimpl.board.state import RunState
 from todoimpl.credits import route
 from todoimpl.runner import chain, freeok, freeroute, orphans, retry
@@ -94,6 +95,7 @@ def _pool(cap: int) -> children.Pool:
     pool.ctx = SimpleNamespace(locks=RepoLocks(), cancelled=lambda: False)  # type: ignore[assignment]
     pool.kids = {}
     pool.threads = {}
+    pool.primed = set()
     return pool
 
 
@@ -139,7 +141,7 @@ def test_t2625_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp
         run=lambda: ran.append(True),
     )
     pool.kids["aaaa1111-0"] = SimpleNamespace(repo="kuhyx/a")  # type: ignore[assignment]
-    pool._drive(kid)  # type: ignore[arg-type]
+    pool._drive(kid, held=True)  # type: ignore[arg-type]  # its slot was taken when it was primed or started
     assert ran == [True]
 
 
@@ -173,7 +175,8 @@ def test_t2627_a_turn_that_survived_a_restart_still_counts_against_the_cap(tmp_p
         run=lambda: seen.append(cap.busy),
     )
     pool.kids["aaaa1111-0"] = SimpleNamespace(repo="kuhyx/a")  # type: ignore[assignment]
-    pool._drive(adopted)  # type: ignore[arg-type]
+    assert cap.take(lambda: False, force=True)  # what `start` does for an in-flight child
+    pool._drive(adopted, held=True)  # type: ignore[arg-type]
     assert seen == [1]  # the adopted drive held the one slot while it ran
     assert cap.busy == 0
     cap.take(lambda: False, force=True)  # an adopted drive at work: a new one waits, then gives up on cancel
@@ -186,3 +189,30 @@ def test_t2627_a_turn_that_survived_a_restart_still_counts_against_the_cap(tmp_p
     pool.kids["aaaa1111-1"] = SimpleNamespace(repo="kuhyx/b")  # type: ignore[assignment]
     pool._drive(fresh)  # type: ignore[arg-type]
     assert ran == []
+
+
+def test_t2627_in_flight_children_hold_their_slots_before_any_fresh_drive_starts(tmp_path: Path) -> None:
+    """Live (2026-11-29): five pi turns right after a restart, cap three.
+
+    The adopted drives counted only once each got to `take`; the fresh ones started first took every slot.
+    """
+    pool = _pool(2)
+    pool.ctx = SimpleNamespace(locks=RepoLocks(), cancelled=lambda: False, run_dir=tmp_path)  # type: ignore[assignment]
+    for i, stage in enumerate(("implement", "shipping", "implement", "implement")):
+        cid = f"aaaa1111-{i}"
+        kid_dir = children.children_root(tmp_path) / cid
+        kid_dir.mkdir(parents=True)
+        store.save(kid_dir, RunState(task_id=cid, stage=stage))
+        pool.kids[cid] = SimpleNamespace(repo=f"kuhyx/r{i}", done=i == 3)  # type: ignore[assignment]
+    for cid in ("aaaa1111-0", "aaaa1111-3"):
+        orphans.write(children.children_root(tmp_path) / cid, stem="implement-1", role="implement", pid=1)
+    assert pool.cap is not None
+    pool.prime()
+    pool.prime()  # a second look counts no child twice
+    assert pool.cap.busy == 2  # the adopted turn and the cut Ship; the idle and the done child hold nothing
+    assert pool.primed == {"aaaa1111-0", "aaaa1111-1"}
+    pool.primed.discard("aaaa1111-0")  # as `start` does: that drive gives its slot back when it ends
+    pool.cap.give()
+    pool.unprime()  # the cut Ship never started: its slot comes back
+    assert pool.cap.busy == 0
+    assert pool.primed == set()

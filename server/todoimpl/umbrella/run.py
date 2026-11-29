@@ -171,6 +171,7 @@ class Umbrella:
             retry_failed = True
         self.sync()
         self._drop()
+        self.pool.prime()  # in-flight children hold their slots before a fresh drive takes one (T2627)
         try:
             self.resume(retry_failed=retry_failed)
             if self.rec.get("current"):
@@ -182,6 +183,7 @@ class Umbrella:
                     threading.Event().wait(REPO_POLL)
         finally:
             self.pool.wait()  # never leave child threads behind: the next drive would start them twice
+            self.pool.unprime()
             self._let_go()
         if self.pool.detached:
             raise adopt.Detached

@@ -98,7 +98,7 @@ def test_a_child_cancelled_while_it_waits_for_its_repo_never_runs() -> None:
     locks.acquire("kuhyx/a", "other-0")
     ran: list[str] = []
     pool = children.Pool.__new__(children.Pool)
-    pool.detached = False
+    pool.detached, pool.cap = False, None
     pool.kids = {"aaaa1111-0": SimpleNamespace(repo="kuhyx/a")}  # type: ignore[dict-item]
     pool.ctx = SimpleNamespace(locks=locks, cancelled=lambda: True)  # type: ignore[assignment]
     state = SimpleNamespace(task_id="aaaa1111-0", stage="implement")
