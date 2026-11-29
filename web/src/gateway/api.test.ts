@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { gatewayList, kilo } from "#fixtures/fixture-gateway";
 import { stubFetch } from "#fixtures/net";
-import { loadConnections, postConnection, postUrl } from "@/gateway/api";
+import { loadConnections, postConnection, postSignin, postUrl } from "@/gateway/api";
 import { ApiError } from "@/lib/http";
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -42,5 +42,17 @@ describe("postConnection", () => {
     stubFetch({ [`POST ${URL}`]: { connection: { ...kilo(), apiKey: "x" }, ok: true } });
     await expect(post()).rejects.toBeInstanceOf(ApiError);
     await expect(post()).rejects.toThrow(/unexpected shape/v);
+  });
+});
+
+describe("postSignin", () => {
+  const waiting = { code: "", connection: null, expires: 1, message: "", state: "waiting", url: "https://openrouter.ai/auth?x=1" };
+
+  it("starts with this page's origin, where OpenRouter's sign-in comes back to (T2640), and checks with {}", async () => {
+    const base = "POST /api/gateway/connections/id-openrouter";
+    const stub = stubFetch({ [`${base}/check`]: { ok: true, signin: waiting }, [`${base}/signin`]: { ok: true, signin: waiting } });
+    expect(await postSignin("id-openrouter", "signin", "tok")).toMatchObject({ state: "waiting" });
+    await postSignin("id-openrouter", "check", "tok");
+    expect(stub.calls.map((call) => JSON.parse(call.init?.body as string) as unknown)).toEqual([{ back: location.origin }, {}]);
   });
 });

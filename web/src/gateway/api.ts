@@ -16,9 +16,13 @@ export async function postConnection(id: string, verb: Verb, body: Record<string
   return (await postJson(postUrl(id, verb), body, csrf, result)).connection;
 }
 
-/** POST `{}` to start a device-code sign-in (signin) or to ask about it once (check); resolves with its state (T2639). */
+/**
+ * Start a sign-in (signin: POST `{back}`, this page's origin, where OpenRouter's PKCE login comes back to, T2640)
+ * or ask about it once (check: POST `{}`); resolves with its state (T2639).
+ */
 export async function postSignin(id: string, verb: SigninVerb, csrf: string): Promise<Signin> {
-  return (await postJson(postUrl(id, verb), {}, csrf, signinResult)).signin;
+  const body = verb === "signin" ? { back: location.origin } : {};
+  return (await postJson(postUrl(id, verb), body, csrf, signinResult)).signin;
 }
 
 async function postJson<T extends z.ZodType>(url: string, body: Record<string, string>, csrf: string, schema: T): Promise<z.infer<T>> {

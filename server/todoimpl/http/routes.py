@@ -103,7 +103,11 @@ class Router:
         path = parts.path
         if path == "/api/live":
             return _guard(lambda: self._live(parse_qs(parts.query), _last_seq(last_event_id)))
-        handler = self._simple.get(path) or self._merge_get(path) or getroutes.route(path, self.backend)
+        handler = (
+            self._simple.get(path)
+            or self._merge_get(path)
+            or getroutes.route(path, self.backend, parts.query)
+        )
         if handler is not None:
             return _guard(handler)
         if path == tokens_api.PREFIX or path.startswith(tokens_api.PREFIX + "/"):
