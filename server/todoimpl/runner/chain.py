@@ -35,7 +35,7 @@ def _free(root: Path, st: RunState | None) -> bool:
 
 
 def _plan_held(root: Path, st: RunState) -> bool:
-    """Say whether a free umbrella rests on the plan limit with no note waiting (T2624).
+    """Say whether a free umbrella rests on the plan limit with no note waiting (T2625).
 
     It rests there only when every child left waits on the plan (a private repo) or on kuhy (failed): the free
     route can run none of them, and taking it again at once re-drove the umbrella every few seconds.
