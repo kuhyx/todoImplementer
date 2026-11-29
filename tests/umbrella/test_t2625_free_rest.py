@@ -21,6 +21,7 @@ from todoimpl.runner.files import INBOX
 from todoimpl.runner.pipeline import LimitHitError
 from todoimpl.runner.repolock import RepoLocks
 from todoimpl.umbrella import children, rest
+from todoimpl.umbrella.cap import Cap
 from umbrellafakes import HEADER, child_text, umbrella_body
 
 if TYPE_CHECKING:
@@ -89,7 +90,7 @@ def test_t2625_the_umbrella_wakes_on_the_first_retry_timer_not_the_plan_limit() 
 
 def _pool(cap: int) -> children.Pool:
     pool = children.Pool.__new__(children.Pool)
-    pool.detached, pool.cap = False, threading.Semaphore(cap)
+    pool.detached, pool.cap = False, Cap(cap)
     pool.ctx = SimpleNamespace(locks=RepoLocks(), cancelled=lambda: False)  # type: ignore[assignment]
     pool.kids = {}
     pool.threads = {}
@@ -128,7 +129,7 @@ def test_t2625_the_cap_holds_how_many_child_drives_work_at_once(tmp_path: Path) 
 def test_t2625_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp_path: Path) -> None:
     pool, ran = _pool(1), []
     assert pool.cap is not None
-    pool.cap.acquire()  # every slot taken
+    pool.cap.take(lambda: False)  # every slot taken
     run_dir = tmp_path / "aaaa1111-0"
     run_dir.mkdir()
     orphans.write(run_dir, stem="implement-1", role="implement", pid=1)
@@ -145,7 +146,7 @@ def test_t2625_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp
 def test_t2625_a_cancel_lets_a_child_waiting_for_the_cap_go(tmp_path: Path) -> None:
     pool, ran = _pool(1), []
     assert pool.cap is not None
-    pool.cap.acquire()
+    pool.cap.take(lambda: False)
     pool.ctx = SimpleNamespace(locks=RepoLocks(), cancelled=lambda: True)  # type: ignore[assignment]
     kid = SimpleNamespace(
         state=RunState(task_id="aaaa1111-0", stage="implement"),
@@ -154,4 +155,34 @@ def test_t2625_a_cancel_lets_a_child_waiting_for_the_cap_go(tmp_path: Path) -> N
     )
     pool.kids["aaaa1111-0"] = SimpleNamespace(repo="kuhyx/a")  # type: ignore[assignment]
     pool._drive(kid)  # type: ignore[arg-type]
+    assert ran == []
+
+
+def test_t2627_a_turn_that_survived_a_restart_still_counts_against_the_cap(tmp_path: Path) -> None:
+    """Live (2026-11-29): adopted turns ran beside three new ones per restart: nine pi turns, cap three."""
+    pool, ran = _pool(1), []
+    run_dir = tmp_path / "aaaa1111-0"
+    run_dir.mkdir()
+    orphans.write(run_dir, stem="implement-1", role="implement", pid=1)
+    seen: list[int] = []
+    assert pool.cap is not None
+    cap = pool.cap
+    adopted = SimpleNamespace(
+        state=RunState(task_id="aaaa1111-0", stage="implement"),
+        ctx=SimpleNamespace(run_dir=run_dir),
+        run=lambda: seen.append(cap.busy),
+    )
+    pool.kids["aaaa1111-0"] = SimpleNamespace(repo="kuhyx/a")  # type: ignore[assignment]
+    pool._drive(adopted)  # type: ignore[arg-type]
+    assert seen == [1]  # the adopted drive held the one slot while it ran
+    assert cap.busy == 0
+    cap.take(lambda: False, force=True)  # an adopted drive at work: a new one waits, then gives up on cancel
+    pool.ctx = SimpleNamespace(locks=RepoLocks(), cancelled=lambda: True)  # type: ignore[assignment]
+    fresh = SimpleNamespace(
+        state=RunState(task_id="aaaa1111-1", stage="implement"),
+        ctx=SimpleNamespace(run_dir=tmp_path / "aaaa1111-1"),
+        run=lambda: ran.append(True),
+    )
+    pool.kids["aaaa1111-1"] = SimpleNamespace(repo="kuhyx/b")  # type: ignore[assignment]
+    pool._drive(fresh)  # type: ignore[arg-type]
     assert ran == []

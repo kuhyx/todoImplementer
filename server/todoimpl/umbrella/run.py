@@ -21,6 +21,7 @@ from todoimpl.todo_mcp.model import TodoError
 
 from . import archived, bounce, issues, note, rest, revive, sched
 from . import store as ustore
+from .cap import Cap
 from .children import Pool, Ticker
 from .rounds import run_round
 from .view import child_state, rows
@@ -54,7 +55,7 @@ class Umbrella:
             d.ctx, d.fan, cast("Ticker", d.ctx.client), d.state.task_id, self.kids, self._announce
         )
         if note.tier(d.item.body) == note.FREE_TIER:  # a Retry restarts them all: the cap still holds
-            self.pool.cap = threading.Semaphore(FREE_PARALLEL)
+            self.pool.cap = Cap(FREE_PARALLEL)
 
     def _announce(self, _cid: str) -> None:
         """Tell the page a child changed stage: it refreshes the card's counts."""
