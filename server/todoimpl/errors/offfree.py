@@ -53,6 +53,23 @@ def _resting(root: Path, card: str, cid: str) -> bool:
     return st is None or st.stage in RESTING
 
 
+def _idle_drive(root: Path, card: str, retire: Retirer | None) -> bool:
+    """Say whether an umbrella that ran drives no child now: its run rests, or no drive of it runs.
+
+    Live 2026-11-30: four Haiku-merged umbrellas sat `paused_limit` while each child's state still read
+    `implement`, the stage its turn stopped in: nothing ran them, yet the child check alone kept them.
+    """
+    try:
+        run = store.load(store.run_dir(root, card))
+    except StateError:
+        return False
+    if run is None:
+        return False
+    if run.stage in QUIET or run.stage in CYCLE_ENDS:
+        return True
+    return retire is not None and run.stage != "shipping" and not retire.driving(card)
+
+
 def _misplaced(kind: onenote.Kind | None, kid: note.Child) -> bool:
     """Say whether an open child is a ticket that belongs on another card than this umbrella."""
     where = route.of_text(kid.repo, kid.text)
@@ -77,7 +94,12 @@ def _evict_from(root: Path, card: CardTask, tasks: Tasks, retire: Retirer | None
     body = tasks.get_task(source).body
     kind = onenote.kind_of(body)
     kids = note.children(body, card.id.partition("-")[0])
-    labels = [k.label for k in kids if not k.done and _misplaced(kind, k) and _resting(root, card.id, k.cid)]
+    idle = _idle_drive(root, card.id, retire)
+    labels = [
+        k.label
+        for k in kids
+        if not k.done and _misplaced(kind, k) and (idle or _resting(root, card.id, k.cid))
+    ]
     if labels:
         body = tasks.edit_body(source, lambda text: _drop(text, labels))
         log.info("umbrella %s: %d tickets leave for their own cards (T2641)", card.id, len(labels))

@@ -12,12 +12,14 @@ import pytest
 from errfakes import kartka_entry
 from test_t2623_loop_files_reds import _loop
 from test_t2623_one_nolimit_note import APP, RED, Card, Creator, ItemRef, Retire, as_card, ticket
+from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.errors import archive, ledger, offfree, onenote, route
 from todoimpl.repotask.model import Part
 from todoimpl.runner import freeok
 from todoimpl.todo_mcp.client import TodoClient
 from todoimpl.todo_mcp.items import sections
 from todoimpl.umbrella import note
+from todoimpl.umbrella.store import child_dir
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -175,3 +177,21 @@ def test_t2641_the_fold_moves_a_private_repo_part_onto_the_private_note(
     assert note.tier(body) == note.HAIKU_TIER
     assert onenote.held(body) == {"herosi:02b0d43d9f"}
     assert [s.title for s in sections(fake.store.notes[repo_note].text) if not s.done] == ["kuhy's own"]
+
+
+def test_t2641_a_child_left_mid_stage_under_a_paused_umbrella_leaves(
+    fake: FakeTodoMcp, tmp_path: Path
+) -> None:
+    """Live: a Haiku-merged umbrella `paused_limit`, its child's state still `implement`: nothing runs it."""
+    client = TodoClient(fake.url, fake.token)
+    kid = ticket(APP, "kuhyx/kartka")
+    old = f"Umbrella: per-repo\n- [ ] kuhyx/kartka (aaaa1111)\n## kuhyx/kartka (aaaa1111)\n{kid}"
+    umb = fake.seed(None, "Fix kartka's reader waits", old)
+    card_id = f"{umb[:8]}-0"
+    (child,) = note.children(old, umb[:8])
+    save(child_dir(run_dir(tmp_path, card_id), child.cid), RunState(task_id=child.cid, stage="implement"))
+    save(run_dir(tmp_path, card_id), RunState(task_id=card_id, stage="implement"))
+    card = as_card(Card(card_id, "todo", old, None, ItemRef(umb[:8])))
+    assert offfree.evict(tmp_path, [card], client, Retire(drives={card_id})) == 0  # its drive runs the child
+    save(run_dir(tmp_path, card_id), RunState(task_id=card_id, stage="paused_limit"))
+    assert offfree.evict(tmp_path, [card], client, Retire(drives={card_id})) == 1
