@@ -14,7 +14,8 @@ export function stateLabel(conn: Connection): string {
 
 function host(url: string): string {
   try {
-    return new URL(url).host;
+    const u = new URL(url);
+    return u.host;
   } catch {
     return url;
   }
@@ -22,8 +23,11 @@ function host(url: string): string {
 
 export const label = {
   /** T2639: a sign-in waiting for kuhy's approval on the provider's page. */
-  approve: (name: string, url: string, code: string): string =>
-    `Waiting for you to approve ${name} on ${host(url)}${code === "" ? "" : ` (code ${code})`}: open it again here if that tab closed; the board saves the key once you approve`,
+  approve: (name: string, url: string, code: string): string => {
+    const hostString = host(url);
+    const codeString = code === "" ? "" : ` (code ${code})`;
+    return `Waiting for you to approve ${name} on ${hostString}${codeString}: open it again here if that tab closed; the board saves the key once you approve`;
+  },
   back: "todoImplementer",
   dashboard: (name: string): string => `Reconnect ${name} in the OmniRoute dashboard (OAuth login)`,
   key: (name: string): string => `New API key for ${name}`,

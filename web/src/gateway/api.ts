@@ -13,7 +13,8 @@ export const loadConnections = (): Promise<ConnectionList> => getJson(LIST_URL, 
 
 /** POST `{key}` (verb key) or `{}` (verb test) with the page's CSRF token; resolves with the fresh row. */
 export async function postConnection(id: string, verb: Verb, body: Record<string, string>, csrf: string): Promise<Connection> {
-  return (await postJson(postUrl(id, verb), body, csrf, result)).connection;
+  const response = await postJson(postUrl(id, verb), body, csrf, result);
+  return response.connection;
 }
 
 /**
@@ -22,7 +23,8 @@ export async function postConnection(id: string, verb: Verb, body: Record<string
  */
 export async function postSignin(id: string, verb: SigninVerb, csrf: string): Promise<Signin> {
   const body = verb === "signin" ? { back: location.origin } : {};
-  return (await postJson(postUrl(id, verb), body, csrf, signinResult)).signin;
+  const response = await postJson(postUrl(id, verb), body, csrf, signinResult);
+  return response.signin;
 }
 
 async function postJson<T extends z.ZodType>(url: string, body: Record<string, string>, csrf: string, schema: T): Promise<z.infer<T>> {
