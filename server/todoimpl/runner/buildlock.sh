@@ -226,14 +226,22 @@ main() {
 	esac
 	WHAT="$*"
 	if [[ "${TODOIMPL_BUILD_LOCK_HELD:-}" != 1 ]] && needs_lock "$@" && is_script "$@"; then
-		# Never fail a caller (a repo gate wraps itself this way): run it unlocked, shims first (T2165).
-		echo "buildlock: not holding the build lock for a whole script (${WHAT:0:120}): it runs unlocked and" \
-			"each heavy tool inside takes the lock itself; lock each heavy command on its own (buildlock.sh" \
-			"flutter build apk), or run the script plainly with PATH passed on (systemd-run -E PATH -E" \
-			"TODOIMPL_BUILD_CARD)" >&2
-		[[ "$PATH" == "$SHIMS":* ]] || export PATH="$SHIMS:$PATH"
-		[[ "$1" == */* ]] && exec "$@"
-		UNLOCKED=1
+		if [[ "${TODOIMPL_BUILD_SCRIPT_UNLOCKED:-}" == "$WHAT" ]]; then
+			# The script ran unlocked and wrapped itself again (siege's hold_build_lock finds the godot shim
+			# first on PATH): running it unlocked once more would exec in a loop forever (T2642). Hold the
+			# lock for it as it asks; the hold ceiling still hands the lock on when it idles.
+			echo "buildlock: ${WHAT:0:120} wraps itself in the build lock: holding the lock for the whole script" >&2
+		else
+			# Never fail a caller (a repo gate wraps itself this way): run it unlocked, shims first (T2165).
+			echo "buildlock: not holding the build lock for a whole script (${WHAT:0:120}): it runs unlocked and" \
+				"each heavy tool inside takes the lock itself; lock each heavy command on its own (buildlock.sh" \
+				"flutter build apk), or run the script plainly with PATH passed on (systemd-run -E PATH -E" \
+				"TODOIMPL_BUILD_CARD)" >&2
+			[[ "$PATH" == "$SHIMS":* ]] || export PATH="$SHIMS:$PATH"
+			export TODOIMPL_BUILD_SCRIPT_UNLOCKED="$WHAT"
+			[[ "$1" == */* ]] && exec "$@"
+			UNLOCKED=1
+		fi
 	fi
 	find_real "$1" || {
 		echo "buildlock: $1 not found on PATH" >&2

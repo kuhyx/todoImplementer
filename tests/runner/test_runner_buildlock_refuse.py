@@ -121,3 +121,25 @@ def test_t2165_a_nested_script_under_a_held_lock_runs_at_once(env: dict[str, str
     assert done.returncode == 0
     assert done.stdout.startswith("cargo one held=1")
     assert "whole script" not in done.stderr
+
+
+SELF_WRAP = """#!/bin/bash
+# siege's hold_build_lock: wrap the whole script in the lock the godot shim names
+if [[ "${TODOIMPL_BUILD_LOCK_HELD:-}" != 1 ]]; then
+    lock="$(sed -n 's/^exec \\(.*\\/buildlock\\.sh\\) cargo .*/\\1/p' "$(command -v cargo)")"
+    [[ -n "$lock" ]] && exec "$lock" bash "$0" "$@"
+fi
+cargo one
+"""
+
+
+@pytest.mark.parametrize("argv", [["bash", "self.sh"], ["./self.sh"]])
+def test_t2642_a_script_that_wraps_itself_again_holds_the_lock_instead_of_looping(
+    env: dict[str, str], tmp_path: Path, argv: list[str]
+) -> None:
+    executable(tmp_path / "self.sh", SELF_WRAP)
+    done = _wrap(argv, env, tmp_path)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.startswith("cargo one held=1 by card-s (bash ")  # the whole script holds it
+    assert "wraps itself in the build lock: holding the lock for the whole script" in done.stderr
+    assert done.stderr.count("\n") <= 3  # one refusal per distinct command line, then the lock: no loop
