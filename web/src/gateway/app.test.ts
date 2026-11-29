@@ -163,3 +163,109 @@ describe("a gateway that cannot be read", () => {
     expect(qa(app, "li")).toHaveLength(4);
   });
 });
+
+describe("getting a key (T2639)", () => {
+  const SIGNIN = "POST /api/gateway/connections/id-kilo-gateway/signin";
+  const CHECK = "POST /api/gateway/connections/id-kilo-gateway/check";
+  const APPROVE = "https://app.kilo.ai/device-auth?code=AB12-CD34";
+  const waiting = { code: "AB12-CD34", connection: null, expires: 1_793_000_600, message: "", state: "waiting", url: APPROVE };
+  const answer = (signin: object): object => ({ ok: true, signin });
+
+  function fakeTab(): { close: ReturnType<typeof vi.fn>; location: { href: string }; opener: unknown } {
+    const tab = { close: vi.fn(), location: { href: "" }, opener: window as unknown };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    return tab;
+  }
+
+  function clipboard(readText: () => Promise<string>): void {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText } });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("links the page where each provider makes its keys, and says the steps", async () => {
+    const { app } = await mount();
+    const page = q<HTMLAnchorElement>(row(app, "id-kilo-gateway"), "a.gw-page");
+    expect(page.href).toBe("https://app.kilo.ai/profile");
+    expect(page.target).toBe("_blank");
+    expect(page.title).toContain("opens app.kilo.ai");
+    expect(page.title).toContain("create an API key");
+    expect(q<HTMLAnchorElement>(row(app, "id-groq"), "a.gw-page").href).toBe("https://console.groq.com/keys");
+    expect(row(app, "id-claude").querySelector(".gw-page")).toBeNull();
+    expect(qa(app, ".gw-signin").map((button) => button.closest("li")?.dataset.id)).toEqual(["id-kilo-gateway"]);
+  });
+
+  it("signs kilo-gateway in: opens the approve page, waits, then shows the saved key's green row", async () => {
+    const { promise, resolve: approve } = Promise.withResolvers<unknown>();
+    const checks: Handler[] = [() => answer(waiting), () => promise];
+    const tab = fakeTab();
+    const { app, bodies } = await mount({ [CHECK]: (init: RequestInit | undefined, url: string) => checks.shift()!(init, url), [SIGNIN]: answer(waiting) });
+    q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-signin").click();
+    await vi.waitFor(() => { expect(tab.location.href).toBe(APPROVE); });
+    expect(tab.opener).toBeNull();
+    expect(bodies(SIGNIN)).toEqual([{}]);
+    const link = q<HTMLAnchorElement>(row(app, "id-kilo-gateway"), "a.gw-approve");
+    expect(link.href).toBe(APPROVE);
+    expect(link.title).toContain("code AB12-CD34");
+    expect(row(app, "id-kilo-gateway").querySelector(".gw-signin")).toBeNull();
+    expect(row(app, "id-kilo-gateway").querySelector(".spinner")).not.toBeNull();
+    globalThis.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => { expect(bodies(CHECK)).toHaveLength(1); });
+    await vi.waitFor(() => { // a focus during a check is dropped: that check schedules the next one itself
+      globalThis.dispatchEvent(new Event("focus"));
+      expect(bodies(CHECK)).toHaveLength(2);
+    });
+    approve(answer({ ...waiting, code: "", connection: kilo({ error: "", state: "ok", status: "active" }), expires: null, state: "done", url: "" }));
+    await vi.waitFor(() => { expect(row(app, "id-kilo-gateway").dataset.state).toBe("ok"); });
+    expect(q(row(app, "id-kilo-gateway"), ".gw-outcome").dataset.ok).toBe("true");
+    expect(row(app, "id-kilo-gateway").querySelector(".gw-approve")).toBeNull();
+    expect(row(app, "id-kilo-gateway").querySelector(".spinner")).toBeNull();
+  });
+
+  it("ends a denied sign-in with the server's reason and offers it again", async () => {
+    fakeTab();
+    const denied = answer({ ...waiting, code: "", expires: null, message: "the sign-in was denied", state: "denied", url: "" });
+    const { app } = await mount({ [CHECK]: denied, [SIGNIN]: answer(waiting) });
+    q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-signin").click();
+    await vi.waitFor(() => { expect(row(app, "id-kilo-gateway").querySelector(".gw-approve")).not.toBeNull(); });
+    globalThis.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => { expect(q(row(app, "id-kilo-gateway"), ".gw-outcome").title).toBe("the sign-in was denied"); });
+    expect(row(app, "id-kilo-gateway").querySelector(".gw-signin")).not.toBeNull();
+  });
+
+  it("closes the blank tab when the sign-in cannot start", async () => {
+    const tab = fakeTab();
+    const refusal = { error: { code: "bad_request", message: "the provider did not start a sign-in (HTTP 500)" }, ok: false };
+    const { app } = await mount({ [SIGNIN]: () => Response.json(refusal, { status: 400 }) });
+    q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-signin").click();
+    await vi.waitFor(() => { expect(q(row(app, "id-kilo-gateway"), ".gw-outcome").title).toContain("HTTP 500"); });
+    expect(tab.close).toHaveBeenCalledOnce();
+  });
+
+  it("pastes the copied key in one press, trimmed", async () => {
+    clipboard(() => Promise.resolve("  kilo-new-key-42\n"));
+    const { app, bodies } = await mount({ [KEY]: fresh(kilo({ error: "", state: "ok", status: "active" })) });
+    q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-paste").click();
+    await vi.waitFor(() => { expect(row(app, "id-kilo-gateway").dataset.state).toBe("ok"); });
+    expect(bodies(KEY)).toEqual([{ key: "kilo-new-key-42" }]);
+  });
+
+  it.each([
+    ["holds no key", () => Promise.resolve("two words"), "holds no key"],
+    ["cannot be read", () => Promise.reject(new Error("denied")), "did not let this page read"],
+  ])("sends nothing when the clipboard %s", async (_case, read, said) => {
+    clipboard(read);
+    const { app, bodies } = await mount();
+    q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-paste").click();
+    await vi.waitFor(() => { expect(q(row(app, "id-kilo-gateway"), ".gw-outcome").title).toContain(said); });
+    expect(bodies(KEY)).toEqual([]);
+  });
+
+  it("has no paste button where the browser has no clipboard", async () => {
+    const { app } = await mount();
+    expect(app.querySelector(".gw-paste")).toBeNull();
+  });
+});

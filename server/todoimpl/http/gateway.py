@@ -3,8 +3,9 @@
 GET `/api/gateway/connections` lists the gateway's provider connections. POST
 `/api/gateway/connections/<id>/key` takes `{key}`, a new API key for that connection. POST
 `/api/gateway/connections/<id>/test` with `{}` tests it again. Both POSTs answer `{ok: true, connection}`
-with the fresh row. The POSTs pass the same Origin and CSRF checks as every other POST (`routes.post`). A
-gateway that cannot be reached is `upstream_unavailable`.
+with the fresh row. POST `.../signin` and `.../check` with `{}` start and follow a device-code sign-in
+(T2639, `gateway.signin`) and answer `{ok: true, signin}`. The POSTs pass the same Origin and CSRF checks as
+every other POST (`routes.post`). A gateway that cannot be reached is `upstream_unavailable`.
 """
 
 from __future__ import annotations
@@ -13,13 +14,13 @@ import json
 import re
 import time
 
-from todoimpl.gateway import connect
+from todoimpl.gateway import connect, signin
 from todoimpl.gateway.client import Client, GatewayError
 
 from .reply import Reply, error_reply, json_reply
 
 GET_PATH = "/api/gateway/connections"
-POST_PATH = re.compile(r"/api/gateway/connections/([^/]+)/(key|test)")
+POST_PATH = re.compile(r"/api/gateway/connections/([^/]+)/(key|test|signin|check)")
 TIMEOUT = 20.0  # a provider test calls the provider itself: longer than the strip's 2 s reads
 
 
@@ -44,6 +45,9 @@ def handle_post(found: re.Match[str], raw: bytes) -> Reply:
         return error_reply("bad_request", f"body must be exactly {shape}")
     client, now = Client(timeout=TIMEOUT), time.time()
     try:
+        if verb in ("signin", "check"):
+            run = signin.start if verb == "signin" else signin.check
+            return json_reply({"ok": True, "signin": run(client, conn_id, now)})
         row = (
             connect.set_key(client, conn_id, body["key"], now)
             if verb == "key"

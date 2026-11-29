@@ -110,8 +110,35 @@ while `free.counts.failing` is above zero.
   real request now decides: reload in a few seconds.
 - OAuth logins still need the browser flow: their row has no key field, only a link to the dashboard.
 
-The page loads once and on its reload button, and never polls. It shows icons, names and ages, with the words in
-tooltips. A redraw keeps a half-typed key, and a click on a page with no CSRF token sends nothing and says to reload.
+The page loads once and on its reload button, and never polls (only a sign-in in flight is asked about, below). It
+shows icons, names and ages, with the words in tooltips. A redraw keeps a half-typed key, and a click on a page with
+no CSRF token sends nothing and says to reload.
+
+### Getting a key (`gateway/keypages.py`, `gateway/signin.py`, T2639)
+
+kuhy (2026-11-29): the row took a key but did not say where to get one; he wants every step the board can do done
+by the board, and the rest made as short as possible.
+
+- Every row carries `keyPage`, the page where that provider makes API keys (`keypages.KEY_PAGES`, each checked
+  live on 2026-11-29; a provider not listed gets a web search for its key page). An API-key row shows it as a key
+  icon that opens the page in a new tab; its tooltip names the site and the steps (sign in, create a key, copy it,
+  come back, press paste).
+- A paste button (only where the browser has a clipboard API: localhost and HTTPS) reads the copied key and saves
+  it in one press, through the same `POST .../key`. An empty clipboard, one with spaces, or a browser that refuses
+  the read sends nothing and says why.
+- A row with `signIn` (kilo-gateway: Kilo's device-code sign-in, `keypages.DEVICE`, the same endpoint as
+  OmniRoute's own kilocode login) needs no key at all. Its sign-in button opens a blank tab inside the click (so no
+  pop-up blocker), and `POST .../signin` with `{}` asks Kilo for a code. The tab then goes to Kilo's approve page
+  with the code already in the URL; the row shows an approve link (tooltip: the code) in case the tab was closed.
+  kuhy signs in to Kilo there if needed and presses approve. That is the only step left to him.
+- While a sign-in waits, the page sends `POST .../check` with `{}` every 3 s, and at once when its tab gets focus
+  back. Each check asks Kilo once. Once the code is approved, the board saves the token as the connection's key
+  (`connect.set_key`: the gateway's test, then the health unit after a green one) and answers `done` with the fresh
+  row. A denied code, an expired one (Kilo's 10 minutes, or the board's own clock) or a server restart (the pending
+  sign-in lives in memory) ends it with the reason and offers the button again. The token is never logged, stored
+  by the board or echoed.
+- Not automated: providers with no sign-in API (every other one, today) still need their key page, and a site's
+  own login (Google, GitHub) is always kuhy's. OpenRouter has a PKCE key flow that could be added the same way.
 
 ## Defaults chosen (not in the brief)
 
