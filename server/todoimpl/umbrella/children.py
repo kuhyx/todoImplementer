@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from todoimpl.board import state as store
-from todoimpl.runner import adopt, worktree
+from todoimpl.runner import adopt, orphans, worktree
 from todoimpl.runner.launch import Handle
 from todoimpl.runner.pipeline import Ctx, Driver
 from todoimpl.todo_mcp.items import Item
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from .note import Child
 
 log = logging.getLogger("todoimpl.runner")
+SLOT_POLL = 0.5
 
 
 class Ticker(Protocol):
@@ -131,6 +132,7 @@ class Pool:
         self.client = ChildClient(parent, card, {cid: kid.label for cid, kid in kids.items()})
         self.threads: dict[str, threading.Thread] = {}
         self.detached = False
+        self.cap: threading.Semaphore | None = None  # a `Tier: free` umbrella: so many drives at work at once
 
     def _ctx(self, cid: str) -> Ctx:
         repo = self.kids[cid].repo
@@ -165,7 +167,14 @@ class Pool:
             cut = driver.state.stage == "shipping"  # a cut Ship was working: it never queues (T2463)
             if not locks.wait(self.kids[cid].repo, cid, self.ctx.cancelled, force=cut):
                 return
-            driver.run()
+            working = cut or orphans.read(driver.ctx.run_dir) is not None  # a turn in flight never queues
+            if working or self.cap is None:
+                driver.run()
+            elif self._take_slot(self.cap):
+                try:
+                    driver.run()
+                finally:
+                    self.cap.release()
         except adopt.Detached:
             self.detached = True  # the server is closing: the turn keeps running, the next server adopts it
         except Exception:
@@ -173,8 +182,15 @@ class Pool:
         finally:
             locks.release(cid)
 
+    def _take_slot(self, cap: threading.Semaphore) -> bool:
+        """Wait for a free slot of the cap; False when the umbrella is cancelled first."""
+        while not cap.acquire(timeout=SLOT_POLL):
+            if self.ctx.cancelled():
+                return False
+        return True
+
     def live(self) -> int:
-        """Return how many child drives are still running (or waiting for their repo)."""
+        """Return how many child drives are still running (or waiting for their repo or a slot of the cap)."""
         return sum(thread.is_alive() for thread in self.threads.values())
 
     def wait(self) -> None:

@@ -13,13 +13,13 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from todoimpl.board import state as store
-from todoimpl.runner import adopt, retry
+from todoimpl.runner import adopt
 from todoimpl.runner.files import NeedsYouError
-from todoimpl.runner.pipeline import WORK_STAGES, CancelledError, LimitHitError
+from todoimpl.runner.pipeline import WORK_STAGES, CancelledError
 from todoimpl.runner.restart import INTERRUPTED, resume_ship
 from todoimpl.todo_mcp.model import TodoError
 
-from . import archived, bounce, issues, note, revive, sched
+from . import archived, bounce, issues, note, rest, revive, sched
 from . import store as ustore
 from .children import Pool, Ticker
 from .rounds import run_round
@@ -29,7 +29,6 @@ if TYPE_CHECKING:
     from .driver import UmbrellaDriver
 
 log = logging.getLogger("todoimpl.runner")
-RESTING = ("paused_limit", "paused_retry")
 REPO_POLL = 2.0
 FREE_PARALLEL = 3  # children of a `Tier: free` umbrella at work at once: each runs a gate on this PC (T2623)
 COUNTERS = (
@@ -54,6 +53,8 @@ class Umbrella:
         self.pool = Pool(
             d.ctx, d.fan, cast("Ticker", d.ctx.client), d.state.task_id, self.kids, self._announce
         )
+        if note.tier(d.item.body) == note.FREE_TIER:  # a Retry restarts them all: the cap still holds
+            self.pool.cap = threading.Semaphore(FREE_PARALLEL)
 
     def _announce(self, _cid: str) -> None:
         """Tell the page a child changed stage: it refreshes the card's counts."""
@@ -89,22 +90,22 @@ class Umbrella:
         """Restart the drive of every unfinished child; gate children ship, Retry restarts the failed ones."""
         current = self.rec.get("current")
         held = set(current["ids"]) if current else set()  # the round in progress starts them itself
+        now = self.d.ctx.now()
         for cid, kid in self.kids.items():
             st = child_state(self.run_dir, cid)
             if st is None or kid.done or st.stage == "shipped" or cid in held:
                 continue
-            if (
-                st.stage == "shipping"
-            ):  # a restart cut its Ship: it goes on, past the cap after a wait (T2510)
-                resume_ship(st, self.d.ctx.now())
+            if st.stage == "shipping":  # a restart cut its Ship: it goes on past the cap after a wait (T2510)
+                resume_ship(st, now)
             if retry_failed and (st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")):
                 self._reset(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below
             if st.stage == "gate":  # they ship themselves (T1923)
                 st.stage, st.auto_ship = "shipping", True
-            if st.stage in (*WORK_STAGES, "shipping", *RESTING):
+            if st.stage in (*WORK_STAGES, "shipping", *rest.RESTING):
                 store.save(ustore.child_dir(self.run_dir, cid), st)
-                self.pool.start(cid, st)
+                if not rest.waits(self.d.ctx.root, now, st, noted=retry_failed):  # T2624
+                    self.pool.start(cid, st)
 
     def _drop(self) -> None:
         """Stop a dropped child's turn and free its repo; the record and the rounds no longer hold it."""
@@ -195,7 +196,7 @@ class Umbrella:
             msg = "The umbrella lists no children (`## kuhyx/<repo> (<id8>)` sections)"
             raise NeedsYouError(msg, "run_failed")
         states = {r["id"]: child_state(self.run_dir, r["id"]) for r in found}
-        self._pause(states)
+        rest.pause(states)
         needy = [r for r in found if r["status"] != "done"]
         unverified = [r for r in found if r["status"] == "done" and bounce.unverified(states[r["id"]])]
         if needy and revive.children(self.run_dir, d.ctx.now()):  # board work after all: no Needs you (T2511)
@@ -208,19 +209,6 @@ class Umbrella:
             need = [(r["repo"], why) for r, why in what if not bounce.undeployed(states[r["id"]])]
             raise NeedsYouError(bounce.summary(len(found), need, held), "run_failed")
         return self._close(states)
-
-    def _pause(self, states: dict[str, store.RunState | None]) -> None:
-        """Pause the umbrella when a child waits on the plan limit or a retry timer."""
-        limit = [s.resume_at or 0.0 for s in states.values() if s is not None and s.stage == "paused_limit"]
-        if limit:
-            raise LimitHitError(min(limit))
-        later = [s for s in states.values() if s is not None and s.stage == retry.PAUSED]
-        if later:
-            first = min(later, key=lambda s: s.resume_at or 0.0)
-            why = str(first.extra.get("retry_reason") or "a child retries a failed turn")
-            raise retry.RetryLaterError(
-                first.resume_at or 0.0, why, str(first.extra.get("retry_kind", "turn"))
-            )
 
     def _grown(self) -> bool:
         """Say whether the note gained an open child since this drive read it (the errors loop adds them).
