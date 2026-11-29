@@ -283,15 +283,29 @@ class Ports:
     create: Callable[[str], str] = create_umbrella
 
 
-def _parts(root: Path, card: CardTask, kind: Kind) -> list[Part]:
-    """Return a resting repo card's open parts of the kind that no older section run holds."""
-    if not _resting(root, card.id):
-        return []
-    return [
-        p
-        for p in card.parts
-        if p.actionable and kind.takes(card.repo, p.body) and live_reason(root, [p.key]) is None
-    ]
+def _parts(root: Path, card: CardTask, kind: Kind, retire: Retirer | None) -> tuple[list[Part], bool]:
+    """Return a repo card's open parts of the kind that no older section run holds, and whether they are all.
+
+    A resting card gives them up. So does one whose run waits with no drive (queued, paused on the limit) once
+    every open part is of the kind: it is retired after (live 2026-11-30: private signal-bot sat queued at
+    `plan` holding only its three no-limit reds, so they never joined the private note, T2641).
+    """
+    open_ = [p for p in card.parts if p.actionable]
+    taken = [p for p in open_ if kind.takes(card.repo, p.body) and live_reason(root, [p.key]) is None]
+    if _resting(root, card.id):
+        return taken, False
+    whole = bool(taken) and len(taken) == len(open_) and quiet(root, card.id, retire)
+    return (taken, True) if whole else ([], False)
+
+
+def _from_card(tasks: Tasks, root: Path, card: CardTask, ports: Ports, kind: Kind) -> int:
+    """Move a repo card's parts of the kind; retire an idle card they all left."""
+    parts, whole = _parts(root, card, kind, ports.retire)
+    moved = sum(_part(tasks, root, card, part, ports, kind) for part in parts)
+    if whole and moved == len(parts) and ports.retire is not None:
+        ports.retire.retire(card.id)
+        log.info("repo card %s retired: its tickets went onto %s", card.id, kind.file)
+    return moved
 
 
 def _reds(card: CardTask, kind: Kind) -> bool:
@@ -316,7 +330,7 @@ def fold(
             continue
         try:  # one card the todo app cannot answer for never holds the others back
             if card.parts:
-                moved += sum(_part(tasks, root, card, part, ports, kind) for part in _parts(root, card, kind))
+                moved += _from_card(tasks, root, card, ports, kind)
             elif _reds(card, kind):
                 moved += _umbrella(tasks, root, card, ports, kind)
         except TodoError as exc:

@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
     from fake_todo_mcp import FakeTodoMcp
     from loopfakes import World
+    from todoimpl.service.cards import CardTask
 
 PUBLIC, PRIVATE, GONE = "kuhyx/alpha", "kuhyx/herosi", "kuhyx/sims3-clone"
 
@@ -195,3 +196,40 @@ def test_t2641_a_child_left_mid_stage_under_a_paused_umbrella_leaves(
     assert offfree.evict(tmp_path, [card], client, Retire(drives={card_id})) == 0  # its drive runs the child
     save(run_dir(tmp_path, card_id), RunState(task_id=card_id, stage="paused_limit"))
     assert offfree.evict(tmp_path, [card], client, Retire(drives={card_id})) == 1
+
+
+def _private_card(fake: FakeTodoMcp, tmp_path: Path, rows: list[tuple[str, str]]) -> tuple[str, CardTask]:
+    repo_note = fake.seed_sections(PRIVATE, rows)
+    parts = tuple(
+        Part(f"{repo_note[:8]}-{i}", repo_note, i, title, text, "low", None, human=False, held=False)
+        for i, (title, text) in enumerate(rows)
+    )
+    save(run_dir(tmp_path, "herosi00-0"), RunState(task_id="herosi00-0", stage="plan"))  # queued, no drive
+    return repo_note, as_card(Card("herosi00-0", "todo", "", PRIVATE, ItemRef(repo_note[:8]), parts))
+
+
+def test_t2641_an_idle_card_of_only_private_tickets_gives_them_all_up(
+    fake: FakeTodoMcp, tmp_path: Path
+) -> None:
+    """Live: private signal-bot sat queued at `plan` with only its three no-limit reds."""
+    client, retire = TodoClient(fake.url, fake.token), Retire()
+    rows = [
+        ("Fix herosi", ticket("herosi:nolimit-0a1b2c3d4e", PRIVATE)),
+        ("Fix it", ticket("herosi:02b0d43d9f")),
+    ]
+    repo_note, card = _private_card(fake, tmp_path, rows)
+    ports = onenote.Ports(retire=Retire(drives={"herosi00-0"}), create=Creator(fake))
+    assert onenote.fold(tmp_path, [card], client, ports, onenote.PRIVATE) == 0  # its drive runs: it waits
+    ports = onenote.Ports(retire=retire, create=Creator(fake))
+    assert onenote.fold(tmp_path, [card], client, ports, onenote.PRIVATE) == 2
+    assert [s.title for s in sections(fake.store.notes[repo_note].text) if not s.done] == []
+    assert retire.retired == ["herosi00-0"]
+
+
+def test_t2641_an_idle_card_with_a_kuhy_part_keeps_its_tickets(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    client, retire = TodoClient(fake.url, fake.token), Retire()
+    rows = [("kuhy's own", "do a thing"), ("Fix herosi", ticket("herosi:02b0d43d9f", PRIVATE))]
+    _repo_note, card = _private_card(fake, tmp_path, rows)
+    ports = onenote.Ports(retire=retire, create=Creator(fake))
+    assert onenote.fold(tmp_path, [card], client, ports, onenote.PRIVATE) == 0  # the cycle may be planning it
+    assert retire.retired == []
