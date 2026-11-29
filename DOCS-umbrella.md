@@ -90,6 +90,13 @@ Nolimit: all
   its timer (`umbrella/rest.py`, T2625). While siblings work, the drive looks every `REVIVE` (30 s) for a resting
   child whose wait is over and starts it at once (`rest.revive`, T2634). Before that, a due child idled until the
   slowest sibling's turn ended (live: 28 `paused_retry` children, due up to an hour earlier).
+- **A gateway failure is never the child's.** A child that ended `failed` on a free model's gateway error
+  (`retry.FREE_BUSY`: a 401 from a logged-out member, a 429, a resting key) goes back to work once
+  (`revive.gateway_again`, T2637). It rests due now on the stage it stopped in, with fresh crash and retry
+  counts. The running drive starts it within `REVIVE`, and a drive's start or end or a server start does too. A
+  second such failure stays `failed`, so there is no loop. Live: kilo-gateway's 401 failed daily-limits, sufler
+  and plc-lab before that 401 waited on the retry ladder (545088e). Retry on the umbrella would also have reset
+  every child that asked kuhy something.
 - **Grows mid-drive.** Before closing, the drive reads the note again; a child added since is worked first.
 - **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
   public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit
