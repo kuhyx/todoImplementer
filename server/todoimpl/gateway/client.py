@@ -1,4 +1,4 @@
-"""Read-only calls to the OmniRoute gateway, at most `TIMEOUT` seconds each; no secret in any message.
+"""Calls to the OmniRoute gateway, at most `TIMEOUT` seconds each; no secret in any message.
 
 Two auth tiers (DOCS-tracking.md): the Bearer key from `~/.config/omniroute/api_key` opens
 `/api/v1/models/health`; the management endpoints (`/api/providers`, `/api/combos*`, `/api/usage*`) need the
@@ -54,10 +54,14 @@ class Client:
         self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self._jar))
         self._logged_in = False
 
-    def _send(self, path: str, body: object = None, headers: dict[str, str] | None = None) -> Any:  # noqa: ANN401
+    def _send(
+        self, path: str, body: object = None, headers: dict[str, str] | None = None, method: str | None = None
+    ) -> Any:  # noqa: ANN401
         data = None if body is None else json.dumps(body).encode()
         head = {"content-type": "application/json", **(headers or {})}
-        request = urllib.request.Request(self.base + path, data=data, headers=head)  # noqa: S310 - loopback
+        request = urllib.request.Request(  # noqa: S310 - loopback
+            self.base + path, data=data, headers=head, method=method
+        )
         try:
             with self._opener.open(request, timeout=self.timeout) as reply:
                 raw = reply.read()
@@ -77,17 +81,20 @@ class Client:
         """GET with the API key."""
         return self._send(path, headers={"Authorization": f"Bearer {_secret('api_key')}"})
 
-    def admin(self, path: str) -> Any:  # noqa: ANN401
-        """GET with the dashboard session; log in first, and again once when the session was refused."""
+    def admin(self, path: str, body: object = None, method: str | None = None) -> Any:  # noqa: ANN401
+        """Call with the dashboard session (GET unless `body`/`method`); log in first, again once if refused.
+
+        A write (`PUT`, `POST`) is what the reconnect panel sends (T2636, `gateway.connect`).
+        """
         if not self._logged_in:
             self._login()
         try:
-            return self._send(path)
+            return self._send(path, body, method=method)
         except GatewayError as exc:
             if not any(str(code) in str(exc) for code in DENIED):
                 raise
         self._login()
-        return self._send(path)
+        return self._send(path, body, method=method)
 
     def _login(self) -> None:
         self._send("/api/auth/login", {"password": _secret("admin_password")})

@@ -1,6 +1,6 @@
 import type { Board, Usage } from "@/lib/schemas";
 
-/** The one-row top bar: build name, the 7 d plan window, free models left/used, the no-limit runner, the paced credits, usage and sessions links; then banners. Numbers come from /api/usage and /api/board. */
+/** The one-row top bar: build name, the 7 d plan window, free models left/used, the no-limit runner, the paced credits, usage, sessions and gateway links; then banners. Numbers come from /api/usage and /api/board. */
 import { renderCreditsPace } from "@/components/credits-pace";
 import { renderFree } from "@/components/free-strip";
 import { icon } from "@/components/icons";
@@ -12,6 +12,15 @@ import { formatClock, formatIn, formatPercent } from "@/lib/format";
 function sessionsLink(): HTMLElement {
   const link = h("a", { attrs: { "aria-label": "Manual sessions", href: "/sessions", title: "Manual sessions" }, class: "btn icon-btn sessions-link" });
   link.append(icon("terminal"));
+  return link;
+}
+
+/** Icon link to the OmniRoute reconnect panel (T2636); amber while a free provider is failing (an expired login). */
+function gatewayLink(usage: null | Usage): HTMLElement {
+  const failing = usage?.free?.counts.failing ?? 0;
+  const name = failing > 0 ? `OmniRoute connections: ${String(failing)} failing, reconnect` : "OmniRoute connections";
+  const link = h("a", { attrs: { "aria-label": name, "data-tone": failing > 0 ? "warn" : null, href: "/gateway", title: name }, class: "btn icon-btn gateway-link" });
+  link.append(icon("gateway"));
   return link;
 }
 type Window = Usage["five_hour"];
@@ -101,6 +110,7 @@ export function renderUsage(usage: null | Usage, board: Board | null, error: nul
       board !== null && renderCreditsPace(board.limit.credits),
       h("a", { attrs: { href: "/usage" }, class: "usage-link", text: "Usage details" }),
       sessionsLink(),
+      gatewayLink(usage),
       usage !== null && usage.overage.using && h("span", { attrs: { "data-tone": "warn" }, class: "chip", text: "Overage in use" }),
     ),
     error !== null && h("p", { attrs: { role: "alert" }, class: "banner", text: error }),

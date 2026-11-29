@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const pages = [
+  "gateway.astro",
   "index.astro",
   "issues.astro",
   "sessions.astro",

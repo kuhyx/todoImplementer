@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "connections": [
+    {"id": "id-kilo-gateway", "provider": "kilo-gateway", "name": "kilo-gateway", "auth": "apikey", "state": "failing", "status": "expired", "until": null, "error": "Token expired, please sign in again", "tested": 1793000000},
+    {"id": "id-claude", "provider": "claude", "name": "claude", "auth": "oauth", "state": "off", "status": "", "until": null, "error": "", "tested": null},
+    {"id": "id-groq", "provider": "groq", "name": "groq", "auth": "apikey", "state": "cooling", "status": "active", "until": 1793000090, "error": "", "tested": 1792999000},
+    {"id": "id-nvidia", "provider": "nvidia", "name": "nvidia", "auth": "apikey", "state": "ok", "status": "active", "until": null, "error": "", "tested": null}
+  ],
+  "dashboard": "http://127.0.0.1:20128/dashboard/providers"
+}
