@@ -12,9 +12,11 @@ from typing import TYPE_CHECKING
 from todoimpl.board import state as store
 from todoimpl.credits import route
 from todoimpl.repotask import files
+from todoimpl.umbrella.note import is_umbrella
 from todoimpl.usage import hold
 
 from . import freeroute
+from .files import INBOX
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,7 +26,25 @@ if TYPE_CHECKING:
 
 def _free(root: Path, st: RunState | None) -> bool:
     """Say whether the run may go free now; a repo card's error tickets live in its parts (T2622)."""
-    return st is not None and freeroute.eligible(st) and not files.error_fix(root / st.task_id)
+    return (
+        st is not None
+        and freeroute.eligible(st)
+        and not files.error_fix(root / st.task_id)
+        and not _plan_held(root, st)
+    )
+
+
+def _plan_held(root: Path, st: RunState) -> bool:
+    """Say whether a free umbrella rests on the plan limit with no note waiting (T2624).
+
+    It rests there only when every child left waits on the plan (a private repo) or on kuhy (failed): the free
+    route can run none of them, and taking it again at once re-drove the umbrella every few seconds.
+    """
+    return (
+        st.stage == "paused_limit"
+        and is_umbrella(st.note_body or "")
+        and not (root / st.task_id / INBOX).exists()
+    )
 
 
 def _first(root: Path, st: RunState | None) -> bool:
