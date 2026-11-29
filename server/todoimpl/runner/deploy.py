@@ -17,7 +17,7 @@ import time
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any
 
-from . import cardslice, deployheal, launch, srcguard, stepwatch, stray
+from . import cardslice, deployheal, emudeploy, launch, phoneowed, srcguard, stepwatch, stray
 from .checks import CheckResult, clean_env, from_row, report
 from .deployheal import DirtyCheckoutError
 from .deployhost import DEPLOY_DIR, EXIT_FILE
@@ -148,7 +148,12 @@ def _record(run_dir: Path, commit: str, command: str, card: str, wt: Path) -> di
     while True:
         stepwatch.relay(run_dir / DEPLOY_DIR / stepwatch.WAIT_FILE)  # the host's queue on the card
         done = read_json(record)
-        if isinstance(done, dict) and done.get("commit") == commit and (done.get("ok") or launched):
+        same = (
+            isinstance(done, dict)
+            and done.get("commit") == commit
+            and done.get("command", command) == command
+        )
+        if same and (done.get("ok") or launched):  # an emulator's green never stands in for the Pixel's
             if launched:  # not a green record reused: the events say how long it queued and ran
                 report(from_row(done, "deploy", command))
             return done
@@ -194,6 +199,23 @@ def _heal(repo: str | None, tail: str, run_dir: Path, notes: list[str], *, heale
     raise DirtyCheckoutError(PREFIX, checkout, files or deployheal.listed(tail), run_dir.name)
 
 
+def _on_emulator(  # noqa: PLR0913, PLR0917 - one deploy's parts
+    wt: Path, run_dir: Path, card: str, repo: str | None, what: tuple[str, str], phone: CheckResult
+) -> CheckResult:
+    """Run the deploy (`what`: commit, command) on an emulator; green owes the Pixel it, red keeps exit 30."""
+    commit, command = what
+    done = _record(run_dir, commit, emudeploy.command(command, unit_name(card)), card, wt)
+    git(wt, "reset", "--hard", "--quiet", "HEAD", check=False)
+    git(wt, "clean", "-fdq", check=False)
+    if done.get("ok"):
+        if repo:
+            phoneowed.owe(root_of(run_dir), repo, command, commit, time.time())
+        return CheckResult(
+            "deploy", command, 0, emudeploy.green_tail(phone.tail, str(done["tail"])), str(done["log"])
+        )
+    return replace(phone, tail=emudeploy.red_tail(phone.tail, done.get("exit"), str(done.get("tail", ""))))
+
+
 def run(wt: Path, run_dir: Path, card: str, repo: str | None, command: str | None = None) -> CheckResult:
     """Deploy HEAD with `command` (default: the one CLAUDE.md declares); return the passing result.
 
@@ -212,6 +234,8 @@ def run(wt: Path, run_dir: Path, card: str, repo: str | None, command: str | Non
         )  # what the deploy left in the tree is not work:
         git(wt, "clean", "-fdq", check=False)  # a later squash (`add --all`) must not push it
         result = CheckResult("deploy", command, done["exit"], str(done["tail"]), str(done["log"]))
+        if emudeploy.away(result):  # no Pixel: the same deploy on an emulator, the Pixel owed it (T2635)
+            result = _on_emulator(wt, run_dir, card, repo, (commit, command), result)
         if result.passed:  # the close evidence names any stray edits the board set aside
             return replace(result, tail="\n".join([result.tail, *notes])) if notes else result
         if deployheal.blocked(result.tail) and _heal(repo, result.tail, run_dir, notes, healed=healed):

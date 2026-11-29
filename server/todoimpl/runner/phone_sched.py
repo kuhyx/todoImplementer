@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.errors.marks import PHONE
 
+from . import phoneowed
 from .engine import Engine
 from .phone import SERIAL, TRIED, adb_command, attach, attached_serials
 from .pipeline import WORK_STAGES
@@ -41,21 +43,23 @@ class PhoneWatcher(threading.Thread):
     def tick(self) -> bool:
         """One poll; adb runs only while some run waits, and every waiting run is requeued.
 
-        A fix that is pushed but not on the phone (`phone_updates`) deploys again when the Pixel is attached.
+        A fix that is pushed but not on the phone (`phone_updates`) deploys again when the Pixel is attached,
+        and so does a repo whose last deploy ran on an emulator instead (`phone_owed`, T2635).
         """
-        cards, tried, updates = (
+        cards, tried, updates, owed = (
             self.engine.phone_waiting(),
             self.engine.phone_tried(),
             self.engine.phone_updates(),
+            self.engine.phone_owed(),
         )
-        if not cards and not tried and not updates:
+        if not cards and not tried and not updates and not owed:
             return False
         if self.serial not in attached_serials(self.adb or adb_command()):
             self.engine.phone_unplugged(tried)
             return False
         requeued = [self.engine.phone_attached(card) for card in cards]
         requeued += [self.engine.phone_update_start(card) for card in updates]
-        return any(requeued)
+        return any([*requeued, owed and self.engine.phone_pay()])
 
     def run(self) -> None:  # noqa: D102
         while not self._halt.wait(self.interval):
@@ -129,6 +133,14 @@ class PhoneEngine(Engine):
         with self._cv:
             ids = (path.parent.name for path in sorted(self.root.glob("*/state.json")))
             return [card for card in ids if self.updating(card) is not None]
+
+    def phone_owed(self) -> bool:
+        """Say whether some repo's last deploy ran on an emulator and the Pixel still lacks it (T2635)."""
+        return bool(phoneowed.owed(self.root))
+
+    def phone_pay(self) -> bool:
+        """With the Pixel attached: start the owed Pixel deploys; True when one started."""
+        return phoneowed.pay(self.root, time.time())
 
     def phone_update_start(self, card: str) -> bool:  # noqa: ARG002 - the Scheduler overrides it
         """Restart the Ship of such a card (the Scheduler does); the bare engine cannot start runs."""
