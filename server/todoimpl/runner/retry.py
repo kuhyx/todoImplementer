@@ -28,6 +28,9 @@ TAIL = 300
 TAIL_READ = 600
 SHOWN = 120
 NO_RESULT = "claude exited without a result"
+# A free model's provider resting its key ("All credentials ... are cooling down (reset after 3s)", 429): it
+# passes, so it waits on the ladder like a 5xx, bounded the same way, never spending the crash budget (T2628).
+FREE_BUSY = r"free model error:[^\n]*(?:cooling down|too many requests|rate[- ]?limit|\b429\b)"
 TRANSIENT = re.compile(
     r"ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE"
     r"|getaddrinfo"
@@ -42,13 +45,14 @@ TRANSIENT = re.compile(
     r"|connection (?:error|reset|refused|closed|lost)"
     r"|cannot reach MCP"
     r"|todo MCP not answering"
-    r"|(?:status|http|error|code)\D{0,12}\b5\d\d\b",
+    r"|(?:status|http|error|code)\D{0,12}\b5\d\d\b"
+    rf"|{FREE_BUSY}",
     re.IGNORECASE,
 )
 
 
 API_SIDE = re.compile(
-    r"overloaded|API Error:?\s+5\d\d\b|(?:status|http)\D{0,12}\b5\d\d\b",
+    rf"overloaded|API Error:?\s+5\d\d\b|(?:status|http)\D{{0,12}}\b5\d\d\b|{FREE_BUSY}",
     re.IGNORECASE,
 )
 
