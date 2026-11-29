@@ -91,7 +91,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   also behind env, nice, timeout, capped.sh; or a script path) never takes the lock: it prints a one-line hint
   and runs the script unlocked with the shims first on PATH, so each heavy tool inside locks itself; the exit
   code is the script's, so a caller (siege's `hold_build_lock`) never breaks. Under a held lock it runs as
-  before. Better: run the script plainly; the Bash tool's PATH has the shims; a `systemd-run` job needs
+  before. The script it ran unlocked is kept in `TODOIMPL_BUILD_SCRIPT_UNLOCKED`; when the same command comes back
+  (siege's wrapper finds the godot shim first on PATH and wraps itself again), it holds the lock for the whole
+  script instead, since another unlocked run would exec in a loop forever (T2642). Better: run the script plainly; the Bash tool's PATH has the shims; a `systemd-run` job needs
   `-E PATH -E TODOIMPL_BUILD_CARD` (a repo's `scripts/bg.sh` passes PATH). `python -m x` is one tool.
 - Hold ceiling (T2166, `runner/holdceiling.py`, a server thread): every 10 s it samples each holding ticket's
   process tree (every slot, T2422); 2 min with no CPU beyond 1 %, no read or write bytes, no new or gone process and none in disk
