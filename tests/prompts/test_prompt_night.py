@@ -17,6 +17,5 @@ def test_t2431_spec_asks_nothing_at_night(ctx: PromptContext, monkeypatch: pytes
     assert "reply only `D:`" in text.split("kuhy sleeps", 1)[1]
 
 
-@pytest.mark.parametrize("stage", ["plan"])
-def test_t2431_the_plan_stage_carries_the_night_rule(stage: str, ctx: PromptContext) -> None:
-    assert "22:55" in build(stage, ctx)
+def test_the_plan_stage_carries_no_night_rule(ctx: PromptContext) -> None:
+    assert "22:55" not in build("plan", ctx)  # kuhy, 2026-11-28: dropped with the work stages' rules

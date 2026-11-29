@@ -10,12 +10,9 @@ kuhy's notes:
 - also check mobile width
 Handoff from the implementer (you are a fresh session):
 Stage implement; toggle component written, persistence missing.
-Plan (/run/ab12cd34/plan.md):
-## Acceptance criteria
-C1. I click the toggle, the page turns dark.
+Plan: read /run/ab12cd34/plan.md.
 Check only their criteria now, for real, from /wt/todo: start the changed thing, run the command, look at the result. Do not change code. Do not check the other parts again.
 A check you can run now is never `after ship` and never `not rerun`: a busy build slot only queues it. For a part that asks for a command to finish under 60 s, run that command timed and write the seconds. `[~]` closes no part: use it only for what cannot be seen now at all (kuhy's phone away, a human sense).
 Write only their rows to /run/ab12cd34/live_check.md, one line per criterion (the board keeps the other rows):
 - [x] C3 [<part key>]: what I did -> what I saw   (`- [ ]` if it failed: a fix turn gets it)
-Builds, test suites, deploys and APK builds go through the `run_job` tool (`peer` MCP server): it runs the command outside your session, ends your turn and resumes you with its exit code and output tail. Never wait, sleep or poll.
 Stop what you started. End with `D:`.

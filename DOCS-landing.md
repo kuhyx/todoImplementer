@@ -6,7 +6,8 @@ for what he alone can give.
 
 ## The grant (`server/todoimpl/prompts/standing.py`, T2053)
 
-Every work-stage prompt (implement, fix, resume, fresh, live_check) carries it:
+Work-stage prompts no longer carry it (kuhy, 2026-11-28, `DOCS-turns.md`, "A lean first call"); the text
+stays in `standing.py`. What it said:
 
 - Commit freely in the worktree. To land: `git fetch`, rebase onto `origin/<base>`, run the repo's gate,
   `git push origin HEAD:<base>`, push any tags. `<base>` is the repo's default branch (`extra["base_branch"]`).

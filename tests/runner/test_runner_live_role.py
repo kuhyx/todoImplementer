@@ -21,8 +21,8 @@ def test_t1896_the_live_check_runs_in_a_fresh_session_seeded_from_the_handoff(wo
             "C1: done - cat shows hi" in live["prompt"]
         )  # the implementer's own last reply, from the handoff
         assert (
-            live["prompt"].count(PLAN_CRITERION) == 1
-        )  # the plan once: in the prompt, not again in the handoff
+            live["prompt"].count(PLAN_CRITERION) == 0
+        )  # the plan by path only (kuhy, 2026-11-28), not again in the handoff
         assert set(st.sessions) == {"plan", "implement", "live_check"}
         assert plan["model"] == "sonnet"
     finally:

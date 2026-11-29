@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import standing, texts
+from . import texts
 
 if TYPE_CHECKING:
     from .context import PromptContext
@@ -41,7 +41,6 @@ def live_proof(ctx: PromptContext) -> str:
             NOW,
             ROWS.format(run_dir=ctx.run_dir),
             "- [x] C3 [<part key>]: what I did -> what I saw   (`- [ ]` if it failed: a fix turn gets it)",
-            standing.WAITS,
             "Stop what you started. End with `D:`.",
         ]
     )

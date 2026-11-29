@@ -87,7 +87,6 @@ def test_t2362_plan_and_live_check_prompts_carry_the_kuhy_criterion(tmp_path: Pa
     live = build("live_check", ctx)
     assert "`(kuhy)` criterion is kuhy's, never yours to tick" in live
     assert "| *approve | change`" in live
-    assert "never a `(kuhy)` criterion" in live  # the standing grant's "approve your own drafts" stops there
 
 
 def test_t2376_kuhys_approval_counts_in_every_form_the_board_records(tmp_path: Path) -> None:

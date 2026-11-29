@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from todoimpl import night
 from todoimpl.newtask import images
 
-from . import nolimitctx, phone, standing
+from . import nolimitctx, phone
 from .kind import HINTS, detect_kind
 from .research import research
 from .umbrella import manager
@@ -24,12 +24,13 @@ SPEC_NIGHT = (
 )
 TAIL_CHARS = 3000
 CARD = "❓ **Q1** - **<title>**: <body>\n➡️ <your recommended answer>"
-RULES = "Rules: work only in {wt}. Run heavy commands via ~/.claude/scripts/capped.sh."
-BLOCKS = (
-    "Claude Code blocks some Bash and Edit calls in every permission mode: no `rm` on a bare variable or a "
-    "glob after `cd` or `$(...)`: use explicit absolute paths; no zsh-only expansions like `${(f)...}`; "
-    "change sensitive files such as .pre-commit-config.yaml through Bash (python, sed or git apply), "
-    "not Edit or Write."
+# The standing rules block (grant, landing, 60 s steps, build lock, phone, night, deploy, Claude Code blocks)
+# and the inlined plan are gone from every work stage, and NIGHT from the plan stage (kuhy, 2026-11-28: "drop them completely"). What the
+# board parses stays: `Cn: done` lines, the `(kuhy)` approve ask, the `ask` block, the end tag.
+ASK = (
+    "Need kuhy? A fenced `ask` block, one line each: "
+    "`choice <id>: <title> | opt | *recommended | "
+    "risk=reversible`, `command <id>: <exact command>`, `screenshot <id>: <what to check> | shots/<name>.png`."
 )
 SELF_CHECK = (
     "Self-check: walk every acceptance criterion, run the done_check yourself, and state per "
@@ -68,14 +69,8 @@ def item(ctx: PromptContext) -> str:
 
 
 def plan_text(ctx: PromptContext) -> str:
-    """Return the plan's text for a new session, its path for a resumed one."""
-    if ctx.plan_md and not ctx.resumed:  # a resumed session already holds the text
-        return f"Plan ({ctx.run_dir}/plan.md):\n{ctx.plan_md}"
+    """Return the plan's path: the session reads the file itself, new or resumed (kuhy, 2026-11-28)."""
     return f"Plan: read {ctx.run_dir}/plan.md."
-
-
-def _rules(ctx: PromptContext) -> str:
-    return f"{RULES.format(wt=ctx.worktree)}\n{standing.grant(ctx)}\n{BLOCKS}\n{standing.WAITS}"
 
 
 def _post(*parts: str) -> str:
@@ -108,7 +103,6 @@ def plan(ctx: PromptContext) -> str:
         "Number criteria `C1.`, `C2.` ... Each is observable behaviour in the live app: `I do X, I see Y`.",
         "Never a test or code property. Cover the done_check if there is one.",
         f"{KUHY_PLAN} {phone.PLAN_WORK}",
-        standing.NIGHT.rstrip(),
         "End with `D:`.",
     )
 
@@ -119,11 +113,9 @@ def implement(ctx: PromptContext) -> str:
         "Implement stage.",
         item(ctx),
         plan_text(ctx),
-        _rules(ctx),
         SELF_CHECK,
-        f"{KUHY_LIVE} {phone.LIVE_WORK}",
-        standing.DEPLOY,
-        phone.IMPLEMENT,
+        KUHY_LIVE,
+        ASK,
         "End with `D:`.",
     )
 
@@ -144,10 +136,9 @@ def live_check(ctx: PromptContext) -> str:
         "- [x] C1: what I did -> what I saw   (use `- [ ]` if it failed or could not be tried, and say why)",
         "A criterion that only passes once the work is on main (merged, deployed, restarted from main): land "
         "the work yourself, then check it. One that needs the Pixel: `- [~] C7: needs phone: <why>`.",
-        f"{KUHY_LIVE} {phone.LIVE_WORK}",
-        standing.grant(ctx),
+        KUHY_LIVE,
+        ASK,
         "Write the whole checklist yourself in this turn; no background agent, do not end with `R:`.",
-        standing.WAITS,
         ctx.failure_tail[-TAIL_CHARS:],
         f"Save screenshots to {ctx.run_dir}/shots/. Stop what you started. End with `D:`.",
     )
@@ -172,10 +163,10 @@ def fix(ctx: PromptContext) -> str:
         f"```\n{tail}\n```",
         item(ctx),
         plan_text(ctx),
-        _rules(ctx),
         "Find the root cause, fix it, rerun only the failing test (the board reruns the gate).",
         SELF_CHECK,
-        f"{KUHY_LIVE} {phone.LIVE_WORK}",
+        KUHY_LIVE,
+        ASK,
         "End with `D:`.",
     )
 
@@ -198,7 +189,6 @@ def resume_after_kill(ctx: PromptContext) -> str:
         "Run `git status` and `git diff --stat` first; do not redo finished work.",
         item(ctx),
         f"Plan: {ctx.run_dir}/plan.md.",
-        _rules(ctx),
         "End with `D:`.",
     )
 
@@ -210,7 +200,6 @@ def fresh_after_idle(ctx: PromptContext) -> str:
         ctx.handoff or "(none)",
         item(ctx),
         f"Plan: read {ctx.run_dir}/plan.md.",
-        _rules(ctx),
         "Check `git status`, then continue where the summary stops. End with `D:`.",
     )
 
