@@ -27,7 +27,13 @@ interface Outcome {
 
 const isUp = (conn: Connection): boolean => conn.state === "ok" || conn.state === "cooling";
 export const CHECK_MS = 3000;
-const canPaste = (): boolean => typeof navigator.clipboard?.readText === "function";
+const canPaste = (): boolean => {
+  return (
+    typeof navigator !== "undefined" &&
+    "clipboard" in navigator &&
+    typeof navigator.clipboard.readText === "function"
+  );
+};
 
 export class GatewayApp extends HTMLElement {
   readonly #busy = new Set<string>();
@@ -81,9 +87,9 @@ export class GatewayApp extends HTMLElement {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     const csrf = csrfToken();
-    if (this.#isChecking || csrf === null || this.#signins.size === 0) return;
+    if (csrf === null || this.#isChecking || this.#signins.size === 0) return;
     this.#isChecking = true;
-    for (const id of [...this.#signins.keys()]) {
+    for (const id of this.#signins.keys()) {
       try {
         this.#settle(id, await postSignin(id, "check", csrf));
       } catch (error) {
@@ -108,8 +114,9 @@ export class GatewayApp extends HTMLElement {
     }
     this.#signins.delete(id);
     const fresh = got.connection;
-    if (got.state === "done" && fresh !== null) {
-      this.#rows = this.#rows.map((row) => (row.id === fresh.id ? fresh : row));
+    if (fresh !== null && got.state === "done") {
+      const rows = this.#rows.map((row) => (row.id === fresh.id ? fresh : row));
+      this.#rows = rows;
       this.#outcomes.set(id, { isOk: isUp(fresh), text: stateLabel(fresh) });
       return;
     }
@@ -149,13 +156,14 @@ export class GatewayApp extends HTMLElement {
   async #paste(conn: Connection): Promise<void> {
     let key: string;
     try {
-      key = (await navigator.clipboard.readText()).trim();
+      const text = await navigator.clipboard.readText();
+      key = text.trim();
     } catch {
       this.#outcomes.set(conn.id, { isOk: false, text: label.pasteDenied });
       this.#render();
       return;
     }
-    if (key === "" || /\s/v.test(key)) {
+    if (key === "" || /\s/.test(key)) {
       this.#outcomes.set(conn.id, { isOk: false, text: label.pasteEmpty });
       this.#render();
       return;

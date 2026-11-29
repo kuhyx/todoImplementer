@@ -172,8 +172,8 @@ describe("getting a key (T2639)", () => {
   const answer = (signin: object): object => ({ ok: true, signin });
 
   function fakeTab(): { close: ReturnType<typeof vi.fn>; location: { href: string }; opener: unknown } {
-    const tab = { close: vi.fn(), location: { href: "" }, opener: window as unknown };
-    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const tab = { close: vi.fn(), location: { href: "" }, opener: globalThis as unknown };
+    vi.spyOn(globalThis, "open").mockReturnValue(tab as unknown as Window);
     return tab;
   }
 
@@ -201,8 +201,9 @@ describe("getting a key (T2639)", () => {
   it("signs kilo-gateway in: opens the approve page, waits, then shows the saved key's green row", async () => {
     const { promise, resolve: approve } = Promise.withResolvers<unknown>();
     const checks: Handler[] = [() => answer(waiting), () => promise];
+    let checkIndex = 0;
     const tab = fakeTab();
-    const { app, bodies } = await mount({ [CHECK]: (init: RequestInit | undefined, url: string) => checks.shift()!(init, url), [SIGNIN]: answer(waiting) });
+    const { app, bodies } = await mount({ [CHECK]: (_init: RequestInit | undefined, _url: string) => checks[checkIndex++]!(_init, _url), [SIGNIN]: answer(waiting) });
     q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-signin").click();
     await vi.waitFor(() => { expect(tab.location.href).toBe(APPROVE); });
     expect(tab.opener).toBeNull();
