@@ -1,4 +1,4 @@
-"""GET routes that live in their own modules: the umbrella track (`umbrella.py`) and note images (T2535)."""
+"""GET routes that live in their own modules: the umbrella track, note images (T2535), the OmniRoute panel."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.newtask import imagelinks, images
 
-from . import umbrella
+from . import gateway, umbrella
 from .reply import Reply, error_reply
 
 if TYPE_CHECKING:
@@ -20,7 +20,9 @@ MAX_AGE = (("Cache-Control", "private, max-age=86400"),)  # a dufs image never c
 
 
 def route(path: str, backend: Backend) -> Callable[[], Reply] | None:
-    """Return the handler for an umbrella or image path, None when the path is neither."""
+    """Return the handler for an umbrella, image or OmniRoute panel path, None for any other path."""
+    if path == gateway.GET_PATH:  # T2636
+        return gateway.listing
     if match := IMAGE_PATH.fullmatch(path):
         return lambda: image(match.group(1))
     return umbrella.route(path, backend)

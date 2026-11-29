@@ -1,0 +1,137 @@
+/* The OmniRoute reconnect panel (T2636). Tokens only (unified design system); base.css gives .btn and .icon-btn. */
+gateway-app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+gateway-app svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right)) var(--space-2)
+    max(var(--space-3), env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border);
+}
+
+.back {
+  display: inline-grid;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.gw-title {
+  display: inline-grid;
+  margin-right: auto;
+  color: var(--text-muted);
+}
+
+.main {
+  min-height: 0;
+  padding: var(--space-3);
+  overflow: auto;
+}
+
+.gw-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.gw-row[data-state="failing"] {
+  border-color: var(--danger);
+}
+
+.gw-state {
+  display: inline-grid;
+  color: var(--success);
+}
+
+.gw-row[data-state="failing"] .gw-state,
+.gw-outcome[data-ok="false"] {
+  color: var(--danger);
+}
+
+.gw-row[data-state="cooling"] .gw-state,
+.gw-row[data-state="off"] .gw-state {
+  color: var(--warning);
+}
+
+.gw-name {
+  min-width: 8rem;
+  margin-right: auto;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gw-form {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.gw-key {
+  width: min(22rem, 60vw);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.gw-outcome {
+  display: inline-grid;
+  color: var(--accent);
+}
+
+.failure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger);
+}
+
+.spinner {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

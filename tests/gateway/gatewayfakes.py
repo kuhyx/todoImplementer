@@ -11,6 +11,7 @@ from typing import Any
 
 PASSWORD = "pw-secret-9"  # noqa: S105 - a made-up password
 API_KEY = "sk-fake-key-123"
+GOOD_KEY = "kilo-new-key-42"  # the one provider key the fake's connection test calls green (T2636)
 MASKED = "ab12cd34****ef56"  # what the real /api/providers shows of a key: it must never reach the page
 SESSION = "sess-cookie-1"
 NOW = 1_794_000_000.0  # a fixed "now" far from any real clock
@@ -127,9 +128,35 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _conn(self, gw: Gateway, conn_id: str) -> dict[str, Any] | None:
+        found = [c for c in gw.answers["/api/providers"]["connections"] if c["id"] == conn_id]
+        return found[0] if found else None
+
+    def do_PUT(self) -> None:
+        """`PUT /api/providers/<id>` with `{apiKey}`: the fake keeps the key and answers the masked row."""
+        gw: Gateway = self.server.gw
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        conn = self._conn(gw, self.path.removeprefix("/api/providers/")) if self._allowed(gw) else None
+        if conn is None or not isinstance(body.get("apiKey"), str):
+            self._reply(404 if conn is None else 400, {"error": "no"})
+            return
+        gw.keys[conn["id"]] = body["apiKey"]
+        self._reply(200, {"connection": {**conn, "apiKey": MASKED}})
+
+    def _test(self, gw: Gateway, conn: dict[str, Any]) -> None:
+        """`POST /api/providers/<id>/test`: green for GOOD_KEY (or an untouched green row), else expired."""
+        good = gw.keys.get(conn["id"], GOOD_KEY if conn["testStatus"] == "active" else "") == GOOD_KEY
+        conn.update(testStatus="active" if good else "expired", lastTested=iso(time.time()))
+        conn["lastError"] = None if good else "Token expired, please sign in again"
+        self._reply(500 if gw.test_fails else 200, {"valid": good})
+
     def do_POST(self) -> None:
         gw: Gateway = self.server.gw
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        test = self.path.removeprefix("/api/providers/").removesuffix("/test")
+        if self.path.endswith("/test") and self._allowed(gw) and (conn := self._conn(gw, test)):
+            self._test(gw, conn)
+            return
         gw.requests.append((self.path, ""))
         if self.path != "/api/auth/login" or body.get("password") != PASSWORD:
             self._reply(401, {"error": "no"})
@@ -174,6 +201,8 @@ class Gateway:
         self.denied = 0
         self.delay = 0.0
         self.garbage = False
+        self.keys: dict[str, str] = {}  # connection id -> the raw key a PUT gave it
+        self.test_fails = False  # the connection test answers 500 (a red test on some providers)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.gw = self  # type: ignore[attr-defined]
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"

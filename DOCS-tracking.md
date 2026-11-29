@@ -80,6 +80,33 @@ real number. The `credits` quota of OpenRouter (total 0) is not a budget and is 
 
 Tooltips (not visible text) carry the provider, label, `used/total` and the reset time.
 
+## Reconnecting a provider (`gateway/connect.py`, `/gateway`, T2636)
+
+A provider whose login expired (kilo-gateway, 2026-11-29: `testStatus: expired`, 401 "sign in again") stays out
+of `free-best` until it is reconnected (T2625). Before T2636 that meant the OmniRoute dashboard and its admin
+password. The board now does it on its own page, `/gateway`. The top bar's gateway icon links it and turns amber
+while `free.counts.failing` is above zero.
+
+- `GET /api/gateway/connections` (`contracts/gateway.schema.json`): every connection, failing first, then off,
+  cooling and ok, by name within each group. A row has the same whitelisted fields as the strip: id, provider,
+  name, auth (`apikey` or the OAuth kind), state, the gateway's `testStatus`, the cooldown end, the last error
+  (failing or off rows only, 200 chars) and the last test. No key, masked or not, leaves the server. The reply
+  also carries the dashboard URL for OAuth rows.
+- `POST /api/gateway/connections/<id>/key` with exactly `{key}` (API-key rows only): the key must be one line with
+  no spaces, 1 to 4096 characters. The board sends it to the gateway (`PUT /api/providers/<id>` `{apiKey}`) and
+  then runs the gateway's own test. The key is never logged, stored or echoed.
+- `POST /api/gateway/connections/<id>/test` with `{}`: runs the gateway's test again (any row).
+- Both POSTs pass the usual Origin and CSRF checks and answer `{ok: true, connection}` with the fresh row. A
+  refused request (unknown id, OAuth row, bad key, a key the gateway rejects) is `bad_request` with a reason that
+  holds no key. An unreachable gateway is `upstream_unavailable`. A red test that answers non-2xx still returns
+  the row, which says what is wrong.
+- After a green test (ok or cooling) the board starts `omniroute-health.service` (`--no-block`), so the combo
+  takes the provider back within seconds instead of on its 10 minute timer.
+- OAuth logins still need the browser flow: their row has no key field, only a link to the dashboard.
+
+The page loads once and on its reload button, and never polls. It shows icons, names and ages, with the words in
+tooltips. A redraw keeps a half-typed key, and a click on a page with no CSRF token sends nothing and says to reload.
+
 ## Defaults chosen (not in the brief)
 
 - The tracking route is a hash route on the board page, not a new page.

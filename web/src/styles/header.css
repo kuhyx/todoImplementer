@@ -157,9 +157,14 @@
   text-underline-offset: var(--space-1);
 }
 
-.sessions-link {
+.sessions-link,
+.gateway-link {
   color: var(--text);
   text-decoration: none;
+}
+
+.gateway-link[data-tone="warn"] {
+  color: var(--warning);
 }
 
 .credits-pace {

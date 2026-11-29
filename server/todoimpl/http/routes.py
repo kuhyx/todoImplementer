@@ -14,7 +14,7 @@ from todoimpl.tokens_api import router as tokens_api
 from todoimpl.version import __version__
 
 from . import asks as asks_http
-from . import bodies, getroutes, issues, newtask, partedit, settings
+from . import boardpost, bodies, getroutes, issues, newtask, partedit
 from . import merge as merge_http
 from . import sessions as sessions_http
 from .auth import check_post
@@ -182,8 +182,8 @@ class Router:
             reply = _guard(
                 lambda: newtask.handle(self.backend, raw, lambda card: _guard(partial(self.start_card, card)))
             )
-        elif path == settings.PATH:
-            reply = _guard(lambda: settings.handle(self.backend, raw))
+        elif board_wide := boardpost.route(path, self.backend, raw):  # credits toggle, OmniRoute panel
+            reply = _guard(board_wide)
         elif (found := merge_http.POST_PATH.fullmatch(path)) and (api := self._merges()) is not None:
             reply = _guard(lambda: merge_http.handle_post(api, found, raw))
         elif (hit := asks_http.POST_PATH.fullmatch(path)) and (ask := asks_http.api_of(self.backend)):
