@@ -85,3 +85,8 @@ def test_t2641_a_public_repo_s_free_work_gets_no_ticket_model(tmp_path: Path) ->
     assert ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL
     for key in ("demo:nolimit-0a1b2c3d4e", "demo:slow-gate-test-s3", "demo:heavy-flutter-build"):
         assert ticketmodel.for_item(_ticket(key), tmp_path) is None, key
+
+
+def test_t2641_the_private_note_shows_haiku() -> None:
+    body = "Umbrella: per-repo\nTier: haiku\nPrivate: all\n- [ ] kuhyx/hidden (aaaa1111)"
+    assert ticketmodel.choose(None, (), body) == ticketmodel.HAIKU

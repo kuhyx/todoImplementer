@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Final
 
 from todoimpl.errors.marks import free_only, signatures
 from todoimpl.runner import freeok
+from todoimpl.umbrella import note
 
 from . import files, lane
 
@@ -43,6 +44,8 @@ def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
     """Return the model tickets of `repo` run on, None for the default (a kuhy part, free work, no ticket)."""
     parts = list(parts)
     if not repo:
+        if note.tier(body) == note.HAIKU_TIER:  # the private note: its children run on Haiku (T2641)
+            return HAIKU
         return MODEL if lane.first(parts, body) == lane.APP else None
     texts = _texts(parts, body)
     if not all(signatures(text) for text in texts):
