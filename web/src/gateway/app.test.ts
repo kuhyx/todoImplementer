@@ -206,7 +206,7 @@ describe("getting a key (T2639)", () => {
     q<HTMLButtonElement>(row(app, "id-kilo-gateway"), ".gw-signin").click();
     await vi.waitFor(() => { expect(tab.location.href).toBe(APPROVE); });
     expect(tab.opener).toBeNull();
-    expect(bodies(SIGNIN)).toEqual([{}]);
+    expect(bodies(SIGNIN)).toEqual([{ back: location.origin }]);
     const link = q<HTMLAnchorElement>(row(app, "id-kilo-gateway"), "a.gw-approve");
     expect(link.href).toBe(APPROVE);
     expect(link.title).toContain("code AB12-CD34");

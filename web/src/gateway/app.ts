@@ -5,7 +5,7 @@
  * half-typed key (`data-keep`), and a sent key leaves the page with the request.
  *
  * Getting the key (T2639): every API-key row links the page where that provider makes keys, and a paste button
- * saves the copied key in one press. A row the board can sign in itself (`signIn`, kilo-gateway's device code)
+ * saves the copied key in one press. A row the board can sign in itself (`signIn`: Kilo's device code, OpenRouter's PKCE)
  * has a sign-in button: it opens the provider's approve page in a new tab and asks the board every few seconds
  * (and at once when this tab gets focus back) until the code is approved, denied or expired. Only a sign-in in
  * flight is ever polled.

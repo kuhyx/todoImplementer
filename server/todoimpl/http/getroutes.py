@@ -19,10 +19,12 @@ IMAGE_PATH = re.compile(r"/api/image/(.*)")
 MAX_AGE = (("Cache-Control", "private, max-age=86400"),)  # a dufs image never changes under its name
 
 
-def route(path: str, backend: Backend) -> Callable[[], Reply] | None:
+def route(path: str, backend: Backend, query: str = "") -> Callable[[], Reply] | None:
     """Return the handler for an umbrella, image or OmniRoute panel path, None for any other path."""
     if path == gateway.GET_PATH:  # T2636
         return gateway.listing
+    if path == gateway.CALLBACK_PATH:  # T2640: OpenRouter's sign-in comes back here
+        return lambda: gateway.landing(query)
     if match := IMAGE_PATH.fullmatch(path):
         return lambda: image(match.group(1))
     return umbrella.route(path, backend)

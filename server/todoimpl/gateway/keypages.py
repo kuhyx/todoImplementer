@@ -2,8 +2,8 @@
 
 kuhy (2026-11-29): the `/gateway` panel took a key but did not say where to get one. Every row now links the
 page where that provider makes its keys (`key_page`). A provider not listed here gets a web search for its key
-page. A provider that signs in by device code (`DEVICE`) does not need the paste at all: the board starts the
-sign-in, kuhy approves it on the provider's page, and the board saves the token (`gateway/signin.py`).
+page. A provider that signs in by device code (`DEVICE`) or PKCE (`PKCE`) does not need the paste at all: the
+board starts the sign-in, kuhy approves it on the provider's page, and the board saves the key (`signin.py`).
 
 The pages were checked live on 2026-11-29: each one opens, or sends a logged-out browser to its login first.
 """
@@ -40,6 +40,10 @@ KEY_PAGES = {
 # then tested like a pasted one, so a token the gateway refuses shows on the row.
 DEVICE = {"kilo-gateway": "https://api.kilo.ai/api/device-auth/codes"}
 
+# Browser sign-in by PKCE (T2640, `pkce.py`): OpenRouter sends the browser back to the board with a code, and
+# the board swaps it for a new API key, saved and tested like a pasted one.
+PKCE = frozenset({"openrouter"})
+
 
 def key_page(provider: str) -> str:
     """Return the page where `provider` makes API keys, or a web search for it."""
@@ -47,5 +51,5 @@ def key_page(provider: str) -> str:
 
 
 def can_sign_in(provider: str) -> bool:
-    """Return whether the board can sign `provider` in by itself (device code), with no key to paste."""
-    return provider in DEVICE
+    """Return whether the board can sign `provider` in by itself (device code or PKCE): no key to paste."""
+    return provider in DEVICE or provider in PKCE

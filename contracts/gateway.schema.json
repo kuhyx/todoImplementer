@@ -44,7 +44,7 @@
     "test_body": {"type": "object", "maxProperties": 0},
     "signin": {
       "type": "object",
-      "description": "One device-code sign-in. state: waiting (open `url`, check that the page shows `code`, approve; ask again with check), done (the token is saved and tested: `connection` is the fresh row), denied, expired, none (no sign-in waiting). url, code and expires (epoch seconds) only while waiting; message says why on denied, expired and none.",
+      "description": "One sign-in: Kilo's device code (T2639) or OpenRouter's PKCE, which comes back to the board's own callback and leaves `code` empty (T2640). state: waiting (open `url`, check that the page shows `code`, approve; ask again with check), done (the token or key is saved and tested: `connection` is the fresh row), denied, expired, none (no sign-in waiting). url, code and expires (epoch seconds) only while waiting; message says why on denied, expired and none.",
       "properties": {
         "state": {"enum": ["waiting", "done", "denied", "expired", "none"]},
         "url": {"type": "string"},

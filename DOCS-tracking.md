@@ -114,7 +114,7 @@ The page loads once and on its reload button, and never polls (only a sign-in in
 shows icons, names and ages, with the words in tooltips. A redraw keeps a half-typed key, and a click on a page with
 no CSRF token sends nothing and says to reload.
 
-### Getting a key (`gateway/keypages.py`, `gateway/signin.py`, T2639)
+### Getting a key (`gateway/keypages.py`, `gateway/signin.py`, `gateway/pkce.py`, T2639, T2640)
 
 kuhy (2026-11-29): the row took a key but did not say where to get one; he wants every step the board can do done
 by the board, and the rest made as short as possible.
@@ -137,8 +137,18 @@ by the board, and the rest made as short as possible.
   row. A denied code, an expired one (Kilo's 10 minutes, or the board's own clock) or a server restart (the pending
   sign-in lives in memory) ends it with the reason and offers the button again. The token is never logged, stored
   by the board or echoed.
+- OpenRouter signs in from the board too (T2640, `gateway/pkce.py`): its login has no device code but sends the
+  browser back with a one-time code. `POST .../signin` carries `{back}`, the page's own origin. The board makes a
+  fresh PKCE verifier and a `state` nonce, and hands the page the openrouter.ai sign-in link. The link carries
+  the S256 challenge, the label `todoImplementer`, and a callback on this board: `http://localhost:<port>` on the
+  PC (OpenRouter takes localhost on any port), or the public https origin on the phone. Any other origin is
+  refused. kuhy approves on openrouter.ai, and the browser lands on `GET /api/gateway/signin/back`. The board
+  checks the nonce and swaps the code plus verifier for a new key (`POST /api/v1/auth/keys`). It saves and tests
+  the key like a pasted one, then sends that tab on to `/gateway`. The board tab's next check answers `done`. A
+  callback with no code (cancelled), a wrong or used nonce, a late one (past 10 minutes) or a refused exchange
+  saves nothing and says why. The verifier and the key never leave the server.
 - Not automated: providers with no sign-in API (every other one, today) still need their key page, and a site's
-  own login (Google, GitHub) is always kuhy's. OpenRouter has a PKCE key flow that could be added the same way.
+  own login (Google, GitHub) is always kuhy's.
 
 ## Defaults chosen (not in the brief)
 
