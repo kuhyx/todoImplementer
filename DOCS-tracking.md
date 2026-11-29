@@ -102,6 +102,12 @@ while `free.counts.failing` is above zero.
   the row, which says what is wrong.
 - After a green test (ok or cooling) the board starts `omniroute-health.service` (`--no-block`), so the combo
   takes the provider back within seconds instead of on its 10 minute timer.
+- OmniRoute's own test passes a logged-out kilo-gateway and marks it `active` every few minutes (T2638). So the
+  gateway's health tick remembers each login it saw dead in
+  `~/.local/state/omniroute-gateway/omniroute/dead_logins.json` (`TODOIMPL_OMNIROUTE_STATE` overrides the dir),
+  and keeps it out of `free-best` until one real request through it answers. A provider in that file reads
+  failing on this page and in `free.counts`, whatever its `testStatus` says. After a new key its row says the
+  real request now decides: reload in a few seconds.
 - OAuth logins still need the browser flow: their row has no key field, only a link to the dashboard.
 
 The page loads once and on its reload button, and never polls. It shows icons, names and ages, with the words in

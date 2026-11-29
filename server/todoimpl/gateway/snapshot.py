@@ -7,11 +7,29 @@ shows usage and cooldown state only (DOCS-tracking.md, "What it cannot show").
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 OK_STATUS = ("active", "ok", "success")
 BAD_STATES = ("failing", "off")
+# The gateway's health tick (~/src/utils omniroute_offload) remembers each login it saw dead and keeps it out
+# of free-best until a real request through it answers: OmniRoute's own test marks a logged-out kilo-gateway
+# "active" every few minutes, so its testStatus alone said "ok" while every request answered 401 (T2638).
+DEAD_FILE = "dead_logins.json"
+DEAD_WHY = "logged out: a real request answered 401, so it stays out of the free models until one answers"
+
+
+def dead_logins() -> frozenset[str]:
+    """Return the providers the gateway keeps out as logged out; empty when it has no record."""
+    base = os.environ.get("TODOIMPL_OMNIROUTE_STATE") or Path.home() / ".local/state/omniroute-gateway/omniroute"
+    try:
+        data = json.loads((Path(base) / DEAD_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(map(str, data)) if isinstance(data, dict) else frozenset()
 
 
 def parse_time(text: object) -> float | None:
@@ -40,17 +58,19 @@ def _cooldown(conn: dict[str, Any]) -> float | None:
     return max(found) if found else None
 
 
-def connection_state(conn: dict[str, Any], now: float) -> tuple[str, float | None]:
-    """Return (ok | cooling | failing | off, cooldown end) of one connection."""
+def connection_state(
+    conn: dict[str, Any], now: float, dead: frozenset[str] = frozenset()
+) -> tuple[str, float | None]:
+    """Return (ok | cooling | failing | off, cooldown end) of one connection; `dead`: `dead_logins()`."""
     if conn.get("isActive") is False:
         return "off", None
-    if conn.get("testStatus") not in OK_STATUS:
+    if conn.get("testStatus") not in OK_STATUS or str(conn.get("provider")) in dead:
         return "failing", None
     until = _cooldown(conn)
     return ("cooling", until) if until is not None and until > now else ("ok", None)
 
 
-def _provider_rows(connections: list[Any], now: float) -> list[dict[str, Any]]:
+def _provider_rows(connections: list[Any], now: float, dead: frozenset[str]) -> list[dict[str, Any]]:
     """One row per provider name; the worst of its connections wins."""
     worst = {"ok": 0, "cooling": 1, "off": 2, "failing": 3}
     rows: dict[str, dict[str, Any]] = {}
@@ -58,7 +78,7 @@ def _provider_rows(connections: list[Any], now: float) -> list[dict[str, Any]]:
         if not isinstance(conn, dict):
             continue
         name = str(conn.get("name") or conn.get("provider") or "?")
-        state, until = connection_state(conn, now)
+        state, until = connection_state(conn, now, dead)
         row = {"id": name, "state": state, "until": until, "failures": int(_num(conn.get("backoffLevel")))}
         kept = rows.get(name)
         if kept is None or worst[state] > worst[kept["state"]]:
@@ -140,7 +160,7 @@ def build(raw: dict[str, Any], now: float, ours: int | None = None) -> dict[str,
     providers = raw.get("providers")
     connections = providers.get("connections") if isinstance(providers, dict) else None
     connections = connections if isinstance(connections, list) else []
-    rows = _provider_rows(connections, now)
+    rows = _provider_rows(connections, now, dead_logins())
     quotas = _quotas(raw.get("quotas") or {}, connections)
     health = raw.get("health")
     models = health.get("data") if isinstance(health, dict) else None

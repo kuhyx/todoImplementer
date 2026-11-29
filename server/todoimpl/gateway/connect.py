@@ -6,7 +6,8 @@ Now the board's `/gateway` page lists every connection (`listing`). For an API-k
 key (`set_key`: `PUT /api/providers/<id>`, then the gateway's own test). Any connection can be tested again
 (`retest`). An OAuth login still needs the browser flow, so its row links the dashboard. After a green test
 the health unit runs at once (`HEALTH_UNIT`), so the combo takes the provider back within seconds instead of
-on its 10 minute timer.
+on its 10 minute timer. OmniRoute's test passes a logged-out kilo-gateway, so a login the gateway saw dead
+reads failing here (`dead_logins`) until that unit's real request through it answers (T2638).
 
 Nothing secret goes back to the page: a row has only whitelisted fields (as in `snapshot`). The key is sent to
 the gateway once and is never logged, stored or echoed.
@@ -22,7 +23,7 @@ from typing import Any
 from todoimpl.runner import units
 
 from .client import Client, GatewayError
-from .snapshot import connection_state, parse_time
+from .snapshot import DEAD_WHY, OK_STATUS, connection_state, dead_logins, parse_time
 
 log = logging.getLogger("todoimpl.gateway")
 HEALTH_UNIT = "omniroute-health.service"  # syncs the free combo with the live providers (~/src/utils)
@@ -30,6 +31,7 @@ DASHBOARD = "/dashboard/providers"
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 MAX_KEY = 4096
 ERROR_CHARS = 200
+CHECKING = "OmniRoute's test passed; the gateway now tries one real request through it: reload in a few seconds"
 
 
 class ConnectError(Exception):
@@ -42,9 +44,12 @@ def _rows(client: Client) -> list[dict[str, Any]]:
     return [c for c in found if isinstance(c, dict)] if isinstance(found, list) else []
 
 
-def _row(conn: dict[str, Any], now: float) -> dict[str, Any]:
-    state, until = connection_state(conn, now)
+def _row(conn: dict[str, Any], now: float, dead: frozenset[str]) -> dict[str, Any]:
+    """One connection for the page; a login the gateway keeps out reads failing whatever OmniRoute says (T2638)."""
+    state, until = connection_state(conn, now, dead)
     error = str(conn.get("lastError") or "")[:ERROR_CHARS] if state in ("failing", "off") else ""
+    if str(conn.get("provider")) in dead and conn.get("testStatus") in OK_STATUS:
+        error = DEAD_WHY
     return {
         "id": str(conn.get("id") or ""),
         "provider": str(conn.get("provider") or "?"),
@@ -60,7 +65,8 @@ def _row(conn: dict[str, Any], now: float) -> dict[str, Any]:
 
 def listing(client: Client, now: float) -> dict[str, Any]:
     """Return every connection (failing first, then by name) and the dashboard URL for OAuth logins."""
-    rows = [_row(c, now) for c in _rows(client)]
+    dead = dead_logins()
+    rows = [_row(c, now, dead) for c in _rows(client)]
     rank = {"failing": 0, "off": 1, "cooling": 2, "ok": 3}
     rows.sort(key=lambda r: (rank.get(r["state"], 4), r["name"].lower(), r["id"]))
     return {"connections": rows, "dashboard": client.base + DASHBOARD}
@@ -83,9 +89,13 @@ def _test(client: Client, conn_id: str, now: float) -> dict[str, Any]:
         client.admin(f"/api/providers/{conn_id}/test", {}, "POST")
     except GatewayError as exc:  # a red test answers non-2xx on some providers: the row says what is wrong
         log.info("gateway test of %s: %s", conn_id, exc)
-    row = _row(_find(client, conn_id), now)
-    if row["state"] in ("ok", "cooling"):
+    conn = _find(client, conn_id)
+    passed = connection_state(conn, now)[0] in ("ok", "cooling")
+    if passed:
         _sync()
+    row = _row(conn, now, dead := dead_logins())
+    if passed and row["provider"] in dead:  # the sync's own real request decides; it takes a few seconds
+        row["error"] = CHECKING
     return row
 
 
