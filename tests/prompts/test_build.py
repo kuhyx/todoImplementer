@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -38,47 +37,6 @@ def test_plan_names_plan_file_and_numbered_criteria(ctx: PromptContext) -> None:
     assert "/run/ab12cd34/plan.md" in text
     assert "`C1.`" in text
     assert "observable behaviour in the live app" in text
-
-
-@pytest.mark.parametrize("stage", ["implement", "fix", "resume_after_kill", "fresh_after_idle"])
-def test_t2053_work_stages_grant_landing_instead_of_forbidding_it(stage: str, ctx: PromptContext) -> None:
-    text = build(stage, ctx)
-    assert "Never commit, push or touch main" not in text
-    assert "under 60 s" not in text
-    assert "standing permission" in text
-    assert "git push origin HEAD:main" in text
-    assert "push any tags" in text
-    assert "never edit or commit in kuhy's own checkout" in text
-    assert "git -C ~/src/<other> worktree add /run/ab12cd34/wt-<name> -b todo/<item id> origin/main" in text
-    assert "`run_job` tool" in text
-    assert "queue in arrival order on a machine-wide build lock (three builds at once)" in text
-    assert "never kill a waiting build" in text
-    assert "capped.sh" in text
-    assert "Ask kuhy only for" in text
-
-
-def test_t2053_the_base_branch_is_the_repos(ctx: PromptContext) -> None:
-    text = build("implement", replace(ctx, base="master"))
-    assert "git push origin HEAD:master" in text
-    assert "origin/master" in text
-
-
-def test_t2053_live_check_lets_the_session_land_before_it_checks(ctx: PromptContext) -> None:
-    text = build("live_check", ctx)
-    assert "standing permission" in text
-    assert "can only pass after the ship" not in text
-    assert "land the work yourself" in text
-
-
-@pytest.mark.parametrize("stage", ["implement", "fix", "resume_after_kill", "fresh_after_idle"])
-def test_work_stages_say_how_to_avoid_the_blocks_no_permission_mode_lifts(
-    stage: str, ctx: PromptContext
-) -> None:
-    text = build(stage, ctx)
-    assert "no `rm` on a bare variable or a glob after `cd` or `$(...)`: use explicit absolute paths" in text
-    assert "no zsh-only expansions like `${(f)...}`" in text
-    assert ".pre-commit-config.yaml" in text
-    assert "through Bash (python, sed or git apply), not Edit or Write" in text
 
 
 def test_implement_ends_with_self_check(ctx: PromptContext) -> None:
@@ -134,21 +92,18 @@ def test_unknown_stage_raises(ctx: PromptContext) -> None:
         build("review", ctx)
 
 
-def test_t1969_implement_tells_a_repo_without_a_deploy_line_to_add_one(ctx: PromptContext) -> None:
-    text = build("implement", ctx)
-    assert "- deploy: `<command>`" in text
-    assert "no `- deploy:" in text
-    assert "exits non-zero unless its own health check passes" in text
-    assert "idempotent" in text
-    assert "Never uninstall an app or `pm clear`" in text
-    assert "git -C ~/src/<repo> pull --ff-only" in text
+WORK_STAGES = ["implement", "fix", "live_check", "resume_after_kill", "fresh_after_idle", "live_proof"]
+GONE = (
+    "standing permission", "capped.sh", "build lock", "ends within 60 s", "kuhy sleeps", "Done means deployed",
+    "no `rm` on a bare variable", "Never wait, sleep or poll", "release APK",
+)
 
 
-@pytest.mark.parametrize("stage", ["implement", "fix", "live_check", "fresh_after_idle", "resume_after_kill"])
-def test_t2135_what_kuhy_must_look_at_goes_into_the_task_not_a_path(stage: str, ctx: PromptContext) -> None:
+@pytest.mark.parametrize("stage", WORK_STAGES)
+def test_work_stages_carry_no_standing_rules_block(stage: str, ctx: PromptContext) -> None:
+    """kuhy, 2026-11-28: the rules block and inlined plan are gone; what the board parses stays."""
     text = build(stage, ctx)
-    assert "goes into the task itself" in text
-    assert "/run/ab12cd34/shots/" in text
-    assert "never tell him to open a bare path" in text
-    assert "`visibility: public`" in text  # T2377: new-project notes say how Start creates the repo
-    assert "full absolute URL" in text
+    assert [gone for gone in GONE if gone in text] == []
+    assert "C1. I click the toggle" not in text
+    assert "/run/ab12cd34/plan.md" in text
+    assert text.endswith("End with `D:`.")

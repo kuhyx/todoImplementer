@@ -29,10 +29,6 @@ def test_t1520_live_check_stages_the_phone_after_the_emulator(ctx: PromptContext
     assert "shot <png> <pkg>" in text
 
 
-def test_implement_still_builds_the_release_apk(ctx: PromptContext) -> None:
-    assert "release APK" in build("implement", ctx)
-
-
 def test_t1521_attached_live_check_deploys_and_verifies_only_the_staged_criteria(ctx: PromptContext) -> None:
     text = build("live_check", replace(ctx, phone=READY))
     assert "The Pixel is attached now: skip the emulator." in text

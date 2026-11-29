@@ -12,8 +12,8 @@ classifier low; kuhy 2026-11-27, T2615: every card role runs Sonnet 5.5 at high 
 `live_check` (Sonnet, high): verify-and-report work in a fresh session seeded from `handoff_summary` (plan text in
 the prompt, not twice), so it never resumes the implementer's transcript and pays no cache write on it. Its session is dropped
 whenever the implementer worked since (entering from `implement`); the checklist redo, the phone nudge and an `R:`
-continue resume it. A resumed session already holds plan.md: its prompt names the path, a new one inlines the text
-(`Situation` `resume`, `runner/prompting.py`). `result.json` records `model`, `wanted_model` and `effort`; when the
+continue resume it. Every prompt names plan.md by path, new session or resumed (kuhy, 2026-11-28; `Situation` `resume`,
+`runner/prompting.py`). `result.json` records `model`, `wanted_model` and `effort`; when the
 credits route runs a role on a lesser model than it wanted (every credit turn runs the `credits_model` setting, default Sonnet 5.5; a Sonnet role on Opus is no hold) the feed says so and
 `state.extra.credit_downgrade[role]` holds `{wanted, ran}`.
 
@@ -252,3 +252,9 @@ environment block (working dir, platform, shell, OS, model, date, two security l
 moves a dropped block's cache marker to the block before it, and streams the answer back unchanged. The identity
 line stays: without it the plan login answers 429. Turns routed elsewhere (a set base URL: the free gateway) are
 left alone; `TODOIMPL_TRIM=0` turns the proxy off. Kuhy judges quality and total spend on real runs.
+
+The board's own work-stage prompts (implement, fix, live check, live proof, resume, fresh) carry no standing rules
+block and no inlined plan (kuhy, 2026-11-28: "drop them completely"): no grant, landing, 60 s steps, build lock,
+phone, night, deploy-line or Claude Code block rules. What the board parses stays: the `Cn: done` self-check, the
+`(kuhy)` approve ask, the `ask` block syntax and the end tag. A new implement turn's prompt fell from 12,320 to
+1,041 characters (captured 2026-11-28). The plan stage dropped NIGHT too; the texts still live in `prompts/standing.py`.

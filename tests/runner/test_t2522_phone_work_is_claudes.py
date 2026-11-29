@@ -101,7 +101,3 @@ def test_t2522_a_phone_check_marked_kuhy_is_not_his_to_approve() -> None:
 def test_t2522_prompts_tell_sessions_to_run_phone_checks_themselves(tmp_path: Path) -> None:
     ctx = PromptContext(title="t", body="", repo="r", worktree=tmp_path, run_dir=tmp_path)
     assert "never mark it `(kuhy)`" in build("plan", ctx)
-    for stage in ("implement", "live_check", "fix"):
-        text = build(stage, ctx)
-        assert "needs phone interaction (taps, ratings, screenshots, timing on the device)" in text, stage
-        assert "never ask kuhy to rate, tap" in text, stage
