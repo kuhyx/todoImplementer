@@ -101,6 +101,8 @@ class Umbrella:
             if retry_failed and (st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")):
                 self._reset(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below
+            elif revive.gateway_again(st, now):  # the free models' gateway failed it, not the task (T2637)
+                store.save(ustore.child_dir(self.run_dir, cid), st)
             if st.stage == "gate":  # they ship themselves (T1923)
                 st.stage, st.auto_ship = "shipping", True
             if st.stage in (*WORK_STAGES, "shipping", *rest.RESTING):

@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from todoimpl.board import state as store
 from todoimpl.runner import chain, retry
 from todoimpl.runner.pipeline import LimitHitError
 
+from .revive import gateway_again
+from .store import child_dir
 from .view import child_state
 
 if TYPE_CHECKING:
@@ -54,6 +57,8 @@ def revive(pool: Pool) -> int:
         if kid.done or pool.running(cid):
             continue
         st = child_state(pool.ctx.run_dir, cid)
+        if st is not None and gateway_again(st, now):  # a gateway failure is not the child's (T2637)
+            store.save(child_dir(pool.ctx.run_dir, cid), st)
         if st is not None and st.stage in RESTING and not waits(root, now, st, noted=False):
             pool.start(cid, st)
             started += 1

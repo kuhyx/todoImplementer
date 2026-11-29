@@ -22,6 +22,7 @@ from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
 from todoimpl.runner.files import NeedsYouError, read_json
 from todoimpl.runner.gate import GateRedError
+from todoimpl.runner.pipeline import WORK_STAGES
 from todoimpl.runner.restart import INTERRUPTED
 from todoimpl.runner.worktree import repo_dir
 
@@ -39,6 +40,9 @@ DROPPED = ("failed_stage", "retry_reason", "ship_resumes")  # a revived Ship sta
 LEGACY = "stops on uncommitted edits"  # the dirty text before T2507: its Ship now sets strays aside (T2512)
 REFUSALS = "refusal_revives"  # the T2511 server's mark: its refusal kind is spent
 KINDS = "ship_revives"  # the self-heal texts a card already shipped again for, each once: no loop (T2517)
+GATEWAY = "gateway_revives"  # a child sent back once after a free model's gateway failed it (T2637)
+FREE_FAIL = re.compile(retry.FREE_BUSY, re.IGNORECASE)
+GATEWAY_WHY = "the free models' gateway failed this turn, not the task: it runs again"
 
 
 def _code(text: str | None) -> int | None:
@@ -121,9 +125,28 @@ def ship_again(st: RunState, run_dir: Path) -> bool:
     return True
 
 
+def gateway_again(st: RunState, now: float) -> bool:
+    """Send a child a free model's gateway failed back to work, once; True when it did (T2637).
+
+    Live (2026-11-29): a logged-out kilo-gateway answered 401 to three no-limit children before such a 401
+    waited on the retry ladder (545088e); each spent its crash budget and sat `failed` for good, though the
+    task was never at fault. The child rests due now on its stage, so a running drive starts it within
+    seconds; its crash and retry counts start afresh. A second such failure stays: no loop.
+    """
+    if st.stage != "failed" or st.extra.get(GATEWAY) or not FREE_FAIL.search(st.error or ""):
+        return False
+    stopped = st.extra.get("failed_stage")
+    _back_to(st, stopped if stopped in WORK_STAGES else "implement")
+    st.extra[GATEWAY] = 1
+    for key in ("crash_retries", "retries"):
+        st.extra.pop(key, None)
+    retry.pause(st, now, GATEWAY_WHY, "gateway")
+    return True
+
+
 def revive(st: RunState, run_dir: Path, now: float) -> bool:
     """Send a child that failed in Ship back to work when `shipfix.heal` would; True when it did."""
-    if ship_again(st, run_dir):
+    if ship_again(st, run_dir) or gateway_again(st, now):
         return True
     if st.stage != "failed" or st.extra.get("failed_stage") != "shipping":
         return False
