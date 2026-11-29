@@ -54,9 +54,13 @@ def active(run: Path) -> dict[str, Any] | None:
     return found if isinstance(found, dict) and found.get("id") else None
 
 
-def start(root: Path, card: str, command: str, name: str = "") -> dict[str, Any]:
-    """Start `command` as the card's job; return `{id, name, message}`. Refusal says why it may not."""
-    run = run_dir(root, card)
+def start(root: Path, card: str, command: str, name: str = "", *, run: Path | None = None) -> dict[str, Any]:
+    """Start `command` as the card's job; return `{id, name, message}`. Refusal says why it may not.
+
+    `run` is the card's run dir when the caller holds it: an umbrella child's sits under its umbrella's, not
+    at `root/<card>` (T2626).
+    """
+    run = run or run_dir(root, card)
     try:
         state = load(run)
     except StateError:

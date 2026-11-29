@@ -104,7 +104,7 @@ class Umbrella:
                 st.stage, st.auto_ship = "shipping", True
             if st.stage in (*WORK_STAGES, "shipping", *rest.RESTING):
                 store.save(ustore.child_dir(self.run_dir, cid), st)
-                if not rest.waits(self.d.ctx.root, now, st, noted=retry_failed):  # T2624
+                if not rest.waits(self.d.ctx.root, now, st, noted=retry_failed):  # T2625
                     self.pool.start(cid, st)
 
     def _drop(self) -> None:

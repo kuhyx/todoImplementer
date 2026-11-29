@@ -1,4 +1,4 @@
-"""When an umbrella's resting children go on, and how the umbrella itself rests (T2624).
+"""When an umbrella's resting children go on, and how the umbrella itself rests (T2625).
 
 A child rests `paused_retry` (its own timer) or `paused_limit` (no route: the plan limit, a private repo).
 Driving one before its wait is over only pauses it again at once, and skips its backoff: every drive of a

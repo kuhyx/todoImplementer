@@ -1,4 +1,4 @@
-"""T2624: a free umbrella's resting children wait their turn, and at most FREE_PARALLEL drives work at once.
+"""T2625: a free umbrella's resting children wait their turn, and at most FREE_PARALLEL drives work at once.
 
 Live (2026-11-29): the no-limit umbrella re-drove itself every few seconds: it rested `paused_limit` on its
 private children, the free route took it straight back, and each drive restarted every resting child (they
@@ -44,27 +44,27 @@ def _umbrella(stage: str) -> RunState:
     return RunState(task_id=CARD, stage=stage, repo=None, note_body=FREE_BODY)
 
 
-def test_t2624_a_free_umbrella_resting_on_the_plan_limit_is_not_taken_by_the_free_route(
+def test_t2625_a_free_umbrella_resting_on_the_plan_limit_is_not_taken_by_the_free_route(
     tmp_path: Path,
 ) -> None:
     assert chain.choose(tmp_path, 0.0, _umbrella("paused_limit")).route is None
     assert chain.choose(tmp_path, 0.0, _umbrella("implement")).route == freeroute.FREE  # a Start still runs
 
 
-def test_t2624_a_note_wakes_a_free_umbrella_resting_on_the_plan_limit(tmp_path: Path) -> None:
+def test_t2625_a_note_wakes_a_free_umbrella_resting_on_the_plan_limit(tmp_path: Path) -> None:
     (tmp_path / CARD).mkdir()
     (tmp_path / CARD / INBOX).write_text('["retry them"]', encoding="utf-8")
     assert chain.choose(tmp_path, 0.0, _umbrella("paused_limit")).route == freeroute.FREE
 
 
-def test_t2624_a_retrying_child_waits_for_its_timer_unless_kuhy_asked(tmp_path: Path) -> None:
+def test_t2625_a_retrying_child_waits_for_its_timer_unless_kuhy_asked(tmp_path: Path) -> None:
     st = RunState(task_id="aaaa1111-0", stage=retry.PAUSED, repo="kuhyx/alpha", resume_at=100.0)
     assert rest.waits(tmp_path, 50.0, st, noted=False)
     assert not rest.waits(tmp_path, 50.0, st, noted=True)
     assert not rest.waits(tmp_path, 150.0, st, noted=False)
 
 
-def test_t2624_a_plan_held_child_waits_while_no_route_can_run_it(
+def test_t2625_a_plan_held_child_waits_while_no_route_can_run_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     st = RunState(task_id="aaaa1111-0", stage="paused_limit", repo="kuhyx/private", resume_at=500.0)
@@ -75,7 +75,7 @@ def test_t2624_a_plan_held_child_waits_while_no_route_can_run_it(
     assert not rest.waits(tmp_path, 0.0, st, noted=False)
 
 
-def test_t2624_the_umbrella_wakes_on_the_first_retry_timer_not_the_plan_limit() -> None:
+def test_t2625_the_umbrella_wakes_on_the_first_retry_timer_not_the_plan_limit() -> None:
     held = RunState(task_id="a-1", stage="paused_limit", resume_at=900_000.0)
     later = RunState(task_id="a-2", stage=retry.PAUSED, resume_at=60.0)
     later.extra["retry_reason"] = "free model error: 503"
@@ -96,7 +96,7 @@ def _pool(cap: int) -> children.Pool:
     return pool
 
 
-def test_t2624_the_cap_holds_how_many_child_drives_work_at_once(tmp_path: Path) -> None:
+def test_t2625_the_cap_holds_how_many_child_drives_work_at_once(tmp_path: Path) -> None:
     pool, busy, most = _pool(2), [0], [0]
     mutex = threading.Lock()
 
@@ -125,7 +125,7 @@ def test_t2624_the_cap_holds_how_many_child_drives_work_at_once(tmp_path: Path) 
     assert most[0] == 2
 
 
-def test_t2624_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp_path: Path) -> None:
+def test_t2625_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp_path: Path) -> None:
     pool, ran = _pool(1), []
     assert pool.cap is not None
     pool.cap.acquire()  # every slot taken
@@ -142,7 +142,7 @@ def test_t2624_a_child_whose_turn_survived_a_restart_never_waits_for_the_cap(tmp
     assert ran == [True]
 
 
-def test_t2624_a_cancel_lets_a_child_waiting_for_the_cap_go(tmp_path: Path) -> None:
+def test_t2625_a_cancel_lets_a_child_waiting_for_the_cap_go(tmp_path: Path) -> None:
     pool, ran = _pool(1), []
     assert pool.cap is not None
     pool.cap.acquire()
