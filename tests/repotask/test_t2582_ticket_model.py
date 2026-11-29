@@ -1,9 +1,14 @@
-"""T2582: other apps' error tickets run on Sonnet 5.5; kuhy's parts and his own pick keep their model."""
+"""T2582, T2641: a public repo's error tickets run on Sonnet 5.5, a private one's on Haiku 5.5.
+
+kuhy's parts and his own pick keep their model; a public repo's free-model work (no-limit reds, slow steps,
+heavy builds) gets none here: it takes the free route.
+"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
 from repofakes import IMPL, LIVE, PLAN, Rig
 from todoimpl import modelpick
 from todoimpl.board.state import RunState
@@ -11,6 +16,7 @@ from todoimpl.errors import ticket
 from todoimpl.errors.record import AppError
 from todoimpl.repotask import ticketmodel
 from todoimpl.repotask.ids import repo_card_id
+from todoimpl.runner import freeok
 from todoimpl.todo_mcp.items import Item
 
 if TYPE_CHECKING:
@@ -19,6 +25,15 @@ if TYPE_CHECKING:
 RECORD = AppError("demo", "kuhyx/demo", "07626036aa", "crash", "boom", 1, "2026-11-27T00:00:00+00:00",
                   "2026-11-27T00:00:00+00:00", 0)  # fmt: skip
 TICKET = f"## {ticket.title(RECORD)}\n{ticket.body(RECORD)}"
+
+
+PRIVATE = "kuhyx/hidden"
+
+
+@pytest.fixture(autouse=True)
+def _demo_public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhyx/demo is public; every other repo counts as private (unknown is private too)."""
+    monkeypatch.setattr(freeok, "public", lambda repo: repo == "kuhyx/demo")
 
 
 def _model(rig: Rig) -> str:
@@ -55,3 +70,18 @@ def test_t2582_the_mark_follows_the_parts_still_owed(tmp_path: Path) -> None:
     assert ticketmodel.of(st) is None
     st.extra[ticketmodel.KEY] = 3
     assert ticketmodel.of(st) is None
+
+
+def _ticket(key: str, repo: str = "kuhyx/demo") -> Item:
+    return Item("abcd1234", 0, f"Fix {key}", f"Error: x\nError-Signature: {key}", repo, "todo", None)
+
+
+def test_t2641_a_private_repo_s_tickets_run_on_haiku(tmp_path: Path) -> None:
+    assert ticketmodel.for_item(_ticket("hidden:02b0d43d9f", PRIVATE), tmp_path) == ticketmodel.HAIKU
+    assert ticketmodel.for_item(_ticket("hidden:nolimit-0a1b2c3d4e", PRIVATE), tmp_path) == ticketmodel.HAIKU
+
+
+def test_t2641_a_public_repo_s_free_work_gets_no_ticket_model(tmp_path: Path) -> None:
+    assert ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL
+    for key in ("demo:nolimit-0a1b2c3d4e", "demo:slow-gate-test-s3", "demo:heavy-flutter-build"):
+        assert ticketmodel.for_item(_ticket(key), tmp_path) is None, key

@@ -54,7 +54,7 @@ class Umbrella:
         self.pool = Pool(
             d.ctx, d.fan, cast("Ticker", d.ctx.client), d.state.task_id, self.kids, self._announce
         )
-        if note.tier(d.item.body) == note.FREE_TIER:  # a Retry restarts them all: the cap still holds
+        if note.tier(d.item.body) in note.DIRECT_TIERS:  # a Retry restarts them all: the cap still holds
             self.pool.cap = Cap(FREE_PARALLEL)
 
     def _announce(self, _cid: str) -> None:
@@ -141,7 +141,7 @@ class Umbrella:
 
     def _width(self) -> int:
         """Return how many children the next round may take: the ramp's width, or free slots (T2623)."""
-        if self.rec.get("tier") != note.FREE_TIER:
+        if self.rec.get("tier") not in note.DIRECT_TIERS:
             return int(self.rec["width"])
         return max(0, FREE_PARALLEL - self.pool.live())  # no manager paces a free round: the pool does
 

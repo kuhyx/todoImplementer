@@ -21,10 +21,10 @@ from todoimpl.runner import freeok
 from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
-from . import idle, ledger, offfree, onenote, repair, settle, ticket, twin
+from . import idle, ledger, offfree, onenote, repair, route, settle, ticket, twin
 from . import sources as sources_mod
 from .gate import Gate
-from .marks import KEY, nolimit_key
+from .marks import KEY
 from .ports import Creator, Starter, Tasks
 
 if TYPE_CHECKING:
@@ -70,7 +70,7 @@ class ErrorLoop:
         self.root, self.cards, self.tasks, self.creator, self.starter = root, cards, tasks, creator, starter
         self.gate, self.sources, self.refresh = gate or Gate(), sources, refresh
         self.clock, self.interval, self.reds, self.free = clock, interval, reds or onenote.Ports(), free
-        self._new_reds: list[tuple[AppError, onenote.Entry, str]] = []
+        self._new_reds: dict[str, list[tuple[AppError, onenote.Entry, str]]] = {}  # route -> new children
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -105,12 +105,24 @@ class ErrorLoop:
                 self._track(record, cards)
         self._file_reds()
         repair.fold(self.root, list(self.cards()), self.tasks)  # twins made before T2570
-        onenote.fold(self.root, list(self.cards()), self.tasks, self.reds)  # every no-limit red on one card
-        offfree.evict(self.root, list(self.cards()), self.tasks)  # but a private repo's (T2633)
+        offfree.archived(self.root, list(self.cards()), self.tasks)  # an archived repo's: not tracked (T2641)
+        for kind in onenote.KINDS:  # free-model work on one card (T2623), private repos' on another (T2641)
+            onenote.fold(self.root, list(self.cards()), self.tasks, self.reds, kind)
+        offfree.evict(self.root, list(self.cards()), self.tasks, self.reds.retire)  # misplaced tickets leave
         self._start_one(list(self.cards()))
+
+    def _untracked(self, record: AppError, entry: dict[str, Any] | None) -> bool:
+        """Say whether the record's repo is archived: its entry goes, `offfree.archived` closes its ticket."""
+        if route.of_key(record.repo, record.key) != route.ARCHIVED:
+            return False
+        if entry is not None:
+            ledger.drop(self.root, record.key)
+        return True
 
     def _track(self, record: AppError, cards: Sequence[CardTask]) -> None:
         entry = ledger.load(self.root).get(record.key)
+        if self._untracked(record, entry):
+            return
         state = entry.get("state") if entry else None
         if state == "shipped":
             return  # the source is told first (settle), on the next tick
@@ -139,8 +151,11 @@ class ErrorLoop:
 
     def _create(self, record: AppError, regression: int | None) -> None:
         title, body = ticket.title(record), ticket.body(record, regression=regression)
-        if nolimit_key(record.key) and offfree.free_red(record.repo):  # on the one note (T2623, T2633)
-            self._new_reds.append((record, onenote.entry(record.repo, title, body), title))
+        where = route.of_key(record.repo, record.key)
+        if where in (route.FREE, route.PRIVATE):  # on its one note (T2623, T2633, T2641)
+            self._new_reds.setdefault(where, []).append(
+                (record, onenote.entry(record.repo, title, body), title)
+            )
             return
         try:  # the todo app, not the board's cache, says whether a part already holds it (T2570)
             if (held := twin.join(self.tasks, record, body)) is not None:
@@ -157,15 +172,17 @@ class ErrorLoop:
         self._put(record, title, count=record.count, starts=0, missing=0)
 
     def _file_reds(self) -> None:
-        """Put the tick's new no-limit reds on the one note in one write (the todo CLI makes it if absent)."""
-        reds, self._new_reds = self._new_reds, []
-        try:
-            onenote.file(self.tasks, self.root, [red for _record, red, _title in reds], self.reds.create)
-        except TodoError as exc:  # the todo app is down, or the CLI failed: the next tick tries again
-            log.warning("%d no-limit reds: no ticket made: %s", len(reds), exc)
-            return
-        for record, _red, title in reds:
-            self._put(record, title, count=record.count, starts=0, missing=0)
+        """Put the tick's new children on their one notes, one write each (the CLI makes one if absent)."""
+        new, self._new_reds = self._new_reds, {}
+        for kind in onenote.KINDS:
+            reds = new.get(kind.route, [])
+            try:
+                onenote.file(self.tasks, self.root, [red for _r, red, _t in reds], self.reds.create, kind)
+            except TodoError as exc:  # the todo app is down, or the CLI failed: the next tick tries again
+                log.warning("%d %s tickets: no ticket made: %s", len(reds), kind.route, exc)
+                continue
+            for record, _red, title in reds:
+                self._put(record, title, count=record.count, starts=0, missing=0)
 
     def _adopt(self, record: AppError, found: ticket.Found) -> None:
         self._put(record, found.title, count=0, starts=0, missing=0)
@@ -224,7 +241,9 @@ class ErrorLoop:
             # the one no-limit note starts on the free models while they may take it (T2623); its cut no-limit
             # steps read as stalls, but they never start it past the free check or the gate (T2630)
             one = onenote.is_one(parts[0][1].text)
-            stall = not one and any(is_stall(key) for key in keys)
+            # the private note's cut steps are no stall either: Haiku waits for the gate (T2641)
+            noted = one or onenote.is_one(parts[0][1].text, onenote.PRIVATE)
+            stall = not noted and any(is_stall(key) for key in keys)
             free = one and self.free(parts[0][1].text)
             repo = str(data[keys[0]]["repo"])
             reason = "stall" if stall else "free" if free else self.gate.check(self.root, repo, now)

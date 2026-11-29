@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.errors.marks import nolimit_only
+from todoimpl.errors.marks import signatures
 from todoimpl.http.backend import BackendError
 from todoimpl.service.repocards import section_cards
 from todoimpl.todo_mcp.model import TodoError
@@ -81,7 +81,8 @@ class MergeService:
     def eligible(self) -> list[CardTask]:
         """Open cards of a repo that a human has not claimed (manual work is never merged away).
 
-        A no-limit red is never a member: the errors loop keeps them all on one note of their own (T2623).
+        An error ticket is never a member (T2623, T2641): the errors loop puts each one where its route says
+        (the free note, the private note or its repo's card), and a Haiku umbrella of them mixed the routes.
         """
         return [
             card
@@ -89,7 +90,7 @@ class MergeService:
             if card.status in OPEN
             and card.repo
             and not card.title.startswith("MANUAL WORK REQUIRED:")
-            and not nolimit_only(card.body)
+            and not signatures(card.body)
         ]
 
     def refresh_if_due(self) -> bool:

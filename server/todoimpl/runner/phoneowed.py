@@ -49,7 +49,8 @@ def owe(root: Path, repo: str, command: str, commit: str, now: float) -> None:
     """Put `repo` on the list: its deploy of `commit` ran on an emulator, the Pixel is still missing it."""
     with _lock:
         data = _read(root)
-        old = data.get(repo) if isinstance(data.get(repo), dict) else {}
+        found = data.get(repo)
+        old: dict[str, Any] = found if isinstance(found, dict) else {}
         entry = {"command": command, "commit": commit, "since": old.get("since", now), "tries": 0}
         if "running" in old:  # a Pixel deploy of an older commit runs now: this one follows it
             entry.update(running=old["running"], again=True)

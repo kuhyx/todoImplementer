@@ -1,9 +1,9 @@
-"""T2633: a private repo's no-limit red goes on its repo's card, never on the one free note.
+"""T2633, T2641: a private repo's no-limit red never goes on the one free note: it goes on the private one.
 
 Live (2026-11-29): herosi (private) sat on the one no-limit note `paused_limit` for days: the free models
-never run a private repo, so the note could only wait for the Claude plan for it. Such a red is now filed as
-a part of the repo's card, the fold never moves one in, and a resting private child left on the note is
-dropped (`[-]`): its ticket reads as gone and is filed anew on the repo's card.
+never run a private repo, so the note could only wait for the Claude plan for it. The fold never moves one
+in, and a resting private child left on the note is dropped (`[-]`): its ticket reads as gone and is filed
+anew where its route says: since T2641 (kuhy, 2026-11-30) the one private note, worked by Haiku.
 """
 
 from __future__ import annotations
@@ -46,13 +46,16 @@ def _alpha_public(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(freeok, "public", lambda repo: repo == PUBLIC)
 
 
-def test_t2633_the_loop_files_a_private_red_on_its_repo_card(world: World, fake: FakeTodoMcp) -> None:
+def test_t2641_the_loop_files_a_private_red_on_the_private_note(world: World, fake: FakeTodoMcp) -> None:
     world.entries(kartka_entry("nolimit-0a1b2c3d4e"))  # kuhyx/kartka: private here
     made: list[str] = []
     _loop(world, fake, made, free=True).tick()
-    assert made == []  # no one note for it
-    (added,) = world.tools("add_task")
-    assert added["repo"] == "kuhyx/kartka"
+    assert world.tools("add_task") == []  # not a part of the repo's card
+    (one,) = made
+    title, _, body = fake.store.notes[one].text.partition("\n\n")
+    assert title == onenote.PRIVATE.title
+    assert note.tier(body) == note.HAIKU_TIER
+    assert [k.repo for k in note.children(body)] == ["kuhyx/kartka"]
 
 
 def _one(fake: FakeTodoMcp, tmp_path: Path) -> tuple[TodoClient, str, Card]:
