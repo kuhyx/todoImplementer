@@ -10,9 +10,7 @@ by the board's gate job (`shipgate.py`) before Ship, like any card's; no Claude 
 
 from __future__ import annotations
 
-import os
 import re
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -50,8 +48,7 @@ PUSH_BLOCK = (
 
 def free_bin() -> str:
     """`$TODOIMPL_FREE_CLAUDE`, else `claude-free` on PATH, else ~/.local/bin/claude-free."""
-    found = os.environ.get("TODOIMPL_FREE_CLAUDE") or shutil.which(freegate.WORKER)
-    return found or str(Path.home() / ".local" / "bin" / freegate.WORKER)
+    return freegate.worker() or str(Path.home() / ".local" / "bin" / freegate.WORKER)
 
 
 def eligible(st: RunState | None) -> bool:

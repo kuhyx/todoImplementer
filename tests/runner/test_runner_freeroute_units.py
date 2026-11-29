@@ -43,6 +43,7 @@ def test_gateway_up_probes_off_the_caller_and_caches(monkeypatch: pytest.MonkeyP
         return True
 
     monkeypatch.setattr(freegate, "check_gateway", fake)
+    monkeypatch.setattr(freegate, "worker", lambda: "/bin/true")
     monkeypatch.setitem(freeok._gate, "at", float("-inf"))
     monkeypatch.setitem(freeok._gate, "up", value=False)
     assert freeok.gateway_up() is False  # the first answer is the stale one
@@ -140,3 +141,22 @@ def test_start_stays_enabled_under_the_limit_for_a_card_that_may_go_free(
     monkeypatch.setattr(board_actions, "may_go_free", lambda _repo, _body: True)
     assert board_actions.launch_block(limit, 0.0, free=True) is None
     assert board_actions.launch_block(limit, 0.0) is not None
+
+
+def test_t2623_a_gateway_with_no_worker_is_no_free_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Live 2026-11-29: `claude-free` was gone, the gateway up, and every free turn died on execvp."""
+    monkeypatch.delenv("TODOIMPL_FREE_CLAUDE", raising=False)
+    monkeypatch.setenv("PATH", "/nonexistent")
+    assert freegate.worker() is None
+    monkeypatch.setattr(freegate, "check_gateway", lambda: True)
+    monkeypatch.setitem(freeok._gate, "at", float("-inf"))
+    monkeypatch.setitem(freeok._gate, "up", value=False)
+    freeok._probe()
+    assert freeok._gate["up"] is False
+    local = Path.home() / ".local" / "bin" / freegate.WORKER
+    local.parent.mkdir(parents=True, exist_ok=True)
+    local.write_text("#!/bin/sh\n")
+    local.chmod(0o755)
+    assert freegate.worker() == str(local)
+    freeok._probe()
+    assert freeok._gate["up"] is True

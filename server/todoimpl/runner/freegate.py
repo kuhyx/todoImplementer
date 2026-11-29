@@ -70,6 +70,18 @@ def _key() -> str:
         return ""
 
 
+def worker() -> str | None:
+    """Return the free worker's path: `$TODOIMPL_FREE_CLAUDE`, `claude-free` on PATH or in ~/.local/bin; None if absent.
+
+    Live 2026-11-29: `claude-free` was uninstalled, the gateway still answered, and every free turn died at
+    once on `execvp ... No such file or directory` (crash retries, a stuck umbrella). No worker = no free route.
+    """
+    if found := os.environ.get("TODOIMPL_FREE_CLAUDE") or shutil.which(WORKER):
+        return found
+    local = Path.home() / ".local" / "bin" / WORKER
+    return str(local) if os.access(local, os.X_OK) else None
+
+
 def check_gateway() -> bool:
     """Say whether the gateway answers with the key on disk (the `free` route's cached probe)."""
     return bool(key := _key()) and _gateway_error(key) is None
