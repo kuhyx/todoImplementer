@@ -14,6 +14,7 @@ from todoimpl.runner.launch import Handle
 from todoimpl.runner.pipeline import Ctx, Driver
 from todoimpl.todo_mcp.items import Item
 
+from .cap import Cap
 from .store import children_root
 
 if TYPE_CHECKING:
@@ -25,7 +26,6 @@ if TYPE_CHECKING:
     from .note import Child
 
 log = logging.getLogger("todoimpl.runner")
-SLOT_POLL = 0.5
 
 
 class Ticker(Protocol):
@@ -132,7 +132,7 @@ class Pool:
         self.client = ChildClient(parent, card, {cid: kid.label for cid, kid in kids.items()})
         self.threads: dict[str, threading.Thread] = {}
         self.detached = False
-        self.cap: threading.Semaphore | None = None  # a `Tier: free` umbrella: so many drives at work at once
+        self.cap: Cap | None = None  # a `Tier: free` umbrella: so many drives at work at once
 
     def _ctx(self, cid: str) -> Ctx:
         repo = self.kids[cid].repo
@@ -167,27 +167,22 @@ class Pool:
             cut = driver.state.stage == "shipping"  # a cut Ship was working: it never queues (T2463)
             if not locks.wait(self.kids[cid].repo, cid, self.ctx.cancelled, force=cut):
                 return
-            working = cut or orphans.read(driver.ctx.run_dir) is not None  # a turn in flight never queues
-            if working or self.cap is None:
+            working = (
+                cut or orphans.read(driver.ctx.run_dir) is not None
+            )  # in flight: never queues, still counts
+            if self.cap is None:
                 driver.run()
-            elif self._take_slot(self.cap):
+            elif self.cap.take(self.ctx.cancelled, force=working):
                 try:
                     driver.run()
                 finally:
-                    self.cap.release()
+                    self.cap.give()
         except adopt.Detached:
             self.detached = True  # the server is closing: the turn keeps running, the next server adopts it
         except Exception:
             log.exception("child %s crashed", cid)
         finally:
             locks.release(cid)
-
-    def _take_slot(self, cap: threading.Semaphore) -> bool:
-        """Wait for a free slot of the cap; False when the umbrella is cancelled first."""
-        while not cap.acquire(timeout=SLOT_POLL):
-            if self.ctx.cancelled():
-                return False
-        return True
 
     def live(self) -> int:
         """Return how many child drives are still running (or waiting for their repo or a slot of the cap)."""
