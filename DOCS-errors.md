@@ -94,7 +94,8 @@ then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only repo
 Archived comes from one `gh repo list kuhyx` per 6 h; another owner's repo (Sepci0/cleanup-plate) is asked
 alone; a failed answer reads "not archived" and is asked again after 10 min. Each tick `offfree.evict` drops
 (`[-]`) a resting ticket child an umbrella holds but should not: a private child of the free note, a public one of
-the private note, any ticket a Haiku merge put on a cross-repo umbrella. The loop then reads it as gone and files it
+the private note, any ticket a Haiku merge put on a cross-repo umbrella (a child counts as resting when its
+umbrella's drive does not run, whatever stage its state names). The loop then reads it as gone and files it
 on its route; an umbrella left with nothing open closes. `offfree.archived` closes an archived repo's ticket parts.
 
 **Model.** A run whose open parts are all tickets records `extra.ticket_model` (`repotask/ticketmodel.py`): Haiku 5.5
