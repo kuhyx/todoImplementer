@@ -6,7 +6,8 @@ with the board's hooks-off settings and a fixed no-questions preamble, under `sr
 read-only, T2519), writes stdout and stderr to the log,
 and judges success by the worktree diff, never by the turn's `subtype: success`. A turn that ends with no
 diff and a grilling round is written to the issue log (`--issues <run dir>`, umbrella/issues.py).
-Exit 0 = the worktree changed; 3 = no work; 4 = no `claude-free`; 5 = killed by a signal on every attempt.
+Exit 0 = the worktree changed; 3 = no work; 4 = no free harness (`claude-free` or pi); 5 = killed by a
+signal on every attempt.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from __future__ import annotations
 import argparse
 import functools
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -23,7 +23,7 @@ from pathlib import Path
 from todoimpl.board.clone import src_root
 from todoimpl.umbrella import issues, workers
 
-from . import srcguard, srcwall, workerwait
+from . import freegate, srcguard, srcwall, workerwait
 from .claude import SETTING_SOURCES, TOOLS
 from .policy import HOOKS_OFF, src_deny
 
@@ -91,16 +91,16 @@ def run(worktree: Path, prompt_file: Path, log: Path, *, run_dir: Path | None = 
     A worker killed by a signal (OOM, SIGKILL) is logged as phase `killed` and started again, up to
     MAX_ATTEMPTS times; one that is killed every time exits KILLED whatever it left in the tree.
     """
-    tool = shutil.which("claude-free")
+    tool = freegate.harness()  # `claude-free`, else pi behind piturn.py (T2624)
     if tool is None:
-        _issue(run_dir, child, "start", "claude-free is not installed")
+        _issue(run_dir, child, "start", "no free harness: claude-free and pi are not installed")
         return NO_TOOL
     before = _state(worktree)
     src = src_root()
     scope = SCOPE.format(worktree=worktree, src=src)
     task = prompt_file.read_text(encoding="utf-8")
     wall, unguarded = srcwall.wrap(worktree, src)  # T2519: the shell cannot write kuhy's checkouts either
-    argv = [*wall, tool, "-p", f"{PREAMBLE} {scope}\n\n{task}", "--permission-mode"]
+    argv = [*wall, *tool, "-p", f"{PREAMBLE} {scope}\n\n{task}", "--permission-mode"]
     argv += ["bypassPermissions", "--disallowedTools", *DENY, *src_deny(src), "--settings", HOOKS_OFF]
     # Lean context: no ~/.claude user config, no skills, only the tools a session uses.
     argv += ["--setting-sources", SETTING_SOURCES, "--disable-slash-commands", "--tools", TOOLS]

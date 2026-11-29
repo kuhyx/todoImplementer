@@ -36,7 +36,7 @@ def public(repo: str | None) -> bool:
 
 
 def _probe() -> None:
-    up = freegate.worker() is not None and freegate.check_gateway()  # a gateway with no worker is no route
+    up = freegate.harness() is not None and freegate.check_gateway()  # a gateway with no harness is no route
     with _lock:
         _gate.update(at=time.monotonic(), up=up)
 

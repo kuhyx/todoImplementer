@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from todoimpl.board.state import run_dir, run_root
 from todoimpl.credits import ledger
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from todoimpl.newtask.service import NewTaskService
+    from todoimpl.runner.scheduler import Scheduler
 
 __all__ = ["CardTask", "ItemView", "ServiceBackend", "TaskCache", "board_fetch", "build_backend"]
 
@@ -160,7 +161,8 @@ def build_backend(
         # App errors: one ticket per identical error, started by the gate (DOCS-errors.md).
         ErrorLoop(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,
-            starter=scheduler, refresh=cache.refresh, reds=Ports(retire=SchedulerRetire(scheduler)),
+            starter=scheduler, refresh=cache.refresh,
+            reds=Ports(retire=SchedulerRetire(cast("Scheduler", scheduler))),
         ).start()  # fmt: skip
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
         # A running card quiet over 60 s is logged and filed (DOCS-errors.md, "Stalls").

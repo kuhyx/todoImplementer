@@ -229,7 +229,7 @@ class Umbrella:
         """
         d, id8 = self.d, self.d.state.task_id.partition("-")[0]
         try:
-            body = d.ctx.client.get_task(d.state.task_id).body
+            body = cast("Ticker", d.ctx.client).get_task(d.state.task_id).body
         except TodoError as exc:
             log.warning("umbrella %s: note not read again before closing: %s", id8, exc)
             return False
