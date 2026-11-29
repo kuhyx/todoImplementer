@@ -14,6 +14,7 @@ IconData verdictIcon(String? verdict) => switch (verdict) {
   'coached' => Icons.record_voice_over_outlined,
   'fixed' => Icons.build_circle_outlined,
   'escalate' => Icons.arrow_circle_up,
+  'direct' => Icons.card_giftcard,
   _ => Icons.hourglass_empty,
 };
 

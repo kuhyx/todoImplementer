@@ -8,6 +8,7 @@ the time the fixed build reached the phone. `fixed_build` is the build that hold
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.runner.files import NeedsYouError
@@ -18,6 +19,8 @@ from . import ledger, sources
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
+
+    from .record import AppError
 
 log = logging.getLogger("todoimpl.errors")
 
@@ -41,3 +44,23 @@ def settle(root: Path, owners: Mapping[str, sources.Source]) -> None:
             continue
         build = _build(source, entry) if source is not None else 0
         ledger.put(root, key, state="fixed", fixed_build=build, installed_at=entry.get("shipped_at", 0))
+
+
+def _epoch(text: str) -> float | None:
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        return None
+
+
+def reopens(entry: dict[str, Any], record: AppError) -> int | None:
+    """Return the fixed build when this report is a regression, else None (old build, or before the install).
+
+    With a build number on both sides the build decides. Without one, only an event that happened after the
+    fix was installed counts: the phone may still send what it logged before.
+    """
+    fixed = int(entry.get("fixed_build", 0))
+    if record.build > 0 and fixed > 0:
+        return fixed if record.build >= fixed else None
+    installed, seen = entry.get("installed_at"), _epoch(record.last_seen)
+    return fixed if isinstance(installed, int | float) and seen is not None and seen > installed else None

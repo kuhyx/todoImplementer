@@ -58,9 +58,7 @@ def credits_open(root: Path, now: float) -> bool:
 
 def free_open(root: Path, gateway_up: Callable[[], bool]) -> bool:
     """Say whether a waiting card could go on the free models now."""
-    waiting = any(
-        freeok.public(st.repo) and freeok.ERROR_LINE not in (st.note_body or "") for st in _paused(root)
-    )
+    waiting = any(freeok.free_text(st.repo, st.note_body) for st in _paused(root))
     return waiting and gateway_up()
 
 

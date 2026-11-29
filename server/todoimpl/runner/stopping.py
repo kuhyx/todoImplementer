@@ -63,6 +63,12 @@ def _leave(sched: Scheduler, card: str) -> None:
     adopt.abandon(sched.root / card)  # a turn no drive follows must not go on editing the worktree
 
 
+def driving(sched: Scheduler, card: str) -> bool:
+    """Return True while a drive of the card runs; a queued card is not driving. Takes the lock."""
+    with sched._cv:  # noqa: SLF001
+        return card in sched._active  # noqa: SLF001
+
+
 def refusal(stage: str | None, *, repotask: bool) -> str | None:
     """Return why a card at this stage cannot be rested at `done_manually`, None when it can.
 

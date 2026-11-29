@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from todoimpl.board import state as store
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("todoimpl.runner")
 RESTING = ("paused_limit", "paused_retry")
 REPO_POLL = 2.0
+FREE_PARALLEL = 3  # children of a `Tier: free` umbrella at work at once: each runs a gate on this PC (T2623)
 COUNTERS = (
     "bounces", "live_fixes", "check_fixes", "nudges", "nudge", "retries", "crash_retries", "ask_grants",
     "ask_grant_total", "ask_forms", "ask_form_total", "ship_resumes", "self_resumes", "link_nudges",
@@ -133,6 +135,12 @@ class Umbrella:
                 batch.append(cid)
         return batch
 
+    def _width(self) -> int:
+        """Return how many children the next round may take: the ramp's width, or free slots (T2623)."""
+        if self.rec.get("tier") != note.FREE_TIER:
+            return int(self.rec["width"])
+        return max(0, FREE_PARALLEL - self.pool.live())  # no manager paces a free round: the pool does
+
     def _archived(self, cid: str) -> bool:
         """Drop a child whose repo is archived (asked once a drive): box `[-]`, out of the record."""
         if cid in self.asked:
@@ -166,7 +174,7 @@ class Umbrella:
             if self.rec.get("current"):
                 run_round(self, None)
             while not shipping and self.pending() and not d.ctx.cancelled():
-                if batch := self.claim(int(self.rec["width"])):
+                if batch := self.claim(self._width()):
                     run_round(self, batch)
                 else:  # every pending child waits on its repo's other run: look again shortly
                     threading.Event().wait(REPO_POLL)
@@ -214,8 +222,27 @@ class Umbrella:
                 first.resume_at or 0.0, why, str(first.extra.get("retry_kind", "turn"))
             )
 
+    def _grown(self) -> bool:
+        """Say whether the note gained an open child since this drive read it (the errors loop adds them).
+
+        The drive keeps the item it started with; the next pass of the stage loop reads the note again.
+        """
+        d, id8 = self.d, self.d.state.task_id.partition("-")[0]
+        try:
+            body = d.ctx.client.get_task(d.state.task_id).body
+        except TodoError as exc:
+            log.warning("umbrella %s: note not read again before closing: %s", id8, exc)
+            return False
+        if not any(not k.done and k.cid not in self.kids for k in note.children(body, id8)):
+            return False
+        d.item = replace(d.item, body=body)
+        d.activity("new children were added to the note: working them before closing")
+        return True
+
     def _close(self, states: dict[str, store.RunState | None]) -> str:
         d = self.d
+        if self._grown():
+            return "implement"
         lines = [f"Umbrella done: {len(states)} children."]
         for cid, st in states.items():
             shipped = (st.ship or {}).get("commit") if st is not None else None

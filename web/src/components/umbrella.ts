@@ -30,7 +30,7 @@ export const STATUS_ICON: Record<Status, IconName> = {
   yours: "failed",
 };
 type Verdict = NonNullable<UmbrellaRow["verdict"]>;
-export const VERDICT_ICON: Record<Verdict, IconName> = { clean: "check", coached: "coached", escalate: "escalated", fixed: "fixed" };
+export const VERDICT_ICON: Record<Verdict, IconName> = { clean: "check", coached: "coached", direct: "free", escalate: "escalated", fixed: "fixed" };
 
 /** One icon with an optional number; the name is the accessible label and the tooltip. */
 export function badge(name: IconName, label: string, value?: number, attributes: Record<string, string> = {}): HTMLElement {

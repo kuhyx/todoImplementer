@@ -92,7 +92,8 @@ def ensure(base: Path) -> Path:
     keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM}
     if shims.is_dir():  # a tool that left TOOLS (make, T2415) must stop locking in the running sessions too
         for stale in shims.iterdir():
-            if stale.name not in keep:
+            # a `.<name>.<pid>.<thread>.tmp` is another turn's write in flight: parallel children start at once
+            if stale.name not in keep and not stale.name.startswith("."):
                 stale.unlink(missing_ok=True)
     for tool in TOOLS:
         _put(shims / tool, f'#!/bin/bash\nexec {shlex.quote(str(wrapper))} {tool} "$@"\n', 0o755)

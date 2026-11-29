@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.board import state as store
@@ -18,13 +17,14 @@ from todoimpl.board.parse import StateError
 from todoimpl.board.status import CYCLE_ENDS
 from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
+from todoimpl.runner import freeok
 from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
-from . import idle, ledger, repair, settle, ticket, twin
+from . import idle, ledger, onenote, repair, settle, ticket, twin
 from . import sources as sources_mod
 from .gate import Gate
-from .marks import KEY
+from .marks import KEY, nolimit_key
 from .ports import Creator, Starter, Tasks
 
 if TYPE_CHECKING:
@@ -39,26 +39,6 @@ log = logging.getLogger("todoimpl.errors")
 INTERVAL = 60.0
 MAX_STARTS = 3  # starts per ticket: a part the session never ticks must not loop forever
 MISSING_TICKS = 2  # ticks a ticket may be gone before it counts as closed by hand (a Ship may be closing it)
-
-
-def _epoch(text: str) -> float | None:
-    try:
-        return datetime.fromisoformat(text).timestamp()
-    except ValueError:
-        return None
-
-
-def _reopens(entry: dict[str, Any], record: AppError) -> int | None:
-    """Return the fixed build when this report is a regression, else None (old build, or before the install).
-
-    With a build number on both sides the build decides. Without one, only an event that happened after the
-    fix was installed counts: the phone may still send what it logged before.
-    """
-    fixed = int(entry.get("fixed_build", 0))
-    if record.build > 0 and fixed > 0:
-        return fixed if record.build >= fixed else None
-    installed, seen = entry.get("installed_at"), _epoch(record.last_seen)
-    return fixed if isinstance(installed, int | float) and seen is not None and seen > installed else None
 
 
 def _order(keys: list[str]) -> int:
@@ -83,11 +63,14 @@ class ErrorLoop:
         refresh: Callable[[], object] = lambda: None,
         clock: Callable[[], float] = time.time,
         interval: float = INTERVAL,
+        reds: onenote.Ports | None = None,
+        free: Callable[[str], bool] = lambda body: freeok.free_umbrella(body) and freeok.gateway_up(),
     ) -> None:
-        """Nothing runs until tick() or start()."""
+        """Nothing runs until tick() or start(); `reds`: what the fold onto the one no-limit note uses."""
         self.root, self.cards, self.tasks, self.creator, self.starter = root, cards, tasks, creator, starter
         self.gate, self.sources, self.refresh = gate or Gate(), sources, refresh
-        self.clock, self.interval = clock, interval
+        self.clock, self.interval, self.reds, self.free = clock, interval, reds or onenote.Ports(), free
+        self._new_reds: list[tuple[AppError, onenote.Entry, str]] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -120,7 +103,9 @@ class ErrorLoop:
         for _source, record in found:
             if record.open:
                 self._track(record, cards)
+        self._file_reds()
         repair.fold(self.root, list(self.cards()), self.tasks)  # twins made before T2570
+        onenote.fold(self.root, list(self.cards()), self.tasks, self.reds)  # every no-limit red on one card
         self._start_one(list(self.cards()))
 
     def _track(self, record: AppError, cards: Sequence[CardTask]) -> None:
@@ -129,7 +114,7 @@ class ErrorLoop:
         if state == "shipped":
             return  # the source is told first (settle), on the next tick
         if entry is not None and state == "fixed":
-            if (fixed := _reopens(entry, record)) is None:
+            if (fixed := settle.reopens(entry, record)) is None:
                 return
             ledger.drop(self.root, record.key)
             self._create(record, fixed)
@@ -153,6 +138,9 @@ class ErrorLoop:
 
     def _create(self, record: AppError, regression: int | None) -> None:
         title, body = ticket.title(record), ticket.body(record, regression=regression)
+        if nolimit_key(record.key):  # a child of the one no-limit note, filed with the tick's others (T2623)
+            self._new_reds.append((record, onenote.entry(record.repo, title, body), title))
+            return
         try:  # the todo app, not the board's cache, says whether a part already holds it (T2570)
             if (held := twin.join(self.tasks, record, body)) is not None:
                 self._put(record, held, count=0, starts=0, missing=0)
@@ -166,6 +154,17 @@ class ErrorLoop:
             log.warning("error %s: no ticket made: %s", record.key, exc.message)
             return
         self._put(record, title, count=record.count, starts=0, missing=0)
+
+    def _file_reds(self) -> None:
+        """Put the tick's new no-limit reds on the one note in one write (the todo CLI makes it if absent)."""
+        reds, self._new_reds = self._new_reds, []
+        try:
+            onenote.file(self.tasks, self.root, [red for _record, red, _title in reds], self.reds.create)
+        except TodoError as exc:  # the todo app is down, or the CLI failed: the next tick tries again
+            log.warning("%d no-limit reds: no ticket made: %s", len(reds), exc)
+            return
+        for record, _red, title in reds:
+            self._put(record, title, count=record.count, starts=0, missing=0)
 
     def _adopt(self, record: AppError, found: ticket.Found) -> None:
         self._put(record, found.title, count=0, starts=0, missing=0)
@@ -222,7 +221,10 @@ class ErrorLoop:
             if not self._resting(card) or (idle.app_only(keys) and idle.busy(self.root, card)):
                 continue
             stall = any(is_stall(key) for key in keys)
-            reason = "stall" if stall else self.gate.check(self.root, str(data[keys[0]]["repo"]), now)
+            # the one no-limit note starts on the free models while they may take it (T2623)
+            free = onenote.is_one(parts[0][1].text) and self.free(parts[0][1].text)
+            repo = str(data[keys[0]]["repo"])
+            reason = "stall" if stall else "free" if free else self.gate.check(self.root, repo, now)
             if reason is None:
                 continue
             try:

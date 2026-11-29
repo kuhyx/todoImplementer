@@ -18,8 +18,9 @@ from todoimpl.prompts import coach
 from todoimpl.prompts.tier import escalated
 from todoimpl.runner import checks, freegate, freeworker, worktree
 from todoimpl.runner.files import KilledError, NeedsYouError
+from todoimpl.runner.freeroute import FREE_FIRST
 
-from . import bounce, issues, outage, ramp
+from . import bounce, issues, note, outage, ramp
 from .children import fresh_state
 from .store import child_dir, children_root
 from .view import child_state
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from .note import Child
     from .run import Umbrella
 
+DIRECT = "direct"  # a free-tier child's verdict: no manager ran, its own pipeline does the work (T2623)
 MAX_CHECKS = 3  # parallel check runs: more would OOM each other inside capped.slice (see gatehost)
 APPROACH = (
     "Do the task below in this repo. Work a free model already did is in the worktree (`git diff`): "
@@ -50,13 +52,30 @@ def run_round(u: Umbrella, batch: list[str] | None) -> None:
         outage.check_network(d)
     _prepare(u, cur, kids)
     live = [k for k in kids if k.cid not in cur["failed"]]
-    if cur["verdicts"] is None and live:
+    if cur["verdicts"] is None and live and free_tier(u):
+        _direct(u, cur, live)
+    elif cur["verdicts"] is None and live:
         _manage(u, cur, live)
     elif cur["verdicts"] is None:  # every child of the round failed before the manager
         cur["verdicts"] = {}
     if cur["checks"] is None:
         _check(u, cur, live)
     _finish(u, cur, kids)
+
+
+def free_tier(u: Umbrella) -> bool:
+    """Say whether the umbrella is `Tier: free`: no manager, every child through its own pipeline (T2623)."""
+    return u.rec.get("tier") == note.FREE_TIER
+
+
+def _direct(u: Umbrella, cur: dict[str, Any], live: list[Child]) -> None:
+    """Hand every child to its own implement stage: no Claude manager, no free worker, no round checks.
+
+    A public child's turns go on the free models (`chain`, `freeroute.FREE_FIRST`); a private one waits for
+    the plan or the credits like any card, without holding the public ones back (kuhy, 2026-11-29).
+    """
+    cur["verdicts"] = {k.cid: {"kind": DIRECT, "detail": ""} for k in live}
+    u.d.save()
 
 
 def _plan(kid: Child) -> str:
@@ -122,6 +141,8 @@ def _prepare(u: Umbrella, cur: dict[str, Any], kids: list[Child]) -> None:
         outage.gateway_ok(d)
         cur["free"][kid.cid] = verdict.allowed
         st.extra.update(free=verdict.allowed, umbrella_round=cur["n"])
+        if verdict.allowed and free_tier(u):
+            st.extra[FREE_FIRST] = True
         store.save(cdir, st)
     d.save()
 
@@ -186,7 +207,7 @@ def _check(u: Umbrella, cur: dict[str, Any], live: list[Child]) -> None:
         store.save(cdir, st)
         return kid.cid, not red
 
-    todo = [k for k in live if cur["verdicts"][k.cid]["kind"] != "escalate"]
+    todo = [k for k in live if cur["verdicts"][k.cid]["kind"] not in ("escalate", DIRECT)]
     runs = [(contextvars.copy_context(), k) for k in todo]  # copied here: each pool thread keeps the watch
     with ThreadPoolExecutor(max_workers=max(1, min(MAX_CHECKS, len(todo)))) as pool:
         cur["checks"] = dict(pool.map(lambda run: run[0].run(one, run[1]), runs))
@@ -212,7 +233,9 @@ def _finish(u: Umbrella, cur: dict[str, Any], kids: list[Child]) -> None:
         st = child_state(u.run_dir, cid)
         assert st is not None  # noqa: S101 - _prepare saved it
         st.extra["verdict"] = {"kind": verdict.kind, "detail": verdict.detail}
-        if verdict.kind == "escalate":  # the one higher-effort attempt
+        if verdict.kind == DIRECT:  # a free-tier child does the work in its own implement stage
+            st.stage = "implement"
+        elif verdict.kind == "escalate":  # the one higher-effort attempt
             st.extra.setdefault("notes", []).append(escalated(verdict.detail))
             st.stage = "implement"
         elif green is False:

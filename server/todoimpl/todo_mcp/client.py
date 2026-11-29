@@ -146,10 +146,20 @@ class TodoClient:
 
     def tick_child(self, id8: str, key: str, mark: str = "x") -> None:
         """Set child `key`'s open checkbox in an umbrella note to `mark`; no write when it is not open."""
-        task = self.get_task(id8)
-        body = tick(task.body, key, mark)
-        if body != task.body:
-            self.update_task(id8, body=body)
+        self.edit_body(id8, lambda body: tick(body, key, mark))
+
+    def edit_body(self, id8: str, change: Callable[[str], str]) -> str:
+        """Rewrite the note's body with `change` (read fresh, one edit at a time); return the new body.
+
+        No write when the body stays as it was. The errors loop grows the no-limit umbrella this way while
+        its children tick their boxes, so neither edit loses the other (T2623).
+        """
+        with self._write:
+            task = self.get_task(id8)
+            body = change(task.body)
+            if body != task.body:
+                self.update_task(id8, body=body)
+            return body
 
 
 def _moved(item: Item) -> str:

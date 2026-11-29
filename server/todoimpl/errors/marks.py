@@ -20,11 +20,32 @@ RESET_KEY = re.compile(r"^[ \t]*Reset-Key:[ \t]*(\S+)[ \t]*$", re.MULTILINE)  # 
 BOARD_APP = "todoimplementer"  # the board's own report (stalls, parse misses)
 # Signatures the board files against any repo: slow gate steps, heavy builds, no-limit reds, stray edits
 BOARD_SIGNATURE = re.compile(r"^(?:stall-|slow-|heavy-|nolimit-)|-stray$")
+NOLIMIT_PREFIX = "nolimit-"  # a red step the no-limit runner found (kind `nolimit.red`, DOCS-nolimit.md)
 
 
 def signatures(text: str) -> list[str]:
     """Return the `app:signature` keys of the `Error-Signature:` lines in a text."""
     return SIGNATURE.findall(text)
+
+
+def nolimit_key(key: str) -> bool:
+    """Say whether an errors-loop key is a no-limit red (`<app>:nolimit-...`)."""
+    return key.partition(":")[2].startswith(NOLIMIT_PREFIX)
+
+
+def nolimit_only(text: str) -> bool:
+    """Say whether a text holds tickets and every one of them is a no-limit red."""
+    found = signatures(text)
+    return bool(found) and all(nolimit_key(key) for key in found)
+
+
+def free_ok(text: str) -> bool:
+    """Say whether a text may go to the free models: no app-error ticket but no-limit reds (T2445, T2623).
+
+    kuhy keeps app-error fixes off free models (2026-11-21); the no-limit runner's red gates, coverage gaps
+    and stale locks are the board's own chores on public repos, and he wants them on free models (2026-11-29).
+    """
+    return all(nolimit_key(key) for key in signatures(text))
 
 
 def is_error_run(st: RunState) -> bool:

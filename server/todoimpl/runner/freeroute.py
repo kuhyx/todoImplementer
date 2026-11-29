@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 FREE = "free"
+FREE_FIRST = "free_first"  # state.extra: a `Tier: free` umbrella child takes the free route first (T2623)
 MODEL = "free-best"
 REPORTS = ("plan.md", "live_check.md")  # what a role writes to the run dir, never into the repo
 PATHS = "Write every file the task names by absolute path (plan.md, live_check.md) exactly at that path."
@@ -54,7 +55,10 @@ def free_bin() -> str:
 
 
 def eligible(st: RunState | None) -> bool:
-    """May this run's turns go free: a public repo, no app-error signature, the gateway up."""
+    """May this run's turns go free: a public repo, no app-error signature but no-limit reds, the gateway up.
+
+    A `Tier: free` umbrella may too while a public child is open: it runs no turn of its own (T2623).
+    """
     return st is not None and freeok.may_go_free(st.repo, st.note_body)
 
 
