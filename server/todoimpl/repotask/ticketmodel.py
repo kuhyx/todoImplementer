@@ -1,35 +1,71 @@
-"""Other apps' error tickets run on Sonnet 5.5 (kuhy, 2026-11-27: "run on Sonnet 5.5", T2582).
+"""Error tickets run on a fixed model (kuhy, 2026-11-27, T2582; 2026-11-30, T2641).
 
-A run whose open parts are all other apps' reports (`repotask/lane.py`, lane `app`) records
-`state.extra.ticket_model`; every turn then runs it on every route (credits too), like a pin but below
-kuhy's own pick (`model_pin`) and never shown as his. A kuhy or board part still open runs the default model.
+- a private repo's tickets on Haiku 5.5 ("private tasks ... should be solved by haiku models")
+- a public repo's tickets on Sonnet 5.5 (other apps' reports such as kartka's reader waits, the board's own
+  stalls and builds); its free-model work (no-limit reds, slow steps, heavy builds) takes the free route, so
+  it gets no model here
+
+A run whose open parts are all tickets records `state.extra.ticket_model`; every turn then runs it on every
+route (credits too), like a pin but below kuhy's own pick (`model_pin`) and never shown as his. A kuhy part
+or a token optimization still open runs the default model. A repo-less note (an umbrella) keeps the old rule:
+Sonnet when its open members are only other apps' reports; its children each run by their own repo.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from todoimpl.errors.marks import free_only, signatures
+from todoimpl.runner import freeok
+
 from . import files, lane
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
     from todoimpl.board.state import RunState
     from todoimpl.todo_mcp.items import Item
 
+    from .model import Part
+
 MODEL: Final = "claude-sonnet-5-5"
+HAIKU: Final = "claude-haiku-5-5"
 KEY: Final = "ticket_model"
 
 
+def _texts(parts: Iterable[Part], body: str) -> list[str]:
+    found = [part.body for part in parts if part.actionable]
+    return found or [body]
+
+
+def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
+    """Return the model tickets of `repo` run on, None for the default (a kuhy part, free work, no ticket)."""
+    parts = list(parts)
+    if not repo:
+        return MODEL if lane.first(parts, body) == lane.APP else None
+    texts = _texts(parts, body)
+    if not all(signatures(text) for text in texts):
+        return None
+    if not freeok.public(repo):
+        return HAIKU
+    return None if all(free_only(text) for text in texts) else MODEL
+
+
 def for_item(item: Item, run_dir: Path | None = None) -> str | None:
-    """Return Sonnet when the parts still owed (else all of them) are only other apps' reports."""
+    """Return the ticket model of the parts still owed (else all of them)."""
     owed = files.unticked(run_dir, item) if run_dir is not None and item.parts else []
-    return MODEL if lane.first(owed or item.parts, item.body) == lane.APP else None
+    return choose(item.repo, owed or item.parts, item.body)
 
 
 def for_card(card: object) -> str | None:
-    """Return the model an unstarted card of only other apps' reports runs on (the picker presses it)."""
-    return MODEL if lane.of_card(card) == lane.APP else None
+    """Return the model an unstarted card of only tickets runs on (the picker presses it)."""
+    repo = getattr(card, "repo", None)
+    return choose(
+        repo if isinstance(repo, str) else None,
+        getattr(card, "parts", ()) or (),
+        str(getattr(card, "body", "")),
+    )
 
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:

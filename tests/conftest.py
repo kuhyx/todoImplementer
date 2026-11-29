@@ -237,6 +237,16 @@ def _no_real_checkouts(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_real_archived(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every repo reads live (not archived) and `gh` is never asked; a test wanting one archived says so."""
+    from todoimpl.errors import archive  # noqa: PLC0415 - only where the errors loop is in reach
+
+    archive.forget()
+    monkeypatch.setattr(archive, "listing", dict)
+    monkeypatch.setattr(archive, "ask_one", lambda _repo: False)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_transcripts(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Point the stall scan's sub-agent transcripts at a temp dir, never kuhy's ~/.claude/projects (T2561)."""
     monkeypatch.setattr(subagent, "PROJECTS", _scratch / "claude-projects")

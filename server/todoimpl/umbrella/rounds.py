@@ -51,7 +51,7 @@ def run_round(u: Umbrella, batch: list[str] | None) -> None:
         outage.check_network(d)
     _prepare(u, cur, kids)
     live = [k for k in kids if k.cid not in cur["failed"]]
-    if cur["verdicts"] is None and live and free_tier(u):
+    if cur["verdicts"] is None and live and direct_tier(u):
         _direct(u, cur, live)
     elif cur["verdicts"] is None and live:
         _manage(u, cur, live)
@@ -67,11 +67,17 @@ def free_tier(u: Umbrella) -> bool:
     return u.rec.get("tier") == note.FREE_TIER
 
 
+def direct_tier(u: Umbrella) -> bool:
+    """Say whether the umbrella runs no manager: `Tier: free` (T2623) or `Tier: haiku` (T2641)."""
+    return u.rec.get("tier") in note.DIRECT_TIERS
+
+
 def _direct(u: Umbrella, cur: dict[str, Any], live: list[Child]) -> None:
     """Hand every child to its own implement stage: no Claude manager, no free worker, no round checks.
 
-    A public child's turns go on the free models (`chain`, `freeroute.FREE_FIRST`); a private one waits for
-    the plan or the credits like any card, without holding the public ones back (kuhy, 2026-11-29).
+    A free note's public child's turns go on the free models (`chain`, `freeroute.FREE_FIRST`); a Haiku tier
+    (`Tier: haiku`) child, the private note's (T2641), runs on Haiku (`repotask/ticketmodel.py`) on the plan
+    or the credits.
     """
     cur["verdicts"] = {k.cid: {"kind": DIRECT, "detail": ""} for k in live}
     u.d.save()
@@ -129,6 +135,11 @@ def _prepare(u: Umbrella, cur: dict[str, Any], kids: list[Child]) -> None:
             continue
         atomic.write_text(cdir / "plan.md", _plan(kid))
         _write_task(cdir, kid)
+        if u.rec.get("tier") == note.HAIKU_TIER:  # no free model runs it: no gateway check holds it (T2641)
+            cur["free"][kid.cid] = False
+            st.extra.update(free=False, umbrella_round=cur["n"])
+            store.save(cdir, st)
+            continue
         verdict = freegate.check(Path(str(st.worktree)))
         if verdict.detail:  # a gateway failure the server saw itself goes to the issue log
             issues.append(

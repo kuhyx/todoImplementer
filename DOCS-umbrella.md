@@ -34,7 +34,8 @@ Tier: cheap
   record, its round and the card's counts; a drive stops its turn and frees its repo. Its section stays, so the
   positional ids of the rest hold. A child whose repo `gh api repos/<r>` reports archived (every push refused) is
   dropped when a round would claim it, once per drive; a gh failure reads as not archived.
-- `Tier:` is read (`note.tier`) and shown in the record; every umbrella but `Tier: free` uses the ramp.
+- `Tier:` is read (`note.tier`) and shown in the record; every umbrella but `Tier: free` and `Tier: haiku` uses
+  the ramp.
 - **Written by "Merge similar tasks"** (`DOCS-merge.md`, `merge/text.py`): the heading label is the source note id8,
   or the card id `<id8>-<n>` when two children are sections of one note (that label is then the child id as it
   stands). A member's `done_check:` line arrives renamed `member done_check:`; inside an umbrella it is the child's
@@ -50,7 +51,8 @@ Tier: cheap
 
 kuhy, 2026-11-29: every "Fix nolimit.red" task is ONE card, worked by free models on public repos. The errors loop
 (`errors/onenote.py`) files each no-limit red (`<app>:nolimit-...`, `DOCS-nolimit.md`) of a public repo as a child of
-one repo-less note, never as a repo part. A private repo's red is a part of its repo's card (T2633, below):
+one repo-less note, never as a repo part, and since T2641 a public repo's slow steps and heavy builds too. A private
+repo's red goes on the private note (T2633, T2641, below):
 
 ```
 # Fix nolimit.red: the no-limit runner's red steps
@@ -82,8 +84,8 @@ Nolimit: all
   rest for days (live 2026-11-29: 15 children, about 4.9 days).
 - **Private reds stay off (T2633, `errors/offfree.py`).** The free models never run a private repo, so such a
   child could only wait for the plan here (herosi, 2026-11-29). The errors loop files a private repo's no-limit
-  red as a part of its repo's card. The fold never moves one in. A resting private child still on the note is
-  dropped (`[-]`), so its ticket reads as gone and is filed anew on the repo's card. A private child mid-turn
+  red on the private note (below). The fold never moves one in. A resting private child still on the note is
+  dropped (`[-]`), so its ticket reads as gone and is filed anew on the private note. A private child mid-turn
   stays until it rests.
 - **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC
   (`umbrella/cap.py`). A turn adopted after a restart never waits but counts (T2627); a resting child waits out
@@ -101,6 +103,18 @@ Nolimit: all
 - **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
   public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit
   red is free-eligible (`marks.free_ok`); any other `Error-Signature:` keeps a card off free models (T2445).
+
+
+## `Tier: haiku`: the one private note (T2641)
+
+kuhy, 2026-11-30: "all that are NOT archived but are private should be handled by haiku model and combined into
+one card". The same code (`errors/onenote.py`, `Kind` `PRIVATE`) keeps a second one-note, title "Fix private
+repos' errors: Haiku works them", header `Tier: haiku` and `Private: all`, its id in `<run root>/private-note.json`.
+Every error ticket of a private, not archived repo goes on it (any owner: `Sepci0/cleanup-plate` too); the fold
+moves a private repo card's ticket parts and other umbrellas' private ticket children onto it, and `offfree.evict`
+drops a public child from it. Like `Tier: free` it runs no manager (`rounds.direct_tier`) with up to
+`FREE_PARALLEL` children at once, but no free model: each child skips the gateway check and runs on Haiku 5.5
+(`repotask/ticketmodel.py`) on the plan or the credits, so the note waits for the start gate like any card.
 
 ## Order and rounds
 

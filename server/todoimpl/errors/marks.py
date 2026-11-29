@@ -24,6 +24,7 @@ NOLIMIT_PREFIX = "nolimit-"  # a red step the no-limit runner found (kind `nolim
 # A no-limit step the runner cut at 60 s (`nolimit/tickets.slow`): its finding too, so it joins the one note.
 # Left out, each old "Fix nolimit.red" umbrella kept one such child and never closed (T2630).
 NOLIMIT_CUT = f"slow-{NOLIMIT_PREFIX}"
+FREE_CHORES = ("slow-", "heavy-")  # a repo's slow gate steps and heavy builds: free work when public
 
 
 def signatures(text: str) -> list[str]:
@@ -42,13 +43,31 @@ def nolimit_only(text: str) -> bool:
     return bool(found) and all(nolimit_key(key) for key in found)
 
 
+def free_key(key: str) -> bool:
+    """Say whether a ticket is free-model work on a public repo: a no-limit finding, slow step or heavy build.
+
+    kuhy, 2026-11-30 (T2641): a public repo's build chores (dufs-cloud's heavy flutter build) go on the one
+    free card like its no-limit reds. The board's own (`todoimplementer:`) stalls, slow steps and builds and
+    other apps' reports stay on Claude (Sonnet, `repotask/ticketmodel.py`).
+    """
+    app, _, sig = key.partition(":")
+    return nolimit_key(key) or (app != BOARD_APP and sig.startswith(FREE_CHORES))
+
+
+def free_only(text: str) -> bool:
+    """Say whether a text holds tickets and every one of them is free-model work (`free_key`)."""
+    found = signatures(text)
+    return bool(found) and all(free_key(key) for key in found)
+
+
 def free_ok(text: str) -> bool:
-    """Say whether a text may go to the free models: no app-error ticket but no-limit reds (T2445, T2623).
+    """Say whether a text may go to the free models: no ticket but free-model work (T2445, T2623, T2641).
 
     kuhy keeps app-error fixes off free models (2026-11-21); the no-limit runner's red gates, coverage gaps
-    and stale locks are the board's own chores on public repos, and he wants them on free models (2026-11-29).
+    and stale locks are the board's own chores on public repos, and he wants them on free models (2026-11-29),
+    and a public repo's slow gate steps and heavy builds too (2026-11-30).
     """
-    return all(nolimit_key(key) for key in signatures(text))
+    return all(free_key(key) for key in signatures(text))
 
 
 def is_error_run(st: RunState) -> bool:

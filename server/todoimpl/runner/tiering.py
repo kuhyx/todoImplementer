@@ -40,7 +40,7 @@ def _cheap(d: Driver) -> bool:
 def plan_turn(d: Driver, role: str) -> Turn:
     """Decide the model and addendum of one turn; an implement turn first takes the free-models verdict."""
     st = d.state
-    ticketmodel.mark(st, d.item, d.ctx.run_dir)  # other apps' tickets run on Sonnet (T2582)
+    ticketmodel.mark(st, d.item, d.ctx.run_dir)  # tickets: Sonnet if public, Haiku if private (T2582, T2641)
     if role != IMPLEMENT:
         return Turn()
     if st.extra.get("research"):  # the role default like every card turn (T2476), no free workers

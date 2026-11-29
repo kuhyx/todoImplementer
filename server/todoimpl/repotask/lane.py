@@ -27,7 +27,8 @@ APP: Final = "app"  # other apps' error reports (kartka, book-guard, ...)
 ORDER: Final = (KUHY, BOARD, APP)
 LOWEST: Final = "low"
 SECTION: Final = re.compile(
-    r"^(?:## (?P<done>\[x\] )?kuhyx/[\w.-]+ \([A-Za-z0-9]{8}(?:-\d+)?\)|### [0-9a-f]{8}(?:-\d+)?)[ \t]*$",
+    r"^(?:## (?P<done>\[x\] )?[A-Za-z0-9][\w.-]*/[\w.-]+ \([A-Za-z0-9]{8}(?:-\d+)?\)"
+    r"|### [0-9a-f]{8}(?:-\d+)?)[ \t]*$",
     re.MULTILINE,
 )
 

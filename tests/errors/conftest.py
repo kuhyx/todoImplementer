@@ -44,3 +44,11 @@ def rig(fake: FakeTodoMcp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
 def world(rig: Rig, fake: FakeTodoMcp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr("todoimpl.errors.settle.repo_dir", lambda _repo: tmp_path)  # a clone of kartka exists
     return World(rig, fake, tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _public_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every repo reads public, so a ticket goes on its repo's card (T2641) unless a test says private."""
+    from todoimpl.runner import freeok  # noqa: PLC0415
+
+    monkeypatch.setattr(freeok, "public", bool)

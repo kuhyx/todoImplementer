@@ -82,10 +82,26 @@ not hold it, nor does a Backlog card nobody started. Inside a card kuhy's parts 
 then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only reports counts as `low` everywhere
 (the board's sort, the Start confirm, the weekly reserve).
 
-**Model.** A run whose open parts are all other apps' reports records `extra.ticket_model` (Sonnet 5.5,
-`repotask/ticketmodel.py`) and every turn runs it, on the credits route too. kuhy's own pick (`model_pin`) wins;
-the picker presses Sonnet before Start. A card that also holds a kuhy or board part runs the default model until
-only reports are left.
+**Routes (kuhy, 2026-11-30, T2641, `errors/route.py`).** Each ticket goes where its repo says:
+
+| Repo | Ticket | Goes to | Model |
+| --- | --- | --- | --- |
+| archived (`errors/archive.py`) | any | not tracked: never filed, its ledger entry dropped, an open part closed | - |
+| private (or unknown) | any | the one private note, `Tier: haiku` (`DOCS-umbrella.md`) | Haiku 5.5 |
+| public | no-limit red, slow step (`slow-`), heavy build (`heavy-`) | the one free note, `Tier: free` | free models |
+| public | anything else (kartka's reader waits, the board's own stalls and builds) | its repo's card, all its tickets together | Sonnet 5.5 |
+
+Archived comes from one `gh repo list kuhyx` per 6 h; another owner's repo (Sepci0/cleanup-plate) is asked
+alone; a failed answer reads "not archived" and is asked again after 10 min. Each tick `offfree.evict` drops
+(`[-]`) a resting ticket child an umbrella holds but should not: a private child of the free note, a public one of
+the private note, any ticket a Haiku merge put on a cross-repo umbrella. The loop then reads it as gone and files it
+on its route; an umbrella left with nothing open closes. `offfree.archived` closes an archived repo's ticket parts.
+
+**Model.** A run whose open parts are all tickets records `extra.ticket_model` (`repotask/ticketmodel.py`): Haiku 5.5
+on a private repo, Sonnet 5.5 on a public one (none for free-model work, which takes the free route). Every turn
+runs it, on the credits route too. kuhy's own pick (`model_pin`) wins; the picker presses the model before Start. A
+card that also holds a kuhy or board part runs the default model until only tickets are left. A repo-less card keeps
+the older rule: Sonnet when its open members are only other apps' reports.
 
 **Start gate**, evaluated for every not-yet-started card on every tick, so a card made at 85 % starts after the
 reset (`gate.py`). First that holds is the card's `reason`:
@@ -95,7 +111,8 @@ reset (`gate.py`). First that holds is the card's `reason`:
 2. `credits`: the free API credits route takes a turn now (`credits.route.choose`, never `claim`).
 Never free models (kuhy, 2026-11-21: "they are too dumb for it", T2445): a card over 80 % with no credits waits,
 and a card holding an `Error-Signature:` line is never cheap (`runner/tier.py`). The one exception is the board's
-own no-limit reds on public repos (kuhy, 2026-11-29, T2623; a private repo's stays on its card, T2633): they all sit on one `Tier: free` umbrella, which starts with reason
+own no-limit reds, slow steps and heavy builds on public repos (kuhy, 2026-11-29, T2623; T2641): they all sit
+on one `Tier: free` umbrella, which starts with reason
 `free` while a public child is open and the gateway is up (`DOCS-umbrella.md`, "`Tier: free`").
 
 A card starts only when it has no run, or its run is `shipped` (the next cycle: a cycle never starts by itself

@@ -24,7 +24,7 @@ classifies or merges.
 ## Members are items
 
 A member is a card (note section) id `<note id8>-<index>`, as everywhere (DOCS-spec.md, "Cards are items"). A note
-without sections is one item. Candidates: open (`todo` / `in progress`), with a repo, title not `MANUAL WORK REQUIRED:`, not a no-limit red (they all live on one note of their own, T2623, `DOCS-umbrella.md`). A note with no repo can be named
+without sections is one item. Candidates: open (`todo` / `in progress`), with a repo, title not `MANUAL WORK REQUIRED:`, not an error ticket (the errors loop puts each where its route says, T2623, T2641, `DOCS-errors.md`). A note with no repo can be named
 by hand (CLI) next to members of one repo; it joins that repo (T2093).
 
 ## Suggestions

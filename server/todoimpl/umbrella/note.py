@@ -17,12 +17,15 @@ from dataclasses import dataclass
 
 _MARKER = re.compile(r"^Umbrella:\s*per-repo\s*$", re.IGNORECASE)
 _TIER = re.compile(r"^Tier:\s*(\S+)\s*$", re.IGNORECASE)
-_HEAD = re.compile(r"^## (?:\[x\] )?(?P<repo>kuhyx/[\w.-]+) \((?P<key>[A-Za-z0-9]{8}(?:-\d+)?)\)\s*$")
-_BOX = re.compile(r"^- \[(?P<mark>[ xX-])\] (?P<repo>kuhyx/[\w.-]+) \((?P<key>[A-Za-z0-9]{8}(?:-\d+)?)\)\s*$")
+_REPO = r"[A-Za-z0-9][\w.-]*/[\w.-]+"  # `kuhyx/<name>`, or another owner's (Sepci0/cleanup-plate, T2641)
+_HEAD = re.compile(rf"^## (?:\[x\] )?(?P<repo>{_REPO}) \((?P<key>[A-Za-z0-9]{{8}}(?:-\d+)?)\)\s*$")
+_BOX = re.compile(rf"^- \[(?P<mark>[ xX-])\] (?P<repo>{_REPO}) \((?P<key>[A-Za-z0-9]{{8}}(?:-\d+)?)\)\s*$")
 _SCAN = re.compile(r"Scan[^:\n]*:\s*(\d+)\s+items?", re.IGNORECASE)
 _CHECK = re.compile(r"^(?:member )?done_check:\s*`?(.*?)`?\s*$", re.IGNORECASE)
 _FENCE = "```"
 FREE_TIER = "free"  # `Tier: free`: no Claude manager, each public child on the free models (T2623)
+HAIKU_TIER = "haiku"  # `Tier: haiku`: no Claude manager, each child on Haiku (private repos' errors, T2641)
+DIRECT_TIERS = frozenset({FREE_TIER, HAIKU_TIER})  # tiers whose children go straight to their own pipeline
 
 
 def _cid(key: str, occ: int) -> str:

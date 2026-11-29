@@ -147,12 +147,9 @@ def _record(run_dir: Path, commit: str, command: str, card: str, wt: Path) -> di
     deadline = time.monotonic() + WAIT
     while True:
         stepwatch.relay(run_dir / DEPLOY_DIR / stepwatch.WAIT_FILE)  # the host's queue on the card
-        done = read_json(record)
-        same = (
-            isinstance(done, dict)
-            and done.get("commit") == commit
-            and done.get("command", command) == command
-        )
+        read = read_json(record)
+        done: dict[str, Any] = read if isinstance(read, dict) else {}
+        same = bool(done) and done.get("commit") == commit and done.get("command", command) == command
         if same and (done.get("ok") or launched):  # an emulator's green never stands in for the Pixel's
             if launched:  # not a green record reused: the events say how long it queued and ran
                 report(from_row(done, "deploy", command))

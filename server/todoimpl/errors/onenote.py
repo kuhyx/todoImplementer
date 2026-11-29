@@ -16,6 +16,10 @@ merged them into as many umbrellas. Now the errors loop files each one as a chil
 free models (`umbrella/rounds.py`). Each tick `fold` also moves every open no-limit child of another
 umbrella and every open no-limit part of a repo card into it (box `[-]` or part closed there, the note closed
 once nothing is left), so the board keeps exactly one such card. A source whose run drives waits a tick.
+
+The same code keeps a second one-note (kuhy, 2026-11-30, T2641): every error ticket of a private repo that is
+not archived, `Tier: haiku` (no manager, each child on Haiku). A `Kind` names the note; `route.of_text` says
+which tickets each one takes (`FREE` the default everywhere, so the free note's callers read as before).
 """
 
 from __future__ import annotations
@@ -30,13 +34,13 @@ from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CLOSED, CYCLE_ENDS
 from todoimpl.merge.live import QUIET, live_reason
-from todoimpl.runner import freeok
 from todoimpl.runner.files import read_json, write_json
 from todoimpl.todo_mcp.items import split_items
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
 
-from .marks import nolimit_only, signatures
+from . import route
+from .marks import signatures
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -55,6 +59,34 @@ MARKER = "Nolimit: all"
 FILE = "nolimit-note.json"  # in the run root: {"id": <note id8>} of the one note
 READ_BACK = (1.0, 2.0, 4.0, None)  # seconds between reads of a new note (live, 2026-11-29: not there at once)
 MOVED = "moved into {id}: every no-limit red is one card on the free models (T2623)"
+
+
+@dataclass(frozen=True)
+class Kind:
+    """One one-note: its title, header marker line, tier, id file in the run root, close text and route."""
+
+    title: str
+    marker: str
+    tier: str
+    file: str
+    moved: str
+    route: str
+
+    def takes(self, repo: str | None, text: str) -> bool:
+        """Say whether a ticket (part or child text) of `repo` belongs on this note."""
+        return route.of_text(repo, text) == self.route
+
+
+FREE = Kind(TITLE, MARKER, note.FREE_TIER, FILE, MOVED, route.FREE)
+PRIVATE = Kind(
+    "Fix private repos' errors: Haiku works them",
+    "Private: all",
+    note.HAIKU_TIER,
+    "private-note.json",
+    "moved into {id}: every private repo's error is one card on Haiku (T2641)",
+    route.PRIVATE,
+)
+KINDS = (FREE, PRIVATE)
 
 
 @dataclass(frozen=True)
@@ -87,10 +119,15 @@ def entry(repo: str, title: str, body: str) -> Entry:
     return Entry(repo, tuple(signatures(body)), f"{title}\n\n{body.strip()}")
 
 
-def is_one(body: str) -> bool:
-    """Say whether a note is the one no-limit umbrella: its header has the `Nolimit: all` line."""
+def is_one(body: str, kind: Kind = FREE) -> bool:
+    """Say whether a note is that one-note: its header has the kind's marker line (`Nolimit: all`)."""
     head = body.split("\n## ", 1)[0]
-    return note.is_umbrella(body) and any(line.strip() == MARKER for line in head.split("\n"))
+    return note.is_umbrella(body) and any(line.strip() == kind.marker for line in head.split("\n"))
+
+
+def kind_of(body: str) -> Kind | None:
+    """Return the one-note kind of a note, None for any other note."""
+    return next((kind for kind in KINDS if is_one(body, kind)), None)
 
 
 def held(body: str) -> set[str]:
@@ -98,9 +135,9 @@ def held(body: str) -> set[str]:
     return {key for kid in note.children(body) if not kid.done for key in signatures(kid.text)}
 
 
-def text(entries: Sequence[Entry]) -> str:
+def text(entries: Sequence[Entry], kind: Kind = FREE) -> str:
     """Return a new note holding these children."""
-    head = f"# {TITLE}\nUmbrella: per-repo\nTier: {note.FREE_TIER}\n{MARKER}"
+    head = f"# {kind.title}\nUmbrella: per-repo\nTier: {kind.tier}\n{kind.marker}"
     return note.add_children(head, [(e.repo, e.label, e.text) for e in entries])
 
 
@@ -111,31 +148,35 @@ def grow(body: str, entries: Sequence[Entry]) -> str:
     return note.add_children(body, [(e.repo, e.label, e.text) for e in new])
 
 
-def _open(task: Task) -> bool:
-    return task.status not in CLOSED and is_one(task.body)
+def _open(task: Task, kind: Kind) -> bool:
+    return task.status not in CLOSED and is_one(task.body, kind)
 
 
-def find(tasks: Tasks, root: Path) -> Task | None:
+def find(tasks: Tasks, root: Path, kind: Kind = FREE) -> Task | None:
     """Return the one note, read fresh: the id kept in the run root, else an open repo-less note so titled."""
-    saved = read_json(root / FILE)
+    saved = read_json(root / kind.file)
     if isinstance(saved, dict) and isinstance(saved.get("id"), str):
         try:
             task = tasks.get_task(saved["id"])
         except TodoError:  # deleted in the todo app, or it is down: the list below says which
             task = None
-        if task is not None and _open(task):
+        if task is not None and _open(task, kind):
             return task
     for listed in tasks.list_tasks(no_repo=True):  # the list shows a CLI note's first line raw: `# <title>`
-        if listed.title.removeprefix("# ").strip() != TITLE:
+        if listed.title.removeprefix("# ").strip() != kind.title:
             continue
-        if (task := tasks.get_task(listed.id)) is not None and _open(task):
-            write_json(root / FILE, {"id": task.id})
+        if (task := tasks.get_task(listed.id)) is not None and _open(task, kind):
+            write_json(root / kind.file, {"id": task.id})
             return task
     return None
 
 
 def file(
-    tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str] = create_umbrella
+    tasks: Tasks,
+    root: Path,
+    entries: Sequence[Entry],
+    create: Callable[[str], str] = create_umbrella,
+    kind: Kind = FREE,
 ) -> str | None:
     """Put the entries on the one note (made when there is none); return its id, None when nothing was asked.
 
@@ -143,14 +184,14 @@ def file(
     """
     if not entries:
         return None
-    found = find(tasks, root)
+    found = find(tasks, root, kind)
     if found is not None:
         tasks.edit_body(found.id, lambda body: grow(body, entries))
         return found.id
-    made = create(text(entries))[:8]
-    write_json(root / FILE, {"id": made})  # first: a later tick must find it, never make a second note
-    if not is_one(_read_back(tasks, made)):  # fail closed: nothing is moved onto a note that is not there
-        msg = f"the new no-limit note {made} does not read back"
+    made = create(text(entries, kind))[:8]
+    write_json(root / kind.file, {"id": made})  # first: a later tick must find it, never make a second note
+    if not is_one(_read_back(tasks, made), kind):  # fail closed: nothing is moved onto a note not there
+        msg = f"the new one-note {made} ({kind.marker}) does not read back"
         raise TodoError(msg)
     return made
 
@@ -167,7 +208,7 @@ def _read_back(tasks: Tasks, made: str) -> str:
     return ""
 
 
-def _quiet(root: Path, card: str, retire: Retirer | None) -> bool:
+def quiet(root: Path, card: str, retire: Retirer | None) -> bool:
     """Say whether an umbrella's run lets its children go: none, a resting one, or one that does not drive."""
     try:
         run = store.load(store.run_dir(root, card))
@@ -178,27 +219,29 @@ def _quiet(root: Path, card: str, retire: Retirer | None) -> bool:
     return retire is not None and run.stage != "shipping" and not retire.driving(card)
 
 
-def _moved(tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str]) -> str | None:
+def _moved(
+    tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str], kind: Kind
+) -> str | None:
     """Put the entries on the one note; return its id once it holds every one of them, else None."""
-    one = file(tasks, root, entries, create)
+    one = file(tasks, root, entries, create, kind)
     if one is None or not {key for e in entries for key in e.keys} <= held(tasks.get_task(one).body):
         return None  # fail closed: a red leaves its card only once the one note holds it
     return one
 
 
-def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports) -> int:
-    """Move an umbrella's open no-limit children onto the one note; close it when no child is left."""
+def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports, kind: Kind) -> int:
+    """Move an umbrella's open children of the kind onto its one note; close it when no child is left."""
     source = card.item.note_id
     body = tasks.get_task(source).body
-    kids = [k for k in note.children(body) if not k.done and nolimit_only(k.text) and freeok.public(k.repo)]
-    if not kids or is_one(body) or not _quiet(root, card.id, ports.retire):
+    kids = [k for k in note.children(body) if not k.done and kind.takes(k.repo, k.text)]
+    if not kids or kind_of(body) is not None or not quiet(root, card.id, ports.retire):
         return 0
     entries = [Entry(k.repo, tuple(signatures(k.text)), k.text) for k in kids]
-    if (one := _moved(tasks, root, entries, ports.create)) is None:
+    if (one := _moved(tasks, root, entries, ports.create, kind)) is None:
         return 0
     left = tasks.edit_body(source, lambda text_: _drop(text_, [k.label for k in kids]))
     if all(k.done for k in note.children(left)):
-        tasks.close_task(source, MOVED.format(id=one))
+        tasks.close_task(source, kind.moved.format(id=one))
         if ports.retire is not None and store.run_dir(root, card.id).exists():
             ports.retire.retire(card.id)
     return len(kids)
@@ -210,15 +253,17 @@ def _drop(body: str, labels: list[str]) -> str:
     return body
 
 
-def _part(tasks: Tasks, root: Path, card: CardTask, part: Part, ports: Ports) -> int:
-    """Move a repo card's open no-limit part onto the one note, then close it in place (no renumbering)."""
+def _part(  # noqa: PLR0913, PLR0917 - one part, its card, its note's kind and the ports to reach it
+    tasks: Tasks, root: Path, card: CardTask, part: Part, ports: Ports, kind: Kind
+) -> int:
+    """Move a repo card's open part of the kind onto its one note, then close it in place (no renumbering)."""
     items = split_items(tasks.get_task(part.note_id))
     item = items[part.index] if part.index < len(items) else None
     if item is None or item.title != part.title or item.status == "done" or card.repo is None:
         return 0
-    if (one := _moved(tasks, root, [entry(card.repo, part.title, item.body)], ports.create)) is None:
+    if (one := _moved(tasks, root, [entry(card.repo, part.title, item.body)], ports.create, kind)) is None:
         return 0
-    tasks.close_item(item, MOVED.format(id=one))
+    tasks.close_item(item, kind.moved.format(id=one))
     return 1
 
 
@@ -238,37 +283,42 @@ class Ports:
     create: Callable[[str], str] = create_umbrella
 
 
-def _parts(root: Path, card: CardTask) -> list[Part]:
-    """Return a resting repo card's open no-limit parts that no older section run holds."""
-    if not _resting(root, card.id) or not freeok.public(card.repo):  # a private red stays (T2633)
+def _parts(root: Path, card: CardTask, kind: Kind) -> list[Part]:
+    """Return a resting repo card's open parts of the kind that no older section run holds."""
+    if not _resting(root, card.id):
         return []
     return [
-        p for p in card.parts if p.actionable and nolimit_only(p.body) and live_reason(root, [p.key]) is None
+        p
+        for p in card.parts
+        if p.actionable and kind.takes(card.repo, p.body) and live_reason(root, [p.key]) is None
     ]
 
 
-def _reds(card: CardTask) -> bool:
-    """Say whether an umbrella card has an open no-limit child (from the board's copy of its text)."""
+def _reds(card: CardTask, kind: Kind) -> bool:
+    """Say whether an umbrella card has an open child of the kind (from the board's copy of its text)."""
     return note.is_umbrella(card.body) and any(
-        nolimit_only(k.text) for k in note.children(card.body) if not k.done
+        kind.takes(k.repo, k.text) for k in note.children(card.body) if not k.done
     )
 
 
-def fold(root: Path, cards: Sequence[CardTask], tasks: Tasks, ports: Ports | None = None) -> int:
-    """Move every open no-limit red outside the one note into it (made when needed); return how many moved.
+def fold(
+    root: Path, cards: Sequence[CardTask], tasks: Tasks, ports: Ports | None = None, kind: Kind = FREE
+) -> int:
+    """Move every open ticket of the kind outside its one note into it (made when needed); return how many.
 
-    A todo error leaves that card to the next tick.
+    A one-note's misplaced child is not moved here: `offfree.evict` drops it and the loop files it anew. A
+    todo error leaves that card to the next tick.
     """
     ports = ports or Ports()
     moved = 0
     for card in cards:
-        if card.status in CLOSED or is_one(card.body):
+        if card.status in CLOSED or kind_of(card.body) is not None:
             continue
         try:  # one card the todo app cannot answer for never holds the others back
             if card.parts:
-                moved += sum(_part(tasks, root, card, part, ports) for part in _parts(root, card))
-            elif _reds(card):
-                moved += _umbrella(tasks, root, card, ports)
+                moved += sum(_part(tasks, root, card, part, ports, kind) for part in _parts(root, card, kind))
+            elif _reds(card, kind):
+                moved += _umbrella(tasks, root, card, ports, kind)
         except TodoError as exc:
             log.warning("no-limit reds of %s not folded: %s", card.id, exc)
     return moved
