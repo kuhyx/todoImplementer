@@ -103,7 +103,8 @@ now, whatever the trigger.
   up; the errors loop makes one ticket per `<app>:<signature>`, every one a child of the single `Tier: free`
   umbrella that free models work on public repos (T2623, `DOCS-umbrella.md`, "`Tier: free`").
 - **Cut step**: `stall.slowstep.file`, signature `slow-nolimit-<step>`, the same ticket a stalled card's gate
-  step files (starts first, ungated).
+  step files. It is a no-limit finding too (`errors.marks.nolimit_key`): a child of the same one note, on the
+  free models, started like the note's reds (free check, else the gate), never as an ungated stall (T2630).
 
 ## Results and the tracking strip (`status.py`)
 
