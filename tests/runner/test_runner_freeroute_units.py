@@ -72,7 +72,8 @@ def test_eligible_needs_a_run() -> None:
 def test_free_bin_falls_back_to_local_bin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TODOIMPL_FREE_CLAUDE", raising=False)
     monkeypatch.setenv("PATH", "/nonexistent")
-    assert freeroute.free_bin() == str(Path.home() / ".local" / "bin" / "claude-free")
+    monkeypatch.setenv("TODOIMPL_FREE_NO_PI", "1")
+    assert freeroute.free_bin() == [str(Path.home() / ".local" / "bin" / "claude-free")]
 
 
 @pytest.mark.parametrize("deny", [None, []])
@@ -147,6 +148,7 @@ def test_t2623_a_gateway_with_no_worker_is_no_free_route(monkeypatch: pytest.Mon
     """Live 2026-11-29: `claude-free` was gone, the gateway up, and every free turn died on execvp."""
     monkeypatch.delenv("TODOIMPL_FREE_CLAUDE", raising=False)
     monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.setenv("TODOIMPL_FREE_NO_PI", "1")
     assert freegate.worker() is None
     monkeypatch.setattr(freegate, "check_gateway", lambda: True)
     monkeypatch.setitem(freeok._gate, "at", float("-inf"))

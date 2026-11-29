@@ -125,7 +125,9 @@ def find(tasks: Tasks, root: Path) -> Task | None:
         if task is not None and _open(task):
             return task
     for listed in tasks.list_tasks(no_repo=True):  # the list shows a CLI note's first line raw: `# <title>`
-        if listed.title.removeprefix("# ").strip() == TITLE and _open(task := tasks.get_task(listed.id)):
+        if listed.title.removeprefix("# ").strip() != TITLE:
+            continue
+        if (task := tasks.get_task(listed.id)) is not None and _open(task):
             write_json(root / FILE, {"id": task.id})
             return task
     return None

@@ -34,7 +34,8 @@ role since T1896) runs on
 credit route (`credit.py`) runs the `credits_model` setting (default `claude-sonnet-5-5`) for every role and passes the effort to the SDK.
 
 1. **Free models, only when allowed.** Before each implement or fix turn the server asks `freegate.check`: the
-   `claude-free` and `free-llm-check-dir` tools exist, `free-llm-check-dir <worktree>` approves (public repo only:
+   a free harness (`claude-free`, else pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella.md`) and
+   `free-llm-check-dir` exist, `free-llm-check-dir <worktree>` approves (public repo only:
    free providers log prompts; the check reads the GitHub origin's visibility, so a worktree under `~/.cache`
    passes for a public repo), `~/.config/omniroute/api_key` exists and the gateway (`http://127.0.0.1:20128`,
    `$TODOIMPL_FREE_GATEWAY`) answers `GET /v1/models` within 2 s. The verdict is `state.extra.free_models`.
