@@ -76,7 +76,9 @@ Nolimit: all
   `direct` and goes straight to its own implement stage (`rounds._direct`). A public child is marked
   `free_first`: its turns take the free route even while the plan has room (`chain._first`, before any claim). A
   private child waits for the plan or credits like any card, without holding the public ones back.
-- **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC.
+- **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC
+  (`umbrella/cap.py`). A turn adopted after a restart never waits but counts (T2627); a resting child waits out
+  its timer (`umbrella/rest.py`, T2625).
 - **Grows mid-drive.** Before closing, the drive reads the note again; a child added since is worked first.
 - **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
   public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit
