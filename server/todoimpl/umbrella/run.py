@@ -182,7 +182,7 @@ class Umbrella:
                 else:  # every pending child waits on its repo's other run: look again shortly
                     threading.Event().wait(REPO_POLL)
         finally:
-            self.pool.wait()  # never leave child threads behind: the next drive would start them twice
+            self.pool.wait(rest.revive)  # never leave child threads behind: the next drive would start them
             self.pool.unprime()
             self._let_go()
         if self.pool.detached:
@@ -199,7 +199,7 @@ class Umbrella:
             msg = "The umbrella lists no children (`## kuhyx/<repo> (<id8>)` sections)"
             raise NeedsYouError(msg, "run_failed")
         states = {r["id"]: child_state(self.run_dir, r["id"]) for r in found}
-        rest.pause(states)
+        rest.pause(states, d.ctx.now())
         needy = [r for r in found if r["status"] != "done"]
         unverified = [r for r in found if r["status"] == "done" and bounce.unverified(states[r["id"]])]
         if needy and revive.children(self.run_dir, d.ctx.now()):  # board work after all: no Needs you (T2511)

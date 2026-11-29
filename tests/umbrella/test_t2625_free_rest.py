@@ -82,11 +82,11 @@ def test_t2625_the_umbrella_wakes_on_the_first_retry_timer_not_the_plan_limit() 
     later = RunState(task_id="a-2", stage=retry.PAUSED, resume_at=60.0)
     later.extra["retry_reason"] = "free model error: 503"
     with pytest.raises(retry.RetryLaterError) as hit:
-        rest.pause({"a-1": held, "a-2": later})
+        rest.pause({"a-1": held, "a-2": later}, 0.0)
     assert hit.value.args == (60.0, "free model error: 503")
     with pytest.raises(LimitHitError):
-        rest.pause({"a-1": held, "a-3": None})
-    rest.pause({"a-3": RunState(task_id="a-3", stage="failed")})  # nothing rests: no pause
+        rest.pause({"a-1": held, "a-3": None}, 0.0)
+    rest.pause({"a-3": RunState(task_id="a-3", stage="failed")}, 0.0)  # nothing rests: no pause
 
 
 def _pool(cap: int) -> children.Pool:

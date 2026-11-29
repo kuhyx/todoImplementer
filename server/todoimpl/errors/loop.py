@@ -21,7 +21,7 @@ from todoimpl.runner import freeok
 from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
-from . import idle, ledger, onenote, repair, settle, ticket, twin
+from . import idle, ledger, offfree, onenote, repair, settle, ticket, twin
 from . import sources as sources_mod
 from .gate import Gate
 from .marks import KEY, nolimit_key
@@ -106,6 +106,7 @@ class ErrorLoop:
         self._file_reds()
         repair.fold(self.root, list(self.cards()), self.tasks)  # twins made before T2570
         onenote.fold(self.root, list(self.cards()), self.tasks, self.reds)  # every no-limit red on one card
+        offfree.evict(self.root, list(self.cards()), self.tasks)  # but a private repo's (T2633)
         self._start_one(list(self.cards()))
 
     def _track(self, record: AppError, cards: Sequence[CardTask]) -> None:
@@ -138,7 +139,7 @@ class ErrorLoop:
 
     def _create(self, record: AppError, regression: int | None) -> None:
         title, body = ticket.title(record), ticket.body(record, regression=regression)
-        if nolimit_key(record.key):  # a child of the one no-limit note, filed with the tick's others (T2623)
+        if nolimit_key(record.key) and offfree.free_red(record.repo):  # on the one note (T2623, T2633)
             self._new_reds.append((record, onenote.entry(record.repo, title, body), title))
             return
         try:  # the todo app, not the board's cache, says whether a part already holds it (T2570)

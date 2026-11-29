@@ -4,15 +4,23 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
 from errfakes import kartka_entry
 from todoimpl.errors import onenote
 from todoimpl.errors.loop import ErrorLoop
+from todoimpl.runner import freeok
 from todoimpl.todo_mcp.client import TodoClient
 from todoimpl.umbrella import note
 
 if TYPE_CHECKING:
     from fake_todo_mcp import FakeTodoMcp
     from loopfakes import World
+
+
+@pytest.fixture(autouse=True)
+def _public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every repo here is public: a private repo's red never goes on the one note (T2633)."""
+    monkeypatch.setattr(freeok, "public", lambda _repo: True)
 
 
 def _loop(world: World, fake: FakeTodoMcp, made: list[str], *, free: bool) -> ErrorLoop:

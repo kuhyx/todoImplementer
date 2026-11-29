@@ -15,7 +15,7 @@ from todoimpl.repotask import files
 from todoimpl.umbrella.note import is_umbrella
 from todoimpl.usage import hold
 
-from . import freeroute
+from . import freeok, freeroute, retry
 from .files import INBOX
 
 if TYPE_CHECKING:
@@ -47,9 +47,33 @@ def _plan_held(root: Path, st: RunState) -> bool:
     )
 
 
+FREE_WAIT = 300.0  # seconds a free child waits for the free models before it asks again (T2632)
+FREE_WAIT_WHY = "waiting for the free models: a free child never runs on Claude"
+
+
+def free_child(st: RunState | None) -> bool:
+    """Say whether the run is a `Tier: free` umbrella's public child: its turns run free or wait (T2632).
+
+    kuhy, 2026-11-29: free tasks use no Claude limit, so the plan limit never pauses one and Claude never
+    takes its turn when the free models are out. A child first checked while the free harness or gateway was
+    out never got the `free_first` mark (live: dufs-cloud), so its `direct` verdict counts too.
+    """
+    if st is None:
+        return False
+    verdict = st.extra.get("verdict")  # `direct`: a Tier: free child, its `free_first` mark may be missing
+    direct = isinstance(verdict, dict) and verdict.get("kind") == freeroute.DIRECT
+    marked = bool(st.extra.get(freeroute.FREE_FIRST)) or direct
+    return marked and freeok.free_text(st.repo, st.note_body)  # an app error is never free work (T2445)
+
+
+def free_wait(st: RunState, until: float) -> retry.RetryLaterError | None:
+    """Return how a free child rests when no route runs its turn: on the free models' timer, not the plan."""
+    return retry.RetryLaterError(until, FREE_WAIT_WHY, "gateway") if free_child(st) else None
+
+
 def _first(root: Path, st: RunState | None) -> bool:
     """Say whether a `Tier: free` umbrella's child goes free even while the plan could take it (T2623)."""
-    return st is not None and bool(st.extra.get(freeroute.FREE_FIRST)) and _free(root, st)
+    return free_child(st) and _free(root, st)
 
 
 def _or_free(root: Path, choice: route.Choice, st: RunState | None) -> route.Choice:
@@ -71,6 +95,8 @@ def choose(root: Path, now: float, st: RunState | None, card: str | None = None)
     """Return the route a turn of `st` (of `card` with no saved state) would take now; None = it waits."""
     if _first(root, st):
         return route.Choice(freeroute.FREE)
+    if free_child(st):  # the free models are out: wait for them, never for (or on) the plan
+        return route.Choice(None, now + FREE_WAIT)
     found = st.task_id if st is not None else card
     return _or_free(root, _hold(root, now, route.choose(root, now), found), st)
 
@@ -79,6 +105,8 @@ def claim(root: Path, now: float, card: str, st: RunState | None) -> route.Choic
     """`route.claim` (counts a credit turn as running), else `free` when the run may go free."""
     if _first(root, st):  # before the claim: a credit turn counted as running would never end
         return route.Choice(freeroute.FREE)
+    if free_child(st):
+        return route.Choice(None, now + FREE_WAIT)
     return _or_free(root, _hold(root, now, route.claim(root, now, card), card), st)
 
 

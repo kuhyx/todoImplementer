@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from .note import Child
 
 log = logging.getLogger("todoimpl.runner")
+REVIVE = 30.0  # seconds between looks for a resting child whose wait is over, while siblings work (T2634)
 
 
 class Ticker(Protocol):
@@ -216,10 +217,17 @@ class Pool:
         """Return how many child drives are still running (or waiting for their repo or a slot of the cap)."""
         return sum(thread.is_alive() for thread in self.threads.values())
 
-    def wait(self) -> None:
-        """Block until every child thread has ended."""
-        for thread in list(self.threads.values()):
-            thread.join()
+    def running(self, cid: str) -> bool:
+        """Say whether child `cid`'s drive thread is still alive."""
+        thread = self.threads.get(cid)
+        return thread is not None and thread.is_alive()
+
+    def wait(self, revive: Callable[[Pool], object] = lambda _pool: None, every: float = REVIVE) -> None:
+        """Block until every child thread has ended; `revive(self)` runs every `every` seconds (T2634)."""
+        while any(thread.is_alive() for thread in self.threads.values()):
+            for thread in list(self.threads.values()):
+                thread.join(every / max(1, len(self.threads)))
+            revive(self)
         self.threads.clear()
 
 

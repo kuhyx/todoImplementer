@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 FREE = "free"
+DIRECT = "direct"  # a free-tier child's verdict: no manager ran, its own pipeline does the work (T2623)
 FREE_FIRST = "free_first"  # state.extra: a `Tier: free` umbrella child takes the free route first (T2623)
 MODEL = "free-best"
 REPORTS = ("plan.md", "live_check.md")  # what a role writes to the run dir, never into the repo
