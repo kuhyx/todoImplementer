@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://todoimplementer.local/contracts/gateway.schema.json",
-  "title": "GET /api/gateway/connections (this schema's root) and POST /api/gateway/connections/<id>/<key|test>",
-  "description": "The OmniRoute reconnect panel (T2636, DOCS-tracking.md \"Reconnecting a provider\"): every provider connection of the local gateway, failing first. POST key gives an API-key connection a new key (`key_body`), POST test tests one connection again (`test_body`); both run the gateway's own test and answer `result` with the fresh row. POSTs send Content-Type application/json, X-Todoimpl-Token and a same-origin Origin like every other action. Errors use the common shape: 400 bad_request (bad body, unknown id, an OAuth connection given a key, a key the gateway refused), 502 upstream_unavailable (the gateway cannot be reached). No key, masked or not, is ever in an answer.",
+  "title": "GET /api/gateway/connections (this schema's root) and POST /api/gateway/connections/<id>/<key|test|signin|check>",
+  "description": "The OmniRoute reconnect panel (T2636, DOCS-tracking.md \"Reconnecting a provider\"): every provider connection of the local gateway, failing first. POST key gives an API-key connection a new key (`key_body`), POST test tests one connection again (`test_body`); both run the gateway's own test and answer `result` with the fresh row. POST signin starts a device-code sign-in (T2639, only where signIn is true) and POST check asks the provider once about it, both with `test_body`; both answer `signin_result`, and an approved code saves the token as the key and tests it like a pasted one. POSTs send Content-Type application/json, X-Todoimpl-Token and a same-origin Origin like every other action. Errors use the common shape: 400 bad_request (bad body, unknown id, an OAuth connection given a key, a key the gateway refused), 502 upstream_unavailable (the gateway cannot be reached). No key, masked or not, is ever in an answer.",
   "$ref": "#/$defs/list",
   "$defs": {
     "connection": {
       "type": "object",
-      "description": "One connection. state: ok, cooling (a provider cooldown ends at `until`), failing (its last test was not green; `status` is the gateway's testStatus, such as expired), off (switched off in the gateway). auth apikey takes a new key here; any other auth (oauth) reconnects in the dashboard. error: the gateway's last error, cut to 200 characters, only while failing or off. tested: epoch seconds of the last test.",
+      "description": "One connection. state: ok, cooling (a provider cooldown ends at `until`), failing (its last test was not green; `status` is the gateway's testStatus, such as expired), off (switched off in the gateway). auth apikey takes a new key here; any other auth (oauth) reconnects in the dashboard. error: the gateway's last error, cut to 200 characters, only while failing or off. tested: epoch seconds of the last test. keyPage: the page where this provider makes API keys (a web search when the board knows none, T2639). signIn: the board can sign this connection in by itself (device code), so no key needs copying.",
       "properties": {
         "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{0,64}$"},
         "provider": {"type": "string"},
@@ -17,9 +17,11 @@
         "status": {"type": "string"},
         "until": {"type": ["number", "null"]},
         "error": {"type": "string", "maxLength": 200},
-        "tested": {"type": ["number", "null"]}
+        "tested": {"type": ["number", "null"]},
+        "keyPage": {"type": "string", "pattern": "^https://"},
+        "signIn": {"type": "boolean"}
       },
-      "required": ["id", "provider", "name", "auth", "state", "status", "until", "error", "tested"],
+      "required": ["id", "provider", "name", "auth", "state", "status", "until", "error", "tested", "keyPage", "signIn"],
       "additionalProperties": false
     },
     "list": {
@@ -40,6 +42,29 @@
       "additionalProperties": false
     },
     "test_body": {"type": "object", "maxProperties": 0},
+    "signin": {
+      "type": "object",
+      "description": "One device-code sign-in. state: waiting (open `url`, check that the page shows `code`, approve; ask again with check), done (the token is saved and tested: `connection` is the fresh row), denied, expired, none (no sign-in waiting). url, code and expires (epoch seconds) only while waiting; message says why on denied, expired and none.",
+      "properties": {
+        "state": {"enum": ["waiting", "done", "denied", "expired", "none"]},
+        "url": {"type": "string"},
+        "code": {"type": "string", "maxLength": 200},
+        "expires": {"type": ["number", "null"]},
+        "message": {"type": "string"},
+        "connection": {"oneOf": [{"$ref": "#/$defs/connection"}, {"type": "null"}]}
+      },
+      "required": ["state", "url", "code", "expires", "message", "connection"],
+      "additionalProperties": false
+    },
+    "signin_result": {
+      "type": "object",
+      "properties": {
+        "ok": {"const": true},
+        "signin": {"$ref": "#/$defs/signin"}
+      },
+      "required": ["ok", "signin"],
+      "additionalProperties": false
+    },
     "result": {
       "type": "object",
       "description": "The connection after the gateway's test. A red test is still ok:true: the row's state and error say what is wrong.",

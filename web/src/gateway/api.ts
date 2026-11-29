@@ -1,16 +1,27 @@
-/** The panel's requests: GET the connections, POST a new key or a retest; a refusal rejects with the server's own message. */
-import { type Connection, type ConnectionList, connectionList, failure, result } from "@/gateway/schemas";
+/** The panel's requests: GET the connections, POST a new key, a retest or a sign-in step; a refusal rejects with the server's own message. */
+import type { z } from "zod";
+
+import { type Connection, type ConnectionList, connectionList, failure, result, type Signin, signinResult } from "@/gateway/schemas";
 import { ApiError, getJson, readJson, send, shapeMessage } from "@/lib/http";
 
 export const LIST_URL = "/api/gateway/connections";
 export type Verb = "key" | "test";
-export const postUrl = (id: string, verb: Verb): string => `${LIST_URL}/${encodeURIComponent(id)}/${verb}`;
+export type SigninVerb = "check" | "signin";
+export const postUrl = (id: string, verb: SigninVerb | Verb): string => `${LIST_URL}/${encodeURIComponent(id)}/${verb}`;
 
 export const loadConnections = (): Promise<ConnectionList> => getJson(LIST_URL, connectionList);
 
 /** POST `{key}` (verb key) or `{}` (verb test) with the page's CSRF token; resolves with the fresh row. */
 export async function postConnection(id: string, verb: Verb, body: Record<string, string>, csrf: string): Promise<Connection> {
-  const url = postUrl(id, verb);
+  return (await postJson(postUrl(id, verb), body, csrf, result)).connection;
+}
+
+/** POST `{}` to start a device-code sign-in (signin) or to ask about it once (check); resolves with its state (T2639). */
+export async function postSignin(id: string, verb: SigninVerb, csrf: string): Promise<Signin> {
+  return (await postJson(postUrl(id, verb), {}, csrf, signinResult)).signin;
+}
+
+async function postJson<T extends z.ZodType>(url: string, body: Record<string, string>, csrf: string, schema: T): Promise<z.infer<T>> {
   const response = await send(url, {
     body: JSON.stringify(body),
     headers: { "Content-Type": "application/json", "X-Todoimpl-Token": csrf },
@@ -22,7 +33,7 @@ export async function postConnection(id: string, verb: Verb, body: Record<string
     const message = refused.success ? refused.data.error.message : `${url}: HTTP ${String(response.status)}`;
     throw new ApiError(message, { code: refused.success ? refused.data.error.code : "http", status: response.status });
   }
-  const parsed = result.safeParse(payload);
+  const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new ApiError(shapeMessage(url, parsed.error), { code: "shape", status: response.status });
-  return parsed.data.connection;
+  return parsed.data;
 }

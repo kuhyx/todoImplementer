@@ -46,6 +46,7 @@ def test_t2636_the_listing_puts_failing_rows_first_and_carries_no_key(
     assert row(got, KILO) | {"tested": None} == {
         "id": KILO, "provider": "kilo-gateway", "name": "kilo-gateway", "auth": "apikey", "state": "failing",
         "status": "expired", "until": None, "error": "Token expired, sign in again", "tested": None,
+        "keyPage": "https://app.kilo.ai/profile", "signIn": True,
     }  # fmt: skip
     assert row(got, "id-claude-oauth")["auth"] == "oauth"
     assert row(got, "id-nvidia")["error"] == ""

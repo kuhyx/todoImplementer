@@ -31,6 +31,10 @@ const PATHS = {
   hourglass: "M6 3h12M6 21h12M7 3c0 6 5 6 5 9s-5 3-5 9M17 3c0 6-5 6-5 9s5 3 5 9",
   info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v5M12 8h.01",
   install: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  // T2639: a key (the page where a provider makes keys), signing in, pasting from the clipboard
+  key: "M8 10a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM10.8 11.2L20 2M16 6l3 3M14 8l2 2",
+  login: "M14 4h5v16h-5M3 12h11M10 8l4 4-4 4",
+  paste: "M9 3h6v4H9zM7 5H5v16h14V5h-2M9 13h6M9 17h4",
   issue: "M9 8a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM4 9l5 2M20 9l-5 2M4 17l5-2M20 17l-5-2M9 5L7 3M15 5l2-2",
   killed: "M13 2L4 14h7l-1 8 9-12h-7z",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",

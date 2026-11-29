@@ -102,6 +102,13 @@ gateway-app svg {
   font: inherit;
 }
 
+/* T2639: on a row that needs a key, the board's own sign-in (and then its approve link) is the first thing to press. */
+.gw-row[data-state="failing"] .gw-signin,
+.gw-approve {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .gw-outcome {
   display: inline-grid;
   color: var(--accent);
