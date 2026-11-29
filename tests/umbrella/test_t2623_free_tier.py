@@ -1,4 +1,4 @@
-"""T2623: a `Tier: free` umbrella runs no manager; each public child goes through its own pipeline for free."""
+"""T2623: a `Tier: free` umbrella runs no manager; each public child goes through its own free pipeline."""
 
 from __future__ import annotations
 

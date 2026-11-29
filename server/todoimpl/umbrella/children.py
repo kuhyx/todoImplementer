@@ -16,6 +16,7 @@ from todoimpl.todo_mcp.items import Item
 
 from .cap import Cap
 from .store import children_root
+from .view import child_state
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -133,6 +134,7 @@ class Pool:
         self.threads: dict[str, threading.Thread] = {}
         self.detached = False
         self.cap: Cap | None = None  # a `Tier: free` umbrella: so many drives at work at once
+        self.primed: set[str] = set()  # children whose in-flight turn already holds a slot of the cap
 
     def _ctx(self, cid: str) -> Ctx:
         repo = self.kids[cid].repo
@@ -152,36 +154,62 @@ class Pool:
             self.ctx.cancelled, self.ctx.check_timeout, list, locks=self.ctx.locks,
         )  # fmt: skip
 
+    def _in_flight(self, cid: str, stage: str | None) -> bool:
+        """Say whether child `cid` is at work already: a turn survived a restart, or a cut Ship goes on."""
+        return stage == "shipping" or orphans.read(children_root(self.ctx.run_dir) / cid) is not None
+
+    def prime(self) -> None:
+        """Count every in-flight child against the cap before any drive starts (T2627).
+
+        Counted as each drive got to it, fresh drives took every slot first and the adopted ones ran on top:
+        three more pi turns after each restart.
+        """
+        if self.cap is None:
+            return
+        for cid, kid in self.kids.items():
+            st = None if kid.done or cid in self.primed else child_state(self.ctx.run_dir, cid)
+            if st is not None and self._in_flight(cid, st.stage):
+                self.cap.take(self.ctx.cancelled, force=True)
+                self.primed.add(cid)
+
+    def unprime(self) -> None:
+        """Give back the slots of primed children this drive never started."""
+        if self.cap is not None:
+            for _ in self.primed:
+                self.cap.give()
+        self.primed.clear()
+
     def start(self, cid: str, st: RunState) -> None:
         """Drive child `cid` (state `st`, already saved) in its own thread."""
         driver = ChildDriver(self._ctx(cid), st, child_item(self.kids[cid]))
         driver.kids_root = children_root(self.ctx.run_dir)
-        thread = threading.Thread(target=self._drive, args=(driver,), name=f"child-{cid}", daemon=True)
+        held = cid in self.primed
+        self.primed.discard(cid)
+        if self.cap is not None and not held and self._in_flight(cid, st.stage):
+            held = self.cap.take(self.ctx.cancelled, force=True)  # counted before any later drive looks
+        thread = threading.Thread(target=self._drive, args=(driver, held), name=f"child-{cid}", daemon=True)
         self.threads[cid] = thread
         thread.start()
 
-    def _drive(self, driver: ChildDriver) -> None:
-        """Drive one child once its repo is free (the repo task or another child may hold it); then let go."""
+    def _drive(self, driver: ChildDriver, held: bool = False) -> None:  # noqa: FBT001, FBT002
+        """Drive one child once its repo is free and the cap has room (`held`: a slot it already has)."""
         cid, locks = driver.state.task_id, self.ctx.locks
         try:
             cut = driver.state.stage == "shipping"  # a cut Ship was working: it never queues (T2463)
             if not locks.wait(self.kids[cid].repo, cid, self.ctx.cancelled, force=cut):
                 return
-            working = (
-                cut or orphans.read(driver.ctx.run_dir) is not None
-            )  # in flight: never queues, still counts
-            if self.cap is None:
-                driver.run()
-            elif self.cap.take(self.ctx.cancelled, force=working):
-                try:
-                    driver.run()
-                finally:
-                    self.cap.give()
+            if self.cap is not None and not held:
+                held = self.cap.take(self.ctx.cancelled)
+                if not held:
+                    return
+            driver.run()
         except adopt.Detached:
             self.detached = True  # the server is closing: the turn keeps running, the next server adopts it
         except Exception:
             log.exception("child %s crashed", cid)
         finally:
+            if held and self.cap is not None:
+                self.cap.give()
             locks.release(cid)
 
     def live(self) -> int:
