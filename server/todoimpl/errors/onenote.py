@@ -30,6 +30,7 @@ from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CLOSED, CYCLE_ENDS
 from todoimpl.merge.live import QUIET, live_reason
+from todoimpl.runner import freeok
 from todoimpl.runner.files import read_json, write_json
 from todoimpl.todo_mcp.items import split_items
 from todoimpl.todo_mcp.model import TodoError
@@ -189,7 +190,7 @@ def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports) -> int:
     """Move an umbrella's open no-limit children onto the one note; close it when no child is left."""
     source = card.item.note_id
     body = tasks.get_task(source).body
-    kids = [k for k in note.children(body) if not k.done and nolimit_only(k.text)]
+    kids = [k for k in note.children(body) if not k.done and nolimit_only(k.text) and freeok.public(k.repo)]
     if not kids or is_one(body) or not _quiet(root, card.id, ports.retire):
         return 0
     entries = [Entry(k.repo, tuple(signatures(k.text)), k.text) for k in kids]
@@ -239,7 +240,7 @@ class Ports:
 
 def _parts(root: Path, card: CardTask) -> list[Part]:
     """Return a resting repo card's open no-limit parts that no older section run holds."""
-    if not _resting(root, card.id):
+    if not _resting(root, card.id) or not freeok.public(card.repo):  # a private red stays (T2633)
         return []
     return [
         p for p in card.parts if p.actionable and nolimit_only(p.body) and live_reason(root, [p.key]) is None

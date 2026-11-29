@@ -29,6 +29,12 @@ RED2 = "todoimplementer:nolimit-9f8e7d6c5b"
 APP = "kartka:02b0d43d9f"
 
 
+@pytest.fixture(autouse=True)
+def _public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every repo here is public: a private repo's red never goes on the one note (T2633)."""
+    monkeypatch.setattr(freeok, "public", lambda _repo: True)
+
+
 def ticket(key: str, repo: str = "kuhyx/alpha") -> str:
     return f"Fix {repo.split('/')[1]}: nolimit.red it\n\nError: nolimit.red: red\nError-Signature: {key}"
 
@@ -134,7 +140,9 @@ def test_t2623_file_makes_the_note_once_and_finds_it_again(fake: FakeTodoMcp, tm
 def test_t2623_a_new_note_that_does_not_read_back_raises(fake: FakeTodoMcp, tmp_path: Path) -> None:
     client = TodoClient(fake.url, fake.token)
     with pytest.raises(TodoError):
-        onenote.file(client, tmp_path, [onenote.entry("kuhyx/a", "x", ticket(RED))], lambda _t: fake.seed(None, "x"))
+        onenote.file(
+            client, tmp_path, [onenote.entry("kuhyx/a", "x", ticket(RED))], lambda _t: fake.seed(None, "x")
+        )
     assert onenote.find(client, tmp_path) is None  # its id is kept, but it is not the one note
 
 
@@ -155,7 +163,9 @@ def test_t2623_fold_moves_umbrella_children_and_repo_parts_into_the_one_note(
     )
     umb = fake.seed(None, "Fix nolimit.red in alpha and beta", old)
     third = "todoimplementer:nolimit-1111111111"
-    repo_note = fake.seed_sections("kuhyx/gamma", [("kuhy's own", "do a thing"), ("Fix gamma", ticket(third))])
+    repo_note = fake.seed_sections(
+        "kuhyx/gamma", [("kuhy's own", "do a thing"), ("Fix gamma", ticket(third))]
+    )
     parts = tuple(
         Part(f"{repo_note[:8]}-{i}", repo_note, i, title, text, "low", None, human=False, held=False)
         for i, (title, text) in enumerate([("kuhy's own", "do a thing"), ("Fix gamma", ticket(third))])
@@ -182,7 +192,9 @@ def test_t2623_a_driving_umbrella_keeps_its_children_for_now(fake: FakeTodoMcp, 
     card = f"{umb[:8]}-0"
     save(run_dir(tmp_path, card), RunState(task_id=card, stage="implement"))
     ports = onenote.Ports(retire=Retire(drives={card}), create=create)
-    assert onenote.fold(tmp_path, [as_card(Card(card, "todo", old, None, ItemRef(umb[:8])))], client, ports) == 0
+    assert (
+        onenote.fold(tmp_path, [as_card(Card(card, "todo", old, None, ItemRef(umb[:8])))], client, ports) == 0
+    )
     assert the_one(fake) == []
     assert fake.store.notes[umb].status != "done"
 
@@ -244,7 +256,9 @@ def test_t2623_a_note_that_never_reads_back_still_keeps_its_id(
     assert len(create.made) == 1
 
 
-def test_t2623_a_card_the_todo_app_cannot_read_never_stops_the_others(fake: FakeTodoMcp, tmp_path: Path) -> None:
+def test_t2623_a_card_the_todo_app_cannot_read_never_stops_the_others(
+    fake: FakeTodoMcp, tmp_path: Path
+) -> None:
     client, create = TodoClient(fake.url, fake.token), Creator(fake)
     old = f"Umbrella: per-repo\n- [ ] kuhyx/alpha (aaaa1111)\n## kuhyx/alpha (aaaa1111)\n{ticket(RED)}"
     umb = fake.seed(None, "Fix nolimit.red in alpha", old)

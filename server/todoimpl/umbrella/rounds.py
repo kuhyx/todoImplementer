@@ -18,7 +18,7 @@ from todoimpl.prompts import coach
 from todoimpl.prompts.tier import escalated
 from todoimpl.runner import checks, freegate, freeworker, worktree
 from todoimpl.runner.files import KilledError, NeedsYouError
-from todoimpl.runner.freeroute import FREE_FIRST
+from todoimpl.runner.freeroute import DIRECT, FREE_FIRST
 
 from . import bounce, issues, note, outage, ramp
 from .children import fresh_state
@@ -29,7 +29,6 @@ if TYPE_CHECKING:
     from .note import Child
     from .run import Umbrella
 
-DIRECT = "direct"  # a free-tier child's verdict: no manager ran, its own pipeline does the work (T2623)
 MAX_CHECKS = 3  # parallel check runs: more would OOM each other inside capped.slice (see gatehost)
 APPROACH = (
     "Do the task below in this repo. Work a free model already did is in the worktree (`git diff`): "

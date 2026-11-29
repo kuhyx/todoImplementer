@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
 from errfakes import kartka_entry
 from test_t2623_loop_files_reds import _loop
 from test_t2623_one_nolimit_note import RED, Card, Creator, ItemRef, Retire, as_card, the_one, ticket
 from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.errors import marks, onenote
+from todoimpl.runner import freeok
 from todoimpl.todo_mcp.client import TodoClient
 
 if TYPE_CHECKING:
@@ -23,6 +25,12 @@ if TYPE_CHECKING:
     from loopfakes import World
 
 CUT = "leetcode-guard:slow-nolimit-coverage"
+
+
+@pytest.fixture(autouse=True)
+def _public(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every repo here is public: a private repo's red never goes on the one note (T2633)."""
+    monkeypatch.setattr(freeok, "public", lambda _repo: True)
 
 
 def test_t2630_a_cut_no_limit_step_is_a_no_limit_finding() -> None:

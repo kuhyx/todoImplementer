@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from todoimpl.todo_mcp.items import sections
+from todoimpl.umbrella import note as umbrella_note
 
 from .marks import SIGNATURE, signatures
 
@@ -120,9 +121,16 @@ def find(cards: Iterable[CardTask], key: str) -> Found | None:
             (card.item.note_id, card.title, card.body)
         ]
         for note, name, text in held:
-            if key in signatures(text):
+            if key in _open_signatures(text):
                 return Found(card.id, note, name, text)
     return None
+
+
+def _open_signatures(text: str) -> list[str]:
+    """Return the signatures a part holds; an umbrella's dropped (`[-]`) children hold none (T2633)."""
+    if not umbrella_note.is_umbrella(text):
+        return signatures(text)
+    return [key for kid in umbrella_note.children(text) if not kid.dropped for key in signatures(kid.text)]
 
 
 def _spot(lines: list[str], key: str) -> tuple[int, int] | None:

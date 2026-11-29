@@ -49,8 +49,8 @@ Tier: cheap
 ## `Tier: free`: the one no-limit note (T2623)
 
 kuhy, 2026-11-29: every "Fix nolimit.red" task is ONE card, worked by free models on public repos. The errors loop
-(`errors/onenote.py`) files each no-limit red (`<app>:nolimit-...`, `DOCS-nolimit.md`) as a child of one repo-less
-note, never as a repo part:
+(`errors/onenote.py`) files each no-limit red (`<app>:nolimit-...`, `DOCS-nolimit.md`) of a public repo as a child of
+one repo-less note, never as a repo part. A private repo's red is a part of its repo's card (T2633, below):
 
 ```
 # Fix nolimit.red: the no-limit runner's red steps
@@ -74,11 +74,22 @@ Nolimit: all
   leaves its card only once the one note holds it. Merge (`DOCS-merge.md`) never takes a no-limit red as a member.
 - **No manager.** A `Tier: free` round runs no Claude manager, free worker or round checks: each child gets verdict
   `direct` and goes straight to its own implement stage (`rounds._direct`). A public child is marked
-  `free_first`: its turns take the free route even while the plan has room (`chain._first`, before any claim). A
-  private child waits for the plan or credits like any card, without holding the public ones back.
+  `free_first`: its turns take the free route even while the plan has room (`chain._first`, before any claim).
+- **Never the plan (T2632).** A free child (`chain.free_child`: the `free_first` mark, or a `direct` verdict for a
+  child first checked while the free harness or gateway was out) never runs on Claude and never rests on the plan
+  limit. With the free models out it waits `FREE_WAIT` (300 s) as `paused_retry`, kind `gateway`, and asks again.
+  A child left `paused_limit` from before the fix counts as that timer in `rest.pause`, so the umbrella does not
+  rest for days (live 2026-11-29: 15 children, about 4.9 days).
+- **Private reds stay off (T2633, `errors/offfree.py`).** The free models never run a private repo, so such a
+  child could only wait for the plan here (herosi, 2026-11-29). The errors loop files a private repo's no-limit
+  red as a part of its repo's card. The fold never moves one in. A resting private child still on the note is
+  dropped (`[-]`), so its ticket reads as gone and is filed anew on the repo's card. A private child mid-turn
+  stays until it rests.
 - **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC
   (`umbrella/cap.py`). A turn adopted after a restart never waits but counts (T2627); a resting child waits out
-  its timer (`umbrella/rest.py`, T2625).
+  its timer (`umbrella/rest.py`, T2625). While siblings work, the drive looks every `REVIVE` (30 s) for a resting
+  child whose wait is over and starts it at once (`rest.revive`, T2634). Before that, a due child idled until the
+  slowest sibling's turn ended (live: 28 `paused_retry` children, due up to an hour earlier).
 - **Grows mid-drive.** Before closing, the drive reads the note again; a child added since is worked first.
 - **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
   public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit

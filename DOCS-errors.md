@@ -95,7 +95,7 @@ reset (`gate.py`). First that holds is the card's `reason`:
 2. `credits`: the free API credits route takes a turn now (`credits.route.choose`, never `claim`).
 Never free models (kuhy, 2026-11-21: "they are too dumb for it", T2445): a card over 80 % with no credits waits,
 and a card holding an `Error-Signature:` line is never cheap (`runner/tier.py`). The one exception is the board's
-own no-limit reds (kuhy, 2026-11-29, T2623): they all sit on one `Tier: free` umbrella, which starts with reason
+own no-limit reds on public repos (kuhy, 2026-11-29, T2623; a private repo's stays on its card, T2633): they all sit on one `Tier: free` umbrella, which starts with reason
 `free` while a public child is open and the gateway is up (`DOCS-umbrella.md`, "`Tier: free`").
 
 A card starts only when it has no run, or its run is `shipped` (the next cycle: a cycle never starts by itself

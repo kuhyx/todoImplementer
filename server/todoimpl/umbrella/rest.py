@@ -12,10 +12,14 @@ from typing import TYPE_CHECKING
 from todoimpl.runner import chain, retry
 from todoimpl.runner.pipeline import LimitHitError
 
+from .view import child_state
+
 if TYPE_CHECKING:
     from pathlib import Path
 
     from todoimpl.board.state import RunState
+
+    from .children import Pool
 
 RESTING = ("paused_limit", retry.PAUSED)
 
@@ -29,16 +33,44 @@ def waits(root: Path, now: float, st: RunState, *, noted: bool) -> bool:
     return chain.choose(root, now, st).route is None
 
 
-def pause(states: dict[str, RunState | None]) -> None:
+def _timer(st: RunState, now: float) -> tuple[float, str, str]:
+    """Return when a waiting child asks again, why, and the reason icon's kind."""
+    if st.stage == retry.PAUSED:
+        why = str(st.extra.get("retry_reason") or "a child retries a failed turn")
+        return st.resume_at or 0.0, why, str(st.extra.get("retry_kind", "turn"))
+    return now + chain.FREE_WAIT, chain.FREE_WAIT_WHY, "gateway"  # a free child held before T2632
+
+
+def revive(pool: Pool) -> int:
+    """Start every resting child whose wait is over while its siblings still work; return how many (T2634).
+
+    A drive looked only when it began, then waited for every running child: a child whose retry timer ended
+    sat idle until the slowest sibling's turn was over (live: 28 children due up to an hour, none running).
+    """
+    if pool.ctx.cancelled():
+        return 0
+    root, now, started = pool.ctx.root, pool.ctx.now(), 0
+    for cid, kid in pool.kids.items():
+        if kid.done or pool.running(cid):
+            continue
+        st = child_state(pool.ctx.run_dir, cid)
+        if st is not None and st.stage in RESTING and not waits(root, now, st, noted=False):
+            pool.start(cid, st)
+            started += 1
+    return started
+
+
+def pause(states: dict[str, RunState | None], now: float) -> None:
     """Pause the umbrella when a child waits: on the first retry timer, else on the plan limit.
 
-    A timer ends on its own, so a plan-held sibling must not hold a retrying child for days.
+    A timer ends on its own, so a plan-held sibling must not hold a retrying child for days. A free child
+    never rests on the plan limit: one paused there before T2632 waits for the free models like a timer.
     """
-    later = [s for s in states.values() if s is not None and s.stage == retry.PAUSED]
+    live = [s for s in states.values() if s is not None]
+    free = [s for s in live if s.stage == "paused_limit" and chain.free_child(s)]
+    later = [_timer(s, now) for s in live if s.stage == retry.PAUSED] + [_timer(s, now) for s in free]
     if later:
-        first = min(later, key=lambda s: s.resume_at or 0.0)
-        why = str(first.extra.get("retry_reason") or "a child retries a failed turn")
-        raise retry.RetryLaterError(first.resume_at or 0.0, why, str(first.extra.get("retry_kind", "turn")))
-    limit = [s.resume_at or 0.0 for s in states.values() if s is not None and s.stage == "paused_limit"]
+        raise retry.RetryLaterError(*min(later))
+    limit = [s.resume_at or 0.0 for s in live if s.stage == "paused_limit"]
     if limit:
         raise LimitHitError(min(limit))

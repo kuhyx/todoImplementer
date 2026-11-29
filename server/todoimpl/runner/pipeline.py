@@ -182,7 +182,7 @@ class Driver:
         hold(self)  # a `run_job` unit of the last turn ends first: its result is this turn's prompt
         choice = chain.choose(ctx.root, ctx.now(), st)
         if choice.route is None:  # the plan limit holds and the free credits cannot take over
-            raise LimitHitError(choice.until or ctx.now())
+            raise chain.free_wait(st, u := choice.until or ctx.now()) or LimitHitError(u)
         nudge = before_turn(self, role)  # an implement turn takes the fresh parts (T2581)
         cont = bool(st.extra.pop("r_continue", False))
         reseed = seed(st, role)  # the role's last session was cut at the context cap: this one is fresh
@@ -201,7 +201,7 @@ class Driver:
             dirs = (ctx.run_dir, *tokenopt_dirs(st, ctx.run_dir))  # a tokenopt run: its ~/.claude worktree
             who = (env, st, role, with_grant(st, build_for, role), dirs)
             if (claimed := chain.claim(ctx.root, ctx.now(), ctx.run_dir.name, st)).route is None:
-                raise LimitHitError(claimed.until or ctx.now())  # another card took the last of the pace
+                raise chain.free_wait(st, u := claimed.until or ctx.now()) or LimitHitError(u)  # pace gone
             res = run_turn(*who, claimed.route, plan.model, "high" if stage == "fix" else plan.effort)
         except KilledError as exc:  # the host died again and again: wait and retry before Needs you
             self.save()
