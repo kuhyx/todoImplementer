@@ -41,8 +41,8 @@ def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
 
 
 def _git_path(repo: Path, name: str) -> Path:
-    """Return `name` under this worktree's own git dir (a linked worktree has one of its own)."""
-    return (repo / _git(repo, "rev-parse", "--git-path", name)).resolve()
+    """Return `name` under the shared git common dir so all worktrees share the stamp cache."""
+    return (repo / _git(repo, "rev-parse", "--git-common-dir") / name).resolve()
 
 
 def key(repo: Path) -> str:
