@@ -31,7 +31,10 @@ PRIORITY = (
 )
 ASK = "Do not ask kuhy anything; take recommended answers."
 GOAL = f"Fix this error without breaking existing behaviour. {ASK}"
-WAIT_GOAL = f"Bring this wait under 1 s without breaking existing behaviour. {ASK}"
+WAIT = "Bring this wait under {limit} s without breaking existing behaviour. " + ASK
+WAIT_GOAL = WAIT.format(limit=1)  # an app's wait (kartka's perf.slow); a gate step names its own limit
+LIMIT = re.compile(r"make it finish under (\d+) s")  # perf.slowstep, perf.heavybuild: 60 s
+WAIT_LINE = re.compile(re.escape(WAIT).replace(r"\{limit\}", r"\d+"))
 OLD_GOAL = (  # every ticket said this until T2651: the 1 s half failed red-gate tickets on Haiku
     "Fix this error / bring this wait under 1 s without breaking existing behaviour. "
     "Do not ask kuhy anything; take recommended answers."
@@ -108,7 +111,7 @@ def _regression(record: AppError, fixed_build: int) -> str:
 def body(record: AppError, *, regression: int | None = None) -> str:
     """Return the part's text: goal, done line, what is known of the error, the Seen and signature lines."""
     perf = record.kind.startswith("perf.")
-    goal = [STRAY_GOAL, STRAY_DONE] if record.kind == STRAY else [WAIT_GOAL if perf else GOAL, DONE]
+    goal = [STRAY_GOAL, STRAY_DONE] if record.kind == STRAY else [wait_goal(record) if perf else GOAL, DONE]
     lines = [*goal, *([PERF] if perf else guide(record)), "", error_line(record)]
     for label, value in (("Top frame", record.top_frame), ("Detail", record.detail)):
         if value:
@@ -130,6 +133,12 @@ def guide(record: AppError) -> list[str]:
     return [*proof, *hint, SCOPE]
 
 
+def wait_goal(record: AppError) -> str:
+    """Return a perf ticket's goal: the limit its message names (a gate step's 60 s), else 1 s (T2651)."""
+    found = LIMIT.search(record.message)
+    return WAIT.format(limit=found.group(1)) if found else WAIT_GOAL
+
+
 ERROR_LINE = re.compile(r"^Error: ([^:\s]+): (.*)$")
 DETAIL_LINE = re.compile(r"^Detail: (.*)$")
 
@@ -139,24 +148,29 @@ def _regoaled(block: list[str]) -> list[str]:
     error = next((m for line in block if (m := ERROR_LINE.match(line))), None)
     detail = next((m.group(1) for line in block if (m := DETAIL_LINE.match(line))), None)
     kind, message = (error.group(1), error.group(2)) if error else ("", "")
-    if kind.startswith("perf."):
-        return [WAIT_GOAL]
     stub = type("Rec", (), {"kind": kind, "message": message, "detail": detail})()
+    if kind.startswith("perf."):
+        return [wait_goal(stub)]  # type: ignore[arg-type]
     return [GOAL, *guide(stub)]  # type: ignore[arg-type]
 
 
 def regoal(note: str) -> str | None:
-    """Return the note with every pre-T2651 goal line replaced (T2651); None when it holds none."""
+    """Return the note with every stale goal line replaced (T2651); None when it holds none.
+
+    Stale: the pre-T2651 goal, or a wait goal whose limit is not the one its Error line names.
+    """
     lines = note.split("\n")
-    if OLD_GOAL not in lines:
+    if OLD_GOAL not in lines and not any(WAIT_LINE.fullmatch(line) for line in lines):
         return None
     out: list[str] = []
     for i, line in enumerate(lines):
-        if line != OLD_GOAL:
+        if line != OLD_GOAL and not WAIT_LINE.fullmatch(line):
             out.append(line)
             continue
         end = next((j for j in range(i + 1, len(lines)) if SIGNATURE.match(lines[j])), len(lines))
         new = _regoaled(lines[i:end])
+        if line != OLD_GOAL and new != [line] and not new[0].startswith("Bring"):
+            new = [line]  # a wait goal on a block that is no perf ticket: kuhy's own words stay
         out.append(new[0])
         rest = new[1:]
         if rest:
@@ -165,7 +179,8 @@ def regoal(note: str) -> str | None:
                 out.extend(rest)
             else:  # the guide lines go after the done line, as `body` writes them
                 lines[done] = "\n".join([lines[done], *rest])
-    return "\n".join(out)
+    text = "\n".join(out)
+    return None if text == note else text
 
 
 def _version(record: AppError) -> str:
