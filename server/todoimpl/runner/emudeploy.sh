@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run a repo's deploy on an emulator because the Pixel is unreachable (T2635, DOCS-errors.md, "No Pixel: the
+# Run a repo's deploy on an emulator because the Pixel is unreachable (T2635, DOCS-errors-phone.md, "No Pixel: the
 # emulator"). Usage: emudeploy.sh <deploy command>. This boots an emulator of its own (EMULATOR_HOLDER, waiting
 # in emulator_run.sh's queue), runs the command with ADB_SERIAL set to that emulator and TODOIMPL_DEPLOY_TARGET
 # set to emulator, then stops the emulator. The command's own exit code is passed on. 31 means no emulator came up.

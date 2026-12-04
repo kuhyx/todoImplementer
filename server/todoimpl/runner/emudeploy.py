@@ -1,4 +1,4 @@
-"""No Pixel: run the deploy on an emulator, and owe the phone the update (T2635, DOCS-errors.md).
+"""No Pixel: run the deploy on an emulator, and owe the phone the update (T2635, DOCS-errors-phone.md).
 
 A deploy that exits `PHONE_EXIT` could not reach the Pixel. Until now that rested the run (and failed an
 umbrella child) on the phone, with the code already on origin. Now the same command runs once more through

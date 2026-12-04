@@ -1,6 +1,6 @@
 #!/bin/bash
 # Put the Firebase service-account key the FCM pinger signs with in place
-# (DOCS-native-app-relay.md "Notifications"). Creating a key is a console click
+# (DOCS-native-app-relay-fcm.md "Notifications"). Creating a key is a console click
 # only kuhy can make; everything around it is scripted:
 #   1. opens the project's "Service accounts" page, signed in as the account the
 #      firebase CLI uses;

@@ -2,8 +2,8 @@
 
 The worker reads each node from the Router on its own interval and writes it only when the JSON changed. A
 client streams the clear `rev` counters and GETs a snap node when its counter moves. After a board write the
-`on_board` seam sees the old and the new board (the FCM pinger hooks in there, DOCS-native-app-relay.md
-"Notifications").
+`on_board` seam sees the old and the new board (the FCM pinger hooks in there,
+DOCS-native-app-relay-fcm.md "Notifications").
 """
 
 from __future__ import annotations

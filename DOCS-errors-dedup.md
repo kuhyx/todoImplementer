@@ -2,7 +2,7 @@
 
 kuhy (2026-11-27): "the same issues should be merged together into one", for every repo that reports errors to
 the board. Code: `server/todoimpl/errors/twin.py` (before a part is made), `errors/repair.py` (twins already made),
-`errors/ticket.py` (`Seen:` per signature). Regressions T2570, T2571 (`tests/regressions/DOCS-errors.md`).
+`errors/ticket.py` (`Seen:` per signature). Regressions T2570, T2571 (`tests/regressions/DOCS-errors-t2451-t2571.md`).
 
 ## Why kartka's card showed every `[sig8]` twice (T2570)
 

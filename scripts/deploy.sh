@@ -1,7 +1,8 @@
 #!/bin/bash
 # Deploy this checkout to the live todoImplementer user unit: tools, build, install unit, restart, verify.
-# Safe at any time: claude turns are their own systemd units and the new server adopts them (DOCS-spec.md,
-# "Turns outlive the server"), so running sessions are not touched. Never opens a browser (run.sh does).
+# Safe at any time: claude turns are their own systemd units and the new server adopts them
+# (DOCS-spec-selfheal.md, "Turns outlive the server"), so running sessions are not touched. Never opens a
+# browser (run.sh does).
 #
 #   scripts/deploy.sh [--restart]
 #
