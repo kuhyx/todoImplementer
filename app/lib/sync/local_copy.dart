@@ -35,6 +35,12 @@ abstract interface class LocalCopy {
 
   /// Keeps [items] as the unsent writes.
   Future<void> saveOutbox(List<Json> items);
+
+  /// A named snapshot (e.g., 'sessions', 'usage'), or null.
+  Json? snapshot(String name);
+
+  /// Keeps [node] as the named snapshot.
+  Future<void> saveSnapshot(String name, Json node);
 }
 
 /// [LocalCopy] in the app's preferences.
@@ -118,4 +124,13 @@ class PrefsLocalCopy implements LocalCopy {
     await prefs.setString(_key(card), raw);
     await prefs.setString(_indexKey, jsonEncode(index));
   }
+
+  static String _snapshotKey(String name) => 'local.snap.$name';
+
+  @override
+  Json? snapshot(String name) => _decode(prefs.getString(_snapshotKey(name)));
+
+  @override
+  Future<void> saveSnapshot(String name, Json node) =>
+      prefs.setString(_snapshotKey(name), jsonEncode(node));
 }

@@ -70,11 +70,10 @@ class AppServices {
       listen: stream.listen,
       feeds: PrefsFeedCache(await SharedPreferences.getInstance()),
     );
-    // Offline-first (T2603): the last board and card details stay on disk.
-    final relay = OfflineRelay(
-      live,
-      PrefsLocalCopy(await SharedPreferences.getInstance()),
-    );
+    // Offline-first (T2603): the last board, sessions, usage and card
+    // details stay on disk.
+    final local = PrefsLocalCopy(await SharedPreferences.getInstance());
+    final relay = OfflineRelay(live, local);
     return AppServices(
       config: config,
       auth: auth,
@@ -83,11 +82,13 @@ class AppServices {
       sessions: rtdbSessionsFeed(
         client: client,
         moves: rev.changesOf('sessions'),
+        local: local,
       ),
       usage: RtdbUsageRelay(
         send: relay.send,
         read: () => client.get(fullPath('snap/usage')),
         moves: () => rev.changesOf('usage'),
+        local: local,
       ),
     );
   }
