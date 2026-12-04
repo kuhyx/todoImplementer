@@ -10,10 +10,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
-from todoimpl.runner import chain, retry
+from todoimpl.runner import chain, phone, retry
 from todoimpl.runner.pipeline import LimitHitError
 
-from .revive import gateway_again
+from .revive import gateway_again, phone_again, phone_due
 from .store import child_dir
 from .view import child_state
 
@@ -53,12 +53,21 @@ def revive(pool: Pool) -> int:
     if pool.ctx.cancelled():
         return 0
     root, now, started = pool.ctx.root, pool.ctx.now(), 0
+    phone_back: bool | None = None  # one adb look per pass, and only when a child waits on the phone
     for cid, kid in pool.kids.items():
         if kid.done or pool.running(cid):
             continue
         st = child_state(pool.ctx.run_dir, cid)
         if st is not None and gateway_again(st, now):  # a gateway failure is not the child's (T2637)
             store.save(child_dir(pool.ctx.run_dir, cid), st)
+        if st is not None and phone_due(st):  # T2657: the Pixel is back while siblings still work
+            if phone_back is None:
+                phone_back = phone.SERIAL in phone.attached_serials(phone.adb_command())
+            if phone_back and phone_again(st):
+                store.save(child_dir(pool.ctx.run_dir, cid), st)
+                pool.start(cid, st)
+                started += 1
+                continue
         if st is not None and st.stage in RESTING and not waits(root, now, st, noted=False):
             pool.start(cid, st)
             started += 1
