@@ -195,6 +195,35 @@ def haiku_again(st: RunState, run_dir: Path, now: float) -> bool:
     return True
 
 
+def sonnet_again(st: RunState, run_dir: Path, now: float) -> bool:
+    """Rerun an automatic ticket Haiku failed: once more on Haiku, then once on Sonnet (T2651).
+
+    Only a failure of its own work counts, as in `haiku_again`: a pushed child whose deploy failed stays.
+    Bounded: `haikurescue.TRIES` Haiku failures, then one Sonnet run; a Sonnet failure stays for kuhy.
+    """
+    haiku = st.extra.get(haikurescue.TICKET_KEY) == haikurescue.HAIKU
+    if st.stage != "failed" or haikurescue.escalated(st) or not haiku:
+        return False
+    stopped = st.extra.get("failed_stage")
+    err = rebuilt(st, run_dir) if stopped == "shipping" else None
+    if stopped == "shipping" and not isinstance(err, GateRedError):
+        return False
+    fails = int(st.extra.get(haikurescue.FAILS, 0)) + 1
+    st.extra[haikurescue.FAILS] = fails
+    if fails >= haikurescue.TRIES:
+        st.extra[haikurescue.SONNET_KEY] = 1
+        st.extra[haikurescue.TICKET_KEY] = haikurescue.SONNET
+    for key in COUNTERS:
+        st.extra.pop(key, None)
+    if isinstance(err, GateRedError):
+        shipfix.heal(st, err, now)
+        _back_to(st, "implement")
+    else:
+        _back_to(st, stopped if stopped in WORK_STAGES else "implement")
+    retry.pause(st, now, haikurescue.SONNET_WHY if fails >= haikurescue.TRIES else haikurescue.AGAIN_WHY)
+    return True
+
+
 PHONE_RESHIPS = "phone_reships"  # deploys a child shipped again once the phone was back (T2649)
 MAX_PHONE_RESHIPS = 3
 
@@ -239,6 +268,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or gateway_again(st, now)
         or _shipfix(st, run_dir, now)
         or haiku_again(st, run_dir, now)
+        or sonnet_again(st, run_dir, now)
         or phone_again(st)
     )
 
