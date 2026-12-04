@@ -8,6 +8,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/local_copy.dart';
 
 /// Every new `snap/sessions`, the current one first on listen.
 typedef SessionsFeed = Stream<SessionList> Function();
@@ -15,20 +16,47 @@ typedef SessionsFeed = Stream<SessionList> Function();
 /// The feed over RTDB: [client] reads the sealed node, [moves] is
 /// `RevWatcher.changesOf('sessions')` (a broadcast stream: each listen of
 /// the feed re-listens it).
+/// If [local] is provided, the kept snapshot is emitted first (offline start),
+/// and every successful fetch is saved (swallowing storage errors).
 SessionsFeed rtdbSessionsFeed({
   required RtdbClient client,
   required Stream<int> moves,
+  LocalCopy? local,
 }) => () async* {
-  Future<SessionList?> fetch() async {
+  Future<Json?> fetchNode() async {
     final node = await client.get(fullPath('snap/sessions'));
-    return node is Json ? SessionList.fromJson(node) : null;
+    return node is Json ? node : null;
   }
 
-  final first = await fetch();
-  if (first != null) yield first;
+  final kept = local?.snapshot('sessions');
+  if (kept != null) {
+    yield SessionList.fromJson(kept);
+  }
+
+  var last = kept;
+  try {
+    final node = await fetchNode();
+    if (node != null && node != last) {
+      yield SessionList.fromJson(node);
+      last = node;
+      await local?.saveSnapshot('sessions', node).catchError((_) {});
+    }
+  } on Object {
+    // Swallow fetch error; kept page (if any) stays and stream re-reads
+    // on next moves event.
+  }
   await for (final _ in moves) {
-    final next = await fetch();
-    if (next != null) yield next;
+    try {
+      final node = await fetchNode();
+      if (node != null && node != last) {
+        yield SessionList.fromJson(node);
+        last = node;
+        await local?.saveSnapshot('sessions', node).catchError((_) {});
+      }
+    } on Object {
+      // Swallow fetch error; kept page (if any) stays and stream re-reads
+      // on next moves event.
+    }
   }
 };
 

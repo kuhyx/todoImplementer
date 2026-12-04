@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/local_copy.dart';
 
 /// What the usage page needs from the relay.
 abstract interface class UsageRelay {
@@ -28,7 +29,14 @@ typedef ReadNode = Future<Object?> Function();
 /// change signal.
 class RtdbUsageRelay implements UsageRelay {
   /// Creates the relay.
-  const new({required this.send, required this.read, required this.moves});
+  /// If [local] is provided, the kept snapshot is emitted first (offline
+  /// start), and every successful fetch is saved (storage errors swallowed).
+  const new({
+    required this.send,
+    required this.read,
+    required this.moves,
+    this.local,
+  });
 
   /// Request sender.
   final Send send;
@@ -39,18 +47,55 @@ class RtdbUsageRelay implements UsageRelay {
   /// Emits when `rev/usage` moves.
   final Stream<int> Function() moves;
 
+  /// Optional local copy for offline snapshots.
+  final LocalCopy? local;
+
   Future<Json?> _fetch() async {
     final node = await read();
     return node is Json ? node : null;
   }
 
+  Future<void> _save(Json node) async {
+    final store = local;
+    if (store == null) return;
+    try {
+      await store.saveSnapshot('usage', node);
+    } on Object {
+      // A full disk must not break the live answer.
+    }
+  }
+
   @override
   Stream<Json> usage() async* {
-    final first = await _fetch();
-    if (first != null) yield first;
+    final kept = local?.snapshot('usage');
+    if (kept != null) {
+      yield kept;
+    }
+
+    var last = kept;
+    try {
+      final first = await _fetch();
+      if (first != null) {
+        if (first != last) yield first;
+        last = first;
+        await _save(first);
+      }
+    } on Object {
+      // Swallow fetch error; kept page (if any) stays and stream re-reads
+      // on next moves event.
+    }
     await for (final _ in moves()) {
-      final next = await _fetch();
-      if (next != null) yield next;
+      try {
+        final next = await _fetch();
+        if (next != null) {
+          if (next != last) yield next;
+          last = next;
+          await _save(next);
+        }
+      } on Object {
+        // Swallow fetch error; kept page (if any) stays and stream re-reads
+        // on next moves event.
+      }
     }
   }
 
