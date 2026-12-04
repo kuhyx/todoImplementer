@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
-from todoimpl.runner.worktree import git
+from todoimpl.runner.worktree import GitError, git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -21,6 +21,19 @@ if TYPE_CHECKING:
 
 DIR = "nolimit"
 GIT_LIMIT = 60.0
+# A fetch that fails on the network (a DNS miss, a dropped connection) is tried again after these waits:
+# 0.75 s in all, so a blip costs under a second. Any other failure, or a timeout, is red at once.
+FETCH_WAITS = (0.25, 0.5)
+_BLIPS = (
+    "could not resolve host",
+    "failed to connect",
+    "connection timed out",
+    "connection reset",
+    "connection refused",
+    "network is unreachable",
+    "temporary failure in name resolution",
+    "early eof",
+)
 
 
 @dataclass(frozen=True)
@@ -49,12 +62,34 @@ def default_branch(checkout: Path) -> str:
     return found if ref.returncode == 0 and found else "main"
 
 
+def fetch(checkout: Path) -> None:
+    """Run `git fetch origin` in kuhy's checkout, waiting out a network blip (FETCH_WAITS) before giving up.
+
+    Raise `runner.worktree.GitError` when the fetch still fails, times out, or fails for any other reason.
+    """
+    for wait in (*FETCH_WAITS, None):
+        try:
+            git(checkout, "fetch", "-q", "origin", timeout=GIT_LIMIT)
+        except GitError as exc:
+            if wait is None or not _blip(str(exc)):
+                raise
+            time.sleep(wait)
+        else:
+            return
+
+
+def _blip(text: str) -> bool:
+    """Return True when a failed git message names a network blip rather than a real error."""
+    lowered = text.lower()
+    return "timed out after" not in lowered and any(word in lowered for word in _BLIPS)
+
+
 def prepare(repo: Repo, now: float) -> Tree:
     """Fetch origin in kuhy's checkout, then (re)make the board worktree at `origin/<default>`.
 
     Raise `runner.worktree.GitError` when git fails or runs past the limit.
     """
-    git(repo.path, "fetch", "-q", "origin", timeout=GIT_LIMIT)
+    fetch(repo.path)
     base, branch, path = default_branch(repo.path), branch_of(now), home() / repo.name
     start = f"origin/{base}"
     if (path / ".git").is_file():
