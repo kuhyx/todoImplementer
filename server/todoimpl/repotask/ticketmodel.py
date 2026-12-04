@@ -73,7 +73,11 @@ def for_card(card: object) -> str | None:
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
     """Record (or drop) the ticket model before a turn; a free child the free models failed: Haiku (T2648)."""
-    if (model := HAIKU if haikurescue.rescued(st) else for_item(item, run_dir)) is not None:
+    if haikurescue.escalated(st):  # Haiku failed it twice: Sonnet runs it (T2651)
+        model: str | None = haikurescue.SONNET
+    else:
+        model = HAIKU if haikurescue.rescued(st) else for_item(item, run_dir)
+    if model is not None:
         st.extra[KEY] = model
     else:
         st.extra.pop(KEY, None)

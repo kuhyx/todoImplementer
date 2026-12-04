@@ -201,7 +201,11 @@ class ErrorLoop:
         """Rewrite the part's `Seen:` line (only when it differs) and remember the count."""
         try:
             note = self.tasks.get_task(found.note)
-            if (text := ticket.refresh(note.body, record.key, ticket.seen(record))) is not None:
+            body = ticket.regoal(note.body) or note.body  # a pre-T2651 goal line goes when it is seen again
+            text = ticket.refresh(body, record.key, ticket.seen(record)) or (
+                body if body != note.body else None
+            )
+            if text is not None:
                 self.tasks.update_task(found.note, body=text)
         except TodoError as exc:
             log.warning("error %s: count not updated: %s", record.key, exc)
