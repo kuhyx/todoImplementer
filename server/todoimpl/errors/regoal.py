@@ -27,7 +27,8 @@ FILES = ("task.md", "plan.md")  # a child's own copies of its text: a Retry read
 def runs(root: Path, *, apply: bool) -> list[str]:
     """Rewrite the goal line in every failed run's `note_body`, task.md and plan.md; return their ids.
 
-    Only a failed run: the server writes a live run's state itself, and a shipped one is history.
+    Only a failed run: the server writes a live run's state itself, and a shipped one is history. Its
+    sessions go, so its next turn reads the new text instead of resuming one that read the old.
     """
     done = []
     for path in sorted([*root.glob("*/state.json"), *root.glob("*/children/*/state.json")]):
@@ -53,7 +54,8 @@ def runs(root: Path, *, apply: bool) -> list[str]:
             atomic.write_text(path.parent / name, text)
         if body is not None:
             st.note_body = body
-            store.save(path.parent, st)
+        st.sessions.clear()  # a resumed session still holds the old goal from its first turn (e5f5267e-5)
+        store.save(path.parent, st)
     return done
 
 
