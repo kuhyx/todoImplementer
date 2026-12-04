@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
 from todoimpl.relay import worker as relay
+from todoimpl.runner import disktmp
 
 from . import buildname
 from .app import DEFAULT_DIST, make_server
@@ -87,6 +88,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8786)
     args = parser.parse_args(argv)
+    disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
     try:
         backend = load_backend()
     except ImportError as exc:
