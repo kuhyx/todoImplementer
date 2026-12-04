@@ -32,7 +32,7 @@ def test_build_has_the_agreed_argv_and_env(world: Env, tmp_path: Path) -> None:
         "project",
         "--disable-slash-commands",
         "--tools",
-        "Bash",
+        "default",
         "--resume",
         "s1",
         "--settings",

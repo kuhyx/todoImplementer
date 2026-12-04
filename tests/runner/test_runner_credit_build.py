@@ -46,7 +46,7 @@ def test_credit_invocation_mirrors_the_plan_options_and_carries_the_key(
     assert spec["disallowed_tools"] == [*claude.DENY_ALWAYS, *src_deny()]  # T2515
     assert spec["settings"] == HOOKS_OFF
     assert spec["setting_sources"] == ["project"]
-    assert spec["tools"] == ["Bash"]
+    assert spec["tools"] == {"type": "preset", "preset": "claude_code"}  # = --tools default
     assert spec["prompt"] == "go"
     assert cred.env["ANTHROPIC_API_KEY"] == FAKE_KEY
     assert cred.env["CLAUDE_AUTO_CONTINUE"] == "0"
