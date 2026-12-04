@@ -179,7 +179,11 @@ def owed(d: Driver, criteria: list[str]) -> str | None:
     ids_text = ", ".join(missing)
     nudges = int(extra.get("approval_nudges", 0))
     if nudges >= MAX_NUDGES:
-        msg = f"{ids_text} needs your approval in the board ask; the session did not ask for it"
+        asked = {a.id for a in parse_asks(str(extra.get("last_reply", "")))}
+        if all(cid.lower() in asked for cid in missing):  # T2656: the ask is on the card, his click is due
+            msg = f"{ids_text} waits for your approve in the board ask"
+        else:
+            msg = f"{ids_text} needs your approval in the board ask; the session did not ask for it"
         raise NeedsYouError(msg, "claude_action")
     extra["approval_nudges"] = nudges + 1
     extra["nudge"] = NUDGE.format(ids=ids_text, first=missing[0].lower())
