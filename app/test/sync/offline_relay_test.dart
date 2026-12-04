@@ -216,4 +216,11 @@ class _FullDisk implements LocalCopy {
 
   @override
   Future<void> saveOutbox(List<Json> items) async => throw StateError('quota');
+
+  @override
+  Json? snapshot(String name) => null;
+
+  @override
+  Future<void> saveSnapshot(String name, Json node) async =>
+      throw StateError('quota');
 }

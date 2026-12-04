@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 
 import '../support/session_fakes.dart';
@@ -50,6 +52,48 @@ void main() {
     )().toList();
     expect(empty, isEmpty);
   });
+
+  test(
+    'a kept snapshot comes first and a failed read keeps the stream',
+    () async {
+      final moves = StreamController<int>.broadcast();
+      final local = _FakeLocalCopy()
+        ..store['sessions'] = listJson([sessionJson(title: 'kept')]);
+      var answer = 500;
+      final client = RtdbClient(
+        layout: kTodoImplLayout,
+        databaseUrl: 'https://db.example',
+        idToken: () async => 'tok',
+        httpClient: MockClient(
+          (_) async => answer == 500
+              ? http.Response('boom', 500)
+              : http.Response(
+                  jsonEncode(listJson([sessionJson(title: 'fresh')])),
+                  200,
+                ),
+        ),
+      );
+      final got = <String>[];
+      final sub = rtdbSessionsFeed(
+        client: client,
+        moves: moves.stream,
+        local: local,
+      )().listen((l) => got.add(l.sessions.map((s) => s.title).join()));
+      await pumpEventQueue();
+      expect(got, ['kept']);
+      answer = 200;
+      moves.add(1);
+      await pumpEventQueue();
+      expect(got, ['kept', 'fresh']);
+      expect(
+        (local.store['sessions']!['sessions'] as List)
+            .cast<Json>()
+            .single['title'],
+        'fresh',
+      );
+      unawaited(sub.cancel());
+    },
+  );
 
   test('bodies: one id or many, mark done or null, kinds', () {
     expect(sessionBody(SessionVerb.resume, ['a']), {
@@ -95,4 +139,35 @@ void main() {
       summary: 'offline: net',
     ));
   });
+}
+
+class _FakeLocalCopy implements LocalCopy {
+  final Map<String, Json> store = {};
+
+  @override
+  Json? snapshot(String name) => store[name];
+
+  @override
+  Future<void> saveSnapshot(String name, Json node) async => store[name] = node;
+
+  @override
+  Json? board() => null;
+
+  @override
+  Future<void> saveBoard(Json node) async {}
+
+  @override
+  Json? detail(String card) => null;
+
+  @override
+  int? stamp(String card) => null;
+
+  @override
+  Future<void> saveDetail(String card, Json data, {int? stamp}) async {}
+
+  @override
+  List<Json> outbox() => const [];
+
+  @override
+  Future<void> saveOutbox(List<Json> items) async {}
 }
