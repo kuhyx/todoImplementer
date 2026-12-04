@@ -56,7 +56,7 @@ GRANT = (
 WAITS = (
     "Builds, test suites, deploys and APK builds go through the `run_job` tool (`peer` MCP server): it runs "
     "the command outside your session, ends your turn and resumes you with its exit code and output tail. "
-    "Never wait, sleep or poll."
+    "Never wait, sleep or poll. Never use `run_in_background`; a command over 40 s goes through `run_job`."
 )
 DEPLOY = (
     "Done means deployed: after Ship pushes, the server runs the repo's `- deploy: `<command>`` bullet from "
