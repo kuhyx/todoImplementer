@@ -42,8 +42,9 @@ BYPASS = "bypassPermissions"  # the mode whose turns reach every path without --
 READONLY_ROLES = frozenset({"classify", "closing"})
 KEY_VAR = "ANTHROPIC_API_KEY"
 SETTING_SOURCES = "project"  # only the repo's settings, none of ~/.claude (CLAUDE.md is off: LEAN_ENV)
-TOOLS = "Bash"  # the one built-in tool offered: Bash reads (cat, rg) and edits (sed, heredocs). MCP ones:
-# --mcp-config. Read and Edit dropped (kuhy's trial, 2026-11-28): no image viewing in a turn
+TOOLS = "default"  # Claude Code's default tools, as kuhy's own sessions (2026-12-04): cc_strip_proxy
+# defers all but Bash/Read/Edit/Write/ToolSearch, so a turn's first request is the same ~2,540 tokens
+# as theirs. MCP ones: --mcp-config.
 # First-call context a board turn never uses: auto memory lives per cwd, so a worktree's dies with it,
 # and the git status snapshot is one `git status` away. CLAUDE.md is not loaded (~1,660 tokens a turn;
 # kuhy's trial, 2026-11-28: the session reads the file when it needs it, the server still reads its
@@ -54,12 +55,11 @@ LEAN_ENV = {
     "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
     "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
 }
-RESEARCH_TOOLS = f"{TOOLS},WebFetch,WebSearch"  # a research card reads the note's URLs (prompts/research.py)
 
 
-def tools_for(worktree: Path) -> str:
-    """Offer the web tools to the research stage, which runs in `<run dir>/research` (triage/research.py)."""
-    return RESEARCH_TOOLS if worktree.name == "research" else TOOLS
+def tools_for(worktree: Path) -> str:  # noqa: ARG001 - every stage: the default set has WebFetch/WebSearch
+    """Return the built-in tools of a turn: the same in every stage (research reads URLs with WebFetch)."""
+    return TOOLS
 
 
 PEER_VAR = "TODOIMPL_PEER_STDIN"  # 0: the prompt stays in argv, no peer messages mid-turn
