@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
-from todoimpl.runner import deployheal, retry, shipfix
+from todoimpl.runner import chain, deployheal, freeroute, haikurescue, retry, shipfix
 from todoimpl.runner.deploy import DeployFailedError
 from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
@@ -43,6 +43,12 @@ KINDS = "ship_revives"  # the self-heal texts a card already shipped again for, 
 GATEWAY = "gateway_revives"  # a child sent back once after a free model's gateway failed it (T2637)
 FREE_FAIL = re.compile(retry.FREE_BUSY, re.IGNORECASE)
 GATEWAY_WHY = "the free models' gateway failed this turn, not the task: it runs again"
+COUNTERS = (  # a child's bounds: a Retry or a Haiku rerun starts them afresh
+    "bounces", "live_fixes", "check_fixes", "nudges", "nudge", "retries", "crash_retries", "ask_grants",
+    "ask_grant_total", "ask_forms", "ask_form_total", "ship_resumes", "self_resumes", "link_nudges",
+    "ship_fixes", "deploy_fixes", "reship", "gate_kills", "gate_waits", "deploy_kills", "proof_rounds",
+    "gate_job",
+)  # fmt: skip
 
 
 def _code(text: str | None) -> int | None:
@@ -144,10 +150,8 @@ def gateway_again(st: RunState, now: float) -> bool:
     return True
 
 
-def revive(st: RunState, run_dir: Path, now: float) -> bool:
+def _shipfix(st: RunState, run_dir: Path, now: float) -> bool:
     """Send a child that failed in Ship back to work when `shipfix.heal` would; True when it did."""
-    if ship_again(st, run_dir) or gateway_again(st, now):
-        return True
     if st.stage != "failed" or st.extra.get("failed_stage") != "shipping":
         return False
     if (err := rebuilt(st, run_dir)) is None:
@@ -161,6 +165,42 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         return False
     _back_to(st, stage)
     return True
+
+
+def haiku_again(st: RunState, run_dir: Path, now: float) -> bool:
+    """Send a free child the free models failed back to work on Haiku 5.5, once; True when it did (T2648).
+
+    Any failure of its own work counts: a free model's error, a red gate after its fix turns, a refusal. A
+    pushed child whose deploy failed is not the model's (a phone away, kuhy's edits) and stays. Its counts
+    start afresh, so Haiku gets the full fix budget; a red pre-push gate gets its fix turn with the gate's tail.
+    """
+    if st.stage != "failed" or haikurescue.rescued(st) or not chain.free_child(st):
+        return False
+    stopped = st.extra.get("failed_stage")
+    err = rebuilt(st, run_dir) if stopped == "shipping" else None
+    if stopped == "shipping" and not isinstance(err, GateRedError):
+        return False
+    st.extra[haikurescue.KEY] = 1
+    st.extra.pop(freeroute.FREE_FIRST, None)
+    for key in COUNTERS:
+        st.extra.pop(key, None)
+    if isinstance(err, GateRedError):
+        shipfix.heal(st, err, now)  # counts are fresh: always a fix turn, briefed with the gate's tail
+        _back_to(st, "implement")
+    else:
+        _back_to(st, stopped if stopped in WORK_STAGES else "implement")
+    retry.pause(st, now, haikurescue.WHY)
+    return True
+
+
+def revive(st: RunState, run_dir: Path, now: float) -> bool:
+    """Send a failed child back to work when the board can take it on itself; True when it did."""
+    return (
+        ship_again(st, run_dir)
+        or gateway_again(st, now)
+        or _shipfix(st, run_dir, now)
+        or haiku_again(st, run_dir, now)
+    )
 
 
 def children(run_dir: Path, now: float) -> int:

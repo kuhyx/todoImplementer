@@ -60,6 +60,13 @@ Nolimit: all
   second such failure stays `failed`, so there is no loop. Live: kilo-gateway's 401 failed daily-limits, sufler
   and plc-lab before that 401 waited on the retry ladder (545088e). Retry on the umbrella would also have reset
   every child that asked kuhy something.
+- **What the free models failed, Haiku reruns (T2648).** kuhy, 2026-12-04: "free child that failed on the free
+  models -> rerun on Haiku 5.5". A child `failed` on its own work (a free model's error, a gate red after its fix
+  turns, a refusal, a red pre-push gate) goes back once, marked `haiku_rescue` (`revive.haiku_again`,
+  `runner/haikurescue.py`): off the free route for good, its turns pinned to Haiku on the plan or the credits,
+  its bounds fresh. A pushed child whose deploy failed stays. A second failure stays `failed`, so there is no
+  loop. The card names what kuhy does per child: `[connect the phone]` for a deploy the phone is away for,
+  else `[Retry]`.
 - **Grows mid-drive.** Before closing, the drive reads the note again; a child added since is worked first.
 - **Starts.** The errors loop starts it with reason `free` while `freeok.free_umbrella` holds (an open child of a
   public repo) and the gateway is up, past the usage gate; otherwise it waits for the gate like any ticket. A no-limit
