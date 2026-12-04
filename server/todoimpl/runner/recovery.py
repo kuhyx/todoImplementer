@@ -61,7 +61,7 @@ def interrupted(root: Path, notes: Notes) -> list[str]:
     return queue
 
 
-def _parked(notes: Notes, st: RunState) -> bool:
+def parked(notes: Notes, st: RunState) -> bool:
     """Say whether the board shows the card in Needs you; done, won't do or an unknown note stay (T2517)."""
     try:
         task = notes.get_task(st.task_id)
@@ -70,16 +70,23 @@ def _parked(notes: Notes, st: RunState) -> bool:
     return compute(task, st, live=False, limit_until=None) == Status.NEEDS_YOU
 
 
+def umbrella_again(st: RunState, run_dir: Path, now: float) -> bool:
+    """Revive a failed umbrella's children the board can take on; back to work when any revived (T2344)."""
+    if st.stage != "failed" or "umbrella" not in st.extra or not revive.children(run_dir, now):
+        return False
+    st.stage, st.error = "implement", None
+    st.extra.pop("failed_stage", None)
+    return True
+
+
 def _back_to_work(st: RunState, run_dir: Path, notes: Notes) -> bool:
     """Move a failed run the board can take on itself back to work; True when it did."""
     if st.stage != "failed":
         return False
     if "umbrella" in st.extra:  # its children Claude can fix work again (T2344), while kuhy has not closed it
-        if _parked(notes, st) and revive.children(run_dir, time.time()):
-            st.stage, st.error = "implement", None
-            st.extra.pop("failed_stage", None)
+        if parked(notes, st) and umbrella_again(st, run_dir, time.time()):
             return True
-    elif (kind := revive.ship_kind(st, run_dir)) is not None and _parked(
+    elif (kind := revive.ship_kind(st, run_dir)) is not None and parked(
         notes, st
     ):  # a self-heal text (T2517)
         revive.ship_on(st, kind)
