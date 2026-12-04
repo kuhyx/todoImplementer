@@ -5,6 +5,7 @@ Used by the board overlay (what the drawer and the card counts show) and by the 
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +13,7 @@ from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import WAITS_FOR, compute
 from todoimpl.board.umbrella import VIEW
+from todoimpl.runner.files import CHILDREN_DIR
 from todoimpl.runner.pipeline import WORK_STAGES
 
 from . import issues
@@ -76,13 +78,30 @@ def _row(  # noqa: PLR0913 - one child row from its parts
     }
 
 
-def rows(
+type Loaded = list[tuple[dict[str, Any], RunState | None]]  # each child of the record with its state
+
+
+def _loaded(run_dir: Path, st: RunState) -> Loaded:
+    """Return each child with its state, read once: the rows and the wait line share the one read."""
+    base = os.path.join(run_dir, CHILDREN_DIR)  # noqa: PTH118 - no Path per child on the board's path
+    out: Loaded = []
+    for kid in st.extra.get(RECORD, {}).get("kids", []):
+        try:
+            child = store.load(os.path.join(base, kid["id"]))  # noqa: PTH118
+        except StateError as exc:  # as `child_state`: an unreadable one reads as a failed run that says why
+            child = store.RunState(task_id=kid["id"], stage="failed", error=str(exc))
+        out.append((kid, child))
+    return out
+
+
+def rows(  # noqa: PLR0913 - the umbrella, the board's view of it, and its children when already read
     run_dir: Path,
     st: RunState,
     *,
     live: bool,
     limit_until: float | None,
     waits: Mapping[str, str] | None = None,
+    loaded: Loaded | None = None,
 ) -> tuple[list[dict[str, Any]], float]:
     """Return (a row per child in the umbrella's order, the children's summed cost).
 
@@ -90,8 +109,7 @@ def rows(
     """
     counts = issues.counts(run_dir)
     out, cost = [], 0.0
-    for kid in st.extra.get(RECORD, {}).get("kids", []):
-        child = child_state(run_dir, kid["id"])
+    for kid, child in _loaded(run_dir, st) if loaded is None else loaded:
         out.append(
             _row(
                 kid, child, counts, live=live, limit_until=limit_until, waits_on=(waits or {}).get(kid["id"])
@@ -101,9 +119,9 @@ def rows(
     return out, cost
 
 
-def child_wait(run_dir: Path, st: RunState) -> dict[str, Any] | None:
+def child_wait(run_dir: Path, st: RunState, loaded: Loaded | None = None) -> dict[str, Any] | None:
     """Return the longest-waiting wait of a child (a check queued on the build lock, T2185), or None."""
-    kids = (child_state(run_dir, kid["id"]) for kid in st.extra.get(RECORD, {}).get("kids", []))
+    kids = (child for _, child in (_loaded(run_dir, st) if loaded is None else loaded))
     waits = [w for kid in kids if kid is not None and isinstance(w := kid.extra.get(WAITS_FOR), dict)]
     return min(waits, key=lambda w: w.get("since") or 0.0) if waits else None
 
@@ -119,9 +137,10 @@ def overlay(
     """Return the umbrella run with its child rows attached and the children's cost added (not saved)."""
     if RECORD not in st.extra:
         return st
-    found, cost = rows(run_dir, st, live=live, limit_until=limit_until, waits=waits)
+    loaded = _loaded(run_dir, st)
+    found, cost = rows(run_dir, st, live=live, limit_until=limit_until, waits=waits, loaded=loaded)
     extra = {**st.extra, VIEW: {"rows": found}}
-    if WAITS_FOR not in extra and (wait := child_wait(run_dir, st)) is not None:
+    if WAITS_FOR not in extra and (wait := child_wait(run_dir, st, loaded)) is not None:
         extra[WAITS_FOR] = wait  # the umbrella's line names what its children queue on
     return replace(st, extra=extra, cost_usd=round(st.cost_usd + cost, 6))
 

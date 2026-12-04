@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import atomic
+from todoimpl import atomic, fastjson
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -35,9 +35,9 @@ def write_json(path: Path, data: object, *, durable: bool = True) -> None:  # no
     atomic.write_text(path, json.dumps(data, indent=2, sort_keys=True) + "\n", durable=durable)
 
 
-def read_json(path: Path) -> Any:  # noqa: ANN401, D103
+def read_json(path: Path | str) -> Any:  # noqa: ANN401, D103
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return fastjson.loads(fastjson.read_bytes(path))
     except OSError, ValueError:
         return None
 
