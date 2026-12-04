@@ -29,9 +29,24 @@ MESSAGE_IN_TITLE = 80
 PRIORITY = (
     "low"  # a ticket never raises the priority of the note it joins: the todo app keeps the higher (T2582)
 )
-GOAL = (
+ASK = "Do not ask kuhy anything; take recommended answers."
+GOAL = f"Fix this error without breaking existing behaviour. {ASK}"
+WAIT_GOAL = f"Bring this wait under 1 s without breaking existing behaviour. {ASK}"
+OLD_GOAL = (  # every ticket said this until T2651: the 1 s half failed red-gate tickets on Haiku
     "Fix this error / bring this wait under 1 s without breaking existing behaviour. "
     "Do not ask kuhy anything; take recommended answers."
+)
+# T2651 (kuhy, 2026-12-04): an automatic ticket runs on Haiku, so it names one command, one proof, one scope.
+SCOPE = (
+    "Scope: fix only this error. Stop once the proof passes; no other goals (no speed-ups, no refactors, "
+    "no benchmarks)."
+)
+GATE = re.compile(r"the no-limit runner found '([^']+)' red")
+PROOF = "Proof: in a fresh clone of the repo, `{cmd}` exits 0 (the live check runs it so)."
+FRESH = re.compile(r"No such file or directory|missing: run \S*install|not installed|ModuleNotFoundError")
+FRESH_HINT = (
+    "Likely cause: a fresh checkout lacks what the repo's setup (install.sh, the venv, an addon) makes; make "
+    "the gate set that up itself, so a fresh clone goes green."
 )
 DONE = "done: fixed, tests green, shipped and deployed (the error no longer reproduces)."
 PERF = (  # kuhy, 2026-11-21: a step over 60 s is the session's to fix, never his (T2467)
@@ -92,9 +107,9 @@ def _regression(record: AppError, fixed_build: int) -> str:
 
 def body(record: AppError, *, regression: int | None = None) -> str:
     """Return the part's text: goal, done line, what is known of the error, the Seen and signature lines."""
-    how = [PERF] if record.kind.startswith("perf.") else []
-    goal = [STRAY_GOAL, STRAY_DONE] if record.kind == STRAY else [GOAL, DONE]
-    lines = [*goal, *how, "", error_line(record)]
+    perf = record.kind.startswith("perf.")
+    goal = [STRAY_GOAL, STRAY_DONE] if record.kind == STRAY else [WAIT_GOAL if perf else GOAL, DONE]
+    lines = [*goal, *([PERF] if perf else guide(record)), "", error_line(record)]
     for label, value in (("Top frame", record.top_frame), ("Detail", record.detail)):
         if value:
             lines.append(f"{label}: {_flat(value)}")
@@ -103,6 +118,54 @@ def body(record: AppError, *, regression: int | None = None) -> str:
     if regression is not None:
         lines.append(_regression(record, regression))
     return "\n".join([*lines, seen(record), f"Error-Signature: {record.key}"])
+
+
+def guide(record: AppError) -> list[str]:
+    """Return an error ticket's proof, likely cause and scope lines: one command, one stop (T2651)."""
+    if record.kind == STRAY:
+        return []
+    found = GATE.search(record.message)
+    proof = [PROOF.format(cmd=found.group(1))] if found else []
+    hint = [FRESH_HINT] if found and FRESH.search(record.detail or "") else []
+    return [*proof, *hint, SCOPE]
+
+
+ERROR_LINE = re.compile(r"^Error: ([^:\s]+): (.*)$")
+DETAIL_LINE = re.compile(r"^Detail: (.*)$")
+
+
+def _regoaled(block: list[str]) -> list[str]:
+    """Return a pre-T2651 ticket block's goal lines: the kind's goal, its guide lines on an error ticket."""
+    error = next((m for line in block if (m := ERROR_LINE.match(line))), None)
+    detail = next((m.group(1) for line in block if (m := DETAIL_LINE.match(line))), None)
+    kind, message = (error.group(1), error.group(2)) if error else ("", "")
+    if kind.startswith("perf."):
+        return [WAIT_GOAL]
+    stub = type("Rec", (), {"kind": kind, "message": message, "detail": detail})()
+    return [GOAL, *guide(stub)]  # type: ignore[arg-type]
+
+
+def regoal(note: str) -> str | None:
+    """Return the note with every pre-T2651 goal line replaced (T2651); None when it holds none."""
+    lines = note.split("\n")
+    if OLD_GOAL not in lines:
+        return None
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        if line != OLD_GOAL:
+            out.append(line)
+            continue
+        end = next((j for j in range(i + 1, len(lines)) if SIGNATURE.match(lines[j])), len(lines))
+        new = _regoaled(lines[i:end])
+        out.append(new[0])
+        rest = new[1:]
+        if rest:
+            done = i + 1 if i + 1 < len(lines) and lines[i + 1].startswith("done:") else None
+            if done is None:
+                out.extend(rest)
+            else:  # the guide lines go after the done line, as `body` writes them
+                lines[done] = "\n".join([lines[done], *rest])
+    return "\n".join(out)
 
 
 def _version(record: AppError) -> str:
