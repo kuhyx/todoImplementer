@@ -24,7 +24,9 @@ NOW = 1_800_000_000.0
 
 def _failed(error: str = LIVE, stage: str = "live_check", **extra: object) -> store.RunState:
     st = store.RunState(task_id="umbr0004-1", stage="failed", repo="kuhyx/wiki-kb", error=error)
-    st.extra.update(failed_stage=stage, ticket_model=ticketmodel.HAIKU, live_fixes=3, **extra)
+    st.extra.update(
+        failed_stage=stage, ticket_model=ticketmodel.HAIKU, live_fixes=1, zero_done_retry=1, **extra
+    )
     return st
 
 
@@ -40,6 +42,7 @@ def test_t2651_the_first_haiku_failure_reruns_on_haiku_with_a_fresh_budget(tmp_p
     assert st.extra[haikurescue.FAILS] == 1
     assert not haikurescue.escalated(st)
     assert "live_fixes" not in st.extra
+    assert "zero_done_retry" not in st.extra  # the fresh-session retry comes back too (e5f5267e-6 lacked it)
 
 
 def test_t2651_the_second_haiku_failure_runs_on_sonnet_and_stays_there(tmp_path: Path) -> None:
