@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.errors.marks import PHONE
+from todoimpl.umbrella import revive
 
-from . import phoneowed
+from . import phoneowed, recovery
 from .engine import Engine
 from .phone import SERIAL, TRIED, adb_command, attach, attached_serials
 from .pipeline import WORK_STAGES
@@ -46,19 +47,21 @@ class PhoneWatcher(threading.Thread):
         A fix that is pushed but not on the phone (`phone_updates`) deploys again when the Pixel is attached,
         and so does a repo whose last deploy ran on an emulator instead (`phone_owed`, T2635).
         """
-        cards, tried, updates, owed = (
+        cards, tried, updates, owed, umbrellas = (
             self.engine.phone_waiting(),
             self.engine.phone_tried(),
             self.engine.phone_updates(),
             self.engine.phone_owed(),
+            self.engine.phone_umbrellas(),
         )
-        if not cards and not tried and not updates and not owed:
+        if not cards and not tried and not updates and not owed and not umbrellas:
             return False
         if self.serial not in attached_serials(self.adb or adb_command()):
             self.engine.phone_unplugged(tried)
             return False
         requeued = [self.engine.phone_attached(card) for card in cards]
         requeued += [self.engine.phone_update_start(card) for card in updates]
+        requeued += [self.engine.phone_umbrella_start(card) for card in umbrellas]
         return any([*requeued, owed and self.engine.phone_pay()])
 
     def run(self) -> None:  # noqa: D102
@@ -133,6 +136,37 @@ class PhoneEngine(Engine):
         with self._cv:
             ids = (path.parent.name for path in sorted(self.root.glob("*/state.json")))
             return [card for card in ids if self.updating(card) is not None]
+
+    def _umbrella_owing(self, card: str) -> RunState | None:
+        """Return an idle failed umbrella with a child whose deploy waits only for the phone (T2649)."""
+        st = self._peek(self.root / card)
+        idle = card not in self._active and card not in self._queue
+        owing = st is not None and idle and st.stage == "failed" and "umbrella" in st.extra
+        return st if owing and revive.phone_owing(self.root / card) else None
+
+    def phone_umbrellas(self) -> list[str]:
+        """Failed umbrellas whose children re-ship once the Pixel is attached, by id (T2649).
+
+        Live (04ad52f9, 2026-12-04): the watcher saw only top-level cards, so such children waited for a
+        server start even with the phone plugged in.
+        """
+        with self._cv:
+            ids = (path.parent.name for path in sorted(self.root.glob("*/state.json")))
+            return [card for card in ids if self._umbrella_owing(card) is not None]
+
+    def phone_umbrella_start(self, card: str) -> bool:
+        """With the Pixel attached: ship such children again and requeue their umbrella; False when not."""
+        with self._cv:
+            st = self._umbrella_owing(card)
+        if st is None or not recovery.parked(self.client, st):  # kuhy closed it: leave it (T2517)
+            return False
+        with self._cv:
+            st = self._umbrella_owing(card)
+            if st is None or not recovery.umbrella_again(st, self.root / card, time.time()):
+                return False
+            self.save(card, st)
+            self.enqueue(card)
+            return True
 
     def phone_owed(self) -> bool:
         """Say whether some repo's last deploy ran on an emulator and the Pixel still lacks it (T2635)."""
