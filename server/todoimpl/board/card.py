@@ -21,7 +21,7 @@ from .norepo import is_yours
 from .partedit import with_edit
 from .parts import is_repo_task, kuhys, manual_ask, parts_of
 from .status import CYCLE_ENDS, SHIP_STEP, SILENT, WAITS_FOR, Column, Status, column, compute
-from .types import Limit, fmt_when
+from .types import Limit, fmt_when, shown_title
 from .umbrella import card_view
 
 if TYPE_CHECKING:
@@ -184,7 +184,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
     entry = ctx.checks.get(tid) if ctx.auto_close and status == Status.BACKLOG else None
     card = {
         "id": tid,
-        "title": task.title,
+        "title": shown_title(task.title),
         "repo": task.repo,
         "priority": task.priority,
         "lane": lane.of_card(task),  # who asked: kuhy first in Backlog (T2580)

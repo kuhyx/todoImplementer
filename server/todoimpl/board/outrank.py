@@ -13,6 +13,7 @@ from todoimpl.repotask import lane
 
 from .card import cycle_end
 from .status import Status, compute
+from .types import shown_title
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -36,7 +37,7 @@ def backlog(tasks: Iterable[TaskLike], runs: dict[str, RunState | None]) -> list
         run = None if cycle_end(task, run) else run
         if compute(task, run, live=False, limit_until=None) == Status.BACKLOG:
             found.append(
-                {"id": task.id, "title": task.title, "priority": task.priority, "lane": lane.of_card(task)}
+                {"id": task.id, "title": shown_title(task.title), "priority": task.priority, "lane": lane.of_card(task)}
             )
     return found
 
