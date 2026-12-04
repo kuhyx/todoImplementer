@@ -16,7 +16,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 DEPLOY_SH = DEPLOY.parent / "scripts" / "deploy.sh"
-UNITS = ("todoimplementer.service", "todoimpl.slice", "todoimpl-.slice.d/50-card-cap.conf")
+UNITS = (
+    "todoimplementer.service",
+    "todoimpl.slice",
+    "todoimpl-side.slice",
+    "todoimpl-.slice.d/50-card-cap.conf",
+)
 # The board unit is active, the preview unit is not (unless PREVIEW_RC=0 makes it active too).
 SYSTEMCTL = (
     'case "$*" in *is-active*preview*) exit "${PREVIEW_RC:-3}";; *is-active*) exit "${BOARD_RC:-0}";; esac'
