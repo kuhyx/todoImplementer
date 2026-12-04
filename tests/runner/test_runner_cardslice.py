@@ -101,7 +101,8 @@ def test_t2401_a_sessions_board_slice_job_joins_its_cards_slice(shim: tuple[Path
     ]
 
 
-LOW = ["-p", "CPUWeight=20", "-p", "IOWeight=20", "-p", "Nice=10"]
+# A slice-less session unit joins the capped side slice (deploy/todoimpl-side.slice, T2654) at low weight.
+LOW = ["--slice=todoimpl-side.slice", "-p", "CPUWeight=20", "-p", "IOWeight=20", "-p", "Nice=10"]
 
 
 def test_t2401_other_units_stay_out_of_the_card_slice(shim: tuple[Path, Path]) -> None:
@@ -143,3 +144,10 @@ def test_t2401_cancel_stops_the_cards_whole_slice(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv(launch.LAUNCH_VAR, "direct")
     cardslice.stop(CARD)
     assert len(calls) == 1  # tests never touch systemd
+
+
+def test_t2654_the_side_slice_is_capped_and_installed() -> None:
+    root = Path(__file__).resolve().parents[2]
+    unit = (root / "deploy" / "todoimpl-side.slice").read_text()
+    assert "CPUQuota=" in unit
+    assert "todoimpl-side.slice" in (root / "scripts" / "deploy.sh").read_text()
