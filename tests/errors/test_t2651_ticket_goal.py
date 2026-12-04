@@ -40,12 +40,31 @@ def test_t2651_an_error_ticket_has_no_one_second_goal() -> None:
 
 
 def test_t2651_a_perf_ticket_keeps_the_wait_goal_and_its_how() -> None:
-    lines = ticket.body(
-        record(kind="perf.heavybuild", message="a build held a slot for over 60 s")
-    ).splitlines()
+    lines = ticket.body(record(kind="perf.slow", message="the library took 2.4 s to show")).splitlines()
     assert lines[0] == ticket.WAIT_GOAL
     assert lines[2] == ticket.PERF
     assert ticket.SCOPE not in lines
+
+
+def test_t2651_a_gate_step_ticket_takes_the_limit_its_message_names() -> None:
+    heavy = "a build held a build slot for over 60 s (pre-commit run --all-files); make it finish under 60 s"
+    lines = ticket.body(record(kind="perf.heavybuild", message=heavy)).splitlines()
+    assert lines[0] == ticket.WAIT.format(limit=60)
+    assert "1 s" not in lines[0]
+
+
+def test_t2651_regoal_fixes_a_wait_goal_whose_limit_is_not_the_error_lines() -> None:
+    heavy = "a build held a build slot for over 60 s (pre-commit run --all-files); make it finish under 60 s"
+    goal = f"{ticket.WAIT_GOAL}\n{ticket.DONE}\n{ticket.PERF}"
+    block = f"{goal}\n\nError: perf.heavybuild: {heavy}\nError-Signature: s:h"
+    text = ticket.regoal(block)
+    assert text is not None
+    assert text.splitlines()[0] == ticket.WAIT.format(limit=60)
+    assert ticket.regoal(text) is None
+    app = block.replace(heavy, "the library took 2.4 s to show")
+    assert ticket.regoal(app) is None  # an app wait keeps its 1 s
+    kuhys = f"{ticket.WAIT_GOAL}\nmy own words about a wait"
+    assert ticket.regoal(kuhys) is None
 
 
 def test_t2651_a_red_gate_names_its_proof_command_and_the_fresh_clone_cause() -> None:
