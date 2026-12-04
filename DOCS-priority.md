@@ -22,7 +22,10 @@ than at least one task still in backlog pops a modal asking if they are sure".
 `board/precheck.py`, no LLM, run inside `board/actions.py` so the card's Start and the POST refusal share one reason.
 A first Start (not Restart, Retry or Hand back) is disabled with the reason when the note has no done line
 (`Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:` at a line start, or a `- [ ]` line; a
-`done_check` on the card or a part counts), or the body is over 20000 characters, or a card has over 30 open parts.
+`done_check` on the card or a part counts; so does a prompt's `## done` or `## verify` heading), or the body is over
+15 KB of UTF-8 (`notesize.py`, T2647), or a card has over 30 open parts.
 The repo check is the existing one (`repo ... not found`); a repo-less note passes it because Start routes it to triage.
 Exempt from the done-line rule: `created_by` claude, umbrellas, error tickets and token optimizations
 (`Error-Signature:`, `Reset-Key:`) and repo-less notes labelled `research`. Size applies to every card.
+When only the done line blocks it and a part is still editable, "Add done line" sits next to the disabled Start
+(web drawer, app sheet): it opens that part's editor with `Done: ` appended and the cursor after it (T2647).

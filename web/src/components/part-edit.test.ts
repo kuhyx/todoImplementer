@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RepoPart, TaskCard } from "@/lib/schemas-common";
 
+import { doneLinePart } from "@/components/part-edit";
 import { card, env, fail, open, q, useDrawerHarness } from "@/test/drawer-harness";
 import { makeDetail } from "@/test/fixture-detail";
 import { settle } from "@/test/net";
@@ -135,5 +136,19 @@ describe("part edit", () => {
     expect(q(SHOWN).textContent).toBe("Fix");
     q('[data-part-edit="aaaa1111-0"]').click();
     expect(q<HTMLInputElement>('[name="part-title-aaaa1111-0"]').value).toBe(source);
+  });
+
+  it("[T2647] offers Add done line next to a Start the missing done line blocks, opening the form with Done: appended", async () => {
+    const base = withParts(PARTS);
+    const noDone = { enabled: false, id: "start", label: "Start", reason: "note has no done line (Done:, Success:, Verify: or - [ ])" };
+    const blocked: TaskCard = { ...base, actions: [noDone, ...base.actions.filter((action) => action.id !== "start")] };
+    await openWith(blocked, {});
+    q('[data-add-done="aaaa1111-0"]').click();
+    const body = q<HTMLTextAreaElement>('[name="part-body-aaaa1111-0"]');
+    expect(body.value).toBe("old text\n\nDone: ");
+    expect(document.activeElement).toBe(body);
+    expect(body.selectionStart).toBe(body.value.length);
+    expect(doneLinePart({ ...blocked, actions: [{ ...noDone, reason: "repo kuhyx/x not found" }] })).toBeNull();
+    expect(doneLinePart(base)).toBeNull();
   });
 });

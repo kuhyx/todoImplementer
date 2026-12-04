@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from todoimpl import notesize
 from todoimpl.errors.marks import own
 from todoimpl.triage.label import RESEARCH
 from todoimpl.umbrella.note import is_umbrella
@@ -18,7 +19,7 @@ from todoimpl.umbrella.note import is_umbrella
 if TYPE_CHECKING:
     from .types import TaskLike
 
-MAX_BODY = 20_000  # characters of the card body (a repo card's body is its open parts joined)
+MAX_BODY = notesize.MAX_BYTES  # UTF-8 bytes of the card body (a repo card's body is its open parts joined)
 MAX_PARTS = 30  # open parts of one repo card
 # A done condition: `Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:` at a line start
 # (bullet and bold allowed), or a checkbox line `- [ ] <step>`.
@@ -30,12 +31,13 @@ DONE_LINE = re.compile(
     r"|[-*][ \t]\[[ xX]\][ \t]+\S)",
     re.IGNORECASE | re.MULTILINE,
 )
+DONE_HEADING = re.compile(r"^#{1,3}[ \t]+(?:done|verify)[ \t]*:?[ \t]*$", re.IGNORECASE | re.MULTILINE)  # a prompt's
 NO_DONE = "note has no done line (Done:, Success:, Verify: or - [ ])"
 
 
 def has_done_line(text: str) -> bool:
     """Say whether the text states how to tell the work is done."""
-    return DONE_LINE.search(text or "") is not None
+    return DONE_LINE.search(text or "") is not None or DONE_HEADING.search(text or "") is not None
 
 
 def machine_made(task: TaskLike) -> bool:
@@ -61,8 +63,8 @@ def note_block(task: TaskLike) -> str | None:
     one of its open parts counts as a done condition.
     """
     work = [p for p in getattr(task, "parts", ()) if p.actionable]
-    if len(task.body or "") > MAX_BODY:
-        return f"note is over {MAX_BODY} characters: split it"
+    if notesize.size(task.body) > MAX_BODY:
+        return notesize.TOO_BIG
     if len(work) > MAX_PARTS:
         return f"card has over {MAX_PARTS} open parts: split it"
     if machine_made(task) or task.done_check or any(p.done_check for p in work):

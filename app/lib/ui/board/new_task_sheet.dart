@@ -224,8 +224,9 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                 expands: true,
                 maxLines: null,
                 textAlignVertical: TextAlignVertical.top,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.notes, semanticLabel: 'Task'),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.notes, semanticLabel: 'Task'),
+                  errorText: noteTooBig(_body.text),
                 ),
               ),
             ),

@@ -2,8 +2,18 @@
 /// the title, the rest the body (`newtask/titles.py`, T2481).
 library;
 
+import 'dart:convert';
+
 /// The schema's title cap.
 const kMaxTitle = 200;
+
+/// A note's cap: 15 KB of UTF-8, the server's `notesize.MAX_BYTES` (T2647).
+const kMaxNoteBytes = 15 * 1024;
+
+/// Why the note cannot be sent as it is; null when it fits.
+String? noteTooBig(String text) => utf8.encode(text.trim()).length > kMaxNoteBytes
+    ? 'note is over 15 KB: shorten it'
+    : null;
 
 final _imageRef = RegExp(r'\[Image #\d+\]');
 
@@ -37,4 +47,5 @@ String _cleanLine(String line) => _imageRef.hasMatch(line)
 }
 
 /// True when [text] gives a title `new_task` accepts.
-bool newTaskValid(String text) => splitNote(text).$1.isNotEmpty;
+bool newTaskValid(String text) =>
+    splitNote(text).$1.isNotEmpty && noteTooBig(text) == null;

@@ -49,7 +49,7 @@ def _plan(head: str) -> str:
 def _stub(plan: str, run_dir: Path) -> Any:
     fake = SimpleNamespace(
         state=SimpleNamespace(extra={}, sessions={}, task_id=""),
-        item=SimpleNamespace(title="t", repo="kuhyx/demo"),
+        item=SimpleNamespace(title="t", repo="kuhyx/demo", body=""),
         ctx=SimpleNamespace(client=FakeClient(), run_dir=run_dir),
         plan_md=lambda: plan,
         save=lambda: None,

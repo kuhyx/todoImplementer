@@ -27,7 +27,7 @@ def stub(run_dir: Path, client: FakeClient | None = None) -> Any:
     """Return a Driver look-alike with a real run dir, where asks.json lives."""
     fake = SimpleNamespace(
         state=SimpleNamespace(extra={}, sessions={"live_check": {"session_id": "l"}}, task_id=""),
-        item=SimpleNamespace(title="kalisz", repo="kuhyx/demo"),
+        item=SimpleNamespace(title="kalisz", repo="kuhyx/demo", body=""),
         ctx=SimpleNamespace(client=client or FakeClient(), run_dir=run_dir),
         plan_md=lambda: PLAN,
         save=lambda: None,

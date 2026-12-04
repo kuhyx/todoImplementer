@@ -56,6 +56,7 @@ class CardSheet extends StatefulWidget {
 }
 
 class _CardSheetState extends State<CardSheet> {
+  final _parts = GlobalKey<PartEditsState>();
   final _message = TextEditingController();
   late final _images = ImageAttach(_message);
   bool _autoShip = false;
@@ -164,6 +165,7 @@ class _CardSheetState extends State<CardSheet> {
             NoteImages(images: card.images, relay: widget.relay),
             if (card.parts.isNotEmpty)
               PartEdits(
+                key: _parts,
                 card: card,
                 relay: widget.relay,
                 onError: widget.onError,
@@ -202,12 +204,31 @@ class _CardSheetState extends State<CardSheet> {
                 onChanged: (v) => setState(() => _autoShip = v),
               ),
             const SizedBox(height: AppSpacing.sm),
-            ActionBar(
-              actions: [
-                for (final a in card.actions)
-                  if (a.id != 'model' && a.id != 'priority' && a != specOk) a,
+            Row(
+              children: [
+                Expanded(
+                  child: ActionBar(
+                    actions: [
+                      for (final a in card.actions)
+                        if (a.id != 'model' &&
+                            a.id != 'priority' &&
+                            a != specOk)
+                          a,
+                    ],
+                    onRun: _run,
+                  ),
+                ),
+                if (doneLinePart(card) case final part?)
+                  IconButton.filled(
+                    key: const Key('add-done-line'),
+                    tooltip: 'add done line',
+                    icon: const Icon(
+                      Icons.playlist_add_check,
+                      semanticLabel: 'Add done line',
+                    ),
+                    onPressed: () => _parts.currentState?.addDoneLine(part),
+                  ),
               ],
-              onRun: _run,
             ),
             if (offers['model'] case final pick?)
               ModelPicker(

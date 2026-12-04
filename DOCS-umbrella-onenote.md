@@ -25,6 +25,10 @@ Nolimit: all
   CLI makes it when absent (read back before anything moves onto it). A tick's new reds go on in one read-modify-
   write (`TodoClient.edit_body`, under the lock `tick_child` takes). A red an open child holds is never added twice;
   one seen again after its child was ticked gets a new child.
+- **15 KB (T2647).** A child's text is capped at 1.2 KB when filed (`compact.trim_ticket`), and a ticked child keeps
+  only its heading, title line and signatures (`compact.compact`, on every `edit_body`). A note the next child
+  would push past 15 KB gets the header line `Full: yes`: `find` skips it, it drains what it holds (still a
+  one-note to the fold), and a new note takes the rest. No child ever moves: its run id is its place.
 - **The fold.** Each tick also moves every open no-limit child of another umbrella and every open no-limit part of a
   repo card onto it: box `[-]` (an umbrella with nothing open left is closed, its run rested at `done_manually`), or
   the part closed with "moved into <id>". A source whose drive runs, or a repo card mid-cycle, waits a tick. A red

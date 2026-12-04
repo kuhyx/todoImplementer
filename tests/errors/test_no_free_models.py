@@ -32,4 +32,4 @@ def test_t2445_a_cycle_that_now_holds_a_ticket_drops_a_cheap_tier_it_kept() -> N
     driver = cast("Driver", SimpleNamespace(state=st, item=item, ctx=SimpleNamespace(run_dir=None)))
     assert tiering.plan_turn(driver, tiering.IMPLEMENT) == tiering.Turn()
     assert st.extra["tier"] == "normal"
-    assert st.extra["ticket_model"] == "claude-sonnet-5-5"  # a public app's ticket: Sonnet (T2582, T2641)
+    assert st.extra["ticket_model"] == "claude-haiku-5-5"  # a public app's ticket: Haiku (T2647)

@@ -63,7 +63,8 @@ def test_close_item_marks_section_and_keeps_note_open(fake: FakeTodoMcp, client:
     client.close_item(item, "abc1234 exit 0")
     stored = fake.store.notes[note]
     assert stored.status == "todo"
-    assert stored.text == "r todos\n\n## [x] a\nclosed: abc1234 exit 0\nx\n\n## b\ny"
+    # T2647: the closed section keeps its heading and closed: line; its text goes (the 15 KB cap)
+    assert stored.text == "r todos\n\n## [x] a\nclosed: abc1234 exit 0\n## b\ny"
     assert [c[0] for c in fake.calls].count("close_task") == 0
 
 

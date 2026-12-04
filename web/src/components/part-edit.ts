@@ -23,6 +23,18 @@ interface View {
   root: HTMLElement;
 }
 
+/** The server's Start reason for a note of kuhy's with no done condition (`precheck.NO_DONE`). */
+export const NO_DONE = "note has no done line";
+/** What "Add done line" appends to the part's text: kuhy types the condition after it (T2647). */
+export const DONE_STUB = "\n\nDone: ";
+
+/** Return the part "Add done line" edits: Start is blocked only for the missing done line, the part is editable. */
+export function doneLinePart(card: TaskCard): RepoPart | null {
+  const start = card.actions.find((action) => action.id === "start");
+  if (start === undefined || start.enabled || start.reason?.startsWith(NO_DONE) !== true) return null;
+  return card.parts?.find((part) => part.edit.enabled && part.state === "todo") ?? null;
+}
+
 const rowOf = (id: string): string => `[data-parts-detail] li[data-id="${CSS.escape(id)}"]`;
 const titleName = (id: string): string => `part-title-${id}`;
 
@@ -53,6 +65,30 @@ export class PartEditor {
     });
     button.title = part.edit.enabled ? "Edit" : part.edit.reason;
     return h("span", { attrs: { "data-part-tools": "" }, class: "p-tools" }, button);
+  }
+
+  /** Next to a Start the missing done line blocks: open that part's form with `Done: ` appended (T2647). */
+  #addDone(view: View): void {
+    for (const old of view.root.querySelectorAll("[data-add-done]")) old.remove();
+    const part = doneLinePart(view.card);
+    const start = view.root.querySelector('[data-action="start"]')?.closest(".action");
+    if (part === null || start === null || start === undefined) return;
+    const button = h("button", {
+      attrs: { "data-add-done": part.id, disabled: this.#pending || this.#open === part.id, type: "button" },
+      class: "btn primary",
+      on: {
+        click: () => {
+          this.#open = part.id;
+          this.#draft = { body: (part.body ?? "").trimEnd() + DONE_STUB, title: part.title_source ?? part.title };
+          this.#repaint();
+          const body = must<HTMLTextAreaElement>(view.root, `[name="part-body-${part.id}"]`);
+          body.focus();
+          body.setSelectionRange(body.value.length, body.value.length);
+        },
+      },
+      text: "Add done line",
+    });
+    start.after(h("div", { class: "action" }, button));
   }
 
   #form(part: RepoPart, view: View): HTMLElement {
@@ -127,6 +163,7 @@ export class PartEditor {
         if (this.#open === part.id && part.edit.enabled) row.append(this.#form(part, view));
       }
     }
+    this.#addDone(view);
   }
 
   reset(): void {

@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from todoimpl.errors.marks import signatures
 from todoimpl.todo_mcp.model import TodoError
 
 from . import approval, retry
@@ -74,21 +75,40 @@ def _criterion(cid: str, criteria: list[str]) -> str:
     return f"- {cid}: {text}" if text else f"- {cid}"
 
 
+DONE_NOTE = 300  # characters of a met criterion's live check note in a follow-up (the earlier card has it all)
+OPEN_NOTE = 800  # an open one's: what the next run starts from (T2647: notes stay under 15 KB)
+
+
+def _note(text: str, size: int) -> str:
+    return text if len(text) <= size else text[: size - 1].rstrip() + "…"
+
+
 def followup_body(found: Verdict, criteria: list[str], card: str, title: str) -> str:
     """Link the earlier card, then what it got done and what is left here, each with the plan text."""
     lines = [f"Earlier task: {title} ({card}) {BOARD_URL}/#task={card}", ""] if card else []
     if found.done:
         lines.append("Done in the earlier task:")
         for cid in found.done:
-            lines += [_criterion(cid, criteria), f"  live check: {found.seen[cid]}"]
+            lines += [_criterion(cid, criteria), f"  live check: {_note(found.seen[cid], DONE_NOTE)}"]
         lines.append("")
     lines.append("To do here:")
     for cid, note in found.open:
-        lines += [_criterion(cid, criteria), f"  live check: {note}"]
+        lines += [_criterion(cid, criteria), f"  live check: {_note(note, OPEN_NOTE)}"]
     if found.deferred:
         lines += ["", "Deferred until after the ship:"]
         lines += [_criterion(cid, criteria) for cid in found.deferred]
     return "\n".join(lines)
+
+
+def keep_signatures(text: str) -> str:
+    """Return the ticket's `Error-Signature:` lines for its follow-up (T2647), empty for a note of kuhy's.
+
+    Without them a ticket's leftover was a plain note: the merge put three of them on a new umbrella that ran
+    on Sonnet at medium priority and waited for a click (0435e3bb). With them it is still the ticket: the
+    fold puts it back on the free or the private one-note, automatic and on Haiku or the free models.
+    """
+    lines = [f"Error-Signature: {key}" for key in signatures(text)]
+    return "\n\n" + "\n".join(lines) if lines else ""
 
 
 def _followup(d: Driver, found: Verdict, criteria: list[str]) -> None:
@@ -98,7 +118,7 @@ def _followup(d: Driver, found: Verdict, criteria: list[str]) -> None:
         return
     title = f"{d.item.title} — rest: {', '.join(found.open_ids)}"
     try:
-        body = followup_body(found, criteria, d.state.task_id, d.item.title)
+        body = followup_body(found, criteria, d.state.task_id, d.item.title) + keep_signatures(d.item.body)
         created = d.ctx.client.add_task(d.item.repo or "", title, body)
     except TodoError as exc:  # never Needs you: retry on the backoff, judging the stored report again
         extra["resettle"] = True

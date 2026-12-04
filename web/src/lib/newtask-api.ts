@@ -6,7 +6,11 @@ import { routes } from "@/lib/routes";
 import { apiError, type TaskCard, taskCard } from "@/lib/schemas-common";
 
 export const MAX_TITLE = 200;
-export const MAX_BODY = 20_000;
+/** A note's cap: 15 KB of UTF-8, the server's `notesize.MAX_BYTES` (T2647). `maxlength` counts characters, so the byte check is `noteTooBig`. */
+export const MAX_BODY = 15 * 1024;
+const utf8Size = (text: string): number => new TextEncoder().encode(text).length;
+/** Why the note cannot be sent as it is; null when it fits. */
+export const noteTooBig = (text: string): null | string => (utf8Size(text.trim()) > MAX_BODY ? "note is over 15 KB: shorten it" : null);
 export const MAX_IMAGES = 1000; // no real cap: the bytes are capped (T2426)
 const MB = 1024 * 1024;
 export const MAX_FILE = 100 * MB;
@@ -19,7 +23,7 @@ const areDistinct = (ids: readonly string[]): boolean => {
 export const REPO = /^[\w.\-]+\/[\w.\-]+$/v;
 
 export const ownTaskRequest = z.strictObject({
-  body: z.string().max(MAX_BODY).optional(),
+  body: z.string().max(MAX_BODY).refine((text) => utf8Size(text) <= MAX_BODY).optional(),
   files: z.array(z.string().regex(FILE_ID)).max(1000).refine((ids) => areDistinct(ids)).optional(),
   images: z.array(z.union([z.strictObject({ upload: z.string().regex(FILE_ID) }), z.strictObject({ data_b64: z.string().min(4) })])).max(MAX_IMAGES).optional(),
   repo: z.string().regex(REPO).optional(),

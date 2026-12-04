@@ -1,4 +1,4 @@
-"""T2582, T2641: a public repo's error tickets run on Sonnet 5.5, a private one's on Haiku 5.5.
+"""T2582, T2641, T2647: every automatic error ticket runs on Haiku 5.5 (a public repo's ran on Sonnet before T2647).
 
 kuhy's parts and his own pick keep their model; a public repo's free-model work (no-limit reds, slow steps,
 heavy builds) gets none here: it takes the free route.
@@ -40,11 +40,11 @@ def _model(rig: Rig) -> str:
     return str(next(a["value"] for a in rig.card("kuhyx/demo")["actions"] if a["id"] == "model"))
 
 
-def test_t2582_an_app_ticket_card_runs_and_shows_sonnet(rig: Rig) -> None:
+def test_t2647_an_app_ticket_card_runs_and_shows_haiku(rig: Rig) -> None:
     repo = rig.repo()
     rig.note(repo, "demo errors", TICKET)
     card = repo_card_id(repo)
-    assert _model(rig) == ticketmodel.MODEL  # the picker presses Sonnet before Start
+    assert _model(rig) == ticketmodel.MODEL  # the picker presses Haiku before Start (T2647)
     rig.script(card, PLAN, IMPL, LIVE)
     rig.sched.start(card)
     rig.until(lambda: len(rig.world.calls()) >= 2)
