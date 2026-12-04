@@ -46,7 +46,7 @@ every implement turn re-reads them: a part kuhy adds mid-run is listed first and
 | working | the first part still owed while the run works (display only, from the card status) |
 | done | ticked in this cycle |
 | human | a `MANUAL WORK REQUIRED:` part (title start, exact caps): on the repo card, never run or ticked |
-| held | an older per-section run still owns the section (below); it has its own card |
+| held | an older per-section run still owns the section (`DOCS-repotask-migrate.md`); it has its own card |
 
 A card with parts but none for Claude (only manual or held ones) is **Yours** and its Start is disabled with the MANUAL
 reason; its line is the parts' `Needs:` lines (T1951). A repo with only held parts has no `-0` card. Part titles are user content; the page adds no words (icon per
@@ -135,90 +135,8 @@ holder's drive ends. Repo spellings are normalised like the card grouping.
   already working, a restart must not strand it. Every other run waits, kuhy's Retry or Send on an older card
   included: two sessions never work on one repo.
 
-## Transition from per-section runs
-
-Existing run dirs `<id8>-<n>` and branches `todo/<id8>-<n>` are never deleted while they hold work; a resting
-run loses only its clean worktrees and landed branches (DOCS-landing.md, "A resting run frees its disk").
-
-- `repotask/legacy.py` (`older`) decides per section card. A run still **working** (stage `spec`, `plan`, `implement`,
-  `live_check`, `checks`, `shipping`, or `paused_retry`) or one that waits on a click that only its own card offers
-  (`gate`: Ship; `paused_limit`: resumes by itself) is **held**: it keeps its own card with all its actions
-  (a Q or A question on a working stage included), and its section is a `held` part of the repo card, left out of the
-  repo run's body and plan. A repo with only held parts has no repo card yet.
-- A run that has reached a **resting stage** (`failed`, `spec_wait`, `cancelled`) **folds at once**: its card goes,
-  its section is an ordinary part, and the repo run's prompt names the old work (`Earlier work on [<key>]: an earlier
-  run ended failed (branch todo/<key>, worktree <path>); it said: ...`) so the session reuses it. A `shipped` run
-  closed its section already. Nothing is lost: the run dirs, branches and worktrees stay.
-- The result: right after a deploy a repo with several runs still working shows those runs' cards; each one folds
-  into the repo task as soon as it reaches `failed`, `spec_wait`, `cancelled` or ships (`gate` folds after Ship or
-  Cancel). At steady state there is one card per repo.
-- No section-level run starts any more: a section without a run has no card of its own (Start on its id is
-  `not_found`), so the first run of any section is the repo run. A cancelled section run cannot be restarted.
-- Merge suggestions ("Merge similar tasks", DOCS-merge.md) work on the open parts as sections
-  (`repocards.section_cards`), unchanged.
-
-## Migration of the notes: `python -m todoimpl.repotask.migrate`
-
-Dry run by default (reads only, prints the plan and counts); `--apply` writes. Needs the todo app (`TodoClient.from_env`).
-
-1. Open notes with a repo, minus umbrellas, are grouped per repo; a repo with more than one note is merged.
-2. The **target** is the note with an older run in flight (its section ids must not move), else the one with the
-   most sections, else the lowest id. Others are **sources**.
-3. A source with an older run still working or at `gate` (the same test as the board's `held`) is skipped until it
-   rests (reported, never touched): moving its sections would orphan the run's branch and dir. A run that rests
-   already folded, so its note is not blocked; its run dir keeps the old ids (the repo run is told where the work is).
-4. Sections move as `## ` sections appended to the target (existing section ids stay); a note without sections
-   becomes one section titled by the note; text before the first section becomes a section titled by the note; `## [x]`
-   sections are dropped; a note-level `done_check` becomes a `done_check:` line inside its section (also in a target
-   that is a whole note or has one section). A `MANUAL WORK REQUIRED:` title is kept (it is a human part). The target
-   gets the highest priority of the notes.
-5. Order per source: append, read the target back and check every section arrived (fail closed), then
-   `close_task(source, "merged into <target id8>")`. A rerun after a failure finds the sections already there (compared
-   without whitespace differences), adds nothing twice and closes the source.
-6. A todo note that vanishes between listing and fetching (others write too) is retried.
-
-Dry run on the real todo app (2026-11-10, read only): the first run found 1 repo with more than one note (4 notes,
-3 to merge, none skipped); a few minutes later the same run found 0 (someone merged them meanwhile). 18 open repo
-notes in 18 repos, 48 open parts. Live board through the new grouping: 58 cards in 27 repos; 7 repos still show more
-than one card because 7 older section runs are working or shipping (they fold as they rest).
-
-## kuhy's own task from the board: `POST /api/new-task`
-
-The toolbar's + opens a dialog. Step one is where the task goes (`new-task-chooser.ts`): chips for none, all and each
-board repo, several at once; a typed `owner/name` filters the chips and Enter adds one not on the board. Once picked
-it folds to one row of the picks; a click opens it again. Step two is one description box (18 rows) whose first line
-is the title (`splitNote`; a first line over 200 characters keeps the whole text as the body). Then one row: attach,
-camera, the attachments, close and OK. OK sends one task per picked repo; none and all send one repo-less note that
-triage routes (`DOCS-triage.md`). A sent repo leaves the picks, so a retry after a refusal sends nothing twice. Each
-file uploads once: the server hard-links (else copies) it into each task and the 24 h sweep drops it (T2399). Files: any (picker with no
-type filter, multi-select; a camera picker on touch devices; Ctrl+V; drag and drop). Images show as thumbnails, other files as a file icon and their name; each has a remove button. Caps: 100 MB
-per file, 500 MB per task, refused by name before upload (and again by the server). On Create the page sends each
-file unchanged to `POST /api/upload` (raw body, name percent-encoded in `X-Todoimpl-Name`; Origin and token checked
-before a byte is read; streamed to `$TODOIMPL_HOME/uploads/<id>/`, swept after 24 h; `http/upload.py`,
-`newtask/uploads.py`), then posts `{repo?, title, body, files: [id]}` (`contracts/requests.schema.json` `new_task`).
-The relay's JSON `images: [{data_b64}]` (JPEG, 8 x 6 MB, 40 MB per request) still works. At 640 px or less the dialog
-fills the visible viewport (`visualViewport`), the description grows with its text and the button row stays pinned.
-Code: `http/newtask.py`, `newtask/service.py`, `newtask/images.py`.
-
-1. The title is the first line of real text, `[Image #N]` refs taken out (T2481, `newtask/titles.py`, the same
-   rule in the page and the app); the body then keeps the whole text so every ref keeps its link. A note with no
-   text keeps `[Image #1]`. Two parts may share a title (T2482): a handoff rerun finds its own part by its key.
-2. The files go to a fresh uuid4 folder: relay pictures as `<n>.jpg`, uploads hard-linked (else copied) byte-identical to
-   `<uuid4>.<ext>` (ext lower-cased, `bin` when unusable, the todo app's own rule) (root `$TODOIMPL_IMAGES_ROOT`, default
-   `~/data/cloud/todo-images`, which dufs serves as `https://kuhy-cloud.duckdns.org/todo-images/`), written atomically.
-3. `add_task` appends `## title` with the details and one link per file, `![](<dufs url>)` for an image and
-   `[name](<dufs url>)` for anything else (the todo app's format), to the repo's open note
-   (or creates one). The cache is refreshed at once, so the card is there before the answer.
-4. The router then presses that card's Start through the very path of a Start click (`_action`): a new repo card or
-   one resting at Backlog starts; a card already at work refuses, and the section is simply a new part, worked by this
-   run or the next cycle (as with any part added in the todo app). The answer is `{ok, note, started, task}`; the page opens the card.
-   A `MANUAL WORK REQUIRED:` title joins the repo card as a human part and presses no Start (`started: false`), so
-   kuhy's own work never starts a run of the Claude parts beside it (T2114).
-
-Sessions cannot log in to dufs, so every stage prompt rewrites those links to the local paths and adds one line
-asking the session to open each with Read (`prompts/texts.py`, `newtask/images.localize`); this covers files
-attached in the todo app too. Each file found on this PC is first copied to `<run dir>/attachments/<folder>/<file>`
-and the line names the copy (`images.copy_into`). Every turn gets the images root as an extra `--add-dir` when it exists.
+The transition from per-section runs and the note migration CLI (`python -m todoimpl.repotask.migrate`):
+`DOCS-repotask-migrate.md`. kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.
 
 ## Defaults chosen (not in the brief)
 

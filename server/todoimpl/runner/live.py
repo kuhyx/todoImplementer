@@ -108,7 +108,7 @@ def _followup(d: Driver, found: Verdict, criteria: list[str]) -> None:
 
 
 def settle(d: Driver, report: str) -> str | None:
-    """Return the next stage after a live check report (see DOCS-spec.md, live check)."""
+    """Return the next stage after a live check report (see DOCS-spec-decisions.md, Q4)."""
     extra = d.state.extra
     rows = parse_live(report)
     if not rows:

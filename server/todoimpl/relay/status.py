@@ -2,7 +2,7 @@
 
 The worker sets a cause when it cannot start (no Firebase session, no or wrong crdt-sync password, RTDB down)
 and clears it once it serves. The board shows the cause as `alert` {kind: "relay"} while it is set. NOTIFY
-does the same for the FCM pings (no or bad service-account key, FCM refusing): DOCS-native-app-relay.md
+does the same for the FCM pings (no or bad service-account key, FCM refusing): DOCS-native-app-relay-fcm.md
 "Notifications".
 """
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run one build tool under the board's machine-wide build lock (DOCS-turns.md, "Three builds at a time").
+# Run one build tool under the board's machine-wide build lock (DOCS-turns-builds.md).
 # Usage: buildlock.sh <tool> [args...] | --queue | --flock <flock args>; the shims in ./shims call it. Builds
 # run in arrival order through flocked tickets in build.queue, then take a free one of SLOTS slot locks
 # (build.lock, build.lock.1, ...; each with <lock>.holder; protocol: buildqueue.py, T2419). Only

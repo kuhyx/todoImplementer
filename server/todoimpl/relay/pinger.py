@@ -1,4 +1,4 @@
-"""FCM pings on board changes (DOCS-native-app-relay.md "Notifications").
+"""FCM pings on board changes (DOCS-native-app-relay-fcm.md "Notifications").
 
 After each board publish the worker compares the old and the new board: a card that newly sits in Needs you
 (category other than `auto`), or newly has a failed run or failed checks, raises one ping. A card that is
