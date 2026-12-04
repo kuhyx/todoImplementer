@@ -34,6 +34,14 @@ MANUAL_PREFIX = "MANUAL WORK REQUIRED:"
 MANUAL_REASON = "MANUAL WORK REQUIRED: this is for you, Claude does not start it"
 
 
+UNTITLED = "Untitled note"
+
+
+def shown_title(title: str) -> str:
+    """Return the title a card shows: never empty (task_card.title has minLength 1; an empty note broke /api/board)."""
+    return title.strip() or UNTITLED
+
+
 def is_manual(title: str) -> bool:
     """Return True for a note whose title says a human must do it (exact caps, title start)."""
     return title.startswith(MANUAL_PREFIX)
