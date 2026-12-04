@@ -1,0 +1,14 @@
+# Units a board session starts with `systemd-run` but no --slice (full test runs, emulators, dev servers)
+# used to land in app.slice with no cap: on 2026-12-04 one card's `pytest -n 8` plus other sessions' side
+# jobs ran the desktop out of RAM/CPU (load ~194, reboot). runner/sliceshim.sh now puts them here: one
+# shared cap for all of them, outside every card slice, so a card's Cancel still does not stop them.
+# The dash nests it under todoimpl.slice (so it also counts toward the board's total cap) and
+# todoimpl-.slice.d/50-card-cap.conf applies to it like to a card; CPUQuota below is the extra limit.
+[Unit]
+Description=todoImplementer session side jobs (memory, swap and CPU capped)
+
+[Slice]
+CPUQuota=800%
+CPUWeight=20
+IOWeight=20
+TasksMax=4096
