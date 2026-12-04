@@ -12,6 +12,10 @@ readonly LOCK="$HERE/build.lock"
 readonly HOLDER="$HERE/build.lock.holder"
 readonly SLOTS="${TODOIMPL_BUILD_SLOTS:-@SLOTS@}" # filled in by buildlock.py from SLOTS; tests pin it
 readonly RECHECK=2 # s a waiter blocks on one ticket or slot before it looks again (more than one slot)
+CAP="${TODOIMPL_BUILD_CAP:-0}"
+[[ "$CAP" =~ ^[0-9]+$ ]] || CAP=0
+readonly CAP # a card's turn sets it (buildlock.turn_env): s one call may wait for its turn
+readonly PARK=120 # s a parked place (the call that hit CAP) is kept for the same command to run again
 SLOT_HOLDER="$HOLDER"
 readonly QUEUE="$HERE/build.queue"
 readonly QLOCK="$HERE/build.queue.lock"
@@ -36,6 +40,8 @@ CARD="?" OWNER="?" # the ticket's card, the holder line's owner: whose (buildloc
 CHILD=""
 RELEASED=0
 SAID=0
+AHEAD=0
+DEADLINE=0
 UNLOCKED=0
 # shellcheck source-path=SCRIPTDIR source=buildlock_queue.sh
 source "$HERE/buildlock_queue.sh"
@@ -177,7 +183,8 @@ cut() {
 }
 
 run_locked() {
-	take_ticket
+	((CAP)) && DEADLINE=$((SECONDS + CAP))
+	take_ticket claim
 	wait_turn
 	take_slot
 	local now

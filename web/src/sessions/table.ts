@@ -10,9 +10,10 @@ import { type Perform, rowActions } from "@/sessions/actions";
 import { COLUMN_ICON, COLUMN_LABEL, label, STATUS_LABEL } from "@/sessions/labels";
 import { ageLabel, groupRuns, SORT_KEYS } from "@/sessions/model";
 import { markGlyph, statusPill } from "@/sessions/parts";
+import { type StateMap, stateCell, stateDetails } from "@/sessions/state";
 
 export type SortName = (typeof SORT_KEYS)[number];
-export const COLUMN_COUNT = 7;
+export const COLUMN_COUNT = 8;
 const GROUP_STATUS = ["needs_action", "question", "untagged", "running", "done"] as const;
 type Group = Item["group"];
 const ARROW = { ascending: "▲", descending: "▼", none: "" } as const;
@@ -30,6 +31,8 @@ export interface TableContext {
   perform: Perform;
   query: Query;
   selected: ReadonlySet<string>;
+  /** Per session id, from `GET /api/sessions/state` (read once per page load); empty while it loads or when it failed. */
+  state: StateMap;
 }
 
 function sortOrder(at: SortKey | undefined): keyof typeof ARROW {
@@ -61,12 +64,13 @@ function head(context: TableContext): HTMLElement {
       {},
       h("th", { attrs: { scope: "col" }, class: "select-cell" }, box),
       ...SORT_KEYS.map((key) => sortHead(key, context)),
+      h("th", { attrs: { "aria-label": label.state, scope: "col", title: label.state }, class: "col-state" }, icon("hourglass")),
       h("th", { attrs: { scope: "col" }, class: "col-actions" }),
     ),
   );
 }
 
-function details(item: Item): HTMLElement {
+function details(item: Item, context: TableContext): HTMLElement {
   const line = (glyph: "folder" | "link" | "log" | "person", body: HTMLElement): HTMLElement =>
     h("div", { class: "detail-line" }, icon(glyph), body);
   return h(
@@ -76,6 +80,7 @@ function details(item: Item): HTMLElement {
     line("link", h("code", { text: item.id })),
     line("person", h("p", { class: "prompt", text: item.last_user })),
     line("log", renderMarkdown(item.last_assistant)),
+    ...stateDetails(context.state.get(item.id)),
   );
 }
 
@@ -98,9 +103,10 @@ function row(item: Item, context: TableContext): HTMLTableRowElement[] {
     h("td", { class: "col-project" }, item.project),
     h("td", {}, title),
     h("td", { class: "col-mark" }, markGlyph(item.mark)),
+    stateCell(context.state.get(item.id)),
     h("td", { class: "col-actions" }, rowActions(item, context.perform, context.outcomes.get(item.id), context.isBusy)),
   );
-  return isOpen ? [main, h("tr", { class: "detail-row" }, details(item))] : [main];
+  return isOpen ? [main, h("tr", { class: "detail-row" }, details(item, context))] : [main];
 }
 
 function groupRow(group: Group, count: number): HTMLTableRowElement {

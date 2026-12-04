@@ -14,7 +14,7 @@ from pathlib import Path
 
 from todoimpl.runner import bgwait, buildlock, cardslice, orphans
 
-from . import program
+from . import output, program
 from .scan import Running, turn_over
 
 CGROUP = Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service")
@@ -43,6 +43,16 @@ def biggest(group: Path) -> tuple[str, int] | None:
     return max(sizes, key=lambda pair: pair[1], default=None)
 
 
+def waiting(run: Running) -> str:
+    """Return what the model wait is: the gateway's retries if the stream shows them, else the model."""
+    rec = orphans.read(run.run_dir)
+    found = output.retrying(run.run_dir / f"{rec.stem}.stream.jsonl") if rec is not None else None
+    if found is None:
+        return "no command runs: waiting on the model"
+    attempt, limit, status = found
+    return f"no command runs: the API answered {status} and claude retries (retry {attempt} of {limit})"
+
+
 def diagnose(run: Running) -> tuple[str, str]:
     """Return the stall's signature and a one-line detail."""
     parent = CGROUP / cardslice.PARENT
@@ -54,7 +64,7 @@ def diagnose(run: Running) -> tuple[str, str]:
     wait = bgwait.scan(run.pid, run.run_dir, buildlock.root() / buildlock.LOCK)
     young = bgwait.newest(run.pid)
     if wait is None:
-        return "stall-model", "no command runs: waiting on the model"
+        return "stall-model", waiting(run)
     if not wait["lock"] and young is not None and young < run.since - GRACE:
         # T2449: every job is older than the last activity, so its (capped) result already reached the model
         # T2505: but only while the turn is still open. If the stream has a 'result' after the last
@@ -63,7 +73,7 @@ def diagnose(run: Running) -> tuple[str, str]:
         # If no orphans record, we can't check the stream; assume turn still open (conservative).
         # If record exists but turn_over is False (no result after last output), turn still open.
         if rec is None or not turn_over(run.run_dir, rec.stem):
-            return "stall-model", "no command runs: waiting on the model"
+            return "stall-model", waiting(run)
     if wait["lock"]:
         return "stall-buildlock", f"waits on the build lock held by {wait['who']}"
     pid = bgwait.job(run.pid)  # the signature reads the whole script, the card only its first 60 chars

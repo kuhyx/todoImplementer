@@ -15,6 +15,7 @@ import { loadSessions, postSessions } from "@/sessions/api";
 import { label } from "@/sessions/labels";
 import { EMPTY_QUERY, readQuery, selectedIds, visibleItems, writeQuery } from "@/sessions/model";
 import { DISARM } from "@/sessions/parts";
+import { loadState, type StateMap, toMap } from "@/sessions/state";
 import { renderTable, type SortName } from "@/sessions/table";
 import { renderToolbar } from "@/sessions/toolbar";
 import { cycleSort } from "@/usage/table-model";
@@ -41,6 +42,8 @@ export class SessionsApp extends HTMLElement {
   #query: Query = EMPTY_QUERY;
   #selected = new Set<string>();
   #signature = "";
+  /** What each session left outside itself; read once per page load, never on the poll. */
+  #state: StateMap = new Map();
   #stop: (() => void) | undefined;
   readonly #toolbar = renderToolbar((next) => { this.#setQuery(next); });
 
@@ -96,6 +99,16 @@ export class SessionsApp extends HTMLElement {
     this.#outcomes.set(key, outcome);
     this.#render();
   };
+
+  /** One read of the outside-the-session state per page load: it may take seconds cold, so the list never waits for it. */
+  async #loadState(): Promise<void> {
+    try {
+      this.#state = toMap(await loadState());
+    } catch {
+      return;
+    }
+    this.#render();
+  }
 
   #setQuery(next: Query): void {
     this.#query = next;
@@ -171,6 +184,7 @@ export class SessionsApp extends HTMLElement {
           perform: this.#perform,
           query: this.#query,
           selected: this.#selected,
+          state: this.#state,
         }),
       ].filter((part) => part !== false),
     );
@@ -199,6 +213,7 @@ export class SessionsApp extends HTMLElement {
     this.#host.addEventListener(DISARM, this.#applyHeld);
     this.#render();
     this.#stop = poll(this.#refresh, POLL_MS);
+    void this.#loadState();
   }
 
   disconnectedCallback(): void {

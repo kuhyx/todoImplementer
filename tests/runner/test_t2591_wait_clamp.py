@@ -49,6 +49,14 @@ def test_t2591_a_long_timeout_on_a_job_wait_is_cut_to_40_s(shim: tuple[Path, Pat
             ["-k", "5", "3000", "inotifywait", "-e", "close", "x"],
             ["-k", "5", "40", "inotifywait", "-e", "close", "x"],
         ),
+        (
+            ["--foreground", "-k5", "3000", "tail", "--pid=7", "-f", "/dev/null"],
+            ["--foreground", "-k5", "40", "tail", "--pid=7", "-f", "/dev/null"],
+        ),
+        (
+            ["--preserve-status", "3000", "tail", "--pid=7", "-f", "/dev/null"],
+            ["--preserve-status", "40", "tail", "--pid=7", "-f", "/dev/null"],
+        ),
         (["5m", "gh", "run", "watch", "1"], ["40", "gh", "run", "watch", "1"]),
         (["--signal=KILL", "1h", "sleep", "900"], ["--signal=KILL", "40", "sleep", "900"]),
         (
@@ -86,6 +94,7 @@ def test_t2591_short_waits_and_non_waits_pass_through(shim: tuple[Path, Path], a
         ["--follow=name", "log"],
         ["-fn5", "log"],
         ["-n", "5", "-F", "log"],
+        ["--pid=7", "-f", "/dev/null"],
     ],
 )
 def test_t2591_following_a_file_ends_after_40_s(shim: tuple[Path, Path], args: list[str]) -> None:
@@ -95,7 +104,9 @@ def test_t2591_following_a_file_ends_after_40_s(shim: tuple[Path, Path], args: l
     assert "40 s" in done.stderr
 
 
-@pytest.mark.parametrize("args", [["-n", "5", "log"], ["-n", "+3", "log"], ["-c", "100", "log"], ["log"]])
+@pytest.mark.parametrize(
+    "args", [["-n", "5", "log"], ["-n", "+3", "log"], ["-c", "100", "log"], ["log"], ["--pid=7", "/dev/null"]]
+)
 def test_t2591_plain_tail_passes_through(shim: tuple[Path, Path], args: list[str]) -> None:
     done = _run(shim, "tail", *args)
     assert done.stdout.splitlines() == ["tail", *args]

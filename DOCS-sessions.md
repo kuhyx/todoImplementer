@@ -12,7 +12,8 @@ replies are his own content and stay text.
 | Page | `/sessions` (`web/src/pages/sessions.astro`, `web/src/sessions/`), reached by the terminal icon link next to the usage link on the board |
 | Scan | `server/todoimpl/sessions/` (`tags` = status tag regex, `parse`, `scan`, `markstore`, `api` = the GET body) |
 | Mutations | `sessions/resume.py`, `mark.py`, `delete.py`, `handoff.py` (+ `handoff_text.py`, `movable.py`, `origin.py`), `lookup.py` (the shared id guard), `commands.py` (command seam), `router.py` (name to handler) |
-| Routes | `http/sessions.py`: `GET /api/sessions`, `POST /api/sessions/<resume|mark|delete|handoff>`; contract `contracts/sessions.schema.json` |
+| State | `sessions/activity.py` (tool facts of a transcript), `sessions/state.py` (probes and the answer), `GET /api/sessions/state` |
+| Routes | `http/sessions.py`: `GET /api/sessions`, `GET /api/sessions/state`, `POST /api/sessions/<resume|mark|delete|handoff>`; contract `contracts/sessions.schema.json` |
 | Tests | `tests/sessions/` (ported from control-panel), `tests/http/test_http_sessions.py`, `web/src/sessions/*.test.ts` |
 
 ## Rules carried over
@@ -65,6 +66,32 @@ whose card started; a rerun adopts the rest. The answer is the usual
 `result`, with one `<id>: note <id8> card <card> started|starts when free|not started` line per session in
 `stdout`. The page
 and the app show it as a robot icon per row and in the bulk bar; the app sends `session_handoff` over the relay.
+
+## Session state (outside the session)
+
+kuhy asked (2026-12-04) to see, per open manual session and with no model tokens spent, what the session left behind: background jobs and
+`systemd-run --user` units still running, CI of the commits it pushed, and errors its tools hit that it could not fix. `GET /api/sessions/state`
+(same open GET as the list) answers `{state: {<id>: {jobs, units, ci, errors, running, ci_state, error_count}}, scan_ms, probes, read_bytes}`;
+the page asks once per page load (never on the 10 s poll, and the list never waits for it: a cold read of a fortnight of transcripts takes ~6 s).
+Rows with nothing to say are left out. The server picks every state word; the page draws icons and counts (words only in `title`/`aria-label`) and, in
+the expanded row, one line per job, unit, pushed commit (with its runs as links) and error (kind first, then the tool's own text).
+
+- **Which sessions.** Open (not done, not hand-marked) and written in the last 14 days (`state.WINDOW_DAYS`).
+- **Transcript facts** (`activity.py`, read incrementally: a cache entry per file keeps the offset of the last whole line, the next load reads only the
+  bytes appended since; lines are found by raw-byte needles and only those are parsed). A job is a `tool_result` whose `toolUseResult` has
+  `backgroundTaskId`; a `<task-notification>` for its id ends it (`completed` = done, `failed`, `killed`). A unit is `Running as unit: <name>` in a
+  tool result (`--user` units only). A push is a Bash `git push` whose result shows `<old>..<new> branch -> branch` (or a new-branch line); the
+  repo comes from its `To github.com:owner/name` line, else the clone's origin.
+- **Live probes**, once per load, in parallel, 5 s each, a failure is `unknown` and never a 500: one `systemctl --user show <units>` for all units
+  (`running`, `stopped`, `failed`; a collected transient unit is `stopped`); `gh run list --commit <full sha> --repo owner/name` per pushed commit
+  (the short sha is widened with `git rev-parse`, else `gh api repos/<repo>/commits/<short>`; the newest 3 pushes); a job with no notification is `running` while a process
+  holds its output file open (`/proc/*/fd`, scanned once per load) or the file changed in the last 2 minutes, else `stopped`.
+- **CI word** per commit: `failure` (any run failed, timed out, cancelled), `pending` (a run not completed), `success`, `none` (no run), `unknown`. The row shows the newest push's.
+- **Cache.** A unit that stopped and a CI commit whose runs all completed are kept for good; a pending one is asked again on the next load;
+  a load with an untouched transcript costs stats and the probes of what is still live (`probes` in the answer shows it).
+- **Errors it could not fix.** A `tool_result` with `is_error` whose text is billing ("credit balance", "billing", "quota", an
+  `isApiErrorMessage` record with `error: billing_error`), a permission denial (`toolDenialKind`, "Permission to use ... has been denied") or an
+  archived repo ("repository was archived"). One entry per kind and text; it is dropped once the same Bash command ran again later and succeeded.
 
 ## The page
 

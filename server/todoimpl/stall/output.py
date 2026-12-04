@@ -131,3 +131,25 @@ def _ended(lines: list[bytes], _mtime: float) -> object:
 def ended(path: Path) -> bool:
     """Return True when a `result` line comes after the stream's last message line (T2505)."""
     return walk(path, _ended, default=False) is True
+
+
+def _retrying(lines: list[bytes], _mtime: float) -> object:
+    for _back, row in rows(lines):
+        if not isinstance(row, dict):
+            continue
+        kind, event = row.get("type"), row.get("event")
+        if kind == "system" and row.get("subtype") == "api_retry":
+            return (row.get("attempt"), row.get("max_retries"), row.get("error_status"))
+        if kind in OUTPUT or (kind == PARTIAL and isinstance(event, dict) and event.get("type") != "ping"):
+            return None  # the model answered after its last retry
+    return UNDECIDED
+
+
+def retrying(path: Path) -> tuple[object, object, object] | None:
+    """Return (attempt, limit, status) of the API retry the stream is in, None when it is not retrying.
+
+    claude writes a `system api_retry` line before each back-off; any message or output chunk after it means
+    the request got through (`ping`, `status` and other system lines do not).
+    """
+    found = walk(path, _retrying, default=None)
+    return found if isinstance(found, tuple) else None

@@ -66,6 +66,10 @@ TUNING = {
     "GRADLE_OPTS": "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx3g",
     "CARGO_BUILD_JOBS": "4",
 }
+# A card's build waits at most this many seconds per call for its turn (buildlock.sh CAP, stall-buildlock):
+# then it exits 75, prints its place and who holds the slots; the same command run again keeps the place.
+CAP_VAR = "TODOIMPL_BUILD_CAP"
+WAIT_CAP = 40
 WAITING = "waiting for build lock held by {held}; {ahead} ahead\n"
 
 
@@ -92,7 +96,7 @@ def ensure(base: Path) -> Path:
     keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM}
     if shims.is_dir():  # a tool that left TOOLS (make, T2415) must stop locking in the running sessions too
         for stale in shims.iterdir():
-            # a `.<name>.<pid>.<thread>.tmp` is another turn's write in flight: parallel children start at once
+            # a `.<name>.<pid>.<thread>.tmp` is another turn's write in flight (parallel children)
             if stale.name not in keep and not stale.name.startswith("."):
                 stale.unlink(missing_ok=True)
     for tool in TOOLS:
@@ -115,7 +119,7 @@ def turn_env(card: str) -> dict[str, str]:
     env_file = base / ENV_DIR / f"{card}.sh"
     _put(env_file, f'[[ "$PATH" == {shims}:* ]] || export PATH={shims}:"$PATH"\n', 0o644)
     own = {cardslice.SLICE_VAR: cardslice.card_slice(card)}
-    return {"CLAUDE_ENV_FILE": str(env_file), CARD_VAR: card, **own, **TUNING}
+    return {"CLAUDE_ENV_FILE": str(env_file), CARD_VAR: card, CAP_VAR: str(WAIT_CAP), **own, **TUNING}
 
 
 def slots() -> int:

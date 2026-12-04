@@ -29,12 +29,13 @@ QUEUE = "build.queue"
 QLOCK = "build.queue.lock"
 DIGITS = 12
 WIDE = 120  # characters of the command kept in a ticket
+PARK = 120.0  # s a card's build that waited its cap (exit 75) keeps its place for the same command (parked)
 RESERVE = 300.0  # s a dead board check's place is kept for its restarted server (T2168)
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
 BOARD = " board"  # a ticket of the server's own checks (`buildlock.held`) ends with this
 LINE = re.compile(
-    r"(?P<pid>\d+) (?P<state>wait|held|gone) (?P<card>\S+) \((?P<cmd>.*)\) since (?P<at>.+?)"
+    r"(?P<pid>\d+) (?P<state>wait|held|gone|parked) (?P<card>\S+) \((?P<cmd>.*)\) since (?P<at>.+?)"
     r"(?P<board> board)?"
 )
 
@@ -86,6 +87,11 @@ def _settle(path: Path, fh: IO[bytes]) -> bool:
     try:
         same = os.fstat(fh.fileno()).st_ino == path.stat().st_ino
     except FileNotFoundError:
+        return False
+    if same and found.state == "parked":  # a card's call that hit its wait cap: kept for PARK s, then dead
+        if time.time() - path.stat().st_mtime < PARK:
+            return True
+        path.unlink(missing_ok=True)
         return False
     if same and found.board and found.state != "gone":
         path.write_text(

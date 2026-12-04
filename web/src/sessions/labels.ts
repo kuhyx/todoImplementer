@@ -73,6 +73,7 @@ export const label = {
   select: "select",
   selectAll: "select all",
   showDone: "show done sessions",
+  state: "left running outside the session: jobs and units, CI of its pushes, errors it could not fix",
   table: "sessions",
   unmark: "remove the done mark",
 } as const;

@@ -39,6 +39,7 @@ ON_MAIN = re.compile(
     r"A criterion that only passes once the work is on main \(.*?\): land the work yourself, [^.]*\."
 )
 ON_MAIN_FREE = "A criterion that only passes once the work is on main stays `- [ ]`: Ship lands it."
+RETRIES = 4  # claude's own API retries here: 10 back-offs kept a card quiet 70 s (stall-model)
 REFUSED = "/nonexistent/free-turns-never-push"
 PUSH_BLOCK = (
     ("remote.origin.pushurl", REFUSED),
@@ -85,7 +86,8 @@ def build(  # noqa: PLR0913, PLR0917 - same signature as claude.build
     at = argv.index("--disallowedTools") + 1 if "--disallowedTools" in argv else len(argv)
     argv[at:at] = DENY if at < len(argv) else ["--disallowedTools", *DENY]  # one list: never two flags
     notes = (*inv.notes, *((f"free turn without the src wall: {unguarded}",) if unguarded else ()))
-    return claude.Invocation(tuple(argv), no_push(inv.env), inv.cwd, notes, route=FREE, peer=inv.peer)
+    env = no_push(inv.env) | {"CLAUDE_CODE_MAX_RETRIES": str(RETRIES)}
+    return claude.Invocation(tuple(argv), env, inv.cwd, notes, route=FREE, peer=inv.peer)
 
 
 def no_push(env: dict[str, str]) -> dict[str, str]:

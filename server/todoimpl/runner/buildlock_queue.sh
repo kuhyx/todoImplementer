@@ -6,7 +6,12 @@
 # we get is dead (killed, rebooted) and is removed, except a board check's (` board`), kept for its restarted
 # server (T2168). The fds here are picked by bash ({var}), so a caller's fd 7 or 8 is never clobbered.
 # Needs from the wrapper: HERE QUEUE QLOCK LOCK HOLDER SLOTS RECHECK FLOCK WHAT, and the globals TICKET TFD SAID
-# SLOT_HOLDER CARD OWNER.
+# SLOT_HOLDER CARD OWNER, and from the caller CAP (s one call may wait; 0: as long as it takes) and DEADLINE.
+#
+# A card's build that waits CAP s ends with exit 75 and parks its ticket (`parked`, kept PARK s, its flock
+# released): the same command run again takes that ticket back and keeps its place; a parked ticket still
+# counts as ahead for the others for those PARK s. Only run_locked sets DEADLINE: board checks (buildqueue.py)
+# and a hand-held `flock` wait as long as it takes.
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -15,19 +20,68 @@ slot_lock() {
 
 # limit: the flock timeout words for one wait: none with one slot (wait as long as it takes).
 limit() {
-	((SLOTS > 1)) && echo "-w $RECHECK"
+	((SLOTS > 1 || CAP > 0)) && echo "-w $RECHECK"
 	return 0
 }
 
-say_waiting() {
-	((SAID)) && return 0
-	SAID=1
+# held_by: print the holder lines of the slots that are taken.
+held_by() {
 	local held="" n f
 	for ((n = 0; n < SLOTS; n++)); do
 		f="$(slot_lock "$n").holder"
 		[[ -s "$f" ]] && held+="${held:+ + }$(<"$f")"
 	done
-	echo "waiting for build lock held by ${held:-another build}; $1 ahead" >&2
+	echo "${held:-another build}"
+}
+
+say_waiting() {
+	((SAID)) && return 0
+	SAID=1
+	echo "waiting for build lock held by $(held_by); $1 ahead" >&2
+}
+
+# over_cap: true once this call has waited its CAP s.
+over_cap() {
+	((DEADLINE && SECONDS >= DEADLINE))
+}
+
+# park: this call has waited its CAP s: say the place and who holds the slots, park the ticket, exit 75.
+park() {
+	local f n=0
+	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && n=$((n + 1)); done
+	write_ticket "$TICKET" parked
+	exec {TFD}>&-
+	exec 9>&-
+	echo "buildlock: queued: position $((AHEAD + 1)) of $n, held by $(held_by); run the same command again within" \
+		"$PARK s to keep your place (waited $CAP s: one call waits at most that long)" >&2
+	exit 75
+}
+
+# parked_ticket FILE LINE: true when LINE (FILE's, whose flock we hold) is a parked place still within PARK s.
+parked_ticket() {
+	local now
+	[[ "${2#* }" == parked\ * ]] || return 1
+	printf -v now '%(%s)T' -1
+	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < PARK))
+}
+
+# claim_parked: take back the ticket this same command (and card) parked, if it is still there; sets TICKET, TFD.
+claim_parked() {
+	local f fd line
+	for f in "$QUEUE"/[0-9]*; do
+		[[ -e "$f" ]] || continue
+		{ exec {fd}<>"$f"; } 2>/dev/null || continue
+		if "$FLOCK" -n "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]]; then
+			read -r line <&"$fd" || true
+			if parked_ticket "$f" "$line" && [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]]; then
+				TICKET="$f" TFD="$fd"
+				write_ticket "$f" wait
+				return 0
+			fi
+		fi
+		exec {fd}<&-
+	done
+	return 1
 }
 
 # take_slot: take a free slot lock on fd 9 and set SLOT_HOLDER; all busy (an old wrapper, a hand-held lock):
@@ -44,6 +98,7 @@ take_slot() {
 			fi
 			exec 9>&-
 		done
+		over_cap && park
 		say_waiting 0
 		exec 9>>"$LOCK"
 		# shellcheck disable=SC2046 # limit prints flock words
@@ -88,13 +143,18 @@ write_ticket() {
 	printf '%s %s %s (%s) since %s\n' "$$" "$2" "${CARD:-${TODOIMPL_BUILD_CARD:-?}}" "${WHAT:0:120}" "$now" >"$1"
 }
 
-# take_ticket: join the queue under the queue lock with the next number; stale temp files go first.
+# take_ticket [claim]: join the queue under the queue lock with the next number; stale temp files go first.
+# `claim`: first take back this command's own parked place (a repeat after exit 75).
 take_ticket() {
 	local qfd f last=0
 	mkdir -p "$QUEUE"
 	exec {qfd}>>"$QLOCK"
 	"$FLOCK" "$qfd"
 	rm -f "$QUEUE"/.new.*
+	if [[ "${1:-}" == claim ]] && claim_parked; then
+		exec {qfd}>&-
+		return 0
+	fi
 	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && last="${f##*/}"; done
 	printf -v TICKET '%s/%012d' "$QUEUE" "$((10#$last + 1))"
 	exec {TFD}>"$QUEUE/.new.$$"
@@ -116,13 +176,22 @@ wait_turn() {
 			{ exec {fd}<"$f"; } 2>/dev/null || continue
 			if "$FLOCK" -n "$fd"; then
 				read -r line <&"$fd" || true
-				if [[ "$line" == *" board" ]]; then skip+="${f##*/} "; else rm -f "$f"; fi
+				if [[ "$line" == *" board" ]]; then
+					skip+="${f##*/} "
+				elif parked_ticket "$f" "$line"; then
+					ahead=$((ahead + 1)) # a parked place counts until its PARK s run out
+				else
+					rm -f "$f"
+				fi
 			else
 				prev="$f" ahead=$((ahead + 1))
 			fi
 			exec {fd}<&-
 		done
+		AHEAD="$ahead"
 		((ahead >= SLOTS)) || break
+		over_cap && park
+		[[ -n "$prev" ]] || { sleep 1 && continue; } # only parked places ahead: nothing to block on
 		{ exec {fd}<"$prev"; } 2>/dev/null || continue
 		say_waiting "$ahead"
 		# shellcheck disable=SC2046 # limit prints flock words
