@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
-from todoimpl.runner import chain, deployheal, freeroute, haikurescue, retry, shipfix
+from todoimpl.errors import marks
+from todoimpl.runner import chain, deployheal, freeroute, haikurescue, phone, retry, shipfix
 from todoimpl.runner.deploy import DeployFailedError
 from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
@@ -26,6 +27,7 @@ from todoimpl.runner.pipeline import WORK_STAGES
 from todoimpl.runner.restart import INTERRUPTED
 from todoimpl.runner.worktree import repo_dir
 
+from .bounce import phone_away, undeployed
 from .store import children_root
 
 if TYPE_CHECKING:
@@ -172,7 +174,7 @@ def haiku_again(st: RunState, run_dir: Path, now: float) -> bool:
 
     Any failure of its own work counts: a free model's error, a red gate after its fix turns, a refusal. A
     pushed child whose deploy failed is not the model's (a phone away, kuhy's edits) and stays. Its counts
-    start afresh, so Haiku gets the full fix budget; a red pre-push gate gets its fix turn with the gate's tail.
+    start afresh, so Haiku gets the full fix budget; a red pre-push gate gets a fix turn with its tail.
     """
     if st.stage != "failed" or haikurescue.rescued(st) or not chain.free_child(st):
         return False
@@ -193,6 +195,43 @@ def haiku_again(st: RunState, run_dir: Path, now: float) -> bool:
     return True
 
 
+PHONE_RESHIPS = "phone_reships"  # deploys a child shipped again once the phone was back (T2649)
+MAX_PHONE_RESHIPS = 3
+
+
+def phone_due(st: RunState) -> bool:
+    """Say whether a child failed its deploy only for the phone, with reships left (T2649); no adb call."""
+    if st.stage != "failed" or st.extra.get("failed_stage") != "shipping" or not undeployed(st):
+        return False
+    return phone_away(st.error or "") and int(st.extra.get(PHONE_RESHIPS, 0)) < MAX_PHONE_RESHIPS
+
+
+def phone_owing(run_dir: Path) -> bool:
+    """Say whether the umbrella at `run_dir` has a child `phone_due` (the phone watcher asks, T2649)."""
+    for path in sorted(children_root(run_dir).glob("*/state.json")):
+        try:
+            st = store.load(path.parent)
+        except StateError:
+            continue
+        if st is not None and phone_due(st):
+            return True
+    return False
+
+
+def phone_again(st: RunState) -> bool:
+    """Ship a pushed child again whose deploy failed only for the phone, now the phone is back (T2649).
+
+    Live (04ad52f9, 2026-12-04): eight children sat `failed` on "phone unreachable" after the Pixel came back;
+    the phone watcher requeues only top-level cards. Bounded: `MAX_PHONE_RESHIPS` per child, no loop.
+    """
+    if not phone_due(st) or phone.SERIAL not in phone.attached_serials(phone.adb_command()):
+        return False
+    st.extra[PHONE_RESHIPS] = int(st.extra.get(PHONE_RESHIPS, 0)) + 1
+    st.extra.pop(marks.PHONE, None)
+    _back_to(st, "shipping")
+    return True
+
+
 def revive(st: RunState, run_dir: Path, now: float) -> bool:
     """Send a failed child back to work when the board can take it on itself; True when it did."""
     return (
@@ -200,6 +239,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or gateway_again(st, now)
         or _shipfix(st, run_dir, now)
         or haiku_again(st, run_dir, now)
+        or phone_again(st)
     )
 
 

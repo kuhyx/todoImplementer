@@ -94,9 +94,14 @@ def needs(st: RunState | None, symptom: str = "") -> str:
     return why if is_step(why) else short(why)  # kuhy's one exact step is never cut (T2509)
 
 
+def phone_away(why: str) -> bool:
+    """Say whether a child's failure is only the phone being away (absent, unreachable, exit 30)."""
+    return _PHONE.search(why) is not None
+
+
 def action(why: str) -> str:
     """Name what kuhy does for a child: connect the phone a deploy waits for, else Retry (T2648)."""
-    return "connect the phone" if _PHONE.search(why) else "Retry"
+    return "connect the phone" if phone_away(why) else "Retry"
 
 
 def _listed(pairs: list[tuple[str, str]]) -> str:

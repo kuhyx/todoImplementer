@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 
 CARD = "umbr0002-0"
 KILO = (
-    "The implement turn failed: free model error: 401 kilo-gateway/kilo-auto/free: auth — [kilo-gateway] All 1"
-    " connection(s) authentication expired — please reconnect in the dashboard (HTTP 401)"
+    "The implement turn failed: free model error: 401 kilo-gateway/kilo-auto/free: auth — [kilo-gateway] All"
+    " 1 connection(s) authentication expired — please reconnect in the dashboard (HTTP 401)"
 )
 KUHY = "Rebase on origin/main conflicts in a.txt: resolve it in /wt, then Retry"
 NOW = 1_800_000_000.0
