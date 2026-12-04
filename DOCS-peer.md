@@ -129,6 +129,10 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
   background-task output (`runner/waitdeny.py`). A terminal denial of one is ignored by the permission gate
   (no rerun, no Needs you). `cat` of such a file stays possible. Both routes share the rules.
 
+- Hooks of the same turns (`policy.job_hooks`, T2646): `Bash` with `run_in_background` is denied pointing to `run_job`
+  (`hooks/bash_bg.py`), and the first end of a turn over a live background shell job is blocked once
+  (`hooks/stop_bg.py`), so no live turn idles on a job (the stall `stall-job-python3`).
+
 ## Storage
 
 - `<run>/peer.json`: the card's thread, the last 50 (durable writes).

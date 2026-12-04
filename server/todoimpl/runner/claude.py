@@ -147,15 +147,19 @@ def options(  # noqa: PLR0913, PLR0917 - one set of turn options, built in one p
     deny = (DENY_ALWAYS if pol.deny is None else pol.deny) + (DENY_READONLY if role in READONLY_ROLES else ())
     deny += policy.src_deny_for(worktree)  # kuhy's checkouts, even with a loose policy (T2515)
     env = turn_env(worktree)
-    dirs = () if pol.permission_mode == BYPASS else (
-        str(worktree),
-        *map(str, (*extra_dirs, *images.session_dirs(), policy.shrink_dir())),
-        *pol.add_dirs,
+    dirs = (
+        ()
+        if pol.permission_mode == BYPASS
+        else (
+            str(worktree),
+            *map(str, (*extra_dirs, *images.session_dirs(), policy.shrink_dir())),
+            *pol.add_dirs,
+        )
     )  # images: the note's; bypass reaches every path, so its turns list none (first-call tokens)
-    hooks = policy.turn_settings(hooks_off=pol.disable_hooks)
     notes = (pol.warning,) if pol.warning else ()
     servers = mcpconf.servers(worktree)
     peer = mcpconf.PEER in servers
+    hooks = policy.turn_settings(hooks_off=pol.disable_hooks, jobs=peer)
     deny += waitdeny.rules() if peer else ()  # without the peer server there is no `run_job` to wait through
     allow = (*allow, *(mcpconf.PEER_ALLOW if peer else ()))
     deny += mcpconf.PEER_DENY if peer else ()  # of the peer server only run_job is offered
