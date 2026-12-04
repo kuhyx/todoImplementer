@@ -17,7 +17,7 @@ import { attach, type Attached, block, buildForm, fit, type Form, grow, refused,
 import { csrfToken } from "@/lib/boot";
 import { errorText } from "@/lib/http";
 import { dropTag, imageProblem, insertTag } from "@/lib/image-tags";
-import { MAX_FILE, MAX_TOTAL, postNewTask, splitNote, uploadFile } from "@/lib/newtask-api";
+import { MAX_FILE, MAX_TOTAL, noteTooBig, postNewTask, splitNote, uploadFile } from "@/lib/newtask-api";
 import { DraftKeeper, type DraftState, loadState } from "@/lib/newtask-draft";
 import { routes } from "@/lib/routes";
 
@@ -129,6 +129,8 @@ export class TiNewTask extends HTMLElement {
   #problem(): null | { field: "body" | "repo" | null; reason: string } {
     if (this.#busy) return { field: null, reason: BUSY };
     if (splitNote(this.#form.body.value).title === "") return { field: "body", reason: NEEDS_TEXT };
+    const big = noteTooBig(this.#form.body.value);
+    if (big !== null) return { field: "body", reason: big };
     return this.#chooser.pending ? { field: "repo", reason: NEEDS_PICK } : null;
   }
 

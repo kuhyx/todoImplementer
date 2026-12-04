@@ -27,7 +27,11 @@ final List<Json> _parts = [
 ];
 
 /// Pumps a board with one backlog repo card holding [_parts], opens its sheet.
-Future<FakeRelay> _sheet(WidgetTester tester, {List<Json>? parts}) async {
+Future<FakeRelay> _sheet(
+  WidgetTester tester, {
+  List<Json>? parts,
+  List<Json> actions = const [],
+}) async {
   pixel6a(tester);
   final relay = FakeRelay();
   relay.outcomes['task_detail'] = RelayOk({
@@ -44,7 +48,9 @@ Future<FakeRelay> _sheet(WidgetTester tester, {List<Json>? parts}) async {
       home: Scaffold(body: BoardPage(relay: relay)),
     ),
   );
-  relay.push(boardJson([card('c1')..['parts'] = parts ?? _parts]));
+  relay.push(
+    boardJson([card('c1', actions: actions)..['parts'] = parts ?? _parts]),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('card-c1')));
   await tester.pumpAndSettle();
@@ -233,5 +239,39 @@ void main() {
     await tester.pumpAndSettle();
     final title = tester.widget<TextField>(_key('part-title-aaaa1111-0'));
     expect(title.controller!.text, '$source more'); // never drops the image
+  });
+
+  testWidgets('[T2647] Add done line opens the part with Done: appended', (
+    tester,
+  ) async {
+    const noDone = {
+      'id': 'start',
+      'label': 'Start',
+      'enabled': false,
+      'reason': 'note has no done line (Done:, Success:, Verify: or - [ ])',
+    };
+    await _sheet(tester, actions: [noDone]);
+    await tester.tap(_key('add-done-line'));
+    await tester.pumpAndSettle();
+    final body = tester.widget<TextField>(_key('part-body-aaaa1111-0'));
+    expect(body.controller!.text, 'old text\n\nDone: ');
+    expect(body.controller!.selection.baseOffset, body.controller!.text.length);
+  });
+
+  testWidgets('no Add done line when Start is blocked for another reason', (
+    tester,
+  ) async {
+    await _sheet(
+      tester,
+      actions: [
+        {
+          'id': 'start',
+          'label': 'Start',
+          'enabled': false,
+          'reason': 'repo kuhyx/demo not found',
+        },
+      ],
+    );
+    expect(_key('add-done-line'), findsNothing);
   });
 }

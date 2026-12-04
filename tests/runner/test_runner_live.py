@@ -30,7 +30,7 @@ def stub(plan: str = "## Acceptance criteria\n- one\n- two\n", client: FakeClien
             sessions={"implement": {"session_id": "s"}, "live_check": {"session_id": "l"}},
             task_id="",
         ),
-        item=SimpleNamespace(title="Demo", repo="kuhyx/demo"),
+        item=SimpleNamespace(title="Demo", repo="kuhyx/demo", body=""),
         ctx=SimpleNamespace(client=client or FakeClient()),
         plan_md=lambda: plan,
         save=lambda: None,

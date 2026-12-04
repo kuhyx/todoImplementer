@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from todoimpl.todo_mcp.compact import compact
 from todoimpl.todo_mcp.edit import rewrite_section, whole_note
 from todoimpl.todo_mcp.items import Item, mark_done, sections, split_items
 from todoimpl.todo_mcp.model import Task, TodoError
@@ -122,7 +123,7 @@ class TodoClient:
                 msg = f"section {item.title!r} moved or gone in note {item.note_id}"
                 raise TodoError(msg)
             if sections(task.body) and current[item.index].status != "done":
-                self.update_task(item.note_id, body=mark_done(task.body, item.index, evidence))
+                self.update_task(item.note_id, body=compact(mark_done(task.body, item.index, evidence)))
                 current = split_items(self.get_task(item.note_id))
             if all(entry.status == "done" for entry in current) or not sections(task.body):
                 self.close_task(item.note_id, evidence)
@@ -156,7 +157,7 @@ class TodoClient:
         """
         with self._write:
             task = self.get_task(id8)
-            body = change(task.body)
+            body = compact(change(task.body))  # closed children and sections emptied: the 15 KB cap (T2647)
             if body != task.body:
                 self.update_task(id8, body=body)
             return body

@@ -14,6 +14,22 @@ import 'package:todo_implementer/ui/board/detail_page.dart'
     show kDetailPatience;
 import 'package:todo_implementer/ui/board/glyphs.dart';
 
+/// The server's Start reason for a note of kuhy's with no done condition
+/// (`precheck.NO_DONE`).
+const kNoDoneLine = 'note has no done line';
+
+/// What "Add done line" appends to the part's text (T2647).
+const kDoneStub = '\n\nDone: ';
+
+/// The part "Add done line" edits: Start is blocked only by the missing done
+/// line and the part is still editable; null otherwise.
+RepoPart? doneLinePart(TaskCard card) {
+  final start = card.actions.where((a) => a.id == 'start').firstOrNull;
+  if (start == null || start.enabled) return null;
+  if (!(start.reason?.startsWith(kNoDoneLine) ?? false)) return null;
+  return card.parts.where((p) => p.editable && p.state == 'todo').firstOrNull;
+}
+
 /// The parts of [card], each with its pencil, and the one open editor.
 class PartEdits extends StatefulWidget {
   /// Creates the list.
@@ -34,10 +50,11 @@ class PartEdits extends StatefulWidget {
   final void Function(RelayFailed failure) onError;
 
   @override
-  State<PartEdits> createState() => _PartEditsState();
+  State<PartEdits> createState() => PartEditsState();
 }
 
-class _PartEditsState extends State<PartEdits> {
+/// The list's state: the sheet's "Add done line" opens an editor through it.
+class PartEditsState extends State<PartEdits> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   final _shown =
@@ -73,6 +90,14 @@ class _PartEditsState extends State<PartEdits> {
     _title.text = _shown[p.id] ?? p.titleSource ?? p.title;
     _body.text = partBodies((out as RelayOk).data)[p.id] ?? '';
     setState(() => _open = p.id);
+  }
+
+  /// Opens [p]'s editor with `Done: ` appended, the cursor after it (T2647).
+  Future<void> addDoneLine(RepoPart p) async {
+    await _edit(p);
+    if (!mounted || _open != p.id) return;
+    _body.text = _body.text.trimRight() + kDoneStub;
+    _body.selection = TextSelection.collapsed(offset: _body.text.length);
   }
 
   Future<void> _save(RepoPart p) async {

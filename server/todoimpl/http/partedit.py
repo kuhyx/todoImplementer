@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from todoimpl import notesize
+
 from . import bodies
 from .reply import Reply, error_reply, json_reply
 
@@ -42,6 +44,8 @@ def check(body: dict[str, object]) -> tuple[str, str, str] | str:
         return f"title must be 1..{MAX_TITLE} characters on one line"
     if not isinstance(text, str) or len(text) > bodies.MAX_TEXT:
         return f"body must be text of at most {bodies.MAX_TEXT} characters"
+    if not notesize.fits(text):  # kuhy's 15 KB note cap (T2647)
+        return notesize.TOO_BIG
     return part, title.strip(), text
 
 
