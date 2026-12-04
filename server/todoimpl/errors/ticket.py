@@ -33,7 +33,9 @@ ASK = "Do not ask kuhy anything; take recommended answers."
 GOAL = f"Fix this error without breaking existing behaviour. {ASK}"
 WAIT = "Bring this wait under {limit} s without breaking existing behaviour. " + ASK
 WAIT_GOAL = WAIT.format(limit=1)  # an app's wait (kartka's perf.slow); a gate step names its own limit
-LIMIT = re.compile(r"make it finish under (\d+) s")  # perf.slowstep, perf.heavybuild: 60 s
+# perf.slowstep, perf.heavybuild ("make it finish under 60 s") and perf.stall ("a running card had no activity
+# for over 60 s", stall/report.py) name 60 s; a stall ticket got the app wait's 1 s until T2655 (21b9c44a-0).
+LIMIT = re.compile(r"(?:make it finish under|had no activity for over) (\d+) s")
 WAIT_LINE = re.compile(re.escape(WAIT).replace(r"\{limit\}", r"\d+"))
 OLD_GOAL = (  # every ticket said this until T2651: the 1 s half failed red-gate tickets on Haiku
     "Fix this error / bring this wait under 1 s without breaking existing behaviour. "
