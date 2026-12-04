@@ -43,8 +43,11 @@ for arg in "$@"; do
 	args+=("$arg")
 	prev="$arg"
 done
-# A session's unit with no slice (an emulator, a dev server) would run in app.slice at the desktop's weight:
-# it starts at the board's own low weight and nice 10. A caller's own -p comes later on the line and wins.
+# A session's unit with no slice (an emulator, a dev server, a full test run) would run uncapped in app.slice
+# (2026-12-04: that ran the desktop out of RAM/CPU). It joins the shared capped side slice
+# (deploy/todoimpl-side.slice; not a card slice, so a card's Cancel still leaves it alone), at the board's
+# low weight and nice 10. A caller's own -p comes later on the line and wins.
+readonly SIDE=todoimpl-side.slice
 low=()
-[[ -n "$slice" && "$placed" == 0 ]] && low=(-p CPUWeight=20 -p IOWeight=20 -p Nice=10)
+[[ -n "$slice" && "$placed" == 0 ]] && low=(--slice="$SIDE" -p CPUWeight=20 -p IOWeight=20 -p Nice=10)
 exec "$real" "${low[@]}" "${args[@]}"
