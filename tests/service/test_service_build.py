@@ -27,7 +27,8 @@ def test_defaults_come_from_the_environment(
     backend = build_backend(scheduler=FakeScheduler())
     try:
         assert backend.root == tmp_path / "home"
-        assert len(backend.board()["tasks"]) == 1
+        # The key monitor's first tick (a thread) may add its own manual-work task: count the seeded repo only.
+        assert [t["repo"] for t in backend.board()["tasks"] if t["repo"] == "kuhyx/demo"] == ["kuhyx/demo"]
         assert backend.build
     finally:
         backend.cache.stop()
