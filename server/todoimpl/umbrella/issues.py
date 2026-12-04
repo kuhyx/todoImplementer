@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import atomic
+from todoimpl import atomic, fastjson
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -39,13 +39,13 @@ def append(  # noqa: PLR0913, PLR0917 - the fields of one log line
 def read_lines(run_dir: Path) -> list[tuple[str, dict[str, Any]]]:
     """Return (raw line, parsed row) pairs; a line that is not a JSON object is skipped (hand-written)."""
     try:
-        text = path(run_dir).read_text(encoding="utf-8")
+        text = fastjson.text_of(fastjson.read_bytes(path(run_dir)))  # read_text, the GIL kept (board path)
     except OSError:
         return []
     rows = []
     for line in text.splitlines():
         try:
-            found = json.loads(line)
+            found = fastjson.loads(line)
         except ValueError:
             continue
         if isinstance(found, dict):

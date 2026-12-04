@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from todoimpl import atomic
+from todoimpl import atomic, fastjson
 
 KEY = "credits_fallback"
 
@@ -19,7 +19,7 @@ def settings_path() -> Path:
 
 def _read() -> dict[str, object]:
     try:
-        data = json.loads(settings_path().read_text(encoding="utf-8"))
+        data = fastjson.loads(fastjson.read_bytes(settings_path()))  # read each board: the GIL kept
     except OSError, ValueError:
         return {}
     return data if isinstance(data, dict) else {}
