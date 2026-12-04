@@ -72,16 +72,16 @@ def test_t1967_the_summary_lists_the_two_kinds_apart() -> None:
         ("kuhyx/d", "deploy failed (exit 2): boom"),
     ]
     assert bounce.summary(9, need, []) == (
-        "2 of 9 children need you: kuhyx/a (lib/ui/tile.dart still shows Text); kuhyx/b"
+        "2 of 9 children need you: kuhyx/a (lib/ui/tile.dart still shows Text) [Retry]; kuhyx/b [Retry]"
     )
     assert bounce.summary(9, need, held) == (
-        "2 of 9 children need you: kuhyx/a (lib/ui/tile.dart still shows Text); kuhyx/b. "
-        "2 pushed, not deployed: kuhyx/c (declares no deploy: command in CLAUDE.md); "
-        "kuhyx/d (deploy failed (exit 2): boom)"
+        "2 of 9 children need you: kuhyx/a (lib/ui/tile.dart still shows Text) [Retry]; kuhyx/b [Retry]. "
+        "2 pushed, not deployed: kuhyx/c (declares no deploy: command in CLAUDE.md) [Retry]; "
+        "kuhyx/d (deploy failed (exit 2): boom) [Retry]"
     )
     assert bounce.summary(9, [], held) == (
-        "2 of 9 children pushed, not deployed: kuhyx/c (declares no deploy: command in CLAUDE.md); "
-        "kuhyx/d (deploy failed (exit 2): boom)"
+        "2 of 9 children pushed, not deployed: kuhyx/c (declares no deploy: command in CLAUDE.md) [Retry]; "
+        "kuhyx/d (deploy failed (exit 2): boom) [Retry]"
     )
 
 
@@ -184,3 +184,14 @@ def test_t2397_a_note_skips_a_child_that_never_started(tmp_path: Path) -> None:
     assert child is not None
     assert child.extra["notes"] == ["fix it"]
     assert store.load(child_dir(tmp_path, "u-2")) is None
+
+
+def test_t2648_each_child_names_what_kuhy_does() -> None:
+    held = [
+        ("kuhyx/p", "deploy failed (exit 30): deploy_owner: phone 23181JEGR08034 unreachable"),
+        ("kuhyx/q", "deploy failed (exit 1): deploy: phone 23181JEGR08034 absent — fast fail"),
+        ("kuhyx/r", "deploy failed (exit 1): sickdays changed: bump its tag"),
+    ]
+    text = bounce.summary(9, [], held)
+    assert text.count("[connect the phone]") == 2
+    assert text.endswith("bump its tag) [Retry]")

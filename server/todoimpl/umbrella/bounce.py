@@ -33,6 +33,7 @@ OWN_RED = (
     "the pins to the newest stable; format; fix the tests). Do not report it as someone else's."
 )
 _TAGGED = re.compile(r"^\s*[QA]:\s*(.*)$")
+_PHONE = re.compile(r"\bphone\b.*\b(?:absent|unreachable|away)\b|device absent|\(exit 30\)", re.IGNORECASE)
 
 
 def is_child(st: RunState) -> bool:
@@ -93,10 +94,16 @@ def needs(st: RunState | None, symptom: str = "") -> str:
     return why if is_step(why) else short(why)  # kuhy's one exact step is never cut (T2509)
 
 
+def action(why: str) -> str:
+    """Name what kuhy does for a child: connect the phone a deploy waits for, else Retry (T2648)."""
+    return "connect the phone" if _PHONE.search(why) else "Retry"
+
+
 def _listed(pairs: list[tuple[str, str]]) -> str:
-    """List the first `LISTED` children, each with what it waits for (its own repo name left out of that)."""
+    """List the first `LISTED` children, each with what it waits for and what kuhy does (T2648)."""
     return "; ".join(
-        f"{repo} ({why.removeprefix(f'{repo} ')})" if why else repo for repo, why in pairs[:LISTED]
+        f"{repo} ({why.removeprefix(f'{repo} ')}) [{action(why)}]" if why else f"{repo} [Retry]"
+        for repo, why in pairs[:LISTED]
     )
 
 
