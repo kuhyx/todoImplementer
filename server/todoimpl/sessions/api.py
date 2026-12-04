@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.sessions import movable
 from todoimpl.sessions.markstore import read_marks
 from todoimpl.sessions.scan import Scanner
+from todoimpl.sessions.state import WINDOW_DAYS, StateCache
 from todoimpl.tokens_api import paths
 
 if TYPE_CHECKING:
@@ -24,11 +25,13 @@ if TYPE_CHECKING:
     from todoimpl.sessions.commands import CommandRunner
     from todoimpl.sessions.parse import Session
 
-__all__ = ["SCANNER", "Scanner", "canonical_id", "find", "listing", "marks_path", "projects_dir"]
+__all__ = ["SCANNER", "STATE", "Scanner", "canonical_id", "find", "listing", "marks_path", "projects_dir", "state_listing"]
 
 # One process-wide cache: GETs and mutations share it, so a resume right after
 # a page load re-reads nothing.
 SCANNER = Scanner()
+# What each open session left running outside it (jobs, units, CI, errors): `sessions/state.py`.
+STATE = StateCache()
 # Open sessions in the order they need attention; everything done after them.
 # `group` is that rank, sent with every row so the page sorts on it and never computes status itself.
 _GROUP = {"needs_action": 0, "question": 1, "untagged": 2, "running": 3}
@@ -118,3 +121,16 @@ def listing(runner: CommandRunner) -> dict[str, Any]:
     rows = _ordered([_row(runner, s, marks.get(s.id)) for s in sessions.values()])
     elapsed = (time.perf_counter() - started) * 1000
     return {"sessions": rows, "scanned": scanned, "scan_ms": round(elapsed, 1)}
+
+
+def state_listing(runner: CommandRunner) -> dict[str, Any]:
+    """Return the outside-the-session state of every open session written in the last WINDOW_DAYS days (the GET body)."""
+    sessions, _ = SCANNER.scan(projects_dir())
+    marks = read_marks(marks_path())
+    horizon_ns = time.time_ns() - WINDOW_DAYS * 86_400 * 1_000_000_000
+    open_ones = [
+        s
+        for s in sessions.values()
+        if s.status not in _DONE_STATUSES and (marks.get(s.id) or {}).get("mark") != "done" and s.mtime_ns >= horizon_ns
+    ]
+    return STATE.compute(runner, open_ones)

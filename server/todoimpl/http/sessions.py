@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from .newtask import NewTask
 
 GET_PATH = "/api/sessions"
+STATE_PATH = "/api/sessions/state"
 POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff)")
 log = logging.getLogger("todoimpl.http")
 
@@ -117,6 +118,11 @@ def _board(host: Host) -> Board | None:
 def listing(host: Host) -> Reply:
     """Serve the scanned list of manual sessions."""
     return json_reply(api.listing(host.sessions_runner))
+
+
+def state(host: Host) -> Reply:
+    """Serve what each open manual session left running outside it (jobs, units, CI runs, unfixed errors)."""
+    return json_reply(api.state_listing(host.sessions_runner))
 
 
 def handle_post(host: Host, found: re.Match[str], raw: bytes) -> Reply:

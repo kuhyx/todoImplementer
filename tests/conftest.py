@@ -9,6 +9,7 @@ from pathlib import Path
 import deps_record
 import home_guard
 import pytest
+import test_parallel
 import test_shard
 from todoimpl.apikey import cache
 from todoimpl.apikey.monitor import KeyMonitor
@@ -35,6 +36,12 @@ def pytest_configure(config: pytest.Config) -> None:
     """Record the units each test file runs when `TODOIMPL_DEPS_DIR` is set."""
     if _DEPS is not None:
         config.pluginmanager.register(_DEPS, "todoimpl-deps")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_cmdline_main(config: pytest.Config) -> None:
+    """Give a bare many-file run xdist workers before xdist reads its options (T2644)."""
+    test_parallel.apply(config.option, [str(a) for a in config.args], Path(config.rootpath))
 
 
 _cov = os.environ.get("COVERAGE_FILE")
@@ -274,6 +281,21 @@ def _kept(config: pytest.Config) -> set[str] | None:
 
 
 ONLY_VAR = "TODOIMPL_TEST_ONLY"
+
+
+def pytest_terminal_summary(terminalreporter: object, config: pytest.Config) -> None:
+    """Record the seconds each test file took after a shard run, so the next split balances by time."""
+    if not os.environ.get(test_shard.SHARD_VAR) or hasattr(config, "workerinput"):
+        return
+    seconds: dict[str, float] = {}
+    for reports in terminalreporter.stats.values():  # type: ignore[attr-defined]
+        for report in reports:
+            nodeid = getattr(report, "nodeid", "")
+            if nodeid.endswith(".py") or ".py::" in nodeid:
+                name = nodeid.split("::", 1)[0]
+                seconds[name] = seconds.get(name, 0.0) + float(getattr(report, "duration", 0.0))
+    if seconds:
+        test_shard.record(seconds)
 
 
 def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:

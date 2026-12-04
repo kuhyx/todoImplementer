@@ -1,4 +1,15 @@
 # Dependencies held below latest stable in this repo, and why. Adds to the
 # fleet-wide ~/src/utils/dependency-freshness.allowlist.yaml.
 
-exceptions: []
+exceptions:
+  - ecosystem: pub
+    package: material_ui
+    pinned: "1.11.1"
+    latest_known: "1.12.0"
+    reason: >-
+      design_system 0.5.1 (kuhyx/utils, itself the latest tag and main) pins
+      `material_ui: 1.11.1` exactly, so pub cannot resolve 1.12.0 beside it:
+      "design_system depends on material_ui 1.11.1". The pin moves when
+      design_system releases against 1.12.0 (a change in the utils repo, not
+      here).
+    blocked_by: "transitive:design_system@0.5.1"

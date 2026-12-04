@@ -207,3 +207,43 @@ def test_card_activity(tmp_path: Path) -> None:
     # Missing events file -> None
     events.unlink()
     assert card_activity(root, "587cf325-0") is None
+
+
+@pytest.mark.usefixtures("cgroup")
+def test_stall_model_names_the_gateway_retry_when_the_stream_ends_in_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Card bcf6a474-0 (2026-11-27): ten 502 `api_retry` lines before the first answer, 70 s quiet."""
+    _scan(monkeypatch, None)
+    run_dir = tmp_path / CARD
+    run_dir.mkdir()
+    orphans.write(run_dir, stem="spec-1.0")
+    retry = '{"type":"system","subtype":"api_retry","attempt":%d,"max_retries":10,"error_status":502}\n'
+    ping = '{"type":"stream_event","event":{"type":"ping"}}\n{"type":"system","subtype":"status"}\n'
+    (run_dir / "spec-1.0.stream.jsonl").write_text(
+        '{"type":"user","timestamp":"2026-11-27T20:00:00.000Z","message":{"content":[]}}\n'
+        + retry % 1
+        + retry % 2
+        + ping,
+        "utf-8",
+    )
+    got = cause.diagnose(Running(CARD, run_dir, 0.0, 1))
+    assert got[0] == "stall-model"  # the same signature: the ticket is kept
+    assert got[1] == "no command runs: the API answered 502 and claude retries (retry 2 of 10)"
+
+
+@pytest.mark.usefixtures("cgroup")
+def test_stall_model_is_the_model_once_it_answered_after_the_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _scan(monkeypatch, None)
+    run_dir = tmp_path / CARD
+    run_dir.mkdir()
+    orphans.write(run_dir, stem="spec-1.0")
+    (run_dir / "spec-1.0.stream.jsonl").write_text(
+        '{"type":"system","subtype":"api_retry","attempt":1,"max_retries":10,"error_status":502}\n'
+        '{"type":"stream_event","event":{"type":"message_start"}}\n',
+        "utf-8",
+    )
+    got = cause.diagnose(Running(CARD, run_dir, 0.0, 1))
+    assert got == ("stall-model", "no command runs: waiting on the model")
