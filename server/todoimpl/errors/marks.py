@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from typing import TYPE_CHECKING
 
@@ -28,8 +29,14 @@ FREE_CHORES = ("slow-", "heavy-")  # a repo's slow gate steps and heavy builds: 
 
 
 def signatures(text: str) -> list[str]:
-    """Return the `app:signature` keys of the `Error-Signature:` lines in a text."""
-    return SIGNATURE.findall(text)
+    """Return the `app:signature` keys of the `Error-Signature:` lines in a text (a fresh list each call)."""
+    return list(_signatures(text))
+
+
+@functools.lru_cache(maxsize=4096)
+def _signatures(text: str) -> tuple[str, ...]:
+    # Each /api/board asked this about 3500 times of the same note texts (a big umbrella note: ~1 ms each).
+    return tuple(SIGNATURE.findall(text))
 
 
 def nolimit_key(key: str) -> bool:

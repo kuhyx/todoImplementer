@@ -122,8 +122,14 @@ class ServiceBackend:
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
         )
 
-    def _with_extras(self, run: RunState | None) -> RunState | None:
-        """Overlay the drafted lesson and the skills seen in the streams; they live outside state.json."""
+    def _with_extras(
+        self, run: RunState | None, context: Callable[[], Context] | None = None, *, skills: bool = True
+    ) -> RunState | None:
+        """Overlay the drafted lesson and the skills seen in the streams; they live outside state.json.
+
+        The board passes `skills=False`: only the drawer shows them, and reading every stream of every run
+        made /api/board take 13-40 s after a server start. It passes its one `context` too.
+        """
         if run is None:
             return None
         directory = run_dir(self.root, run.task_id)
@@ -132,9 +138,10 @@ class ServiceBackend:
             latest = latest_lesson(directory)
         except LessonError as exc:  # a corrupt lessons.json must not take the whole board down
             return replace(run, error=run.error or str(exc))
-        lesson, skills = (latest.to_dict() if latest else run.lesson), run_skills(directory)
-        found = replace(run, lesson=lesson, skills_loaded=skills or run.skills_loaded)
-        return overlay_for(self._context, directory, ticks_overlay(directory, found))
+        lesson = latest.to_dict() if latest else run.lesson
+        found_skills = run_skills(directory) if skills else []
+        found = replace(run, lesson=lesson, skills_loaded=found_skills or run.skills_loaded)
+        return overlay_for(context or self._context, directory, ticks_overlay(directory, found))
 
     def board(self) -> dict[str, Any]:
         """GET /api/board."""
@@ -143,8 +150,9 @@ class ServiceBackend:
             raise BackendError(UPSTREAM, upstream_text(snap.error))
         tasks = snap.tasks
         runs = load_runs(self.root, [t.id for t in tasks])
-        extended = {key: self._with_extras(run) for key, run in runs.items()}
-        board = build_board(tasks, extended, self._context(), self.build, self.known_repos())  # type: ignore[arg-type]
+        ctx = self._context()  # once per board: each umbrella run built its own (limit, credits, checks)
+        extended = {key: self._with_extras(run, lambda: ctx, skills=False) for key, run in runs.items()}
+        board = build_board(tasks, extended, ctx, self.build, self.known_repos())  # type: ignore[arg-type]
         if snap.error:  # stale cards plus a banner, never an empty board that looks healthy
             board["error"] = {"code": UPSTREAM, "message": upstream_text(snap.error)}
         if (alert := marks.active_alert(self.root, self._clock())) is not None:

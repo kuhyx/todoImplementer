@@ -11,6 +11,7 @@ them keeps it in kuhy's lane. When every member is done, all of them count.
 
 from __future__ import annotations
 
+import functools
 import re
 from typing import TYPE_CHECKING, Final
 
@@ -39,6 +40,7 @@ def _one(text: str) -> str:
     return BOARD if own(text) else KUHY
 
 
+@functools.lru_cache(maxsize=4096)  # pure in the text; each /api/board asked it ~400 times of the same notes
 def of_text(text: str) -> str:
     """Return the lane of one part's (or one plain note's) text; a merged note's is its best open member's."""
     heads = list(SECTION.finditer(text))
