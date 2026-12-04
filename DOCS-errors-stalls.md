@@ -1,0 +1,77 @@
+# App errors: the board's own tickets (stalls, heavy builds, stray edits)
+
+Split out of `DOCS-errors.md` (contract, sources, the loop, start gate, ship policy, settle, the page).
+
+## Stalls (`stall/`, T2402, T2403)
+
+Rule (kuhy, 2026-11-20): no running card goes more than 60 s between two real activities. A real activity is one
+of the card's own `activity` events in `events.jsonl` (a tool call, text, a result), or the turn's newest tool result
+or assistant message line in its stream, thinking included (T2418), at that line's own `timestamp` (T2447: claude
+writes `system task_*` lines right after a result, so the last line alone hid it). The board's `system` lines,
+claude's other stream lines and a touched file do not count, so nothing looks alive by pinging. An advisor call
+(`server_tool_use`, answered in 60-140 s with nothing streamed) counts as work for 240 s after it (T2448). A live free worker of the card (`worker*.log.pid`
+names a process) counts as work until its start plus its 3600 s timeout: its manager waits on it (T2451).
+Its end (`worker*.log.exit`) is activity too, so the manager's quiet counts from the worker's end (T2468).
+A sub-agent's own message lines count too: claude keeps its thinking, advisor call and text out of the turn's
+stream, so the watch reads its transcript under `~/.claude/projects` (T2561). A stream line bigger than the
+64 KB tail (a skill list) makes the readers look 4x further back, up to 16 MB (T2560).
+The newest line is the newest stamp, not the line written last: claude writes a queued prompt late with the
+stamp of its queueing (T2562).
+A sub-agent writes nothing while it thinks, so a quiet card with a sub-agent request out (`api-request` with no
+answer in its transcript) is held, up to 240 s from the request (`stall/hold.py`, `stalls-held.json`). The answer
+judges it: its output tokens are taken to have come at 80 tokens/s (the slowest of 111 long sub-agent requests on
+2026-11-27 ran at 82) up to the answer, and the quiet left before that is filed when over 60 s (T2563).
+
+- `stall/watch.py` ticks every 10 s. A card with a live turn (`turn.pid` alive) whose last real activity is over 60 s
+  old is one stall episode. A fresh turn counts from its start. An episode counts once however many ticks it lasts.
+- Each episode is a line in `<run root>/stalls.jsonl`, its end another line with how long it was quiet.
+  `<run root>/stalls.json` holds the open episodes, so a restart never counts one twice.
+- Each episode also counts in the board's own contract report, `<error state>/app-errors/todoimplementer.json`
+  (kind `perf.stall`). The errors loop turns the record into a ticket like any other app's.
+- The signature is the cause (`stall/cause.py`): `stall-memory` (memory pressure on the user slice, checked first,
+  because under pressure every other wait is a symptom), `stall-buildlock`, `stall-job-<tool>`, `stall-model`.
+- `<tool>` is the program the job really runs, read from its whole script (`stall/program.py`), not the card's
+  60-character line: env assignments, `cd`/`export`/`set`, chores (`cat > f <<EOF`, `rm`), heredoc bodies,
+  `$(...)` and wrappers (`timeout`, `nice`, `capped.sh`, `systemd-run ... --wait`, `bash -c`) are skipped. A card's
+  `scratch/` or `children/` script is `script`; only setup left is `shell`. There is no `stall-job-unknown`.
+- A running card quiet over 1 min is reported and filed by this watch on its own: a 10 s tick, one ticket per cause.
+- A session's own long command cannot cause one: every turn's `--settings` caps a Bash call at 40 s
+  (`policy.turn_settings`, T2453); claude then backgrounds it and hands the model a result with 20 s to answer.
+  The prompts' wait slices are 40 s too. Every turn runs with `--include-partial-messages` (T2452), so a long
+  answer writes `stream_event` lines; a trailing one counts as activity, and they make no event, cost or context.
+  So does a trailing `system thinking_tokens` line: claude interleaves them with the thinking deltas (T2469).
+  Not fixed by either: `stall-buildlock` (a queued build); a closed ticket of it reopens when seen.
+- A `stall-job` on a repo's own gate or test step (`check_gate_stamp.sh step <id>`, `test_shard.sh <shard>`,
+  `test.sh --shard N/M`, T2450) is
+  filed as `perf.slowstep` (`slow-<step>`) in `app-errors/slow-steps.json` against the card's repo, like heavy
+  builds; other stalls stay todoImplementer tickets. These routed slow-step tickets are stalls too (reason `stall`).
+- A stall ticket skips the usage gate and goes before every other error card (reason `stall`, "Who starts first").
+
+## Heavy builds (T2424)
+
+kuhy, 2026-11-21: three builds run at once (DOCS-turns-builds.md), and "if we get a heavy build optimize the hell out of
+it". The hold ceiling (`runner/holdceiling.py`) files every build that holds a build slot for over 60 s, once
+per ticket, into `<error state>/app-errors/heavy-builds.json` (`runner/heavybuild.py`, kind `perf.heavybuild`).
+The record's repo is the one of the card that ran the build (its run dir's `state.json`); the app is that repo's
+name; the signature is `heavy-<tool>-<step>` (`godot --import` is `heavy-godot-import`). The errors loop makes it
+a part of that repo's card: make this build finish under 60 s. A build of no known card is not filed.
+
+A `perf.*` ticket never asks kuhy to act (2026-11-21, T2467). Its text tells the session to optimise first and
+split last, and that the live check proves it by running the step timed (`ticket.PERF`). A ticked perf part the
+live check only deferred goes back to the live check, not to Needs you (DOCS-repotask.md, "A ticked part needs
+its own passed live row").
+
+## Stray edits a deploy set aside (T2514)
+
+A deploy that sets aside a board run's leftovers in kuhy's checkout (`DOCS-landing-deploy.md`, T2512) keeps a stash
+(`todoimpl-stray-<card>-<ts>`) and `<run>/deploy/stray-<ts>.patch`, untracked files included. `runner/stray.py`
+then asks whether origin already holds that work: the stash merged into the incoming ref (base: the commit it was
+made on) leaves origin's tree as is, and each untracked file is on origin with the same content. Yes: nothing to
+do, the close evidence says "origin already holds them". No, or git cannot tell (a failed `ls-tree`, no origin branch, a patch `git stash show` could not write, which
+then names the stash; T2518): the work is filed as kind
+`work.stray` (signature `<sha256(patch)[:12]>-stray`, the same patch counts again) in
+`<error state>/app-errors/stray-work.json` against the deploy's repo. The errors loop makes it a part of that
+repo's card under the usual start gate. Its text (`ticket.STRAY_GOAL`) tells the session to read the stash in its
+own worktree, land what is useful and drop the rest, never touch the stash in kuhy's checkout, and ask kuhy
+nothing; "none of it is worth landing, because ..." counts as done: Ship closes such a part with no commit and
+marks its ticket shipped, so the loop never files it again (T2518; an app error closed with no commit stays open).

@@ -231,8 +231,9 @@ class ErrorLoop:
 
         now = self.clock()
         data = ledger.load(self.root)
-        # A stall ticket (DOCS-errors.md, "Stalls") goes first and skips the usage gate: kuhy's top priority;
-        # then the board's other tickets; other apps' reports last, and only on an idle board (T2582).
+        # A stall ticket (DOCS-errors-stalls.md, "Stalls") goes first and skips the usage gate: kuhy's top
+        # priority; then the board's other tickets; other apps' reports last, and only on an idle board
+        # (T2582).
         wanted = sorted(self._wanted(cards).items(), key=lambda kv: _order([k for k, _f in kv[1]]))
         for card, parts in wanted:
             keys = [key for key, _found in parts]

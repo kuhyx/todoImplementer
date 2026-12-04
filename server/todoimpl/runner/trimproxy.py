@@ -1,4 +1,4 @@
-"""Trim each board turn's API request before it leaves the machine (kuhy's call, 2026-11-28; DOCS-turns.md).
+"""Trim each board turn's API request before it leaves the machine (kuhy, 2026-11-28; DOCS-turns-lean.md).
 
 Claude Code sends parts that no switch removes: the email notice, the environment block (working dir,
 platform, shell, OS, model, date, two security lines) and a long Bash tool text. The identity line stays: a

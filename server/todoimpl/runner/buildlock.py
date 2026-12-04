@@ -1,4 +1,4 @@
-"""Three builds at a time across every board session and check (DOCS-turns.md, "Three builds at a time").
+"""Three builds at a time across every board session and check (DOCS-turns-builds.md).
 
 ~25 sessions building at once froze kuhy's PC (2026-11-11), so one build ran at a time; heavy builds then
 queued 4-6 deep, and kuhy picked three at once on 2026-11-21 (each card is capped at 10 GiB, the board at

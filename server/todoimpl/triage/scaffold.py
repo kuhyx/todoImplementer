@@ -1,7 +1,8 @@
 """The files of a new repo's first commit (DOCS-triage.md): README, CLAUDE.md (stack open), .gitignore.
 
 CLAUDE.md names no `deploy:` line on purpose: a placeholder that always passes would report a deploy that
-never happened. Ship then says "declares no deploy" and the session adds the real line (DOCS-landing.md).
+never happened. Ship then says "declares no deploy" and the session adds the real line
+(DOCS-landing-deploy.md).
 """
 
 from __future__ import annotations

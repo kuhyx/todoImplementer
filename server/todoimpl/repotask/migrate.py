@@ -3,8 +3,8 @@
 `python -m todoimpl.repotask.migrate` prints the plan and writes nothing; `--apply` does it. Sections move
 as `## ` sections to the end of the repo's target note (no existing section id changes), then the emptied
 note is closed with evidence `merged into <target id8>`. A note with an older run in flight is skipped until
-the run is shipped or cancelled: moving its sections would orphan the run's branch and dir. DOCS-repotask.md
-has the rules.
+the run is shipped or cancelled: moving its sections would orphan the run's branch and dir.
+DOCS-repotask-migrate.md has the rules.
 """
 
 from __future__ import annotations

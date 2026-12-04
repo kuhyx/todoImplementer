@@ -1,4 +1,4 @@
-"""Repos whose last deploy ran on an emulator: the Pixel gets them once it attaches (T2635, DOCS-errors.md).
+"""Repos whose last deploy ran on an emulator: the Pixel gets them once it attaches (DOCS-errors-phone.md).
 
 `<root>/phone_owed.json` maps a repo to `{command, commit, since, tries}`, and to `running` while its Pixel
 deploy runs. When the phone watcher sees the Pixel, `pay` starts each owed deploy as its own deploy unit

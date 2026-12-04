@@ -1,4 +1,4 @@
-"""The deploy a repo declares: the `- deploy:` bullet of its CLAUDE.md at HEAD (DOCS-landing.md).
+"""The deploy a repo declares: the `- deploy:` bullet of its CLAUDE.md at HEAD (DOCS-landing-deploy.md).
 
 Two forms: ``- deploy: `<command>` `` runs the command; ``- deploy: none (<why>)`` says nothing of the repo
 runs or installs anywhere, so Ship deploys nothing and counts the push as deployed (T2342). A `none` with no

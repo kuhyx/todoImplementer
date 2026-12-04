@@ -1,4 +1,4 @@
-"""Per-section runs that predate the repo task (DOCS-repotask.md, "Transition from per-section runs")."""
+"""Per-section runs that predate the repo task (DOCS-repotask-migrate.md, "Transition")."""
 
 from __future__ import annotations
 

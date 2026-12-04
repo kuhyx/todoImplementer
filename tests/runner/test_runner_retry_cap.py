@@ -40,7 +40,7 @@ def test_t1890_a_lost_connection_is_an_outage_and_waits_without_end() -> None:
 
 
 def test_t1890_later_stays_uncapped_for_the_waits_that_spend_no_tokens() -> None:
-    """The todo-app wait and the live follow-up note retry on a timer for ever (DOCS-spec, Q4)."""
+    """The todo-app wait and the live follow-up note retry on a timer for ever (DOCS-spec-decisions, Q4)."""
     st = _state(retry.MAX_API_RETRIES + 5)
     wait = retry.later(st, 0.0, "follow-up note not added yet")
     assert isinstance(wait, retry.RetryLaterError)

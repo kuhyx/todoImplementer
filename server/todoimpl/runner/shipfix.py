@@ -1,4 +1,4 @@
-"""Ship failures that heal by themselves: a rerun on the ladder or a session fix turn (DOCS-landing.md).
+"""Ship failures that heal by themselves: a ladder rerun or a session fix turn (DOCS-landing-deploy.md).
 
 Only what Claude cannot do reaches kuhy (2026-11-19, umbrella 2556952d-0). A deploy blocked by kuhy's edits
 waits (T2007), and so does a deploy that exits 52, "busy, rerun later" (T2409). A gate step or deploy killed

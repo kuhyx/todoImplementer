@@ -12,7 +12,7 @@ loopback only and still refuses any other host (`app.py`, `make_server`). A requ
 Everything is refused with 401 until the request carries a paired-device cookie: every page, `/api/*`, `/version`,
 the live SSE stream and every POST.
 
-Why a gate in the app: Google sign-in needs an OAuth client that does not exist (`DOCS-spec.md`, Q12/Q15). The board
+Why a gate in the app: Google sign-in needs an OAuth client that does not exist (`DOCS-spec-decisions.md`, Q12/Q15). The board
 can start Claude sessions that push code, so an open public port would be remote code execution. kuhy's standing rule
 allows a password or device-trust gate instead. Caddy rate limits stay a good idea on top.
 

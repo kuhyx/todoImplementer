@@ -165,7 +165,7 @@ def build_backend(
             reds=Ports(retire=SchedulerRetire(cast("Scheduler", scheduler))),
         ).start()  # fmt: skip
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
-        # A running card quiet over 60 s is logged and filed (DOCS-errors.md, "Stalls").
+        # A running card quiet over 60 s is logged and filed (DOCS-errors-stalls.md, "Stalls").
         StallWatch(root).start()
     return backend
 

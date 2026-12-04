@@ -4,7 +4,7 @@ kuhy, 2026-11-21: "if we get a heavy build optimize the hell out of it". A build
 over `LIMIT` s is heavy: three slots only help while builds are short. The hold ceiling files each such ticket
 once into the contract report `<error state>/app-errors/heavy-builds.json`, against the repo of the card that
 ran it (its run dir's state.json). The errors loop turns each record into a part of that repo's card
-(DOCS-errors.md): make this build finish under 60 s.
+(DOCS-errors-stalls.md): make this build finish under 60 s.
 """
 
 from __future__ import annotations

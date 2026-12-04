@@ -1,20 +1,22 @@
 # todoImplementer
 
 Board that plans, implements, reviews, verifies and ships (by itself once green) todo-app notes with headless Claude Code
-sessions. Spec and decisions: `DOCS-spec.md`. Lessons carried over from the predecessor: `DOCS-lessons.md`. Claude API key lifecycle: `DOCS-apikey.md`. Free API credits, routes, overage guard: `DOCS-credits.md`. Sessions land their own work (grant, backstop, rebase, ship, deploy): `DOCS-landing.md`. Model, effort, live-check role, turn limit, retries: `DOCS-turns.md`. Umbrella notes (many per-repo tasks, one card, the exponential ramp): `DOCS-umbrella.md`; the one `Tier: free` no-limit note and the one `Tier: haiku` private note: `DOCS-umbrella-onenote.md`; free-worker command, free harness, coaching, issue log: `DOCS-umbrella-free.md`.
+sessions. Spec: `DOCS-spec.md`; kuhy's decisions Q1-Q17: `DOCS-spec-decisions.md`; permission blocks, turns that outlive the server, phone criteria: `DOCS-spec-selfheal.md`. Lessons carried over from the predecessor: `DOCS-lessons.md`. Claude API key lifecycle: `DOCS-apikey.md`. Free API credits, routes, overage guard: `DOCS-credits.md`. Sessions land their own work (grant, backstop, rebase, ship): `DOCS-landing.md`; done means deployed, Ship failures Claude can fix: `DOCS-landing-deploy.md`. Model, effort, live-check role, turn limit, retries: `DOCS-turns.md`; three builds at a time: `DOCS-turns-builds.md`; lean MCP, own python user site, lean first call: `DOCS-turns-lean.md`. Umbrella notes (many per-repo tasks, one card, the exponential ramp): `DOCS-umbrella.md`; the one `Tier: free` no-limit note and the one `Tier: haiku` private note: `DOCS-umbrella-onenote.md`; free-worker command, free harness, coaching, issue log: `DOCS-umbrella-free.md`.
 Cheap tier (Sonnet manager, free models, Opus escalation), human-made-first order and kuhy's `~/src` checkouts
 (free-worker wall, per-turn edit log): `DOCS-tiers.md`.
 Multi-day survival (kills, reboot, power cut, no internet, gateway down, durable writes, backoff ladder): `DOCS-resilience.md`.
 Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`.
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
 Manual Claude Code sessions page (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`.
-One card, one run per repo (parts, ticks, per-repo lock, section-run transition, note migration CLI): `DOCS-repotask.md`.
+One card, one run per repo (parts, ticks, per-repo lock): `DOCS-repotask.md`; section-run transition, note migration CLI:
+`DOCS-repotask-migrate.md`; kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.
 Priority picker, Backlog order, Start confirm modal: `DOCS-priority.md`.
 Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule, 24 h auto-adopt, sweep): `DOCS-asks.md`.
 Phone over mobile data (Host-based device gate, pairing QR, cookie, device store, exemptions): `DOCS-phone.md`.
 Native Flutter app (phone + PC, Firebase RTDB relay, FCM pings, Astro retirement): `DOCS-native-app.md`; relay kinds,
-nodes and guards: `DOCS-native-app-relay.md`.
-App errors become tickets (contract, sources, start gate, ship policy, waiting for the phone): `DOCS-errors.md`.
+nodes and guards: `DOCS-native-app-relay.md`; FCM notifications: `DOCS-native-app-relay-fcm.md`.
+App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`; waiting for the phone and the
+emulator: `DOCS-errors-phone.md`; the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
 One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`.
 Notes with no repo (Haiku triage: new_repo, existing_repo, all_repos, research, manual; new repos; research cards): `DOCS-triage.md`.
 Done manually, both ways (click closes the notes and rests the card; a note done in the todo app does the same): `DOCS-manual.md`.
@@ -24,7 +26,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 ## Commands
 
 - run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page)
-- deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (Ship runs it after the push; the live unit runs from `~/src/todoImplementer`; `DOCS-landing.md`)
+- deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (Ship runs it after the push; the live unit runs from `~/src/todoImplementer`; `DOCS-landing-deploy.md`)
 - test: `make test`
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27, token spend); `make lint` still runs ruff on demand
@@ -38,7 +40,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - **Done means build + existing tests pass** (`make fast`: private scan, markdown names, web build, pytest and web
   tests). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
 - **Restarting or deploying the server (`scripts/deploy.sh`) is always safe while sessions run**: turns are their
-  own systemd units and the new server adopts them on start (DOCS-spec.md, "Turns outlive the server").
+  own systemd units and the new server adopts them on start (DOCS-spec-selfheal.md, "Turns outlive the server").
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
   succeed and a disabled one carries its reason. A change shows within 100 ms; a wait of 1 s or more shows a loader
   naming what it waits on.
@@ -56,5 +58,5 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
   `*.zip` or secrets, copy code from the predecessor, edit the todo app's code (a board session may, in its own worktree), add video recording, remote hosts, meetings or Windows/macOS.
 - Session policy (kuhy's call, 2026-11-06): `~/.config/todoImplementer/session-policy.json` (`$TODOIMPL_POLICY`; keys
   `permission_mode`, `add_dirs`, `disable_hooks`, `deny`) can loosen the push and outside-worktree limits for board
-  sessions (loose mode, more dirs, hooks off, no deny list) and lifts the auto-allow never-list. See `DOCS-spec.md`,
+  sessions (loose mode, more dirs, hooks off, no deny list) and lifts the auto-allow never-list. See `DOCS-spec-selfheal.md`,
   "Permission blocks heal themselves".
