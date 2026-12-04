@@ -43,7 +43,9 @@ Nolimit: all
   dropped (`[-]`), so its ticket reads as gone and is filed anew on the private note. A private child mid-turn
   stays until it rests.
 - **Width.** No ramp: up to `FREE_PARALLEL` (3) children work at once, each running its gate on this PC
-  (`umbrella/cap.py`). A turn adopted after a restart never waits but counts (T2627); a resting child waits out
+  (`umbrella/cap.py`). A turn adopted after a restart never waits but counts (T2627), and it joins its repo at
+  once (T2643): a sibling holding the repo while it waits for a slot no longer deadlocks the two. A fresh child
+  that gets a slot while an in-flight sibling works its repo gives the slot back and waits for the repo; a resting child waits out
   its timer (`umbrella/rest.py`, T2625). While siblings work, the drive looks every `REVIVE` (30 s) for a resting
   child whose wait is over and starts it at once (`rest.revive`, T2634). Before that, a due child idled until the
   slowest sibling's turn ended (live: 28 `paused_retry` children, due up to an hour earlier).
