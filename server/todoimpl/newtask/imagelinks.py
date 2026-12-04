@@ -9,6 +9,7 @@ inside the root, and the first bytes must prove an image.
 from __future__ import annotations
 
 import functools
+import os
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -39,12 +40,30 @@ def _pattern(root: Path) -> re.Pattern[str]:
     return re.compile(rf"(?:{bases})/({FOLDER.pattern})/({FILE.pattern})(?![A-Za-z0-9])")
 
 
+def _root() -> Path:
+    """Return `images.root()`, built once per environment (two Path joins per card were ~3 ms a board)."""
+    return _root_for(os.environ.get("TODOIMPL_IMAGES_ROOT"), os.environ.get("HOME"))
+
+
+@functools.lru_cache(maxsize=8)  # pure in the two env values: no file is read
+def _root_for(given: str | None, home: str | None) -> Path:
+    env = {"TODOIMPL_IMAGES_ROOT": given} if given else {"HOME": home} if home else {}
+    return images.root(env)
+
+
+def _mentions(text: str, root: Path) -> bool:
+    """Say whether `text` holds a link base at all; every link starts with one (no regex pass)."""
+    return images.URL in text or str(root) in text
+
+
 def links(text: str, root: Path) -> list[dict[str, str]]:
     """Return the images `text` links, first-seen order, each once: `{folder, file}`.
 
     Other todo-images attachments (an .xml, a .pdf) are no image: they get no thumbnail.
     """
     found: list[dict[str, str]] = []
+    if not _mentions(text, root):
+        return found
     for folder, file in _pattern(root).findall(text):
         if file.rpartition(".")[2] not in TYPES:
             continue
@@ -55,14 +74,16 @@ def links(text: str, root: Path) -> list[dict[str, str]]:
 
 def card_fields(title: str, body: str) -> dict[str, Any]:
     """Return the card's `images` and stripped `title` (only an image: its file name), {} with no image."""
-    root = images.root()
+    root = _root()
+    if not (_mentions(title, root) or _mentions(body, root)):  # most notes: no regex pass, no joined copy
+        return {}
     found = links(f"{title}\n{body}", root)
     return {"images": found, "title": strip_title(title, root) or found[0]["file"]} if found else {}
 
 
 def part_titles(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Strip the image markdown from each part's title (T2614); keep the note's own as `title_source`."""
-    root = images.root()
+    root = _root()
     for part in parts:
         source = part["title"]
         found = links(source, root)

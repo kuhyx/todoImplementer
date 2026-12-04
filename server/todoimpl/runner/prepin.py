@@ -8,6 +8,7 @@ it. A resting run (Cancelled, a repo card between cycles) keeps the pick in its 
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import modelpick
@@ -29,16 +30,16 @@ FILE = "pin.json"
 PICKS = tuple(m.id for m in modelpick.MODELS)
 
 
-def read(directory: Path) -> str | None:
+def read(directory: Path | str) -> str | None:
     """Return the model saved before Start, None when there is none (or the file names no known model)."""
-    saved: Any = read_json(directory / FILE)
+    saved: Any = read_json(os.path.join(directory, FILE))  # noqa: PTH118 - every card of every board asks
     model = saved.get("model") if isinstance(saved, dict) else None
     return model if model in PICKS else None
 
 
 def read_card(root: Path, card: str) -> str | None:
     """Return the pick saved for `card` under the run root (the board's `Context.pin`)."""
-    return read(root / card)
+    return read(os.path.join(root, card))  # noqa: PTH118 - no Path per card
 
 
 def save(directory: Path, model: str) -> None:

@@ -12,6 +12,7 @@ Pure text functions; nothing here imports another todoimpl module, so the todo-n
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass
 
@@ -77,6 +78,7 @@ def _header_end(lines: list[str], open_: list[bool]) -> int:
     return next((i for i, line in enumerate(lines) if open_[i] and line.startswith("## ")), len(lines))
 
 
+@functools.lru_cache(maxsize=4096)  # pure in the text; each /api/board asks it ~280 times of the same notes
 def is_umbrella(body: str) -> bool:
     """Return True when the header (before the first `## ` heading) has the `Umbrella: per-repo` line."""
     lines = body.split("\n")
@@ -86,6 +88,7 @@ def is_umbrella(body: str) -> bool:
     )
 
 
+@functools.lru_cache(maxsize=4096)  # pure in the text, as `is_umbrella`
 def tier(body: str) -> str | None:
     """Return the header's `Tier:` value in lower case, None when it has none."""
     lines = body.split("\n")

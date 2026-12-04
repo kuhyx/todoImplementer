@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from todoimpl import fastjson
+
 from .parse import StateError, choice, item, listed, opt, opt_choice, typed
 
 STAGES = (
@@ -139,6 +141,8 @@ class RunState:
         if not isinstance(data, dict):
             msg = "state.json is not a JSON object"
             raise StateError(msg)
+        if (fast := _fast(cls, data)) is not None:
+            return fast
         known = set(cls.__dataclass_fields__) - {"extra"}
         kwargs: dict[str, Any] = {
             "task_id": typed(data, "task_id", str),
@@ -175,6 +179,58 @@ class RunState:
         return cls(**kwargs)
 
 
+_NONE = type(None)
+_S, _N, _B, _D, _L = {str}, {int, float, bool}, {bool}, {dict}, {list}  # as `typed` takes them (bool: an int)
+# Every field but `extra`: the exact JSON types it takes (null where it reads as absent). `from_dict` tries
+# this pass first (a board reads ~550 states); anything off goes the strict way, naming the first bad field.
+_FAST: dict[str, frozenset[type]] = {
+    **dict.fromkeys(("task_id", "stage", "assignee"), frozenset(_S)),
+    **dict.fromkeys(
+        ("session_id", "worktree", "branch", "last_tag", "error", "repo"), frozenset({*_S, _NONE})
+    ),
+    **dict.fromkeys(("base_sha", "head_sha", "note_body"), frozenset({*_S, _NONE})),
+    **dict.fromkeys(("cost_usd", "updated"), frozenset(_N)),
+    **dict.fromkeys(("started_at", "resume_at"), frozenset({*_N, _NONE})),
+    **dict.fromkeys(("spec_questions", "self_check", "skills_loaded", "stages"), frozenset(_L)),
+    **dict.fromkeys(("checks", "live_check", "lesson", "ship", "auto_start"), frozenset({*_D, _NONE})),
+    "auto_ship": frozenset(_B),
+    "sessions": frozenset(_D),
+}
+_STAGE_SET, _ASSIGNEE_SET, _TAG_SET = frozenset(STAGES), frozenset(ASSIGNEES), frozenset((*TAGS, None))
+
+
+def _fast(cls: type[RunState], data: dict[str, Any]) -> RunState | None:
+    """Parse a well-formed state in one pass, the same RunState `from_dict` builds; None when anything is off.
+
+    A null optional field is passed as None, its default, exactly as the strict reader passes it.
+    """
+    kwargs = {key: value for key, value in data.items() if key in _FAST}
+    if [key for key, value in kwargs.items() if type(value) not in _FAST[key]] or (
+        "task_id" not in kwargs
+        or kwargs.get("stage") not in _STAGE_SET
+        or kwargs.get("assignee") not in _ASSIGNEE_SET
+        or kwargs.get("last_tag") not in _TAG_SET
+    ):
+        return None
+    extra = {key: value for key, value in data.items() if key not in _FAST}
+    for key in ("cost_usd", "updated"):
+        if key in kwargs:
+            kwargs[key] = float(kwargs[key])
+    for key in ("self_check", "skills_loaded", "stages"):
+        if key in kwargs:
+            kwargs[key] = list(kwargs[key])
+    if "spec_questions" in kwargs:
+        try:
+            kwargs["spec_questions"] = [
+                item(SpecQuestion, "spec_questions", q) for q in kwargs["spec_questions"]
+            ]
+        except StateError:
+            return None
+    if "note_body" in kwargs:
+        kwargs["note_body"] = clip_body(kwargs["note_body"])
+    return cls(**kwargs, extra=extra)
+
+
 def clip_body(body: str | None) -> str | None:
     """Return the note text cut to NOTE_BODY_MAX, so an oversized note never fails a load."""
     return None if body is None else body[:NOTE_BODY_MAX]
@@ -191,15 +247,14 @@ def run_dir(root: Path, task_id: str) -> Path:
     return root / task_id
 
 
-def load(directory: Path) -> RunState | None:
+def load(directory: Path | str) -> RunState | None:
     """Return the state in a run dir, None when there is none; raise StateError when it is unreadable."""
-    path = directory / FILE
     try:
-        text = path.read_text(encoding="utf-8")
+        raw = fastjson.read_bytes(os.path.join(directory, FILE))  # noqa: PTH118 - no Path per state
     except FileNotFoundError:
         return None
     try:
-        return RunState.from_dict(json.loads(text))
+        return RunState.from_dict(fastjson.loads(raw))
     except json.JSONDecodeError as exc:
         msg = f"state.json is not valid JSON: {exc}"
         raise StateError(msg) from exc
@@ -227,9 +282,10 @@ def save(directory: Path, state: RunState) -> None:
 def load_runs(root: Path, task_ids: list[str]) -> dict[str, RunState]:
     """Return the run of every task that has one; an unreadable state becomes a failed run saying why."""
     runs: dict[str, RunState] = {}
+    base = os.fspath(root)
     for task_id in task_ids:
         try:
-            run = load(run_dir(root, task_id))
+            run = load(os.path.join(base, task_id))  # noqa: PTH118 - no Path per run
         except StateError as exc:
             run = RunState(task_id=task_id, stage="failed", error=str(exc))
         if run is not None:

@@ -6,11 +6,13 @@ description = "Board that plans, implements, reviews and ships todo-app notes wi
 requires-python = ">=3.15"
 # Runtime deps only for the phone relay (DOCS-native-app-relay.md): crdt-sync (Firebase session, sealing),
 # rtdb-relay (the shared request relay), httpx (RTDB REST + SSE) and cryptography (RS256 for the FCM
-# service-account token; already in the tree through pyjwt). Everything else stays stdlib.
+# service-account token; already in the tree through pyjwt). msgspec: the fast JSON reader/writer behind
+# /api/board (todoimpl/fastjson.py, stdlib json as the fallback; kuhy, 2026-12-04). Everything else stays stdlib.
 dependencies = [
     "crdt-sync @ git+https://github.com/kuhyx/utils@crdt-sync-v0.11.1#subdirectory=crdt-sync",
     "cryptography==50.0.2",
     "httpx==0.29.0",
+    "msgspec==0.23.0",
     "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.2.3#subdirectory=rtdb_relay",
 ]
 

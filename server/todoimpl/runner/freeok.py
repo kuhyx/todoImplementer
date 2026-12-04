@@ -1,17 +1,17 @@
 """May a card go on the free models now? Never blocks: the engine's queue and the board ask it (T2531).
 
-Repo visibility comes from the cache `free-llm-check-dir` keeps (`~/.cache/omniroute_offload`), the gateway
-answer from a probe at most a minute old, run off the caller. Stdlib and two import-free text modules only
-(`errors.marks`, `umbrella.note`), so the board may import it.
+Repo visibility comes from the cache `free-llm-check-dir` keeps (`~/.cache/omniroute_offload`), the
+gateway answer from a probe at most a minute old, run off the caller. Stdlib, fastjson and two import-free
+text modules only (`errors.marks`, `umbrella.note`), so the board may import it.
 """
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from pathlib import Path
 
+from todoimpl import fastjson
 from todoimpl.errors.marks import free_ok
 from todoimpl.umbrella import note
 
@@ -28,7 +28,7 @@ def public(repo: str | None) -> bool:
     if not repo:
         return False
     try:
-        cache = json.loads((Path.home() / VISIBILITY).read_text(encoding="utf-8"))
+        cache = fastjson.loads(fastjson.read_bytes(Path.home() / VISIBILITY))
     except OSError, ValueError:
         return False
     entry = cache.get(repo) if isinstance(cache, dict) else None
