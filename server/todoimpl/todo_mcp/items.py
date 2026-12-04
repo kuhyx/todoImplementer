@@ -12,6 +12,26 @@ from todoimpl.umbrella.note import is_umbrella
 _HEADING = re.compile(r"^## (?!#)(\[x\] )?(.*)$")
 _CHECK = re.compile(r"^done_check:\s*`?(.*?)`?\s*$", re.IGNORECASE)
 _FENCE = "```"
+# The labels of a Claude prompt (kuhy's what / where / must / done / verify, foss-audit's `## known`): a note
+# whose every `## ` heading is one of them is one task, never one card per label (T2647).
+PROMPT_LABELS = frozenset(
+    {
+        "what",
+        "where",
+        "why",
+        "how",
+        "must",
+        "must not",
+        "done",
+        "verify",
+        "known",
+        "context",
+        "constraints",
+        "scope",
+        "goal",
+        "read first",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -38,8 +58,22 @@ class Section:  # noqa: D101
     lines: list[str]
 
 
+def is_prompt(found: list[Section]) -> bool:
+    """Say whether the sections are the labels of one prompt: two or more, every title a prompt label."""
+    labels = [part.title.lower().rstrip(":").strip() for part in found]
+    return len(labels) >= 2 and all(label in PROMPT_LABELS for label in labels)  # noqa: PLR2004
+
+
 def sections(body: str) -> list[Section]:
-    """Level-2 headings outside code fences; text before the first one belongs to no section."""
+    """Level-2 headings outside code fences; text before the first one belongs to no section.
+
+    A prompt's labels (`is_prompt`) are no sections: the whole note is one part (T2647).
+    """
+    found = _headed(body)
+    return [] if is_prompt(found) else found
+
+
+def _headed(body: str) -> list[Section]:
     found: list[Section] = []
     fenced = False
     for number, line in enumerate(body.split("\n")):
@@ -56,7 +90,8 @@ def sections(body: str) -> list[Section]:
 def split_items(task: Task) -> list[Item]:
     """One Item per section; a note without sections is a single Item for the whole note."""
     parts = sections(task.body)
-    if not parts or is_umbrella(task.body):  # an umbrella's `## ` sections are its children, not items
+    # an umbrella's `## ` sections are its children, not items
+    if not parts or is_umbrella(task.body):
         return [
             Item(task.id, 0, task.title, task.body, task.repo, task.status, task.done_check, task.created_by)
         ]

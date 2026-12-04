@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from todoimpl import notesize
 from todoimpl.board.types import is_manual
 from todoimpl.newtask import noteimages, titles
 
@@ -99,6 +100,8 @@ def check(raw: bytes) -> NewTask | str:
         return f"title must be 1..{MAX_TITLE} characters on one line"
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         return f"body must be text of at most {MAX_TEXT} characters"
+    if not notesize.fits(body["title"], text):  # kuhy's 15 KB note cap (T2647)
+        return notesize.TOO_BIG
     attached = _attachments(body)
     title, text = titles.retitle(title, text.strip(), MAX_TITLE)  # never an `[Image #1]` title (T2481)
     return attached if isinstance(attached, str) else NewTask(repo, title, text, *attached)

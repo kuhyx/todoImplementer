@@ -4,7 +4,7 @@ kuhy's rule (2026-11-17): every app error, and every wait the user sees for more
 becomes ONE ticket per identical error, and the board works on it with no questions until it is fixed, shipped and
 deployed. kuhy's rule (2026-11-27, T2582): other apps' reports have the lowest priority. Their card starts by
 itself only when no other run works, is queued or paused, and only while weekly Claude usage is under 80 % or free
-credits are ready; it runs on Sonnet 5.5; a Start click of kuhy's starts it at any time. The board's own tickets
+credits are ready; it runs on Haiku 5.5 (Sonnet until T2647); a Start click of kuhy's starts it at any time. The board's own tickets
 (its stalls and errors, slow steps, heavy builds, no-limit reds, stray edits) keep going first. A fix that is pushed
 but not yet on his phone reads "wait for phone to connect, then update the app" and finishes by itself when the
 phone connects.
@@ -89,7 +89,7 @@ then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only repo
 | archived (`errors/archive.py`) | any | not tracked: never filed, its ledger entry dropped, an open part closed | - |
 | private (or unknown) | any | the one private note, `Tier: haiku` (`DOCS-umbrella-onenote.md`) | Haiku 5.5 |
 | public | no-limit red, slow step (`slow-`), heavy build (`heavy-`) | the one free note, `Tier: free` | free models |
-| public | anything else (kartka's reader waits, the board's own stalls and builds) | its repo's card, all its tickets together | Sonnet 5.5 |
+| public | anything else (kartka's reader waits, the board's own stalls and builds) | its repo's card, all its tickets together | Haiku 5.5 (T2647) |
 
 Archived comes from one `gh repo list kuhyx` per 6 h; another owner's repo (Sepci0/cleanup-plate) is asked
 alone; a failed answer reads "not archived" and is asked again after 10 min. Each tick `offfree.evict` drops
@@ -99,10 +99,11 @@ umbrella's drive does not run, whatever stage its state names). The loop then re
 on its route; an umbrella left with nothing open closes. `offfree.archived` closes an archived repo's ticket parts.
 
 **Model.** A run whose open parts are all tickets records `extra.ticket_model` (`repotask/ticketmodel.py`): Haiku 5.5
-on a private repo, Sonnet 5.5 on a public one (none for free-model work, which takes the free route). Every turn
+on every repo (kuhy, 2026-12-04, T2647: "only automatic tickets" go to Haiku; a public repo's ran on Sonnet 5.5
+before; none for free-model work, which takes the free route). Every turn
 runs it, on the credits route too. kuhy's own pick (`model_pin`) wins; the picker presses the model before Start. A
 card that also holds a kuhy or board part runs the default model until only tickets are left. A repo-less card keeps
-the older rule: Sonnet when its open members are only other apps' reports.
+the older rule: Haiku when its open members are only other apps' reports.
 
 **Start gate**, evaluated for every not-yet-started card on every tick, so a card made at 85 % starts after the
 reset (`gate.py`). First that holds is the card's `reason`:

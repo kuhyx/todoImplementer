@@ -1,14 +1,14 @@
-"""Error tickets run on a fixed model (kuhy, 2026-11-27, T2582; 2026-11-30, T2641).
+"""Error tickets run on a fixed model (kuhy, 2026-11-27, T2582; 2026-11-30, T2641; 2026-12-04, T2647).
 
-- a private repo's tickets on Haiku 5.5 ("private tasks ... should be solved by haiku models")
-- a public repo's tickets on Sonnet 5.5 (other apps' reports such as kartka's reader waits, the board's own
-  stalls and builds); its free-model work (no-limit reds, slow steps, heavy builds) takes the free route, so
-  it gets no model here
+- every automatic ticket on Haiku 5.5: a private repo's ("private tasks ... should be solved by haiku models")
+  and, since T2647, a public repo's too (other apps' reports such as diet-guard's, the board's own stalls and
+  builds; kuhy: "lowest priority should be done by haiku", "only automatic tickets"); a public repo's
+  free-model work (no-limit reds, slow steps, heavy builds) takes the free route, so it gets no model here
 
 A run whose open parts are all tickets records `state.extra.ticket_model`; every turn then runs it on every
 route (credits too), like a pin but below kuhy's own pick (`model_pin`) and never shown as his. A kuhy part
 or a token optimization still open runs the default model. A repo-less note (an umbrella) keeps the old rule:
-Sonnet when its open members are only other apps' reports; its children each run by their own repo.
+Haiku when its open members are only other apps' reports; its children each run by their own repo.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ if TYPE_CHECKING:
 
     from .model import Part
 
-MODEL: Final = "claude-sonnet-5-5"
 HAIKU: Final = "claude-haiku-5-5"
+MODEL: Final = HAIKU  # every automatic ticket (T2647; Sonnet from T2582 to T2647)
 KEY: Final = "ticket_model"
 
 
