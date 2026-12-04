@@ -216,3 +216,53 @@ def test_t2627_in_flight_children_hold_their_slots_before_any_fresh_drive_starts
     pool.unprime()  # the cut Ship never started: its slot comes back
     assert pool.cap.busy == 0
     assert pool.primed == set()
+
+
+def _kid(tmp_path: Path, cid: str, run: object) -> SimpleNamespace:
+    return SimpleNamespace(
+        state=RunState(task_id=cid, stage="implement"), ctx=SimpleNamespace(run_dir=tmp_path / cid), run=run
+    )
+
+
+def test_t2643_an_in_flight_child_never_waits_for_a_sibling_that_holds_its_repo(tmp_path: Path) -> None:
+    """Live (2026-11-29): leetcode-guard's adopted child held a slot for hours behind its sibling's lock."""
+    pool, ran = _pool(1), []
+    assert pool.cap is not None
+    pool.kids = {c: SimpleNamespace(repo="kuhyx/a") for c in ("aaaa1111-0", "aaaa1111-1")}  # type: ignore[misc]
+    assert pool.cap.take(lambda: False, force=True)  # primed: the adopted child's slot
+    assert pool.ctx.locks.acquire("kuhyx/a", "aaaa1111-1") is None  # the sibling holds the repo
+    done = threading.Thread(
+        target=pool._drive, args=(_kid(tmp_path, "aaaa1111-0", lambda: ran.append(0)), True), daemon=True
+    )
+    done.start()
+    done.join(5)
+    assert not done.is_alive()
+    assert ran == [0]
+    assert pool.cap.busy == 0  # its slot came back: the sibling can go now
+
+
+def test_t2643_a_fresh_child_gives_its_slot_back_while_an_in_flight_sibling_works_its_repo(
+    tmp_path: Path,
+) -> None:
+    pool, order = _pool(2), []
+    assert pool.cap is not None
+    cap, locks = pool.cap, pool.ctx.locks
+    pool.kids = {c: SimpleNamespace(repo="kuhyx/a") for c in ("aaaa1111-0", "aaaa1111-1")}  # type: ignore[misc]
+    cap.take(lambda: False)
+    cap.take(lambda: False)  # both slots taken: the fresh child waits for one, holding the repo
+    fresh = threading.Thread(
+        target=pool._drive, args=(_kid(tmp_path, "aaaa1111-1", lambda: order.append(1)),), daemon=True
+    )
+    fresh.start()
+    while locks.free("kuhyx/a", "nobody"):  # until the fresh child holds the repo
+        time.sleep(0.01)
+    assert locks.acquire("kuhyx/a", "aaaa1111-0", force=True) is None  # an in-flight sibling joins the repo
+    cap.give()  # a slot frees: the fresh child takes it, sees the sibling, gives it back
+    deadline = time.monotonic() + 5
+    while cap.busy != 1 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    time.sleep(0.2)
+    assert (order, cap.busy) == ([], 1)  # it never ran beside the sibling, and holds no slot meanwhile
+    locks.release("aaaa1111-0")  # the sibling's turn is over
+    fresh.join(5)
+    assert order == [1]

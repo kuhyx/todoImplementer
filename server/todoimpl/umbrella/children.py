@@ -197,13 +197,9 @@ class Pool:
         cid, locks = driver.state.task_id, self.ctx.locks
         try:
             cut = driver.state.stage == "shipping"  # a cut Ship was working: it never queues (T2463)
-            if not locks.wait(self.kids[cid].repo, cid, self.ctx.cancelled, force=cut):
-                return
-            if self.cap is not None and not held:
-                held = self.cap.take(self.ctx.cancelled)
-                if not held:
-                    return
-            driver.run()
+            held, ready = self._room(cid, held=held, cut=cut)
+            if ready:
+                driver.run()
         except adopt.Detached:
             self.detached = True  # the server is closing: the turn keeps running, the next server adopts it
         except Exception:
@@ -212,6 +208,25 @@ class Pool:
             if held and self.cap is not None:
                 self.cap.give()
             locks.release(cid)
+
+    def _room(self, cid: str, *, held: bool, cut: bool) -> tuple[bool, bool]:
+        """Take child `cid`'s repo and a slot of the cap; return (a slot is held, the drive may run).
+
+        A child in flight (`held`: its slot was taken when primed) joins its repo at once: waiting there for
+        a sibling that waits on the cap deadlocked both (T2643; live: leetcode-guard's adopted child held a
+        slot for hours behind its retrying sibling, which held the repo). A fresh child that got a slot
+        while an in-flight sibling joined its repo gives the slot back and waits for the repo again.
+        """
+        locks, repo, stop = self.ctx.locks, self.kids[cid].repo, self.ctx.cancelled
+        while locks.wait(repo, cid, stop, force=cut or held):
+            if self.cap is None or held:
+                return held, True
+            if not self.cap.take(stop):
+                return False, False
+            if cut or locks.free(repo, cid):
+                return True, True
+            self.cap.give()
+        return held, False
 
     def live(self) -> int:
         """Return how many child drives are still running (or waiting for their repo or a slot of the cap)."""
