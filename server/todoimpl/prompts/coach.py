@@ -1,4 +1,4 @@
-"""Coaching a failing free worker (DOCS-umbrella.md, "Coaching") and the textgate rules for its tasks.
+"""Coaching a failing free worker (DOCS-umbrella-free.md, "Coaching") and the textgate rules for its tasks.
 
 The free worker has no skill context: a textgate child's task file starts with `TEXTGATE_RULES`, so "it is a
 proper noun, keep it" is not available as an excuse unless the rules allow it.

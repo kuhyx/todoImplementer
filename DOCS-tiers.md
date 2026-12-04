@@ -19,7 +19,7 @@ title contains `text-free (textgate-rework)`. A repo card (`DOCS-repotask.md`) i
 of any part the run works counts too (T1999): one cheap part makes the card cheap, as a `Tier:` line in any part did.
 A card holding an app error ticket (an `Error-Signature:` line) is never cheap: kuhy keeps error fixes off free
 models (2026-11-21, T2445). No-limit reds (`nolimit-...` signatures) are the exception: they go on free models
-(2026-11-29, T2623, `DOCS-umbrella.md`, "`Tier: free`").
+(2026-11-29, T2623, `DOCS-umbrella-onenote.md`, "`Tier: free`").
 The scope is kuhy's, not a default: he asked for free models on the textgate reworks (note 4f77d502, 2026-11-10) and
 set Sonnet 5.5 as the default model (2026-11-27, `DOCS-turns.md`); every other card stays `normal`. Measured 2026-11-12: cheap
 cards averaged $26 against $14 for normal ones (n = 9 and 62), so widening the tier would not cut spend.
@@ -34,7 +34,7 @@ role since T1896) runs on
 credit route (`credit.py`) runs the `credits_model` setting (default `claude-sonnet-5-5`) for every role and passes the effort to the SDK.
 
 1. **Free models, only when allowed.** Before each implement or fix turn the server asks `freegate.check`: the
-   a free harness (`claude-free`, else pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella.md`) and
+   a free harness (`claude-free`, else pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella-free.md`) and
    `free-llm-check-dir` exist, `free-llm-check-dir <worktree>` approves (public repo only:
    free providers log prompts; the check reads the GitHub origin's visibility, so a worktree under `~/.cache`
    passes for a public repo), `~/.config/omniroute/api_key` exists and the gateway (`http://127.0.0.1:20128`,
@@ -47,9 +47,9 @@ credit route (`credit.py`) runs the `credits_model` setting (default `claude-son
    permission blocks the worker hit, and **coaches** a worker that failed, declined or misread: it diagnoses why
    (log, diff), fixes the cause (clearer prompt, missing context such as the textgate rules, a smaller task) and
    reruns the worker, up to 3 coached attempts, each logged with phase `prompt`. Only after that does it finish the
-   work itself. Never the edits first (`DOCS-umbrella.md`, "Coaching"). A textgate note gets the rules in the
+   work itself. Never the edits first (`DOCS-umbrella-free.md`, "Coaching"). A textgate note gets the rules in the
    addendum. Every free-model problem goes to
-   `<run dir>/free-issues.jsonl` (format and the raw `GET /api/task/<id>/issues` in `DOCS-umbrella.md`); a gateway
+   `<run dir>/free-issues.jsonl` (format and the raw `GET /api/task/<id>/issues` in `DOCS-umbrella-free.md`); a gateway
    failure the server saw is logged there too.
 3. **Not allowed** (private repo, gateway down, tool missing): the addendum says to do the work alone, no
    `claude-free`. The feed names the reason.
