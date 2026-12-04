@@ -28,8 +28,8 @@ ENV_HEAD = "# Environment\n"
 CONTEXT_HEAD = "<system-reminder>\nAs you answer the user's questions, you can use the following context:\n"
 EMAIL_SECTION = "# userEmail"
 BASH_TEXT = (
-    "Run a bash command and return its output. `timeout` is in ms. `run_in_background` detaches it and "
-    "re-invokes you when it exits. Shell state does not persist between calls."
+    "Run a bash command and return its output. `timeout` is in ms. A command over 40 s goes "
+    "through `run_job`. Shell state does not persist between calls."
 )
 BASH_PARAMS = {"command": "The command", "description": "What it does, in 5-10 words"}
 HOP = frozenset({"connection", "keep-alive", "transfer-encoding", "content-length", "host", "proxy-connection"})

@@ -29,6 +29,8 @@ BASH_CAP = {"BASH_DEFAULT_TIMEOUT_MS": BASH_CAP_MS, "BASH_MAX_TIMEOUT_MS": BASH_
 
 
 SHRINK_HOOK = Path(__file__).parent / "hooks" / "shrink_read.py"
+BASH_BG_HOOK = Path(__file__).parent / "hooks" / "bash_bg.py"
+STOP_BG_HOOK = Path(__file__).parent / "hooks" / "stop_bg.py"
 
 
 def shrink_dir() -> Path:
@@ -44,15 +46,33 @@ def shrink_hook() -> dict[str, object]:
     return {"PreToolUse": [{"matcher": "Read", "hooks": [{"type": "command", "command": command}]}]}
 
 
-def turn_settings(*, hooks_off: bool) -> str:
+def _command(script: Path) -> list[dict[str, str]]:
+    return [{"type": "command", "command": f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"}]
+
+
+def job_hooks() -> dict[str, object]:
+    """Return the hooks of a `run_job` session: no background Bash call, no turn end over a live job."""
+    return {
+        "PreToolUse": [
+            *shrink_hook()["PreToolUse"],  # type: ignore[misc]
+            {"matcher": "Bash", "hooks": _command(BASH_BG_HOOK)},
+        ],
+        "Stop": [{"hooks": _command(STOP_BG_HOOK)}],
+    }
+
+
+def turn_settings(*, hooks_off: bool, jobs: bool = False) -> str:
     """Return a board session's `--settings` JSON: the Bash cap and the image-shrink hook.
+
+    `jobs` (the turn has the peer `run_job` tool) adds the two hooks that send a long job there (T2646).
 
     `hooks_off` (the policy's `disable_hooks`) used to add `disableAllHooks`, which would kill the shrink hook
     too. Hooks of kuhy's user settings never load (`--setting-sources project`), so the shrink hook stays
     the only one the board adds either way.
     """
     del hooks_off  # the policy key stays valid; the shrink hook is on in both modes
-    return json.dumps({"hooks": shrink_hook(), "env": BASH_CAP}, separators=(",", ":"))
+    hooks = job_hooks() if jobs else shrink_hook()
+    return json.dumps({"hooks": hooks, "env": BASH_CAP}, separators=(",", ":"))
 
 
 HOOKS_OFF = turn_settings(hooks_off=True)

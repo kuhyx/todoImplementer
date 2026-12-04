@@ -40,6 +40,12 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
   The prompts' wait slices are 40 s too. Every turn runs with `--include-partial-messages` (T2452), so a long
   answer writes `stream_event` lines; a trailing one counts as activity, and they make no event, cost or context.
   So does a trailing `system thinking_tokens` line: claude interleaves them with the thinking deltas (T2469).
+  A call that starts in the background is no cap's business, so two hooks close the rest (T2646): a `PreToolUse`
+  hook on `Bash` (`runner/hooks/bash_bg.py`) denies `run_in_background` with a text pointing to `run_job`, and a
+  `Stop` hook (`hooks/stop_bg.py`) blocks a turn's first end while a background shell job of its claude runs
+  (the call claude moved at 40 s), telling the model to stop it and use `run_job`; the second end passes. Both
+  are in `--settings` only when the peer server (`run_job`) is, fail open, and the prompt (`standing.WAITS`)
+  says the same.
   Not fixed by either: `stall-buildlock` (a queued build); a closed ticket of it reopens when seen.
 - A `stall-job` on a repo's own gate or test step (`check_gate_stamp.sh step <id>`, `test_shard.sh <shard>`,
   `test.sh --shard N/M`, T2450) is
