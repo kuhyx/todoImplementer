@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from todoimpl.errors.marks import free_only, signatures
-from todoimpl.runner import freeok
+from todoimpl.runner import freeok, haikurescue
 from todoimpl.umbrella import note
 
 from . import files, lane
@@ -72,8 +72,8 @@ def for_card(card: object) -> str | None:
 
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
-    """Record (or drop) the ticket model before a turn."""
-    if (model := for_item(item, run_dir)) is not None:
+    """Record (or drop) the ticket model before a turn; a free child the free models failed: Haiku (T2648)."""
+    if (model := HAIKU if haikurescue.rescued(st) else for_item(item, run_dir)) is not None:
         st.extra[KEY] = model
     else:
         st.extra.pop(KEY, None)

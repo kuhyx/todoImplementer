@@ -23,6 +23,7 @@ from . import archived, bounce, issues, note, rest, revive, sched
 from . import store as ustore
 from .cap import Cap
 from .children import Pool, Ticker
+from .revive import COUNTERS
 from .rounds import run_round
 from .view import child_state, rows
 
@@ -32,12 +33,6 @@ if TYPE_CHECKING:
 log = logging.getLogger("todoimpl.runner")
 REPO_POLL = 2.0
 FREE_PARALLEL = 3  # children of a `Tier: free` umbrella at work at once: each runs a gate on this PC (T2623)
-COUNTERS = (
-    "bounces", "live_fixes", "check_fixes", "nudges", "nudge", "retries", "crash_retries", "ask_grants",
-    "ask_grant_total", "ask_forms", "ask_form_total", "ship_resumes", "self_resumes", "link_nudges",
-    "ship_fixes", "deploy_fixes", "reship", "gate_kills", "gate_waits", "deploy_kills", "proof_rounds",
-    "gate_job",
-)  # fmt: skip
 
 
 class Umbrella:
