@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://todoimplementer.local/contracts/sessions.schema.json",
-  "title": "GET /api/sessions (this schema's root) and POST /api/sessions/<resume|mark|delete|handoff>",
+  "title": "GET /api/sessions (this schema's root), GET /api/sessions/state (`state`) and POST /api/sessions/<resume|mark|delete|handoff>",
   "description": "Claude Code sessions kuhy started by hand (headless runs, entrypoint sdk-cli and sdk-py, are never listed), read from ~/.claude/projects. `status` comes from the tag line of the last reply; `done` also counts a manual mark in ~/.claude/session-status.json; `group` is the server's urgency rank (0 needs_action, 1 question, 2 untagged, 3 running, 4 done or continuing), and the list arrives sorted by it, newest first. POSTs send Content-Type application/json, X-Todoimpl-Token and a same-origin Origin like every other action; the body is `resume_body`, `mark_body`, `delete_body` or `handoff_body`, the answer is `result`.",
   "$ref": "#/$defs/list",
   "$defs": {
@@ -28,6 +28,34 @@
         "move_reason": {"type": ["string", "null"], "description": "Why it cannot move (the disabled button's title); null exactly when movable."}
       },
       "required": ["id", "cwd", "project", "title", "status", "done", "group", "manual_mark", "mark", "last_ts", "last_user", "last_assistant", "resume_command", "movable", "move_reason"],
+      "additionalProperties": false
+    },
+    "state_word": {"enum": ["running", "done", "failed", "killed", "stopped", "unknown"], "description": "Chosen by the server: running (still alive), done, failed, killed (ended by a notification), stopped (nothing holds it any more), unknown (a probe failed)."},
+    "state_entry": {
+      "type": "object",
+      "description": "What one open session left outside itself, read from its transcript and the box with no model: `jobs` (background commands), `units` (`systemd-run --user` units), `ci` (one row per pushed commit, newest last, `sha` the full 40-character SHA once resolved), `errors` (billing, permission denial, archived repo that no later call of the same command fixed; `text` is the tool's own words). `running` counts live jobs and units, `ci_state` is the newest push's state (`none` with no push), `error_count` the length of `errors`.",
+      "properties": {
+        "jobs": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "command": {"type": "string"}, "state": {"$ref": "#/$defs/state_word"}, "ts": {"type": "string"}}, "required": ["id", "command", "state", "ts"], "additionalProperties": false}},
+        "units": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "state": {"$ref": "#/$defs/state_word"}}, "required": ["name", "state"], "additionalProperties": false}},
+        "ci": {"type": "array", "items": {"type": "object", "properties": {"sha": {"type": "string"}, "branch": {"type": "string"}, "repo": {"type": "string"}, "state": {"enum": ["success", "failure", "pending", "none", "unknown"]}, "runs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "status": {"type": "string"}, "conclusion": {"type": "string"}, "url": {"type": "string"}}, "required": ["name", "status", "conclusion", "url"], "additionalProperties": false}}}, "required": ["sha", "branch", "repo", "state", "runs"], "additionalProperties": false}},
+        "errors": {"type": "array", "items": {"type": "object", "properties": {"kind": {"enum": ["billing", "permission", "archived"]}, "text": {"type": "string"}, "tool": {"type": "string"}, "ts": {"type": "string"}}, "required": ["kind", "text", "tool", "ts"], "additionalProperties": false}},
+        "running": {"type": "integer", "minimum": 0},
+        "ci_state": {"enum": ["success", "failure", "pending", "none", "unknown"]},
+        "error_count": {"type": "integer", "minimum": 0}
+      },
+      "required": ["jobs", "units", "ci", "errors", "running", "ci_state", "error_count"],
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "description": "GET /api/sessions/state: `state` by session id (only sessions with something to show), `scan_ms` the server's time, `probes` the live commands this request ran (finished CI runs and stopped units are not asked again), `read_bytes` the transcript bytes read since start.",
+      "properties": {
+        "state": {"type": "object", "propertyNames": {"$ref": "#/$defs/session_id"}, "additionalProperties": {"$ref": "#/$defs/state_entry"}},
+        "scan_ms": {"type": "number", "minimum": 0},
+        "probes": {"type": "integer", "minimum": 0},
+        "read_bytes": {"type": "integer", "minimum": 0}
+      },
+      "required": ["state", "scan_ms", "probes", "read_bytes"],
       "additionalProperties": false
     },
     "list": {

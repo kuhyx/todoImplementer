@@ -24,6 +24,7 @@ MAX_API_RETRIES = 12
 MAX_KILL_RETRIES = (
     5  # a turn killed by a signal (OOM, SIGKILL, reboot) is not a bug of the task: more patience
 )
+GATEWAY_OUT = "API Error: 502 the free models' gateway kept failing"  # `gatewaywatch` ends a turn with it
 TAIL = 300
 TAIL_READ = 600
 SHOWN = 120
@@ -100,7 +101,7 @@ def failure(  # noqa: PLR0913 - the failed turn's facts
     `killed`: a signal ended the turn (no result, exit code of a signal). That is bounded by its own, larger
     cap and ends in `KilledError`, which a manager never turns into an escalation.
     """
-    kind = "network"
+    kind = "gateway" if reason.startswith(GATEWAY_OUT) else "network"
     if not is_transient(f"{tail}\n{reason}"):
         key, cap = ("kill_retries", MAX_KILL_RETRIES) if killed else ("crash_retries", MAX_CRASH_RETRIES)
         kind = "killed" if killed else "crash"

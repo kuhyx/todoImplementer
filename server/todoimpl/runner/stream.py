@@ -47,6 +47,16 @@ class Denial:
     safety: bool = False  # Claude Code's own "sensitive file" check: bypass mode does not lift it
 
 
+@dataclass(frozen=True)
+class Retry:
+    """claude's `system api_retry` line: the API answered `status`; `waited` = back-off s announced."""
+
+    attempt: int
+    limit: int
+    status: object
+    waited: float
+
+
 @dataclass
 class TurnResult:
     """What one claude process reported; `finished` is False when no result event arrived."""
@@ -115,6 +125,12 @@ def short_input(value: object) -> str:  # noqa: D103
     return _clip(" ".join(json.dumps(value, ensure_ascii=False, sort_keys=True).split()), MAX_INPUT)
 
 
+def _alive(obj: dict[str, Any]) -> bool:
+    """Say whether a `stream_event` is the model's own output: the keep-alive `ping` is not."""
+    event = obj.get("event")
+    return isinstance(event, dict) and event.get("type") != "ping"
+
+
 class StreamParser:
     """Feed it stdout lines; read `result` once the process exits."""
 
@@ -127,6 +143,8 @@ class StreamParser:
         self.meter = Meter()
         self.on_context: Callable[[int], None] | None = None  # told each main-thread context (the cap brake)
         self.on_idle: Callable[[], None] | None = None  # told when no tool call is left in flight
+        self.on_retry: Callable[[Retry], None] | None = None  # told each API retry of one unanswered request
+        self._waited = 0.0  # back-off announced since the model last answered
 
     def feed(self, line: str) -> list[Activity]:  # noqa: PLR0911 - one return per event type
         """Parse one line; torn, non-JSON and uninteresting events (hooks, thinking) yield nothing."""
@@ -140,6 +158,8 @@ class StreamParser:
         if isinstance(sid, str) and sid:
             self.result.session_id = sid
         kind = obj.get("type")
+        if kind in ("assistant", "user", "result") or (kind == "stream_event" and _alive(obj)):
+            self._waited = 0.0  # the model answered: the retries before it are over
         if kind == "assistant":
             self._context(obj)
             return self._assistant(obj.get("message"))
@@ -162,8 +182,24 @@ class StreamParser:
             if self.on_context is not None:
                 self.on_context(tokens)
 
+    def _retry(self, obj: dict[str, Any]) -> list[Activity]:
+        """Count one `api_retry` line; the hook may end the turn once the back-offs add up."""
+        delay, attempt, limit = obj.get("retry_delay_ms"), obj.get("attempt"), obj.get("max_retries")
+        self._waited += delay / 1000 if isinstance(delay, int | float) else 0.0
+        info = Retry(
+            attempt if isinstance(attempt, int) else 0,
+            limit if isinstance(limit, int) else 0,
+            obj.get("error_status"),
+            self._waited,
+        )
+        if self.on_retry is not None:
+            self.on_retry(info)
+        return [Activity("system", f"API answered {info.status}: retry {info.attempt} of {info.limit}")]
+
     def _system(self, obj: dict[str, Any]) -> list[Activity]:
         subtype = obj.get("subtype")
+        if subtype == "api_retry":
+            return self._retry(obj)
         if subtype == "permission_denied" and obj.get("decision_reason_type") == "safetyCheck":
             self._safety.add(str(obj.get("tool_use_id")))
         if subtype == "init":

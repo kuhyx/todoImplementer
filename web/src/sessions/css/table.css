@@ -131,3 +131,42 @@ code {
     display: none;
   }
 }
+
+/* State cell: icons with a small count, tone from the server's word (data-state). */
+.col-state {
+  white-space: nowrap;
+}
+
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-right: var(--space-2);
+}
+
+.state-badge[data-state="running"],
+.state-badge[data-state="pending"] {
+  color: var(--info, var(--text));
+}
+
+.state-badge[data-state="success"] {
+  color: var(--success, var(--text));
+}
+
+.state-badge[data-state="failure"],
+.state-badge[data-state="errors"] {
+  color: var(--danger, var(--text));
+}
+
+.state-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8em;
+}
+
+.state-error {
+  white-space: pre-wrap;
+}
+
+.state-run {
+  margin-right: var(--space-2);
+}

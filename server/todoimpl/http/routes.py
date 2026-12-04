@@ -82,6 +82,7 @@ class Router:
             "/api/board": lambda: json_reply(self.backend.board()),
             "/api/usage": lambda: json_reply(self.backend.usage()),
             sessions_http.GET_PATH: lambda: sessions_http.listing(self),
+            sessions_http.STATE_PATH: lambda: sessions_http.state(self),
         }
         self.sessions_runner: CommandRunner = SubprocessRunner()  # tests swap in a recorder
 

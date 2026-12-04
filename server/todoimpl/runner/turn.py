@@ -25,6 +25,7 @@ from . import (
     creditguard,
     files,
     freeroute,
+    gatewaywatch,
     guard,
     jobs,
     launch,
@@ -189,6 +190,8 @@ def _consume(env: TurnEnv, state: RunState, rec: orphans.Record) -> TurnResult |
             env.now,
         )
     parser.on_context = brake(state, role, handle.stop, parser)  # the context cap stops either route's turn
+    if files.route_of(env.run_dir, stem) == freeroute.FREE:  # a failing gateway ends the turn early
+        gatewaywatch.arm(parser, handle.stop, env.activity)
     jobs.arm(env.run_dir, parser, handle.stop)  # `run_job` ends the turn once its result is in
     show, silent = (functools.partial(_show, env, state, key) for key in (WAITS_FOR, SILENT))
     show(None)  # a wait saved before a restart is no longer known

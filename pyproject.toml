@@ -10,7 +10,7 @@ requires-python = ">=3.15"
 # /api/board (todoimpl/fastjson.py, stdlib json as the fallback; kuhy, 2026-12-04). Everything else stays stdlib.
 dependencies = [
     "crdt-sync @ git+https://github.com/kuhyx/utils@crdt-sync-v0.11.1#subdirectory=crdt-sync",
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
     "httpx==0.29.0",
     "msgspec==0.23.0",
     "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.2.3#subdirectory=rtdb_relay",
