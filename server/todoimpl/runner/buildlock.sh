@@ -149,6 +149,22 @@ is_script() {
 	return 0
 }
 
+# quiet TOOL ARGS...: a headless godot gets no display. Godot's Linux alert (OS::alert) runs zenity or
+# kdialog even under --headless, so a board turn's "no main scene" put a modal ALERT! on kuhy's screen,
+# and godot blocked until it was clicked away (e5f5267e-23, 2026-12-04); with no display it goes to stderr.
+quiet() {
+	[[ "${1##*/}" == godot* ]] || return 0
+	local word
+	for word in "${@:2}"; do
+		if [[ "$word" == --headless || "$word" == --display-driver=headless ]]; then
+			unset DISPLAY WAYLAND_DISPLAY
+			return 0
+		fi
+	done
+	[[ " ${*:2} " == *" --display-driver headless "* ]] && unset DISPLAY WAYLAND_DISPLAY
+	return 0
+}
+
 # tune TOOL ARGS...: set ARGS to the whole command line, with `--concurrency=$TEST_JOBS` after `flutter test`
 # (also `fvm flutter test`) unless the caller already set a width (-j, --concurrency): an unbounded run starts
 # one flutter_tester per half the cores, about 12 on this PC, for every card at once.
@@ -156,6 +172,7 @@ tune() {
 	local -a words=("$@")
 	local at=0 i
 	ARGS=("$@")
+	quiet "$@"
 	case "${words[0]##*/}" in
 	flutter) at=1 ;;
 	fvm) [[ "${words[1]:-}" == flutter ]] && at=2 ;;
