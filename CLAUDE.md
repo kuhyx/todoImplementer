@@ -47,7 +47,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - Markdown: only `README.md`, `CLAUDE*.md`, `DOCS*.md`. Tasks live in the todo app, never in a TODO file.
 - Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
   plus `httpx`, `crdt-sync`, `rtdb_relay` and `cryptography` (FCM token signing) for the relay worker (kuhy,
-  2026-11-16; `DOCS-native-app.md`). Web: Astro + TypeScript, pnpm only.
+  2026-11-16; `DOCS-native-app.md`), and `msgspec` (fast run-file JSON reads for `/api/board`, kuhy, 2026-12-04;
+  `server/todoimpl/fastjson.py`). Web: Astro + TypeScript, pnpm only.
 
 ## Boundaries
 
