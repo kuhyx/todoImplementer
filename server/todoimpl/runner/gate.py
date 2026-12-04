@@ -30,7 +30,9 @@ EXIT_FILE = "exit.json"
 # The unit's RuntimeMaxSec: it may queue behind other gates. The server stops waiting then too.
 GATE_TIMEOUT = 14400.0
 POLL = 1.0
-UNIT_ENV = ("PATH", "HOME", "TODOIMPL_CAPPED", "UTILS_ROOT", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
+UNIT_ENV = (
+    "PATH", "HOME", "TMPDIR", "TODOIMPL_CAPPED", "UTILS_ROOT", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
+)  # fmt: skip  # TMPDIR: disktmp.py (T2653)
 TAIL = 600
 _run = subprocess.run  # the one place systemd-run and systemctl are called: tests swap it
 SIGNAL_EXITS = (137, 143)  # a shell's report of SIGKILL / SIGTERM; below 0 is Python's own report
