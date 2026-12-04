@@ -27,7 +27,9 @@ def _seed(fake: FakeTodoMcp, root: Path) -> str:
     fake.seed("kuhyx/r", "other", "plain kuhy text", id="bbbb2222-0000")
     child = root / "cccc3333-0" / "children" / "cccc3333-1"
     child.mkdir(parents=True)
-    save(child, RunState(task_id="cccc3333-1", stage="failed", repo="kuhyx/r", note_body=OLD))
+    failed = RunState(task_id="cccc3333-1", stage="failed", repo="kuhyx/r", note_body=OLD)
+    failed.sessions["live_check"] = {"session_id": "s-old", "calls": 14}
+    save(child, failed)
     (child / "task.md").write_text(f"{OLD}\n\nWork only in this checkout.\n", encoding="utf-8")
     (child / "plan.md").write_text(f"## Approach\n{OLD}\n\n## Acceptance criteria\nC1. x\n", encoding="utf-8")
     live = root / "dddd4444-0"
@@ -59,6 +61,7 @@ def test_t2651_apply_rewrites_the_note_and_the_runs_copy(fake: FakeTodoMcp, tmp_
     assert st is not None
     assert st.note_body is not None
     assert ticket.SCOPE in st.note_body
+    assert st.sessions == {}  # its next turn reads the new goal in a fresh session
     for name in ("task.md", "plan.md"):
         text = (tmp_path / "cccc3333-0" / "children" / "cccc3333-1" / name).read_text(encoding="utf-8")
         assert ticket.OLD_GOAL not in text
