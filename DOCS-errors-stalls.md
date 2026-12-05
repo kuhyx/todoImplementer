@@ -92,4 +92,4 @@ then names the stash; T2518): the work is filed as kind
 repo's card under the usual start gate. Its text (`ticket.STRAY_GOAL`) tells the session to read the stash in its
 own worktree, land what is useful and drop the rest, never touch the stash in kuhy's checkout, and ask kuhy
 nothing; "none of it is worth landing, because ..." counts as done: Ship closes such a part with no commit and
-marks its ticket shipped, so the loop never files it again (T2518; an app error closed with no commit stays open).
+marks its ticket shipped, so the loop never files it again (T2518; an app error closed with no commit stays open, no-limit reds and heavy builds aside: T2665).
