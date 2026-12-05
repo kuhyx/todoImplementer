@@ -96,6 +96,7 @@ def test_umbrella_creator_runs_the_todo_cli_and_reads_the_id(
 
 def test_umbrella_creator_default_is_dart_in_the_todo_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TODOIMPL_TODO_NOTE", raising=False)
+    monkeypatch.delenv("TODOIMPL_MCP_URL", raising=False)
     monkeypatch.setenv("TODOIMPL_TODO_APP", "/somewhere")
     assert umbrella.note_command() == (["dart", "run", "bin/todo_note.dart"], Path("/somewhere"))
     monkeypatch.delenv("TODOIMPL_TODO_APP")
@@ -121,3 +122,24 @@ def test_umbrella_creator_without_the_binary(monkeypatch: pytest.MonkeyPatch, tm
     with pytest.raises(MergeError, match="cannot run"):
         umbrella.create_umbrella("# T")
     assert os.environ["TODOIMPL_TODO_NOTE"]
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:46609/mcp", "http://127.0.0.1:8736/mcp"])
+def test_umbrella_creator_refuses_the_real_cli_on_a_scratch_mcp(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """T2658: a scratch board (fake MCP, no note shim) merged its seeded notes into a real umbrella."""
+    monkeypatch.delenv("TODOIMPL_TODO_NOTE", raising=False)
+    monkeypatch.setenv("TODOIMPL_MCP_URL", url)
+    ran: list[object] = []
+    monkeypatch.setattr(umbrella.subprocess, "run", lambda *a, **k: ran.append(a))
+    with pytest.raises(MergeError, match="TODOIMPL_TODO_NOTE") as err:
+        umbrella.create_umbrella("# step")
+    assert err.value.code == "upstream_unavailable"
+    assert ran == []
+
+
+def test_umbrella_creator_keeps_the_real_cli_on_the_real_mcp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TODOIMPL_TODO_NOTE", raising=False)
+    monkeypatch.setenv("TODOIMPL_MCP_URL", "http://127.0.0.1:8735/mcp/")
+    assert umbrella.note_command()[0] == ["dart", "run", "bin/todo_note.dart"]
