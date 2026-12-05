@@ -12,8 +12,8 @@ GH = "gh"
 TIMEOUT = 15.0
 
 
-def archived(repo: str) -> bool:
-    """Return True only when `gh api repos/<repo>` answers `.archived` with true."""
+def answer(repo: str) -> bool | None:
+    """Return GitHub's `.archived` for `repo`, None when gh gives no answer (no network at boot, T2664)."""
     try:
         done = subprocess.run(  # noqa: S603 - fixed tool, the repo name as one argument, no shell
             [GH, "api", f"repos/{repo}", "--jq", ".archived"],
@@ -23,5 +23,11 @@ def archived(repo: str) -> bool:
             check=False,
         )
     except OSError, subprocess.SubprocessError:
-        return False
-    return done.returncode == 0 and done.stdout.strip() == "true"
+        return None
+    said = done.stdout.strip()
+    return said == "true" if done.returncode == 0 and said in {"true", "false"} else None
+
+
+def archived(repo: str) -> bool:
+    """Return True only when `gh api repos/<repo>` answers `.archived` with true."""
+    return answer(repo) is True

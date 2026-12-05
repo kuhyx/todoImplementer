@@ -33,7 +33,9 @@ Tier: cheap
 - Dropped child = `- [-]` box (T1924): counts as done for closing, is never ticked, never runs, and leaves the
   record, its round and the card's counts; a drive stops its turn and frees its repo. Its section stays, so the
   positional ids of the rest hold. A child whose repo `gh api repos/<r>` reports archived (every push refused) is
-  dropped when a round would claim it, once per drive; a gh failure reads as not archived.
+  dropped when a round would claim it, once per drive; a gh failure reads as not archived. A note whose every
+  child is dropped closes as done ("all N children were dropped"), not "lists no children" (T2664); only a note
+  with no `## kuhyx/<repo> (<id8>)` section at all asks kuhy.
 - `Tier:` is read (`note.tier`) and shown in the record; every umbrella but `Tier: free` and `Tier: haiku` uses
   the ramp.
 - **Written by "Merge similar tasks"** (`DOCS-merge.md`, `merge/text.py`): the heading label is the source note id8,

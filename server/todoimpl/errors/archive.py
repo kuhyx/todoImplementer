@@ -3,7 +3,9 @@
 kuhy, 2026-11-30: an archived repo's errors stop being tracked (europe-county-map, sims3-clone sat in Backlog
 with a no-limit red each). One `gh repo list` answers every kuhyx repo; another owner's repo (Sepci0/
 cleanup-plate) is asked alone (`umbrella/archived.py`). Any failure reads "not archived", so a ticket is
-never lost to a network blip; a failed listing is tried again after `RETRY`.
+never lost to a network blip; a failed listing or a failed single ask is tried again after `RETRY`, never held
+for the whole `TTL` (T2664: at boot, before the network was up, archived repos read as live for 6 h and their
+no-limit reds were filed again and again on new free notes, which the drive then dropped).
 """
 
 from __future__ import annotations
@@ -50,9 +52,9 @@ def listing() -> dict[str, bool] | None:
     }
 
 
-def ask_one(repo: str) -> bool:
-    """Ask GitHub about one repo (another owner's, or one the listing missed)."""
-    return one_repo.archived(repo)
+def ask_one(repo: str) -> bool | None:
+    """Ask GitHub about one repo (another owner's, or one the listing missed); None for no answer."""
+    return one_repo.answer(repo)
 
 
 def archived(
@@ -60,7 +62,7 @@ def archived(
     *,
     clock: Callable[[], float] = time.monotonic,
     listed: Callable[[], dict[str, bool] | None] | None = None,
-    ask: Callable[[str], bool] | None = None,
+    ask: Callable[[str], bool | None] | None = None,
 ) -> bool:
     """Say whether GitHub has `repo` archived; unknown, no repo or no answer reads as live."""
     if not repo:
@@ -74,9 +76,9 @@ def archived(
         hit = _cache.get(key)
         if hit is not None and now - hit[0] <= TTL:
             return hit[1]
-        flag = (ask or ask_one)(repo)
-        _cache[key] = (now, flag)
-        return flag
+        said = (ask or ask_one)(repo)
+        _cache[key] = (now, said) if said is not None else (now - TTL + RETRY, False)  # no answer: soon again
+        return bool(said)
 
 
 def forget() -> None:
