@@ -54,15 +54,28 @@ def forget(st: RunState) -> None:
         st.extra.pop(key, None)
 
 
+RECHECKED = (marks.NOLIMIT_PREFIX, "heavy-")  # what the no-limit runner and the build slot see again (T2665)
+
+
+def _rechecked(key: str) -> bool:
+    """Say whether the key is a no-limit red or a heavy build: a new sighting files it again (T2665)."""
+    return key.partition(":")[2].startswith(RECHECKED)
+
+
 def shipped(root: Path, run_dir: Path, item: Item, commit: str, now: float) -> None:
     """Mark the tickets of the ticked parts as shipped in `commit`; the loop tells their sources.
 
-    With no commit only stray-work tickets count: "none of it is worth landing" closes them, and a ticket
-    left open would be filed again once its note is done (T2518). An app error closed so is not fixed.
+    With no commit only stray-work tickets, no-limit reds and heavy builds count. Stray work: "none of it is
+    worth landing" closes them, and a ticket left open would be filed again once its note is done (T2518). A
+    no-limit red or a heavy build whose live check found it fine (a fetch that failed while the network was
+    down, a gate green on origin, a 64 s build timed at 31 s) has nothing to commit; its record stays open, so
+    it was filed on every next note (d30-artillery-sim's 12-01 fetch red ran 4 times, epopeja_karta's flutter
+    test 3 times, T2665). The no-limit runner and the build slot report it again when it happens again, and a
+    sighting after the ship reopens it. Any other app error closed so is not fixed.
     """
     texts = [part.body for part in files.ticked(run_dir, item)] if item.parts else [item.body]
     found = [key for text in texts for key in marks.signatures(text)]
-    if keys := [key for key in found if commit or key.endswith(STRAY_SUFFIX)]:
+    if keys := [key for key in found if commit or key.endswith(STRAY_SUFFIX) or _rechecked(key)]:
         ledger.mark_shipped(root, keys, commit, now)
 
 

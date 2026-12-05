@@ -140,7 +140,9 @@ documents `app_error`, `phone_update` and `phone_tries`.
   (`DOCS-landing-deploy.md`). Since 2026-11-19 (T2060) every card ships itself, so a part of kuhy's own that the session
   also ticked no longer holds the run for his click (`marks.ships_itself` only matters where a gate is held).
 - After the push and the deploy, `appfix.shipped` marks the ledger entries of the ticked parts `shipped` with the
-  commit and time.
+  commit and time. With no commit only stray work (T2518), no-limit reds (`<app>:nolimit-...`) and heavy builds
+  (`<app>:heavy-...`, T2665) count: one whose live check found it fine has nothing to commit, and the no-limit
+  runner or the build slot reports it again if it happens again (a sighting after the ship reopens it). Any other error closed with no commit stays open and is filed again.
 
 ## After a Ship: resolve, fixed build, reopen (`errors/settle.py`, `loop.py`)
 
