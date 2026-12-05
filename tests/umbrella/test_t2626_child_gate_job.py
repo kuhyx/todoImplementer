@@ -48,10 +48,10 @@ def test_t2626_a_childs_job_starts_in_its_own_run_dir(tmp_path: Path, started: l
     assert jobs.active(run) is not None
 
 
-def test_t2626_without_the_run_dir_a_child_is_not_found(tmp_path: Path, started: list[Path]) -> None:
-    _child(tmp_path)
+def test_t2626_a_card_with_no_run_anywhere_is_not_found(tmp_path: Path, started: list[Path]) -> None:
+    _child(tmp_path)  # without the run dir the child is found under its umbrella since T2666
     with pytest.raises(Refusal, match="no worktree"):
-        jobs.start(tmp_path, CHILD, "true", "gate")
+        jobs.start(tmp_path, "umbr0001-9", "true", "gate")
     assert started == []
 
 
@@ -60,9 +60,15 @@ def test_t2626_the_gate_hands_jobs_its_run_dir(tmp_path: Path, monkeypatch: pyte
     seen: dict[str, Any] = {}
 
     def start(
-        root: Path, card: str, _command: str, name: str = "", *, run: Path | None = None
+        root: Path,
+        card: str,
+        _command: str,
+        name: str = "",
+        *,
+        run: Path | None = None,
+        limit: float | None = 1.0,
     ) -> dict[str, Any]:
-        seen.update(root=root, card=card, name=name, run=run)
+        seen.update(root=root, card=card, name=name, run=run, limit=limit)
         raise Refusal("stop here")
 
     monkeypatch.setattr(jobs, "start", start)
@@ -72,4 +78,5 @@ def test_t2626_the_gate_hands_jobs_its_run_dir(tmp_path: Path, monkeypatch: pyte
     d = SimpleNamespace(ctx=SimpleNamespace(root=tmp_path, run_dir=run), state=st, save=lambda: None)
     with pytest.raises(Exception, match="stop here"):
         shipgate._run(d, "make test")
-    assert seen == {"root": tmp_path, "card": CHILD, "name": shipgate.NAME, "run": run}
+    # no session limit on the gate job: shipgate has its own timeout (T2667)
+    assert seen == {"root": tmp_path, "card": CHILD, "name": shipgate.NAME, "run": run, "limit": None}
