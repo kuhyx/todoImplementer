@@ -15,7 +15,7 @@ from todoimpl.repotask import files
 from todoimpl.umbrella.note import is_umbrella
 from todoimpl.usage import hold
 
-from . import freeok, freeroute, haikurescue, retry
+from . import foreign, freeok, freeroute, haikurescue, retry
 from .files import INBOX
 
 if TYPE_CHECKING:
@@ -28,6 +28,7 @@ def _free(root: Path, st: RunState | None) -> bool:
     """Say whether the run may go free now; a repo card's error tickets live in its parts (T2622)."""
     return (
         st is not None
+        and not foreign.foreign(st.repo)  # not kuhy's repo: Opus on Claude (T2659)
         and not haikurescue.rescued(st)  # the free models failed it: Haiku runs it now (T2648)
         and freeroute.eligible(st)
         and not files.error_fix(root / st.task_id)
@@ -60,6 +61,8 @@ def free_child(st: RunState | None) -> bool:
     out never got the `free_first` mark (live: dufs-cloud), so its `direct` verdict counts too.
     """
     if st is None or haikurescue.rescued(st):  # the free models failed it: Haiku on the plan runs it (T2648)
+        return False
+    if foreign.foreign(st.repo):  # not kuhy's repo: Opus on Claude, never the free models (T2659)
         return False
     verdict = st.extra.get("verdict")  # `direct`: a Tier: free child, its `free_first` mark may be missing
     direct = isinstance(verdict, dict) and verdict.get("kind") == freeroute.DIRECT

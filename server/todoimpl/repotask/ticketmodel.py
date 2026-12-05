@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from todoimpl.errors.marks import free_only, signatures
-from todoimpl.runner import freeok, haikurescue
+from todoimpl.runner import foreign, freeok, haikurescue
 from todoimpl.umbrella import note
 
 from . import files, lane
@@ -43,6 +43,8 @@ def _texts(parts: Iterable[Part], body: str) -> list[str]:
 def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
     """Return the model tickets of `repo` run on, None for the default (a kuhy part, free work, no ticket)."""
     parts = list(parts)
+    if foreign.foreign(repo):  # not kuhy's repo: Opus, automatic tickets too (T2659)
+        return foreign.OPUS
     if not repo:
         if note.tier(body) == note.HAIKU_TIER:  # the private note: its children run on Haiku (T2641)
             return HAIKU
@@ -73,8 +75,10 @@ def for_card(card: object) -> str | None:
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
     """Record (or drop) the ticket model before a turn; a free child the free models failed: Haiku (T2648)."""
-    if haikurescue.escalated(st):  # Haiku failed it twice: Sonnet runs it (T2651)
-        model: str | None = haikurescue.SONNET
+    if foreign.foreign(item.repo or st.repo):  # not kuhy's repo: Opus whatever failed before (T2659)
+        model: str | None = foreign.OPUS
+    elif haikurescue.escalated(st):  # Haiku failed it twice: Sonnet runs it (T2651)
+        model = haikurescue.SONNET
     else:
         model = HAIKU if haikurescue.rescued(st) else for_item(item, run_dir)
     if model is not None:
