@@ -83,3 +83,8 @@ such tickets, which is then retired) and other umbrellas' private ticket childre
 drops a public child from it. Like `Tier: free` it runs no manager (`rounds.direct_tier`) with up to
 `FREE_PARALLEL` children at once, but no free model: each child skips the gateway check and runs on Haiku 5.5
 (`repotask/ticketmodel.py`) on the plan or the credits, so the note waits for the start gate like any card.
+
+
+kuhy, 2026-12-05 (T2659): a repo he does not own (owner not `kuhyx`, e.g. `Sepci0/cleanup-plate`) runs every
+turn on Opus 5.5, automatic tickets too: over the ticket model, the Haiku rescue and the Sonnet escalation, never
+the free route (`runner/foreign.py`). Only kuhy's own pick in the model picker wins over it.
