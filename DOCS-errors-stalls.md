@@ -53,6 +53,18 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
   builds; other stalls stay todoImplementer tickets. These routed slow-step tickets are stalls too (reason `stall`).
 - A stall ticket skips the usage gate and goes before every other error card (reason `stall`, "Who starts first").
 
+## Measuring the stall log (2026-12-04)
+
+`scripts/stall_report.py` (read-only, `stall/tally.py`, `tests/stall/test_stall_tally.py`) prints `stalls.jsonl` as
+a table: per signature its count and the episodes that began after each shipped guard (the 40 s Bash cap, the stall
+clock fixes of 2026-11-27, the `timeout`/`tail` wait shims, the `run_in_background` deny), then every `stall-model`
+episode with the stream gap behind it. `--longest CARD [--since EPOCH]` prints a card's longest gap between two
+message or result lines in seconds: the proof line of a live model wait. Read 2026-12-04 (302 episodes, 14 cards):
+every `stall-job-*` signature has 0 episodes after the guard that closes it (the last `job-tail` came 2 h before
+the shims, the last `job-python3` 5 min before the background deny); `stall-buildlock` has none since 2026-11-27;
+the only live signature is `stall-model`: 21 episodes since 2026-11-27 12:04, all of card bcf6a474-0 on a free
+route (nemotron through the gateway, one answer after 100-515 s, nothing streamed), so the gap is the provider's.
+
 ## Heavy builds (T2424)
 
 kuhy, 2026-11-21: three builds run at once (DOCS-turns-builds.md), and "if we get a heavy build optimize the hell out of

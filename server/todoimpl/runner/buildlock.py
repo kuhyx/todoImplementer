@@ -44,8 +44,10 @@ ENV_DIR = "shims-env"
 # Never node, npx, uvx, git, python or claude: MCP servers and claude itself use them.
 TOOLS = (
     "flutter", "dart", "gradle", "java", "pnpm", "npm", "yarn", "vite", "vitest", "cargo", "go", "cmake",
-    "ninja", "godot", "pytest", "uv", "pre-commit", "fvm",
+    "ninja", "godot", "pytest", "uv", "fvm",
 )  # fmt: skip
+# `pre-commit` is no shim (T2655): a hook run held its slot for the whole gate (`make fast` cold: 63-84 s).
+# Its nested tools (`uv run pytest` chunks of the gate) lock one by one, each under the scope cap, as `make` did (T2415).
 # `make` is no shim (T2415): a gate step like `make lint` did 0.04 s of work but queued minutes behind other
 # cards' builds; each heavy tool its recipes run (uv, pnpm, cargo) locks itself. A plain make+gcc build runs
 # unlocked. `uv run <linter>` skips the lock too: it only reads the tree. Shared with lanes.py.

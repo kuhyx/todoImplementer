@@ -7,7 +7,7 @@ CAP ?= $(HOME)/.claude/scripts/capped.sh
 UV := $(CAP) uv run --frozen
 MESSAGE ?=
 
-.PHONY: fast fast-steps fast-tests lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-lint web-test apk
+.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-lint web-test apk
 
 # The tree's key is taken before the steps run and stored once they pass; pre-commit skips the gate for a
 # tree that already passed (scripts/fast_stamp.py, T2410). A suite that already passed on this tree (the board's
@@ -39,6 +39,28 @@ fast-tests:
 	@$(KEY); $(DEPS_PTH); rc=0; python3 scripts/fast_affected.py run "$$k" -- $(TESTCAP) || rc=$$?; \
 	if [[ $$rc -eq 3 ]]; then $(MAKE) --no-print-directory test; elif [[ $$rc -ne 0 ]]; then exit $$rc; fi; \
 	$(STAMP_MARK) test "$$k"
+
+# The same pick as separate calls, each one slot hold under 60 s (T2659): `make fast-chunks` prints the number of
+# chunks, `make fast-chunk N=k` runs chunk k (1..that number), `make fast-finish` stores the record and marks the
+# tests green. A whole-suite pick (exit 3) is `make test-shard` k=1..SHARDS, then `make test-cov`.
+fast-chunks:
+	@$(KEY); python3 scripts/fast_affected.py chunks "$$k"
+
+fast-chunk:
+	@$(KEY); [[ -n "$(N)" ]] || { echo "make fast-chunk N=<chunk number>" >&2; exit 2; }; $(DEPS_PTH); \
+	python3 scripts/fast_affected.py chunk "$$k" "$(N)" -- $(TESTCAP)
+
+fast-finish:
+	@$(KEY); python3 scripts/fast_affected.py finish "$$k" && $(STAMP_MARK) test "$$k"
+
+# Some test directories as separate calls (T2659): `make test-dir-chunks DIRS="tests/runner tests/stall"` prints the
+# number of chunks, `make test-dir-chunk DIRS="..." N=k` runs chunk k. Each is one pytest under 60 s.
+test-dir-chunks:
+	@python3 scripts/fast_affected.py dirs count $(DIRS)
+
+test-dir-chunk:
+	@[[ -n "$(N)" && -n "$(DIRS)" ]] || { echo 'make test-dir-chunk DIRS="tests/x tests/y" N=<chunk number>' >&2; exit 2; }; \
+	$(DEPS_PTH); python3 scripts/fast_affected.py dirs "$(N)" $(DIRS) -- $(TESTCAP)
 
 # lines, regressions, lint, types and web-lint stay as on-demand targets; the gate no longer runs them.
 lines:
@@ -90,7 +112,7 @@ test:
 # A board session runs the suite as SHARDS calls, each under 60 s (T2416): `make test-shard SHARD=k` for k in
 # 1..SHARDS into one new COV_DIR, then `make test-cov` checks exactly those SHARDS markers exist (a missing one
 # fails). Same tests as `make test`.
-SHARDS ?= 8
+SHARDS ?= 16
 SHARD_FILES = $(foreach k,$(shell seq 1 $(SHARDS)),$(COV_DIR)/.shard$(k)of$(SHARDS))
 test-shard:
 	@$(KEY); mkdir -p "$(COV_DIR)" && python3 scripts/test_shard.py $(SHARD) $(SHARDS) >/dev/null && \
