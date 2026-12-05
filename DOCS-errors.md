@@ -68,7 +68,7 @@ backticks become quotes, so an error cannot split the note.
   ledger finds the ticket again by its line. Before any new part the todo app itself is asked, so a board that
   is not loaded yet never makes a twin; one issue under two signatures is one part, and twins made before are
   folded each tick (T2570, T2571, `DOCS-errors-dedup.md`, which also lists every source and its signatures).
-- **Count.** The `Seen:` line is rewritten only when the count changed (no note spam).
+- **Count.** The `Seen:` line is rewritten only when the count changed, and never on a note over 15 KB (T2669).
 - **Closed by hand.** A ticket missing from the board for two ticks (a Ship may be closing it right now) is
   forgotten, and the next report makes a new one.
 
