@@ -20,11 +20,11 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
 from todoimpl.board.parse import StateError
-from todoimpl.board.state import load, run_dir
+from todoimpl.board.state import FILE, load, run_dir
 from todoimpl.peer.limits import Refusal
 
 from . import buildlock, claude, launch, orphans, worktree
-from .files import read_json, write_json
+from .files import CHILDREN_DIR, read_json, write_json
 from .jobhost import DIR, path
 
 if TYPE_CHECKING:
@@ -39,6 +39,9 @@ TAIL = 40  # output lines the resume prompt carries
 LINE_CAP = 400  # characters of one output line (a progress bar must not fill the prompt)
 MAX_COMMAND = 8000
 LOST = 255  # the exit code reported for a job whose unit vanished (reboot, kill) with no exit record
+# A session's job is stopped after this long; the board's gate job has its own timeout (shipgate). Before, a
+# job that waited for a file nothing would write held its card for ever (ab42e0a7-0, 2026-12-05, T2667).
+SESSION_LIMIT = 3600.0
 STARTED = "job {id} started; the turn ends now, you will be resumed with the result"
 _NAME = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -54,13 +57,28 @@ def active(run: Path) -> dict[str, Any] | None:
     return found if isinstance(found, dict) and found.get("id") else None
 
 
-def start(root: Path, card: str, command: str, name: str = "", *, run: Path | None = None) -> dict[str, Any]:
+def run_of(root: Path, card: str) -> Path:
+    """Return the card's run dir: `root/<card>`, else an umbrella child's `root/<umbrella>/children/<card>`.
+
+    A child session's `run_job` names only its card; looked up at `root/<card>` it was refused "no worktree"
+    (e96792cb-2: 167 times, T2666).
+    """
+    direct = run_dir(root, card)
+    if (direct / FILE).is_file():
+        return direct
+    return next((found.parent for found in root.glob(f"*/{CHILDREN_DIR}/{card}/{FILE}")), direct)
+
+
+def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how long it may
+    root: Path, card: str, command: str, name: str = "", *, run: Path | None = None,
+    limit: float | None = SESSION_LIMIT,
+) -> dict[str, Any]:  # fmt: skip
     """Start `command` as the card's job; return `{id, name, message}`. Refusal says why it may not.
 
-    `run` is the card's run dir when the caller holds it: an umbrella child's sits under its umbrella's, not
-    at `root/<card>` (T2626).
+    `run` is the card's run dir when the caller holds it; else `run_of` finds it, an umbrella child's under
+    its umbrella's (T2626, T2666). `limit` stops the job after that many seconds (None: never; T2667).
     """
-    run = run or run_dir(root, card)
+    run = run or run_of(root, card)
     try:
         state = load(run)
     except StateError:
@@ -81,7 +99,9 @@ def start(root: Path, card: str, command: str, name: str = "", *, run: Path | No
     env["PATH"] = f"{buildlock.ensure(buildlock.root())}:{env.get('PATH', '')}"  # build shims
     (run / DIR).mkdir(exist_ok=True)
     invoke = path(run, jid, ".invoke.json")
-    atomic.write_text(invoke, json.dumps({"cwd": str(cwd), "env": env, "command": command}), mode=0o600)
+    atomic.write_text(
+        invoke, json.dumps({"cwd": str(cwd), "env": env, "command": command, "limit": limit}), mode=0o600
+    )
     clean = _NAME.sub("-", name).strip("-")[:40]
     record = {"id": jid, "name": clean, "command": command, "unit": unit, "started": time.time()}
     write_json(run / JOB, record)  # before the host runs: a restart in between still finds the job
@@ -125,6 +145,9 @@ def take(run: Path) -> str:
     if job is None or (code := exit_code(run, job)) is None:
         return ""
     gone = " (its unit vanished before it recorded an exit: rerun it)" if code == LOST else ""
+    record = read_json(path(run, job["id"], ".exit.json"))
+    if isinstance(record, dict) and record.get("error"):  # the limit (T2667), a bad invocation
+        gone = f" ({record['error']})"
     out = tail(run, job["id"])
     (run / JOB).unlink(missing_ok=True)
     return f"job {job['id']} ({job['command']}) exited {code}{gone}" + (f"\n{out}" if out else "")

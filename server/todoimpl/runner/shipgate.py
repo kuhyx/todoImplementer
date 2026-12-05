@@ -63,7 +63,8 @@ def _run(d: Driver, gate: str) -> tuple[int, str]:
     if job is None or job.get("name") != NAME:
         d.save()  # `jobs.start` reads the state from disk
         try:
-            jobs.start(d.ctx.root, run.name, job_command(gate, Path(str(st.worktree)), run), NAME, run=run)
+            command = job_command(gate, Path(str(st.worktree)), run)
+            jobs.start(d.ctx.root, run.name, command, NAME, run=run, limit=None)  # TIMEOUT below
         except Refusal as refused:
             msg = f"The gate job did not start: {refused}"
             raise NeedsYouError(msg, "checks_failed") from refused

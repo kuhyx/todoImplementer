@@ -116,9 +116,14 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
 - `POST /api/peer/job` (`http/peer.py`, card key like the other routes) -> `runner/jobs.py` starts
   `bash -lc <command>` as a transient unit (`runner/jobhost.py` via `launch.start_unit`: the card's slice, so
   Cancel stops it) in the worktree with the turn's env (`claude.turn_env`, build shims first on PATH). One job
-  per card; a second call is refused until the first is done.
+  per card; a second call is refused until the first is done. The run dir is `<root>/<card>`, or an umbrella
+  child's `<root>/<umbrella>/children/<card>` (`jobs.run_of`; T2666: every child's `run_job` was refused "no
+  worktree" while its background `Bash` was denied pointing to `run_job`).
 - Disk, not state.json: `<run>/job.json` (id, name, command, unit), `<run>/jobs/<id>.out` (stdout+stderr),
   `<id>.exit.json`. A restart finds them; a unit gone with no exit record reads as exit 255.
+- A session's job stops after `jobs.SESSION_LIMIT` (1 h): exit 124, and the resume says "the job ran over 3600 s
+  and was stopped" (T2667: a loop waiting for a log line nothing would write held its card). The board's own gate
+  job has no such limit (`limit=None`); shipgate's 4 h timeout stops it.
 - `jobs.arm` ends the turn once the `run_job` result is in and no tool call is in flight (the `ctxcap` way:
   board-side stop, not a prompt request). `jobwait.hold` then waits for the unit (card line `waits_for`
   `job <name>`, Cancel works) and the same session resumes (`--resume`) with `job <id> (<command>) exited

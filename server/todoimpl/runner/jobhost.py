@@ -3,7 +3,8 @@
 Reads `<run>/jobs/<id>.invoke.json` (cwd, env, command; deleted at once: the env may hold secrets), runs
 `bash -lc <command>` with stdout and stderr together in `<id>.out`, and writes `<id>.exit.json` atomically
 when it ends. A SIGTERM (a stop of the unit, Cancel) goes to the command's process group and still ends
-with a record.
+with a record. A job past its `limit` (seconds; a session's job, T2667) is stopped the same way and reads
+exit 124 with the reason.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from .files import write_json
 from .turnhost import BAD_INVOCATION, SPAWN_FAILED, Stop
 
 TICK = 0.2
+OVER = 124  # `timeout`'s code: the job ran past its limit
 BASH = shutil.which("bash") or "/bin/bash"
 DIR = "jobs"  # <run>/jobs/<id>.invoke.json, <id>.out, <id>.exit.json
 
@@ -44,6 +46,7 @@ def run(run_dir: Path, jid: str, stop: Stop) -> int:
         inv = json.loads(invoke.read_text(encoding="utf-8"))
         invoke.unlink()
         command, cwd, env = str(inv["command"]), str(inv["cwd"]), dict(inv["env"])
+        limit = float(inv["limit"]) if inv.get("limit") else None
     except OSError, ValueError, KeyError, TypeError:
         return _finish(run_dir, jid, BAD_INVOCATION, "the invocation file is missing or unreadable")
     try:
@@ -55,12 +58,19 @@ def run(run_dir: Path, jid: str, stop: Stop) -> int:
     except OSError as exc:
         return _finish(run_dir, jid, SPAWN_FAILED, str(exc))
     stop.proc = proc
+    deadline = None if limit is None else time.monotonic() + limit
+    over = False
     while True:
         try:
             code = proc.wait(timeout=TICK)
             break
         except subprocess.TimeoutExpired:
+            if deadline is not None and not over and stop.at is None and time.monotonic() > deadline:
+                over = True
+                stop(signal.SIGTERM, None)  # the command's group, SIGKILL after the grace
             stop.escalate()
+    if over:
+        return _finish(run_dir, jid, OVER, f"the job ran over {limit:g} s and was stopped")
     return _finish(run_dir, jid, 128 - code if code < 0 else code)
 
 
