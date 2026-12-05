@@ -56,16 +56,17 @@ def test_t1902_a_turn_killed_six_times_asks_kuhy_after_the_bound(world: Env) -> 
     assert len(world.calls()) == 1 + retry.MAX_KILL_RETRIES + 1
 
 
-# A loaded machine, scaled 10x down: the wait budget below is 1 s per turn and each turn takes 0.3 s, so
-# seven turns outlast one shared 1 s wait (as 7 x 3.1 s outlasted one 20 s wait) but fit a budget that grows.
-SLOW_KILL = ({"_fake": "sleep", "sec": 0.31}, *KILL)
+# A loaded machine, scaled 6x down: the wait budget below is 3 s per turn and each turn sleeps 0.5 s, so
+# seven turns (3.5 s) outlast one shared 3 s wait (as 7 x 3.1 s outlasted one 20 s wait) but fit a budget
+# that grows (21 s, six times the sleeps: a busy gate run no longer starves it, as 7 s did at load 25).
+SLOW_KILL = ({"_fake": "sleep", "sec": 0.5}, *KILL)
 
 
 def test_t1985_the_bound_is_reached_however_slow_each_turn_is(
     world: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Seven turns in a row once shared one 20 s wait; under a busy gate run that wait ran out first.
-    monkeypatch.setattr(schedfakes, "TURN_WAIT", 1.0)
+    monkeypatch.setattr(schedfakes, "TURN_WAIT", 3.0)
     kills: list[tuple[dict[str, Any], ...]] = [SLOW_KILL] * (retry.MAX_KILL_RETRIES + 1)
     sched, _ = boot_single(world, PLAN, *kills, done_check="true")
     try:

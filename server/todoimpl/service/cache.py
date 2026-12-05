@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.service")
 INTERVAL = 2.0
+# A quiet board is read again every `interval` doubled per quiet read, up to 3x (10c92a78-5).
+IDLE_FACTOR = 3
 NOT_LOADED = "notes not loaded yet"
 
 
@@ -153,8 +155,15 @@ class TaskCache:
             self._thread.join(5)
 
     def _loop(self) -> None:
+        wait, last = self._interval, self.snapshot()
         while not self._stop.is_set():
-            self._wake.wait(self._interval)
+            woken = self._wake.wait(wait)
             self._wake.clear()
-            if not self._stop.is_set():
-                self.refresh()
+            if self._stop.is_set():
+                break
+            snap = self.refresh()
+            quiet = (snap.tasks, snap.error) == (last.tasks, last.error)
+            # A poke (an action) or a changed board reads fast again; a board nobody touches backs off, so an
+            # idle board costs the todo app a few requests a second, not dozens.
+            wait = min(self._interval * IDLE_FACTOR, wait * 2) if quiet and not woken else self._interval
+            last = snap

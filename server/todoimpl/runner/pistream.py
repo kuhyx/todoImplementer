@@ -27,6 +27,28 @@ USAGE = {  # Claude's usage key: pi's
 }
 
 
+# pi's delta event -> (Claude's delta type, the field its text sits in). A reasoning model writes thinking and
+# tool-call deltas for a minute before its first text, and those are as much its output as text (stall-model).
+DELTAS = {
+    "text_delta": ("text_delta", "text"),
+    "thinking_delta": ("thinking_delta", "thinking"),
+    "toolcall_delta": ("input_json_delta", "partial_json"),
+}
+
+
+def partial_block(delta: dict[str, Any]) -> dict[str, Any] | None:
+    """Return Claude's `content_block_delta` for a pi delta (text, thinking or tool-call arguments), else None."""
+    mapped = DELTAS.get(str(delta.get("type")))
+    if mapped is None:
+        return None
+    kind, field = mapped
+    return {
+        "type": "content_block_delta",
+        "index": delta.get("contentIndex", 0),
+        "delta": {"type": kind, field: delta.get("delta", "")},
+    }
+
+
 def tool_input(name: str, args: object) -> dict[str, Any]:
     """Return a pi tool call's arguments as the Claude tool's input (`path` is `file_path` there)."""
     got = dict(args) if isinstance(args, dict) else {}
@@ -107,13 +129,8 @@ class Turn:
         elif kind == "response" and ev.get("success") is False:
             self.fail(f"pi refused {ev.get('command')}: {ev.get('error')}")
         elif kind == "message_update" and self.args.partial:
-            delta = ev.get("assistantMessageEvent") or {}
-            if delta.get("type") == "text_delta":
-                block = {
-                    "type": "content_block_delta",
-                    "index": delta.get("contentIndex", 0),
-                    "delta": {"type": "text_delta", "text": delta.get("delta", "")},
-                }
+            block = partial_block(ev.get("assistantMessageEvent") or {})
+            if block is not None:
                 self.emit({"type": "stream_event", "event": block, "parent_tool_use_id": None})
         elif kind == "message_start" and (ev.get("message") or {}).get("role") == "user":
             self.users += 1

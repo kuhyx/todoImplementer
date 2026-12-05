@@ -138,3 +138,21 @@ def test_checks_get_a_capped_pool_of_their_own_run(
     assert "POOL=[todoimpl22a627760]" in b
     unset = {"CLAUDE_CODE_SESSION_ID": ""}  # a caller's own env still wins
     assert "POOL=[]" in checks.run_check("pool", probe, tmp_path, tmp_path / "x", 10, unset).tail
+
+
+def test_t2657_a_program_on_path_is_found_without_a_shell_lookup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PATH program needs no `bash -c type -t` spawn; a builtin still gets one (T2657)."""
+    calls: list[list[str]] = []
+    real_run = checks.subprocess.run
+
+    def recording(argv: list[str], *args: object, **kwargs: object) -> object:
+        calls.append(list(argv))
+        return real_run(argv, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(checks.subprocess, "run", recording)
+    assert checks.is_command("sh -c true", tmp_path) is True
+    assert not any(argv[:3] == ["bash", "-c", 'type -t -- "$1"'] for argv in calls)
+    assert checks.is_command("cd /", tmp_path) is True
+    assert any(argv[:3] == ["bash", "-c", 'type -t -- "$1"'] for argv in calls)

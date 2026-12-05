@@ -11,16 +11,17 @@ from pathlib import Path
 from todoimpl.todo_mcp.compact import compact
 from todoimpl.todo_mcp.edit import rewrite_section, whole_note
 from todoimpl.todo_mcp.items import Item, mark_done, sections, split_items
-from todoimpl.todo_mcp.model import Task, TodoError
+from todoimpl.todo_mcp.model import BODY_TTL, Task, TodoError
 from todoimpl.todo_mcp.parse import added_id, parse_detail, parse_list, to_wire
 from todoimpl.todo_mcp.transport import Transport
 from todoimpl.umbrella.note import is_umbrella, tick
 
-__all__ = ["Item", "Task", "TodoClient", "TodoError"]
+__all__ = ["BODY_TTL", "Item", "Task", "TodoClient", "TodoError"]
 
 DEFAULT_URL = "http://127.0.0.1:8735/mcp"
 _TOKEN_REL = Path(".config") / "todo-mcp-client" / "token"
 _UPDATE_FIELDS = frozenset({"title", "body", "done_check", "priority", "status", "repo"})
+_written = [0]  # writes made by this process: a body read before the latest one is not trusted
 
 
 class TodoClient:
@@ -36,6 +37,9 @@ class TodoClient:
         self.closed_here: set[str] = set()  # id8 of every note this process closed (the board's own closes)
         self._transport = Transport(url, token, timeout, clock)
         self._write = threading.Lock()  # one read-modify-write of a note body at a time (close vs edit)
+        self._clock = clock
+        # id8 -> (when read, the list line it was read under, writes seen then, the note): `max_age` reads.
+        self._bodies: dict[str, tuple[float, tuple[str, ...], int, Task]] = {}
 
     def __repr__(self) -> str:  # noqa: D105
         return f"TodoClient({self.url!r})"
@@ -57,11 +61,20 @@ class TodoClient:
         return cls(env.get("TODOIMPL_MCP_URL") or DEFAULT_URL, token)
 
     def list_tasks(
-        self, status: str | None = None, repo: str | None = None, *, full: bool = False, no_repo: bool = False
+        self,
+        status: str | None = None,
+        repo: str | None = None,
+        *,
+        full: bool = False,
+        no_repo: bool = False,
+        max_age: float = 0.0,
     ) -> list[Task]:
         """Open notes by default; ``full=True`` adds body and done_check via get_task.
 
         ``no_repo=True`` lists the notes that have no repo instead (kuhy's ideas, the board's Yours lane).
+        ``max_age`` > 0 (the board's periodic read) reuses a body read that many seconds ago while its list
+        line (title, status, priority, repo) is unchanged and this process wrote nothing since: one request
+        per listing instead of one per note (10c92a78-5). 0 reads every body again.
         """
         args: dict[str, object] = {}
         if no_repo:
@@ -71,13 +84,38 @@ class TodoClient:
         if repo is not None:
             args["repo"] = repo
         tasks = parse_list(self._transport.call_tool("list_tasks", args))
-        return [self.get_task(task.id) for task in tasks] if full else tasks
+        return [self._detail(task, max_age) for task in tasks] if full else tasks
+
+    def _detail(self, listed: Task, max_age: float) -> Task:
+        """Return the note of a list line: the remembered read when `max_age` trusts it, else get_task."""
+        line = (listed.title, listed.status, listed.priority, listed.repo or "-", listed.created_by)
+        now = self._clock()
+        seen = self._bodies.get(listed.id)
+        if max_age > 0 and seen and seen[1:3] == (line, _written[0]) and now - seen[0] < max_age:
+            return seen[3]
+        wrote = _written[0]
+        found = self.get_task(listed.id)
+        self._bodies[listed.id] = (now, line, wrote, found)
+        return found
+
+    def _wrote(self, id8: str) -> None:
+        """Note that this process changed a note: every body read before now is stale."""
+        _written[0] += 1
+        self._bodies.pop(id8[:8], None)
 
     def search_tasks(self, query: str) -> list[Task]:  # noqa: D102
         return parse_list(self._transport.call_tool("search_tasks", {"query": query}))
 
-    def get_task(self, id8: str) -> Task:  # noqa: D102
-        return parse_detail(self._transport.call_tool("get_task", {"id": id8}))
+    def get_task(self, id8: str, *, max_age: float = 0.0) -> Task:
+        """Read one note; ``max_age`` > 0 accepts a read made that many seconds ago (see `list_tasks`)."""
+        seen = self._bodies.get(id8[:8])
+        if max_age > 0 and seen and seen[2] == _written[0] and self._clock() - seen[0] < max_age:
+            return seen[3]
+        wrote, now = _written[0], self._clock()
+        found = parse_detail(self._transport.call_tool("get_task", {"id": id8}))
+        if max_age > 0:
+            self._bodies[id8[:8]] = (now, (), wrote, found)
+        return found
 
     def update_task(self, id8: str, **fields: str | None) -> Task:
         """Change title/body/done_check/priority/status/repo; None skips, "" clears."""
@@ -90,11 +128,13 @@ class TodoClient:
             if value is not None:
                 args[key] = to_wire(value) if key == "status" else value
         self._transport.call_tool("update_task", args)
+        self._wrote(id8)
         return self.get_task(id8)
 
     def close_task(self, id8: str, evidence: str) -> None:
         """Mark done; the server refuses blank evidence."""
         self._transport.call_tool("close_task", {"id": id8, "evidence": evidence})
+        self._wrote(id8)
         self.closed_here.add(id8[:8])
 
     def add_task(
@@ -106,7 +146,9 @@ class TodoClient:
             args["body"] = body
         if done_check is not None:
             args["done_check"] = done_check
-        return self.get_task(added_id(self._transport.call_tool("add_task", args)))
+        made = added_id(self._transport.call_tool("add_task", args))
+        self._wrote(made)
+        return self.get_task(made)
 
     def close_item(self, item: Item, evidence: str) -> None:
         """Mark one section done; close the note once every section is. Fails closed on a moved section."""

@@ -46,12 +46,18 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   while anyone is queued, the holder or queue files exit 2, and under a held lock it runs as asked. A Bash deny
   rule would be inert: kuhy's session policy has `deny: []`.
 - Every turn gets one-line shims in `$TODOIMPL_HOME/shims` (flutter, dart, gradle, java for `./gradlew`, pnpm,
-  npm, yarn, vite, vitest, cargo, go, cmake, ninja, godot, pytest, uv, pre-commit) that run
+  npm, yarn, vite, vitest, cargo, go, cmake, ninja, godot, pytest, uv) that run
   `buildlock.sh <tool>`, plus the `flock` guard. `make` is no shim (T2415): a gate step like `make lint` did
   0.04 s of work but queued minutes; each tool its recipes run locks itself, and `uv run <linter>` (the lanes'
-  linter list, `buildlock.LINTERS`) and `flutter|dart analyze` skip the lock. A plain make+gcc build runs unlocked. `ensure` deletes a shim
+  linter list, `buildlock.LINTERS`) and `flutter|dart analyze` skip the lock. `pre-commit` is no shim either (T2655): its gate's nested tools lock one by one, so no hold of one hook run passes the 60 s cap. A plain make+gcc build runs unlocked. `ensure` deletes a shim
   that left the list, so running sessions drop it at the next turn.
   Never node, npx, uvx, git, python or claude: MCP servers and claude itself use them.
+- A gate or suite run as separate calls (T2659): `make fast-chunks` prints how many pytests the pick has (exit 3: the
+  whole suite, so `make test-shard` k=1..SHARDS then `make test-cov`), `make fast-chunk N=k` runs chunk k alone (one slot
+  hold, under 60 s), `make fast-finish` stores the record and marks the tests green once every chunk ran. Named test
+  directories go the same way: `make test-dir-chunks DIRS="tests/runner tests/stall"` counts, `make test-dir-chunk
+  DIRS="..." N=k` runs one. The chunk size is `fast_affected.CHUNK_BYTES` of the suite's test bytes, the same rule as
+  `make fast` itself, and the split is the same in every call.
 - Waits end within 40 s (T2591): the `timeout` and `tail` shims (`waitshim.sh`) cut `timeout N` around a
   waiter (tail, inotifywait, sleep, `gh ... watch`, `journalctl -f`) to 40 s when N is longer, and end a
   following `tail -f/-F` after 40 s, with one stderr line. The session checks the job and waits again.

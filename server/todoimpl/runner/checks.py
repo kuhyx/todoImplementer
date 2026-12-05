@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -70,16 +72,27 @@ def is_command(done_check: str, wt: Path) -> bool:
     words = [w for w in words if not ASSIGNMENT.match(w)]
     if not words:
         return False
-    parse = ["bash", "-n", "-c", done_check]
-    parsed = subprocess.run(parse, capture_output=True, check=False)  # noqa: S603 - only parsed, never run
-    if parsed.returncode != 0:
+    if not _bash_parses(done_check):
         return False
     first = words[0].lstrip("({")
     if not first or (wt / first).is_file():
         return True
+    if "/" not in first and shutil.which(first) is not None:  # a program on PATH (`type -t` says "file")
+        return True
     lookup = ["bash", "-c", 'type -t -- "$1"', "_", first]  # the word is only an argument to `type`
     known = subprocess.run(lookup, cwd=wt, capture_output=True, check=False)  # noqa: S603
     return known.returncode == 0
+
+
+@functools.lru_cache(maxsize=512)
+def _bash_parses(text: str) -> bool:
+    """Return True when bash parses the text without running it (pure of the text: cached, T2657)."""
+    parsed = subprocess.run(  # noqa: S603 - only parsed, never run
+        ["bash", "-n", "-c", text],  # noqa: S607 - bash from PATH, as the lookup below
+        capture_output=True,
+        check=False,
+    )
+    return parsed.returncode == 0
 
 
 def shown_done_check(check: str | None, wt: Path) -> str | None:

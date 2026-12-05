@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+# How long the board's periodic read trusts a note's body (list lines carry no revision, so a body edit made
+# by another process shows after this); a write through any client of this process is never hidden by it.
+BODY_TTL = 45.0
+
 
 class TodoError(Exception):
     """Any non-success from the todo MCP server; never means "no tasks"."""
