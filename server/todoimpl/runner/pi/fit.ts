@@ -9,7 +9,8 @@
  *   sed -n for a part it still needs.
  * - `fit`: before each request, while the messages exceed the budget, the oldest tool results are emptied, then
  *   the oldest long assistant texts and tool-call arguments are cut. The first message (the task) and the last
- *   `KEEP_TAIL` messages are left alone; a tail still too big has its results clipped harder.
+ *   `KEEP_TAIL` messages are left alone; a tail still too big has its results clipped harder. Still over, the
+ *   oldest whole messages after the task go (T2670).
  *
  * No imports: `tests/runner/test_t2631_free_fits_32k.py` loads this file with node.
  */
@@ -19,6 +20,9 @@ export const TOOL_CHARS = 12_000;
 export const KEEP_TAIL = 4;
 export const DROPPED = "[output dropped to keep the request inside the free model's 32K window; rerun it if needed]";
 const CUT = "[cut to fit the free model's 32K window]";
+export const gone = (n: number): string =>
+	`[${n} earlier messages of this session were dropped to keep the request inside the free model's 32K window; ` +
+	"check the worktree (git status, git diff) for what was done]";
 
 type Block = { type?: string; text?: string; arguments?: Record<string, unknown>; [k: string]: unknown };
 export type Message = { role?: string; content?: string | Block[]; [k: string]: unknown };
@@ -80,14 +84,42 @@ export function fit(messages: Message[], budget: number): Message[] {
 			if (pass(out[i])) total += JSON.stringify(out[i]).length - before;
 		}
 	}
-	for (let limit = TOOL_CHARS / 2; total > budget && limit >= 500; limit = Math.floor(limit / 2)) {
+	total = clipTail(out, end, total, budget, TOOL_CHARS / 4);
+	if (total > budget) {
+		dropOldest(out, end, total - budget);
+		total = clipTail(out, Math.max(1, out.length - KEEP_TAIL), size(out), budget, 500);
+	}
+	return out;
+}
+
+/** Clip the tail's tool results harder, halving down to `floor` characters, while over the budget. */
+function clipTail(out: Message[], end: number, total: number, budget: number, floor: number): number {
+	for (let limit = TOOL_CHARS / 2; total > budget && limit >= floor; limit = Math.floor(limit / 2)) {
 		for (let i = end; i < out.length; i++) {
 			if (out[i].role !== "toolResult") continue;
 			for (const b of texts(out[i])) b.text = clip(String(b.text ?? ""), limit);
 		}
 		total = size(out);
 	}
-	return out;
+	return total;
+}
+
+/**
+ * Drop the oldest whole messages after the task (T2670): a resumed session of 300+ messages stays far over the
+ * window with every old result emptied (a0aa663f-2: 209K characters left of a 67K budget), and pi's compaction,
+ * itself a request over the window, never ran. A tool result never loses its call: the cut ends before a
+ * message that is not a tool result. One note says what went.
+ */
+function dropOldest(out: Message[], end: number, over: number): void {
+	let k = 1;
+	let freed = 0;
+	const room = over + gone(out.length).length + 100; // the note takes its own room
+	while (k < end && freed < room) freed += JSON.stringify(out[k++]).length;
+	while (k < end && out[k].role === "toolResult") k++;
+	while (k > 1 && k < out.length && out[k].role === "toolResult") k--;
+	if (k <= 1) return;
+	const note = { role: "user", content: [{ type: "text", text: gone(k - 1) }], timestamp: out[k - 1].timestamp ?? 0 };
+	out.splice(1, k - 1, note);
 }
 
 /** Return the character budget of the messages: the window less the answer, the tools and the system prompt. */

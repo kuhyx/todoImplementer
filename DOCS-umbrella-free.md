@@ -35,7 +35,9 @@ with a 32K input window are welcome in it (the gateway floor, utils `_gw_combo.M
 prompts. Inside a turn `runner/pi/fit.ts` cuts in code, with no model call: each tool result keeps its head and tail,
 12,000 characters in all, and before each request the oldest tool results are emptied (then old long texts and
 tool-call arguments cut) until the messages fit the window less the answer, the tools and the system prompt, counted
-at 3 characters a token. The task and the newest 4 messages stay. The board's own share stays small too
+at 3 characters a token. The task and the newest 4 messages stay. Still over (a resumed session of 300+ messages),
+the tail's results are clipped to 3,000 characters, then the oldest whole messages after the task go behind one note,
+never a tool result without its call (T2670). The board's own share stays small too
 (`piturn.lean`): a prompt line of 40+ characters said once already is dropped (a repo card repeats each ticket's
 boiler lines per part), and AGENTS.md / CLAUDE.md over 6,000 characters are named in the prompt instead of loaded.
 Measured 2026-11-29: first requests run 2.8K to 9K tokens.
