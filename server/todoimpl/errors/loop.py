@@ -12,6 +12,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import notesize
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CYCLE_ENDS
@@ -205,7 +206,11 @@ class ErrorLoop:
             text = ticket.refresh(body, record.key, ticket.seen(record)) or (
                 body if body != note.body else None
             )
-            if text is not None:
+            if text is not None and not notesize.fits(note.title, text):  # T2669: the todo app refuses it
+                log.info(
+                    "error %s: Seen line not rewritten: note %s is over the 15 KB cap", record.key, found.note
+                )
+            elif text is not None:
                 self.tasks.update_task(found.note, body=text)
         except TodoError as exc:
             log.warning("error %s: count not updated: %s", record.key, exc)

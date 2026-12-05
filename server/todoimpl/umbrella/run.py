@@ -22,7 +22,7 @@ from todoimpl.todo_mcp.model import TodoError
 from . import archived, bounce, issues, note, rest, revive, sched
 from . import store as ustore
 from .cap import Cap
-from .children import Pool, Ticker
+from .children import REVIVE, Pool, Ticker
 from .revive import COUNTERS
 from .rounds import run_round
 from .view import child_state, rows
@@ -175,11 +175,15 @@ class Umbrella:
             self.resume(retry_failed=retry_failed)
             if self.rec.get("current"):
                 run_round(self, None)
+            looked = d.ctx.now()
             while not shipping and self.pending() and not d.ctx.cancelled():
                 if batch := self.claim(self._width()):
                     run_round(self, batch)
-                else:  # every pending child waits on its repo's other run: look again shortly
-                    threading.Event().wait(REPO_POLL)
+                    continue
+                if d.ctx.now() - looked >= REVIVE:  # T2668: siblings' retry timers end while it waits
+                    rest.revive(self.pool)
+                    looked = d.ctx.now()
+                threading.Event().wait(REPO_POLL)  # every pending child waits on its repo's other run
         finally:
             self.pool.wait(rest.revive)  # never leave child threads behind: the next drive would start them
             self.pool.unprime()

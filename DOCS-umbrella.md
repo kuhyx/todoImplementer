@@ -140,6 +140,8 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
   missing line, a red or killed deploy and a killed or red gate step go back to the child's session or rerun by
   themselves, and children that already failed so are revived on server start (`DOCS-landing-deploy.md`, "Ship failures
   Claude can fix", T2340-T2344).
+- A resting child (`paused_retry`, `paused_limit`) whose wait is over starts again while the drive still works: every
+  `REVIVE` (30 s) while siblings run (T2634), and while a pending child waits for its repo's other card (T2668).
 
 ## The one exception to one card per repo
 
