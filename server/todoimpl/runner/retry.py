@@ -32,10 +32,11 @@ NO_RESULT = "claude exited without a result"
 # A free model's provider resting its key ("All credentials ... are cooling down (reset after 3s)", 429): it
 # passes, so it waits on the ladder like a 5xx, bounded the same way, never spending the crash budget (T2628).
 # A gateway member whose login expired answers 401 until the gateway's next health tick leaves it out of the
-# combo: the gateway's fault, not the task's, so it waits the same way (T2629).
+# combo: the gateway's fault, not the task's, so it waits the same way (T2629). So does a member the gateway
+# rests for minutes, e.g. one whose model its provider took away (T2670).
 FREE_BUSY = (
     r"free model error:[^\n]*(?:cooling down|too many requests|rate[- ]?limit|\b429\b"
-    r"|temporarily unavailable|reset after \d+\s*s"
+    r"|temporarily unavailable|reset after \d+\s*[smh]"  # T2670: '404 ... does not exist. (reset after 2m)'
     r"|\b401\b|authentication (?:expired|token is invalid)|reconnect in the dashboard)"
 )
 TRANSIENT = re.compile(
