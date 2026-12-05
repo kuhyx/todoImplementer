@@ -46,6 +46,7 @@ class Umbrella:
         self.kids = {k.cid: k for k in found if not k.dropped}
         self.dropped = [k.cid for k in found if k.dropped]  # T1924: off the umbrella, never run
         self.asked: set[str] = set()  # children whose repo was checked for archived in this drive
+        self.gone: list[str] = []  # children this drive dropped as archived (T2664)
         self.pool = Pool(
             d.ctx, d.fan, cast("Ticker", d.ctx.client), d.state.task_id, self.kids, self._announce
         )
@@ -153,6 +154,7 @@ class Umbrella:
         except TodoError as exc:  # dropped for this drive anyway; the next drive asks again
             log.warning("dropping %s: %s", kid.repo, exc)
         self.d.activity(f"{kid.repo}: archived, dropped")
+        self.gone.append(cid)
         del self.kids[cid]
         self.rec["kids"] = [k for k in self.rec["kids"] if k["id"] != cid]
         self.d.save()
@@ -192,6 +194,8 @@ class Umbrella:
         """Close the note when every child is done; else pause or ask kuhy."""
         d = self.d
         found, _ = rows(self.run_dir, d.state, live=False, limit_until=None)
+        if not found and not self.kids and (self.dropped or self.gone):
+            return self._close_empty()  # every child dropped (archived repos): nothing is left to do (T2664)
         if not found:
             msg = "The umbrella lists no children (`## kuhyx/<repo> (<id8>)` sections)"
             raise NeedsYouError(msg, "run_failed")
@@ -226,6 +230,25 @@ class Umbrella:
         d.item = replace(d.item, body=body)
         d.activity("new children were added to the note: working them before closing")
         return True
+
+    def _close_empty(self) -> str:
+        """Close a note whose every child was dropped (`[-]`), unless new children came in (T2664).
+
+        Live, 2026-12-05: after a reboot the errors loop filed archived repos' no-limit reds on three new free
+        notes; each drive dropped them all, and each card sat in Needs you: "The umbrella lists no children".
+        """
+        d = self.d
+        if self._grown():
+            return "implement"
+        n = len(self.dropped) + len(self.gone)
+        why = f"Umbrella done: all {n} children were dropped (archived repos or [-]), nothing is left."
+        try:
+            d.ctx.client.close_task(d.state.task_id, why)
+        except TodoError as exc:
+            msg = f"Every child was dropped but closing the umbrella note failed: {exc}"
+            raise NeedsYouError(msg, "run_failed") from exc
+        d.state.ship = {"commit": "", "closed_at": d.ctx.now()}
+        return "shipped"
 
     def _close(self, states: dict[str, store.RunState | None]) -> str:
         d = self.d

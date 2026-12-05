@@ -92,7 +92,8 @@ then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only repo
 | public | anything else (kartka's reader waits, the board's own stalls and builds) | its repo's card, all its tickets together | Haiku 5.5 (T2647); an app's slow wait `perf.slow` Sonnet 5.5 (T2663) |
 
 Archived comes from one `gh repo list kuhyx` per 6 h; another owner's repo (Sepci0/cleanup-plate) is asked
-alone; a failed answer reads "not archived" and is asked again after 10 min. Each tick `offfree.evict` drops
+alone; a failed answer (no network at boot) reads "not archived" and is asked again after 10 min, never
+held for the 6 h (T2664). Each tick `offfree.evict` drops
 (`[-]`) a resting ticket child an umbrella holds but should not: a private child of the free note, a public one of
 the private note, any ticket a Haiku merge put on a cross-repo umbrella (a child counts as resting when its
 umbrella's drive does not run, whatever stage its state names). The loop then reads it as gone and files it
