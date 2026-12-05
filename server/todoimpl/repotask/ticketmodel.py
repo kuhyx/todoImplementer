@@ -4,6 +4,9 @@
   and, since T2647, a public repo's too (other apps' reports such as diet-guard's, the board's own stalls and
   builds; kuhy: "lowest priority should be done by haiku", "only automatic tickets"); a public repo's
   free-model work (no-limit reds, slow steps, heavy builds) takes the free route, so it gets no model here
+- an app's slow wait (`Error: perf.slow: ...`, kartka's reader waits, leetcode-guard's `tk.mainloop`) on Sonnet
+  5.5, private or public (kuhy, 2026-12-05, T2663: "perf.slow issues should be fixed with sonnet"); one such
+  part open puts the whole run on Sonnet. A foreign repo still runs Opus (T2659), kuhy's pick still wins
 
 A run whose open parts are all tickets records `state.extra.ticket_model`; every turn then runs it on every
 route (credits too), like a pin but below kuhy's own pick (`model_pin`) and never shown as his. A kuhy part
@@ -16,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from todoimpl.errors.marks import free_only, signatures
+from todoimpl.errors.ticket import ERROR_LINE
 from todoimpl.runner import foreign, freeok, haikurescue
 from todoimpl.umbrella import note
 
@@ -33,6 +37,13 @@ if TYPE_CHECKING:
 HAIKU: Final = "claude-haiku-5-5"
 MODEL: Final = HAIKU  # every automatic ticket (T2647; Sonnet from T2582 to T2647)
 KEY: Final = "ticket_model"
+SONNET: Final = "claude-sonnet-5-5"  # an app's slow wait (T2663)
+SLOW: Final = "perf.slow"  # exactly: perf.slowstep, perf.heavybuild and perf.stall keep their routes
+
+
+def slow_wait(text: str) -> bool:
+    """Say whether a ticket text holds an app's slow wait: an `Error: perf.slow: ...` line (T2663)."""
+    return any((m := ERROR_LINE.match(line)) and m.group(1) == SLOW for line in text.splitlines())
 
 
 def _texts(parts: Iterable[Part], body: str) -> list[str]:
@@ -52,6 +63,8 @@ def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
     texts = _texts(parts, body)
     if not all(signatures(text) for text in texts):
         return None
+    if any(slow_wait(text) for text in texts):  # an app's slow wait: Sonnet, private or public (T2663)
+        return SONNET
     if not freeok.public(repo):
         return HAIKU
     return None if all(free_only(text) for text in texts) else MODEL
