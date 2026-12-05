@@ -17,7 +17,7 @@ from todoimpl.peer import service as peer
 from todoimpl.repotask import foldasks, legacy
 from todoimpl.runner.autocheck import AutoCloser
 from todoimpl.runner.resetwatch import ResetWatch
-from todoimpl.todo_mcp.client import TodoClient
+from todoimpl.todo_mcp.client import BODY_TTL, TodoClient
 from todoimpl.triage.label import label_of
 from todoimpl.umbrella import registry
 
@@ -53,11 +53,11 @@ def board_fetch(
     closed = ClosedNotes(client, root)
 
     def fetch() -> list[CardTask]:
-        notes = client.list_tasks(full=True)
+        notes = client.list_tasks(full=True, max_age=BODY_TTL)
         # Repo-less notes (kuhy's ideas) are cards in the Yours lane (T2058); an older server that ignores
         # `no_repo` answers with the repo notes again, so a note counts once.
         seen = {n.id for n in notes}
-        notes += [n for n in client.list_tasks(full=True, no_repo=True) if n.id not in seen]
+        notes += [n for n in client.list_tasks(full=True, no_repo=True, max_age=BODY_TTL) if n.id not in seen]
         notes = repoalias.heal(client, notes)  # one name per real repo: its checkout's origin (T2272)
         notes += registry.notes(client, root, {n.id[:8] for n in notes})  # repo-less umbrellas not listed
         foldasks.fold_all(root, notes)  # answers from a former `-1` card, once (T2114)

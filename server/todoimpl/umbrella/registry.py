@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.merge.store import MergeStore
-from todoimpl.todo_mcp.model import TodoError
+from todoimpl.todo_mcp.model import BODY_TTL, TodoError
 
 from .note import is_umbrella
 
@@ -50,7 +50,7 @@ def notes(client: TodoClient, root: Path, listed: set[str]) -> list[Task]:
         if note_id[:8] in listed:
             continue
         try:
-            task = client.get_task(note_id[:8])
+            task = client.get_task(note_id[:8], max_age=BODY_TTL)
         except TodoError as exc:
             log.warning("registered umbrella %s not fetched: %s", note_id, exc)
             continue
