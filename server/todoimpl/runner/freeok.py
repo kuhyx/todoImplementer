@@ -15,7 +15,7 @@ from todoimpl import fastjson
 from todoimpl.errors.marks import free_ok
 from todoimpl.umbrella import note
 
-from . import freegate
+from . import foreign, freegate
 
 VISIBILITY = Path(".cache") / "omniroute_offload" / "visibility.json"
 GATEWAY_TTL = 60.0
@@ -68,6 +68,8 @@ def free_umbrella(body: str | None) -> bool:
 
 def free_text(repo: str | None, body: str | None) -> bool:
     """Say whether a card may go free but for the gateway: public, no app-error ticket but no-limit reds."""
+    if foreign.foreign(repo):  # not kuhy's repo: Opus on Claude, never the free models (T2659)
+        return False
     return free_umbrella(body) or (public(repo) and free_ok(body or ""))
 
 
