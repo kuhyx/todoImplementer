@@ -57,10 +57,14 @@ def test_t2646_a_plain_call_and_garbage_pass_silently() -> None:
 
 def test_t2646_the_settings_carry_both_hooks_only_with_run_job() -> None:
     plain = json.loads(policy.turn_settings(hooks_off=False))
-    assert [h["matcher"] for h in plain["hooks"]["PreToolUse"]] == ["Read"]
+    assert [h["matcher"] for h in plain["hooks"]["PreToolUse"]] == [
+        "Read",
+        "Bash",
+    ]  # Bash: cache_guard (T2673)
+    assert "bash_bg.py" not in json.dumps(plain)
     assert "Stop" not in plain["hooks"]
     jobs = json.loads(policy.turn_settings(hooks_off=True, jobs=True))
-    assert [h["matcher"] for h in jobs["hooks"]["PreToolUse"]] == ["Read", "Bash"]
-    assert "bash_bg.py" in jobs["hooks"]["PreToolUse"][1]["hooks"][0]["command"]
+    assert [h["matcher"] for h in jobs["hooks"]["PreToolUse"]] == ["Read", "Bash", "Bash"]
+    assert "bash_bg.py" in jobs["hooks"]["PreToolUse"][2]["hooks"][0]["command"]
     assert "stop_bg.py" in jobs["hooks"]["Stop"][0]["hooks"][0]["command"]
     assert jobs["env"] == plain["env"]
