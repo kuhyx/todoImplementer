@@ -27,7 +27,8 @@ later stdin `user` line (a peer message) into the running turn and replays it wi
 `<run dir>/pi-sessions` (`--resume <unknown id>` answers Claude's "No conversation found"), and refuses a
 non-public repo itself. The extension `runner/pi/board.ts` adds what pi lacks: the turn's `Bash(...)` deny rules,
 the Bash timeout cap, the peer server's `run_job` tool, and the shared-cache guard (`pi/guard.ts`, T2673: no `rm` of
-`~/.pub-cache`, `~/.gradle`, `~/.cache/flutter` and the like; Claude turns get it from `hooks/cache_guard.py`). `--output-format text` prints only the answer (the
+`~/.pub-cache`, `~/.gradle`, `~/.cache/flutter` and the like; T2675: no `git config user.name|user.email <value>`,
+which a worktree writes into kuhy's checkout; Claude turns get both from `hooks/cache_guard.py`). `--output-format text` prints only the answer (the
 worker's log). The feed's turn line names the harness (`through pi`).
 
 **Every free request fits 32K tokens (T2631).** OmniRoute caps `free-best` at its smallest member, and free models
