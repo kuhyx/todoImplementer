@@ -59,6 +59,10 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   is Needs you with one step: "run `git -C <checkout> stash push -u -m todoimpl-<card> -- <files>`, then Retry",
   shown whole on the umbrella card (T2509); the child revives once those files are clean (T2511). A deploy refusing
   a dirty checkout itself ("<checkout> is dirty") counts every dirty file (T2507). Build-lock wait lines are no cause (T2508).
+- **Diverged checkout (T2671).** When kuhy's clean `~/src/<repo>` holds his own unpushed commits and origin moved on, the
+  pull fails "Diverging branches can't be fast-forwarded". `runner/deploydiverge.py` fetches, rebases his commits onto
+  the upstream (kept on top, never pushed) and deploys once more. A dirty tree or a conflict (rebase aborted) is left
+  as it was and the deploy fails as before.
 - **Checks red after the rebase (T2008).** Ship's re-run of the checks on the rebased tree used to end in Needs you.
   Now the session gets a fix turn (red tails, "fix them yourself: commit, rebase, push, deploy"), same bounce and counter
   (`ship_fixes`, 2) as a refused commit; the third time is Needs you. `ask_grants` could not bound it: a finished turn

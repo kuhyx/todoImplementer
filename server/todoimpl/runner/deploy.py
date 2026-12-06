@@ -17,7 +17,7 @@ import time
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any
 
-from . import cardslice, deployheal, emudeploy, launch, phoneowed, srcguard, stepwatch, stray
+from . import cardslice, deploydiverge, deployheal, emudeploy, launch, phoneowed, srcguard, stepwatch, stray
 from .checks import CheckResult, clean_env, from_row, report
 from .deployheal import DirtyCheckoutError
 from .deployhost import DEPLOY_DIR, EXIT_FILE
@@ -196,6 +196,14 @@ def _heal(repo: str | None, tail: str, run_dir: Path, notes: list[str], *, heale
     raise DirtyCheckoutError(PREFIX, checkout, files or deployheal.listed(tail), run_dir.name)
 
 
+def _rebase(repo: str | None) -> str | None:
+    """Rebase kuhy's diverged checkout onto origin so the pull fast-forwards (T2671); None when not."""
+    try:
+        return deploydiverge.heal(repo_dir(repo))
+    except NeedsYouError:
+        return None
+
+
 def _on_emulator(  # noqa: PLR0913, PLR0917 - one deploy's parts
     wt: Path, run_dir: Path, card: str, repo: str | None, what: tuple[str, str], phone: CheckResult
 ) -> CheckResult:
@@ -223,7 +231,7 @@ def run(wt: Path, run_dir: Path, card: str, repo: str | None, command: str | Non
     if is_none(command):  # `- deploy: none (<why>)`: nothing runs anywhere, the push is the deploy (T2342)
         return nothing(command)
     commit = git(wt, "rev-parse", "HEAD").stdout.strip()
-    healed, notes = False, list[str]()
+    healed, rebased, notes = False, False, list[str]()
     while True:
         done = _record(run_dir, commit, command, card, wt)
         git(
@@ -237,5 +245,9 @@ def run(wt: Path, run_dir: Path, card: str, repo: str | None, command: str | Non
             return replace(result, tail="\n".join([result.tail, *notes])) if notes else result
         if deployheal.blocked(result.tail) and _heal(repo, result.tail, run_dir, notes, healed=healed):
             healed = True
+            continue
+        if not rebased and deploydiverge.diverged(result.tail) and (note := _rebase(repo)):  # T2671
+            rebased = True
+            notes.append(note)
             continue
         raise DeployFailedError.build(result.exit_code, result.tail)
