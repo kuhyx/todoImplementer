@@ -55,10 +55,15 @@ def wrapped(command: str, limit: float) -> str:
     return f"timeout -k {KILL_AFTER} {limit:g} bash -c {shlex.quote(command)}"
 
 
-def run(
-    name: str, command: str, cwd: Path, env: Mapping[str, str] | None = None, limit: float = LIMIT
+def run(  # noqa: PLR0913 - one step's knobs
+    name: str,
+    command: str,
+    cwd: Path,
+    env: Mapping[str, str] | None = None,
+    limit: float = LIMIT,
+    keep: int = TAIL_LINES,
 ) -> Step:
-    """Run `command` in `cwd` and return its step; a run that `timeout` cut or that outlived it is slow."""
+    """Run `command` in `cwd` and return its step (the last `keep` lines); a cut or outlived run is slow."""
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
         began = time.monotonic()
         code = run_capped(wrapped(command, limit), cwd, limit + BACKSTOP, out, {**STEP_ENV, **(env or {})})
@@ -67,7 +72,7 @@ def run(
         lines = out.read().splitlines()
     if code in TIMEOUT_EXITS and seconds >= limit - 1:
         code = None
-    return Step(name, command, code, "\n".join(lines[-TAIL_LINES:]).strip(), round(seconds, 1))
+    return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1))
 
 
 def failed(name: str, command: str, why: str) -> Step:

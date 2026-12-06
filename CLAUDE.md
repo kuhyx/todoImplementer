@@ -34,6 +34,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - coverage-gaps: n/a: dropped with coverage (kuhy, 2026-11-27)
 - apk: `make apk` (release APK for the Pixel and the emulator, arm64 + x64, under 60 s cold; CI builds every ABI)
 - gate: `make fast` (private scan, markdown names, web build, existing tests)
+- gate-steps: `scripts/gate_steps.sh` (the same gate as one command per line, each under 60 s: the no-limit runner runs them as separate steps, T2676)
 
 ## Rules
 

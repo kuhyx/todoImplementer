@@ -3,7 +3,7 @@
 A checkout is a directory with a `.git` directory (a linked worktree has a `.git` file and is skipped) and a
 hosted `origin` of the owner `kuhyx`: the runner never pushes to, or files a ticket for, a repo kuhy does not
 own. Its commands are the backticked bullets of its CLAUDE.md (`- test: `...``). The full gate is `gate`,
-else `test`; a repo with neither gets read-only checks only (its `lint`, never a commit or a push).
+else `test` (a `gate-steps` command may print it as separate 60 s steps, `run.py`, T2676); a repo with neither gets read-only checks only (its `lint`, never a commit or a push).
 """
 
 from __future__ import annotations

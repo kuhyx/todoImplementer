@@ -10,7 +10,9 @@ nothing was committed; red: the commits are discarded and each failure is a tick
 A read-only repo (no gate) runs its `lint` only and never commits.
 
 Before each step `still()` is asked again: False ends the visit at once (`stopped`, a Claude route opened).
-A step cut at 60 s ends the visit (`slow`) and files its slow-step ticket.
+A step cut at 60 s ends the visit (`slow`) and files its slow-step ticket. A repo whose gate cannot fit one
+60 s step names a CLAUDE.md `gate-steps` command that prints the gate's commands, one per line: each then runs as
+its own `gate` step, in order, up to the first that is not green (T2676).
 """
 
 from __future__ import annotations
@@ -29,6 +31,8 @@ if TYPE_CHECKING:
     from .worktree import Tree
 
 COMMIT = "git add -A && git commit -q -m 'Apply lint and format autofixes' -m 'No-limit runner.'"
+GATE_STEPS = "gate-steps"  # the CLAUDE.md bullet that prints the gate as separate commands (T2676)
+MAX_GATE_STEPS = 100
 PUSH = (
     "git fetch -q origin && git merge-base --is-ancestor origin/{base} HEAD && git push -q origin HEAD:{base}"
 )
@@ -51,11 +55,9 @@ class Visit:
         self.repo, self.now, self.still, self.push = repo, now, still, push
         self.red = False
 
-    def step(self, name: str, command: str, tree: Tree) -> steps.Step:
+    def step(self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES) -> steps.Step:
         """Run one step unless a route opened; a cut step ends the visit, a red one files its failures."""
-        if not self.still():
-            raise EndedError(status.STOPPED)
-        done = steps.run(name, command, tree.path)
+        done = self._quiet(name, command, tree, keep)
         if done.slow:
             tickets.slow(self.repo, done, self.now)
             raise EndedError(status.SLOW)
@@ -64,20 +66,51 @@ class Visit:
             self.red = True
         return done
 
+    def _quiet(self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES) -> steps.Step:
+        """Run one step unless a route opened, filing nothing."""
+        if not self.still():
+            raise EndedError(status.STOPPED)
+        return steps.run(name, command, tree.path, keep=keep)
+
+    def _gate_run(self, tree: Tree, gate: str, *, file: bool) -> steps.Step:
+        """Run the gate: one step, or each command `gate-steps` prints (T2676); `file` files tickets (`step`).
+
+        Returns the first step that is not green, else one green step for the whole gate.
+        """
+        run = self.step if file else self._quiet
+        lister = self.repo.commands.get(GATE_STEPS)
+        if lister is None:
+            return run("gate", gate, tree)
+        listed = run(GATE_STEPS, lister, tree, MAX_GATE_STEPS)
+        if not listed.passed:
+            return listed
+        commands = [line.strip() for line in listed.tail.splitlines() if line.strip()]
+        if not commands:
+            listed = steps.failed(GATE_STEPS, lister, "it printed no gate commands")
+            if file:
+                tickets.red(self.repo, listed, self.now)
+                self.red = True
+            return listed
+        seconds = listed.seconds
+        for command in commands:
+            done = run("gate", command, tree)
+            seconds += done.seconds
+            if not done.passed:
+                return done
+        return steps.Step("gate", lister, 0, f"{len(commands)} gate steps green", round(seconds, 1))
+
     def _gated(self, tree: Tree, gate: str) -> bool:
         """Bump, then gate once; a red run with a bump drops it and gates the base (T2617)."""
         if not self.still() or bump.apply(self.repo, tree, self.now) != bump.COMMITTED:
-            return self.step("gate", gate, tree).passed
-        if not self.still():
-            raise EndedError(status.STOPPED)
-        both = steps.run("gate", gate, tree.path)
+            return self._gate_run(tree, gate, file=True).passed
+        both = self._gate_run(tree, gate, file=False)
         if both.slow:  # a cut run ends the visit the way `step` ends it
             tickets.slow(self.repo, both, self.now)
             raise EndedError(status.SLOW)
         if both.passed:
             return True
         bump.undo(self.repo, tree, self.now)
-        base = self.step("gate", gate, tree).passed
+        base = self._gate_run(tree, gate, file=True).passed
         if base:
             bump.blame(self.repo, both, self.now)
         return base
