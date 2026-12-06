@@ -121,7 +121,8 @@ as the `fix` tail; its `D:` returns to `checks`); a second red is Needs you. Sta
 A branch the session committed ships as before (squash, rebase, gate, push). A branch with a clean tree whose HEAD is
 on origin gets no new commit and no push: it closes with "Pushed by the session: <short shas>." and cleans up, and
 `state.ship` has no `pushed_at`. Its checks run again first (T1964), because the session never ran them for this
-HEAD: red checks end in Needs you and nothing is deployed. Partly pushed work squashes only what origin lacks (the
+HEAD: red checks end in Needs you and nothing is deployed. The worktree first fast-forwards to origin, so the
+checks see origin's tree, not a push days old whose reds origin already fixed (T2672). Partly pushed work squashes only what origin lacks (the
 merge base is the last pushed commit). Every path that pushed then deploys (`DOCS-landing-deploy.md`) before it closes the note.
 A round that changed no code (clean tree, HEAD on origin, nothing past `base_sha`) closes the same way with
 "Closed with no code change." after its checks, Ship click or auto-ship (T2361); only local commits whose net diff is
