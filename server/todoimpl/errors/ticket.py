@@ -53,7 +53,14 @@ FRESH_HINT = (
     "Likely cause: a fresh checkout lacks what the repo's setup (install.sh, the venv, an addon) makes; make "
     "the gate set that up itself, so a fresh clone goes green."
 )
-DONE = "done: fixed, tests green, shipped and deployed (the error no longer reproduces)."
+# T2677: "the error no longer reproduces" made a5f05d17-0 (book-guard) hold its proof for the 11:00 production
+# lock session. Recurrence in production is settle.reopens' job after the deploy, never a wait for a clock.
+OLD_DONE = "done: fixed, tests green, shipped and deployed (the error no longer reproduces)."
+DONE = (
+    "done: fixed, tests green, shipped and deployed; the live check reproduces the error on demand (a "
+    "sandbox or test run of the same code path) and shows it gone. Never wait for a scheduled or production "
+    "run: if it comes back after the deploy, the board reopens this ticket itself."
+)
 PERF = (  # kuhy, 2026-11-21: a step over 60 s is the session's to fix, never his (T2467)
     "How: measure where the time goes, then optimise in as many rounds as it takes (cache, drop redundant "
     "work, parallelise, a faster tool); split it into calls under 60 s only when optimising ran out. Never "
@@ -159,11 +166,13 @@ def _regoaled(block: list[str]) -> list[str]:
 def regoal(note: str) -> str | None:
     """Return the note with every stale goal line replaced (T2651); None when it holds none.
 
-    Stale: the pre-T2651 goal, or a wait goal whose limit is not the one its Error line names.
+    Stale: the pre-T2651 goal, a wait goal whose limit is not the one its Error line names, or the
+    pre-T2677 done line that sent a session to wait for a production run.
     """
-    lines = note.split("\n")
+    lines = [DONE if line == OLD_DONE else line for line in note.split("\n")]  # T2677
     if OLD_GOAL not in lines and not any(WAIT_LINE.fullmatch(line) for line in lines):
-        return None
+        text = "\n".join(lines)
+        return None if text == note else text
     out: list[str] = []
     for i, line in enumerate(lines):
         if line != OLD_GOAL and not WAIT_LINE.fullmatch(line):
