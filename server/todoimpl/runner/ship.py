@@ -191,10 +191,11 @@ def ship(
         return _finish(plan, client, now, kept, [CheckResult(**row) for row in own["results"]], branch)
     if landed := _landed(plan, ref):  # the session pushed its own work: check it, deploy it, close (T1964)
         command = deployline.command_of(wt, plan.item.repo)  # no line: stop before the checks run
+        head = git(wt, "rev-parse", "HEAD").stdout.strip()
+        git(wt, "merge", "--ff-only", "--quiet", ref)  # check origin's tree, not a push days old (T2672)
         plan.step("running the checks")
         results = _verified(plan, ref, changed=False)
         said = f"Pushed by the session: {', '.join(landed)}."
-        head = git(wt, "rev-parse", "HEAD").stdout.strip()
         return _finish(plan, client, now, {"commit": head}, results, branch, said, command)
     plan.step("squashing the work")
     changed = _squash(plan, ref, allow_empty=allow_empty or settled(wt, ref))  # all on origin: close (T2361)
