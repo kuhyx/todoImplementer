@@ -126,7 +126,8 @@ checks see origin's tree, not a push days old whose reds origin already fixed (T
 merge base is the last pushed commit). Every path that pushed then deploys (`DOCS-landing-deploy.md`) before it closes the note.
 A round that changed no code (clean tree, HEAD on origin, nothing past `base_sha`) closes the same way with
 "Closed with no code change." after its checks, Ship click or auto-ship (T2361); only local commits whose net diff is
-empty and that origin lacks still end in "Nothing to ship".
+empty and that origin lacks still end in "Nothing to ship". The squash leaves out a root `plan.md` or `live_check.md`
+(the stage files belong in the run dir) as the merge base had them, unless the item names them (T2674).
 
 Done means deployed (the `- deploy:` line, the deploy unit, retry, restart mid-Ship, deploy into kuhy's checkout) and
 Ship failures Claude can fix (T2340-T2344): `DOCS-landing-deploy.md`.

@@ -26,6 +26,7 @@ PUSH_TIMEOUT = 600.0
 PUSH_TRIES = 3  # a push that lost a race is rebased and gated again, this many pushes in all
 OUTPUT_TAIL = 3000
 REBASING = "rebasing"  # in the run dir while Ship's own rebase runs: a restart may leave it half done
+SCRATCH = ("plan.md", "live_check.md")  # the stage files: a free session writes them in the repo too (T2674)
 
 
 class CommitRefusedError(NeedsYouError):
@@ -100,7 +101,9 @@ def _squash(plan: ShipPlan, ref: str, *, allow_empty: bool) -> bool:
     """Fold the work into one commit on the merge base; return False when there is nothing to commit."""
     wt = plan.worktree
     git(wt, "add", "--all")
-    git(wt, "reset", "--soft", git(wt, "merge-base", "HEAD", ref).stdout.strip())
+    base = git(wt, "merge-base", "HEAD", ref).stdout.strip()
+    git(wt, "reset", "--soft", base)
+    _drop_scratch(plan, base)
     if git(wt, "diff", "--cached", "--quiet", check=False).returncode == 0:
         if allow_empty:
             return False
@@ -112,6 +115,23 @@ def _squash(plan: ShipPlan, ref: str, *, allow_empty: bool) -> bool:
     if commit.returncode:
         raise CommitRefusedError(output_tail(commit, OUTPUT_TAIL))
     return True
+
+
+def _drop_scratch(plan: ShipPlan, base: str) -> None:
+    """Put the repo's own plan.md and live_check.md back as `base` had them, unless the item names them (T2674).
+
+    The stage files belong in the run dir; a session that wrote them at the worktree's root got them committed
+    by `add --all` (dufs-cloud's origin), and the next child's rebase then conflicted on them.
+    """
+    wt, named = plan.worktree, f"{plan.item.title}\n{plan.item.body}"
+    for name in SCRATCH:
+        if name in named or git(wt, "diff", "--cached", "--quiet", base, "--", name, check=False).returncode == 0:
+            continue
+        if git(wt, "cat-file", "-e", f"{base}:{name}", check=False).returncode == 0:
+            git(wt, "checkout", base, "--", name)
+        else:  # an untracked copy left behind would block a rebase onto an origin that has the file
+            git(wt, "rm", "--cached", "--quiet", "--", name)
+            (wt / name).unlink(missing_ok=True)
 
 
 def _rebase(plan: ShipPlan, ref: str) -> None:
