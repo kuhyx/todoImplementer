@@ -1,6 +1,7 @@
 /**
  * A pi turn never deletes a cache every repo on the machine shares (T2673): `hooks/cache_guard.py` for Claude
- * turns holds the same pattern and reason (a test keeps them equal).
+ * turns holds the same pattern and reason (a test keeps them equal). Nor does it set a git identity with
+ * `git config user.name|user.email`, which a worktree writes into kuhy's checkout's .git/config (T2675).
  */
 
 export const SHARED_CACHE = new RegExp(
@@ -18,4 +19,18 @@ export const REASON =
 
 export function sharedCache(command: string): boolean {
 	return SHARED_CACHE.test(command);
+}
+
+export const GIT_IDENTITY = new RegExp(
+	String.raw`\bgit\b[^;&|\n]*\sconfig\s[^;&|\n]*\buser\.(?:name|email)\s+(?!\d*[<>])[^\s;&|<>)]`,
+);
+
+export const IDENTITY_REASON =
+	"Refused: `git config user.name/user.email` in a worktree writes kuhy's checkout's .git/config (worktrees " +
+	"share it), so every later commit there would carry that author. Commits take kuhy's own identity as they " +
+	"are; if a scratch repo needs one, pass it per command: git -c user.name=... -c user.email=... commit.";
+
+export function refusal(command: string): string | undefined {
+	if (sharedCache(command)) return REASON;
+	return GIT_IDENTITY.test(command) ? IDENTITY_REASON : undefined;
 }

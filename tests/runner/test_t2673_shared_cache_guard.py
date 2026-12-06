@@ -85,4 +85,4 @@ console.log(JSON.stringify({hits: JSON.parse(raw).map((c) => g.sharedCache(c)), 
     assert got["reason"] == cache_guard.REASON
     board = FIT.with_name("board.ts").read_text(encoding="utf-8")
     assert 'from "./guard.ts"' in board
-    assert "sharedCache(" in board
+    assert "refusal(" in board

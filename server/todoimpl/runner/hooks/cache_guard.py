@@ -6,6 +6,11 @@ the packages of every Flutter repo; tunedeck's deploy (a0aa663f-5) then failed '
 ../../.pub-cache/hosted/pub.dev/audio_service-0.18.19/...' on each Retry. A deny rule matches a command's
 first words only, so it could not see the path. pi turns get the same pattern from `pi/guard.ts` (a test
 keeps them equal). Stdlib only; the board runs it as `python cache_guard.py`. Fails open.
+
+It also refuses `git config user.name|user.email <value>` (T2675): 04ad52f9-82's free session ran
+`git config user.email "test@example.com" && git config user.name "Test User"` in its worktree on 2026-11-30,
+a worktree shares `.git/config` with kuhy's checkout, and 44 commits of ~/src/todoImplementer went to origin
+as "Test User" until 2026-12-06.
 """
 
 from __future__ import annotations
@@ -28,28 +33,46 @@ REASON = (
     "(e.g. PUB_CACHE=$PWD/.pub-cache, GRADLE_USER_HOME=$PWD/.gradle-home)."
 )
 
+# `git config` that sets an identity: a worktree writes it into kuhy's checkout's .git/config (T2675).
+GIT_IDENTITY = re.compile(
+    r"\bgit\b[^;&|\n]*\sconfig\s[^;&|\n]*\buser\.(?:name|email)\s+(?!\d*[<>])[^\s;&|<>)]"
+)
+IDENTITY_REASON = (
+    "Refused: `git config user.name/user.email` in a worktree writes kuhy's checkout's .git/config (worktrees "
+    "share it), so every later commit there would carry that author. Commits take kuhy's own identity as they "
+    "are; if a scratch repo needs one, pass it per command: git -c user.name=... -c user.email=... commit."
+)
+
 
 def hits(command: str) -> bool:
     """Say whether a shell command deletes a shared cache."""
     return SHARED_CACHE.search(command) is not None
 
 
+def refusal(command: str) -> str | None:
+    """Return why a shell command is refused (a shared cache deleted, a git identity set), None to let it run."""
+    if hits(command):
+        return REASON
+    return IDENTITY_REASON if GIT_IDENTITY.search(command) else None
+
+
 def verdict(data: dict[str, object]) -> dict[str, object] | None:
-    """Return the deny output for a Bash call that deletes a shared cache, None for anything else."""
+    """Return the deny output for a refused Bash call, None for anything else."""
     tool_input = data.get("tool_input")
-    if not isinstance(tool_input, dict) or not hits(str(tool_input.get("command", ""))):
+    why = refusal(str(tool_input.get("command", ""))) if isinstance(tool_input, dict) else None
+    if why is None:
         return None
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": REASON,
+            "permissionDecisionReason": why,
         }
     }
 
 
 def main() -> int:
-    """Read the hook input on stdin; print the deny JSON for a call that deletes a shared cache."""
+    """Read the hook input on stdin; print the deny JSON for a refused call."""
     try:
         out = verdict(json.load(sys.stdin))
         if out is not None:
