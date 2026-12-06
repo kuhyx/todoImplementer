@@ -4,6 +4,7 @@
  * - `run_job`: the peer MCP server's tool (DOCS-peer.md, "Jobs"), through the same Python client: the board
  *   runs the build as its own unit, ends this turn at its next boundary and resumes the session with the result.
  * - the turn's Bash deny rules (`--disallowedTools Bash(<prefix>...)`): a matching command is blocked.
+ * - no shell call deletes a cache every repo shares (`guard.ts`, T2673).
  * - the board's Bash cap: no shell call runs longer than `$TODOIMPL_PI_BASH_CAP` seconds.
  * - the 32K fit (`fit.ts`, T2631): each tool result is clipped and each request cut to the window
  *   (`$TODOIMPL_PI_WINDOW` tokens, `$TODOIMPL_PI_ANSWER` of them kept for the answer).
@@ -16,6 +17,7 @@ import { execFile } from "node:child_process";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import { budget, clip, fit, type Message } from "./fit.ts";
+import { REASON, sharedCache } from "./guard.ts";
 
 function json<T>(name: string, fallback: T): T {
 	try {
@@ -55,6 +57,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on("tool_call", async (event) => {
 		if (event.toolName !== "bash") return undefined;
 		const input = event.input as { command?: string; timeout?: number };
+		if (sharedCache(String(input.command ?? ""))) return { block: true, reason: REASON };
 		const hit = denied(String(input.command ?? ""), rules);
 		if (hit !== undefined) {
 			const why = peer ? " Builds, tests and deploys go through the run_job tool." : "";

@@ -30,6 +30,7 @@ BASH_CAP = {"BASH_DEFAULT_TIMEOUT_MS": BASH_CAP_MS, "BASH_MAX_TIMEOUT_MS": BASH_
 
 SHRINK_HOOK = Path(__file__).parent / "hooks" / "shrink_read.py"
 BASH_BG_HOOK = Path(__file__).parent / "hooks" / "bash_bg.py"
+CACHE_HOOK = Path(__file__).parent / "hooks" / "cache_guard.py"
 STOP_BG_HOOK = Path(__file__).parent / "hooks" / "stop_bg.py"
 
 
@@ -41,9 +42,17 @@ def shrink_dir() -> Path:
 
 
 def shrink_hook() -> dict[str, object]:
-    """Return the one hook of a board session: a `Read` of an image over 1000 px gets a shrunk copy."""
-    command = f"{shlex.quote(sys.executable)} {shlex.quote(str(SHRINK_HOOK))}"
-    return {"PreToolUse": [{"matcher": "Read", "hooks": [{"type": "command", "command": command}]}]}
+    """Return the hooks of every board session.
+
+    A `Read` of an image over 1000 px gets a shrunk copy; a Bash call that deletes a cache every repo shares
+    is denied (T2673).
+    """
+    return {
+        "PreToolUse": [
+            {"matcher": "Read", "hooks": _command(SHRINK_HOOK)},
+            {"matcher": "Bash", "hooks": _command(CACHE_HOOK)},
+        ]
+    }
 
 
 def _command(script: Path) -> list[dict[str, str]]:
