@@ -9,6 +9,12 @@ repos:
         language: system
         files: \.(md|markdown)$
 
+      - id: plain-docs
+        name: plain docs (short words, short lines, active voice, S-V-O)
+        entry: scripts/check_plain_docs.sh
+        language: system
+        files: \.(md|markdown|mdx|rst)$
+
       - id: make-fast
         name: make fast (skipped for a tree it already passed, T2410)
         entry: bash -c 'python3 scripts/fast_stamp.py check || make fast'

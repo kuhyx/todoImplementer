@@ -1,0 +1,10 @@
+lang: en
+terms:
+  todo:
+    forms: [todo]
+    means: The todo app holds the notes that kuhy writes.
+  spec:
+    forms: [spec, specs]
+    means: A spec file sets out what the app must do.
+names:
+  kuhy: kuhy owns this repo.
