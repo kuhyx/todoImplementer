@@ -57,7 +57,7 @@ def test_a_cut_step_files_a_slow_ticket_and_ends_the_visit(
 ) -> None:
     kuhy_repo(world, test="sleep 30")
     real = steps.run
-    monkeypatch.setattr(steps, "run", lambda name, command, cwd: real(name, command, cwd, limit=1))
+    monkeypatch.setattr(steps, "run", lambda name, command, cwd, **kw: real(name, command, cwd, limit=1, **kw))
     assert run.visit(load(world), NOW) == status.SLOW
     [record] = report("slow-steps.json")
     assert (record["app"], record["repo"], record["signature"]) == ("demo", "kuhyx/demo", "slow-nolimit-gate")

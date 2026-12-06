@@ -40,7 +40,10 @@ All three must hold. The runner asks again before every step, so it stops the mo
 Every directory under the src root (`$TODOIMPL_SRC`, else `~/src`) with a `.git` directory (a linked worktree is
 skipped) and an `origin` owned by `kuhyx` (read from `.git/config` as written). The runner never pushes to, or
 files a ticket for, a repo kuhy does not own. Commands are the backticked bullets of its CLAUDE.md. The full gate
-is `gate`, else `test`. A repo with neither is read-only: its `lint` runs, nothing is committed.
+is `gate`, else `test`. A repo with neither is read-only: its `lint` runs, nothing is committed. A gate that
+cannot fit one 60 s step is split by a `gate-steps` bullet: its command prints the gate's commands on stdout, one
+per line, and each runs as its own `gate` step up to the first that is not green; a lister that fails or prints
+nothing is red, `nolimit-gate-steps` (T2676; this repo's `scripts/gate_steps.sh` lists the `make fast` chunks).
 
 One repo per tick, in name order. A cycle visits each repo once; after the last one a new cycle starts.
 A repo whose step was cut is done for the cycle like any other and is tried again in the next one.

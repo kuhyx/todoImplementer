@@ -84,10 +84,15 @@ def script_steps(monkeypatch: pytest.MonkeyPatch, outcomes: dict[str, int | None
     real = steps.run
 
     def fake(
-        name: str, command: str, cwd: Path, env: Mapping[str, str] | None = None, limit: float = steps.LIMIT
+        name: str,
+        command: str,
+        cwd: Path,
+        env: Mapping[str, str] | None = None,
+        limit: float = steps.LIMIT,
+        keep: int = steps.TAIL_LINES,
     ) -> steps.Step:
         if name in outcomes:
             return steps.Step(name, command, outcomes[name], "scripted", 0.0)
-        return real(name, command, cwd, env, limit)
+        return real(name, command, cwd, env, limit, keep)
 
     monkeypatch.setattr(steps, "run", fake)
