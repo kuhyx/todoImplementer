@@ -36,6 +36,14 @@ describe("part edit", () => {
     expect(document.querySelector("[data-part-form]")).toBeNull();
   });
 
+  it("[T2682] locks a built part (ticked, not on the device yet) like a done one", async () => {
+    const reason = "built: not on the device yet, Ship deploys it";
+    await openWith(withParts([PARTS[0]!, { ...PARTS[1]!, edit: { enabled: false, reason }, state: "built", title: "Built" }]), {});
+    const locked = q<HTMLButtonElement>('[data-part-edit="aaaa1111-1"]');
+    expect(locked.disabled).toBe(true);
+    expect(locked.title).toBe(reason);
+  });
+
   it("prefills the form, shows the new title at once and posts the edit", async () => {
     const c = withParts(PARTS);
     const saved = withParts([{ ...PARTS[0]!, body: "new text", title: "New title" }, PARTS[1]!]);

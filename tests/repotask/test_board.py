@@ -50,7 +50,7 @@ def test_each_part_has_one_state_and_the_first_owed_one_is_the_one_being_worked(
     shown = parts_of(card_of(*MIXED, part("dddd4444-0")), run(extra={TICKS: ticks}), working=True)
     assert shown is not None
     assert [(p["id"], p["state"]) for p in shown] == [
-        ("aaaa1111-0", "done"),
+        ("aaaa1111-0", "built"),  # ticked, but the run has not shipped it (T2682)
         ("aaaa1111-1", "working"),
         ("bbbb2222-0", "human"),
         ("cccc3333-0", "held"),

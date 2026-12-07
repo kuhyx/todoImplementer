@@ -4,7 +4,9 @@ import type { RepoPart } from "@/lib/schemas-common";
 import { icon, type IconName } from "@/components/icons";
 import { h } from "@/lib/dom";
 
+/** built = ticked, not on the device yet (a hammer); done = shipped and deployed (a check, T2682). */
 const STATE_ICON: Record<RepoPart["state"], IconName> = {
+  built: "built",
   done: "check",
   held: "link",
   human: "person",
@@ -12,6 +14,7 @@ const STATE_ICON: Record<RepoPart["state"], IconName> = {
   working: "running",
 };
 const STATE_NAME: Record<RepoPart["state"], string> = {
+  built: "Built, not on the device yet",
   done: "Done",
   held: "Own run",
   human: "Yours",

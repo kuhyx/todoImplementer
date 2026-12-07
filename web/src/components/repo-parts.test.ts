@@ -116,6 +116,17 @@ describe("repo task parts", () => {
     expect(contractValidator("umbrella", "row")(row)).toBe(false);
   });
 
+  it("[T2682] a ticked part not yet on the device is built (a hammer), only a shipped one is done (a check)", () => {
+    const built: RepoPart = { ...PARTS[0]!, state: "built", title: "Rules" };
+    const card = { ...baseCard(), parts: [built, PARTS[0]!] };
+    expect(taskCard.safeParse(card).success).toBe(true);
+    expect(contractValidator("common", "task_card")(card)).toBe(true);
+    const marks = [...partsStrip(card.parts).querySelectorAll("[data-state]")];
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual(["Rules: Built, not on the device yet", "Text-free leftovers: Done"]);
+    const [hammer, check] = marks.map((mark) => mark.querySelector("path")?.getAttribute("d"));
+    expect(hammer).not.toBe(check);
+  });
+
   it("waitsBadge is one lock icon with no text", () => {
     const badge = waitsBadge("eeee5555-0");
     expect(badge.textContent).toBe("");
