@@ -44,7 +44,8 @@ def restart_stage(st: RunState, item: Item) -> str:
         return "closing"
     failed = st.extra.get("failed_stage") if st.stage == "failed" else None
     cut = str(st.error).startswith(INTERRUPTED)  # a restart cut the Ship (also the legacy "gate" form)
-    if (failed == "shipping" and str(st.error).startswith(deployline.PREFIX)) or (
+    deploying = str(st.error).startswith((deployline.PREFIX, deployline.INSTALL_PREFIX))  # T2686: the APK too
+    if (failed == "shipping" and deploying) or (
         failed in ("shipping", "gate") and cut
     ):  # Ship is idempotent (pushed.json, origin): it goes on, no second click
         return "shipping"

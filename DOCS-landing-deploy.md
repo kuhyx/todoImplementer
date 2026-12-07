@@ -63,6 +63,20 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   pull fails "Diverging branches can't be fast-forwarded". `runner/deploydiverge.py` fetches, rebases his commits onto
   the upstream (kept on top, never pushed) and deploys once more. A dirty tree or a conflict (rebase aborted) is left
   as it was and the deploy fails as before.
+- **The phone gets the CI release before done (T2686, `runner/apkrelease.py`, `apkhost.py`, `apkworkflow.py`).**
+  kuhy, 2026-12-07: "for me done means installed and deployed on phone/target device". diet-guard's deploy updates
+  only the PC; its APK comes from CI, so its card read done while the Pixel kept an old build. When a workflow in
+  `.github/workflows/` names an `.apk`, publishes a release (`gh release create`/`upload`, `action-gh-release`) and
+  its `on: push` filter (branches, `paths`, `paths-ignore`) takes the shipped commit's files, Ship adds a step after
+  the deploy: the unit `todoimpl-apk-<card>` (outside the gate lock: it mostly waits on GitHub) waits for that
+  workflow's run of the commit (15 min to show up, 1 h to finish), takes the release whose target is the commit,
+  downloads its `.apk`, runs `adb install -r` on the Pixel and reads the version back (`dumpsys package`) against
+  `<app>-<x.y.z>-build.<code>.apk`. A Pixel already on that build or newer is left alone. Meanwhile the card reads
+  "shipping: waiting for CI run <link> (in_progress)", then "downloading ...", "installing ..."; its parts read built.
+  The note closes and the run is `shipped` only after the check. The Pixel not in adb (exit 30) rests the card as
+  "wait for phone to connect, then update the app" (`appfix.phone_wait`), and the phone watcher ships it again when
+  the Pixel attaches. A red CI run, no run or release in time, a signature refusal (never worked around, never an
+  uninstall), a protected package or the wrong version stops in Needs you with the reason; Retry waits again.
 - **Checks red after the rebase (T2008).** Ship's re-run of the checks on the rebased tree used to end in Needs you.
   Now the session gets a fix turn (red tails, "fix them yourself: commit, rebase, push, deploy"), same bounce and counter
   (`ship_fixes`, 2) as a refused commit; the third time is Needs you. `ask_grants` could not bound it: a finished turn

@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 PREFIX = "pushed, not deployed"  # what every failure of a deploy starts with: the umbrella card keys on it
+INSTALL_PREFIX = "pushed and deployed, not on the phone"  # a CI release APK not installed yet (T2686)
 LINE = re.compile(r"^[ \t]*[-*][ \t]+deploy:[ \t]*`([^`\n]+)`", re.IGNORECASE)
 NONE_LINE = re.compile(r"^[ \t]*[-*][ \t]+deploy:[ \t]*(none[ \t]*\([^)\n]*\S[^)\n]*\))", re.IGNORECASE)
 NONE = re.compile(r"^none[ \t]*\(", re.IGNORECASE)
