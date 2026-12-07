@@ -13,7 +13,7 @@ from todoimpl.umbrella import bounce
 from todoimpl.umbrella.note import is_umbrella
 from todoimpl.umbrella.run import run as run_umbrella
 
-from . import devicework, hold, partproof, phone, shipgate, tiering
+from . import devicework, hold, nowork, partproof, phone, shipgate, tiering
 from .checks import SENTENCE_NOTE, discover, record, run_all
 from .closing import closing_stage
 from .files import NeedsYouError, write_json
@@ -126,10 +126,16 @@ def _retry(d: Driver, key: str, cap: int, tail: str, stop: NeedsYouError) -> str
     return "implement"
 
 
-def _live_check(d: Driver) -> str | None:  # noqa: PLR0911 - one return per way out of the stage
-    st, run_dir = d.state, d.ctx.run_dir
-    if st.extra.get("resettle"):
+def _live_check(d: Driver) -> str | None:
+    if d.state.extra.get("resettle"):
         return rejudge(d)
+    if (back := nowork.guard(d)) is not None:  # a free implement turn left no work: Claude does it
+        return back
+    return _live_turn(d)
+
+
+def _live_turn(d: Driver) -> str | None:
+    st, run_dir = d.state, d.ctx.run_dir
     report_file, shots = run_dir / "live_check.md", run_dir / "shots"
     if not st.extra.get("r_continue"):  # a continued turn keeps the report it already wrote
         report_file.unlink(missing_ok=True)

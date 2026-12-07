@@ -18,7 +18,7 @@ from todoimpl.board.parts import TICKS
 from todoimpl.errors.marks import free_ok
 from todoimpl.runner.files import read_json, write_json
 
-from . import lane
+from . import change, lane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -44,6 +44,7 @@ class Ticks:
 
     done: tuple[str, ...] = ()
     steps: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    no_code: dict[str, str] = field(default_factory=dict)  # part key -> why it was done with no code change
 
     def progress(self, key: str) -> dict[str, int] | None:
         """Return `{done, total}` of a part's steps, None when it was not split."""
@@ -117,7 +118,7 @@ def read(run_dir: Path) -> Ticks:
     data = read_json(run_dir / DONE)
     if not isinstance(data, dict):
         return Ticks()
-    return Ticks(tuple(data.get("done", [])), dict(data.get("steps", {})))
+    return Ticks(tuple(data.get("done", [])), dict(data.get("steps", {})), dict(data.get("no_code", {})))
 
 
 @contextmanager
@@ -130,7 +131,7 @@ def _locked(run_dir: Path) -> Iterator[Ticks]:
 
 
 def _write(run_dir: Path, ticks: Ticks) -> None:
-    write_json(run_dir / DONE, {"done": list(ticks.done), "steps": ticks.steps})
+    write_json(run_dir / DONE, {"done": list(ticks.done), "steps": ticks.steps, "no_code": ticks.no_code})
 
 
 def _check_key(run_dir: Path, key: str) -> None:
@@ -139,16 +140,28 @@ def _check_key(run_dir: Path, key: str) -> None:
         raise PartError(msg)
 
 
-def mark_done(run_dir: Path, key: str) -> None:
-    """Tick a part; refused while it has unfinished steps."""
+NO_WORK = (
+    "{key}: the worktree has no change against its base commit, so nothing is done yet. Write and commit the "
+    'work first. Only when this part truly needs no code, tick it with `done {key} --no-code "<why>"`.'
+)
+
+
+def mark_done(run_dir: Path, key: str, no_code: str | None = None) -> None:
+    """Tick a part; refused while it has open steps, or while the worktree holds no work (kuhy, 2026-12-07).
+
+    `no_code` is the reason a part needs no code change; it is kept with the ticks for the live check.
+    """
     _check_key(run_dir, key)
+    if not (no_code or "").strip() and change.run_changed(run_dir) is False:
+        raise PartError(NO_WORK.format(key=key))
     with _locked(run_dir) as ticks:
         open_steps = [s["title"] for s in ticks.steps.get(key, []) if not s["done"]]
         if open_steps:
             msg = f"{key} still has open steps: {', '.join(open_steps)}"
             raise PartError(msg)
-        if key not in ticks.done:
-            _write(run_dir, Ticks((*ticks.done, key), ticks.steps))
+        reasons = {**ticks.no_code, key: no_code.strip()} if no_code and no_code.strip() else ticks.no_code
+        done = ticks.done if key in ticks.done else (*ticks.done, key)
+        _write(run_dir, Ticks(done, ticks.steps, reasons))
 
 
 def split(run_dir: Path, key: str, titles: list[str]) -> None:
@@ -181,7 +194,8 @@ def reset(run_dir: Path) -> None:
 def untick(run_dir: Path, keys: list[str]) -> None:
     """Take parts off the done list: Ship leaves a part with no live proof open (T2467)."""
     with _locked(run_dir) as ticks:
-        _write(run_dir, Ticks(tuple(key for key in ticks.done if key not in keys), ticks.steps))
+        kept = {key: why for key, why in ticks.no_code.items() if key not in keys}
+        _write(run_dir, Ticks(tuple(key for key in ticks.done if key not in keys), ticks.steps, kept))
 
 
 def ticked(run_dir: Path, item: Item) -> list[Part]:
