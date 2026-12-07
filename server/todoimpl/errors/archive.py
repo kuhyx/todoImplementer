@@ -16,6 +16,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from todoimpl.board import retired
 from todoimpl.umbrella import archived as one_repo
 
 if TYPE_CHECKING:
@@ -64,9 +65,11 @@ def archived(
     listed: Callable[[], dict[str, bool] | None] | None = None,
     ask: Callable[[str], bool | None] | None = None,
 ) -> bool:
-    """Say whether GitHub has `repo` archived; unknown, no repo or no answer reads as live."""
+    """Say whether GitHub has `repo` archived or kuhy retired it; unknown, no repo or no answer reads live."""
     if not repo:
         return False
+    if retired.reason(repo) is not None:  # deleted into kuhyx/archive or merged away (`board/retired.py`)
+        return True
     key, now = repo.lower(), clock()
     with _lock:
         if now - _listed["at"] > TTL:
