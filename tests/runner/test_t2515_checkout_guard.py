@@ -36,7 +36,7 @@ def _checkout(src: Path, name: str = "app") -> Path:
 
 
 def _denied(argv: tuple[str, ...]) -> tuple[str, ...]:
-    return argv[argv.index("--disallowedTools") + 1 :]
+    return tuple(r for r in argv[argv.index("--disallowedTools") + 1 :] if r != "ScheduleWakeup")  # T2678
 
 
 def test_t2515_a_loose_board_session_still_cannot_write_in_kuhys_checkouts(
@@ -52,9 +52,7 @@ def test_t2515_a_loose_board_session_still_cannot_write_in_kuhys_checkouts(
     assert _denied(inv.argv) == tuple(f"{tool}(/{src}/**)" for tool in WRITERS)
     closing = claude.build("closing", "p", src / "app")  # reads kuhy's checkout itself; Edit is denied anyway
     assert not any(rule.endswith(f"/{src}/**)") for rule in _denied(closing.argv))
-    assert (
-        "--disallowedTools" not in claude.build("implement", "p", src / "app").argv
-    )  # loose and in-checkout: no deny
+    assert _denied(claude.build("implement", "p", src / "app").argv) == ()  # loose and in-checkout: no deny
     monkeypatch.delenv("TODOIMPL_POLICY")
     assert f"Edit(/{src}/**)" in _denied(claude.build("implement", "p", tmp_path / "wt").argv)
 

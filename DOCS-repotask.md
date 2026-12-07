@@ -75,7 +75,16 @@ title and body edits through a card.
   not an actionable part of the drive is refused (exit 1).
 - A turn that ends the implement stage with `D:` while parts are unticked gets a runner nudge naming them, twice
   (`extra.part_nudges`); after that the run goes on and those parts stay open.
-- Ship with no ticked part is refused (Needs you, `run_failed`): it would push and close nothing.
+- Ship entered with no ticked part runs another implement turn instead of resting (T2678: a turn ended on
+  `ScheduleWakeup` and Ship found nothing ticked). `partproof.owed` is the one place every route into Ship passes (a
+  normal `D:`, a killed turn's retry, a reship), so none reaches Ship with zero ticked parts while turns remain. The
+  resumed session gets `(runner) No part is ticked; finish and tick, or say with `A:` what stops you. Open:
+  [key] title; …` (no tick command: it has it). Bound: 2 per Start (`extra.implement_nudges`, cleared by Start and
+  Retry like `proof_rounds`); a turn that ended `Q:`/`A:` is not nudged, and no phrase of the reply is matched.
+  `part_nudges` is untouched and fires first in the normal path, so the two do not stack. After the two, the run
+  rests in Needs you: "No part is ticked: [key] title, … are still open. Retry runs another implement turn." with
+  `failed_stage` and `resume_stage` = `implement`, so Retry resumes the implement session with that brief and a
+  fresh budget (no new button or action type).
 - **A ticked part needs its own passed live row** (T2460: on a card with several parts every criterion names
   its part, `Cn [<key>]:`, and a `[~]` row proves nothing). Ship never hands such a part to kuhy (T2467,
   `runner/partproof.py`): the part goes back to the live check, twice per Start (`extra.proof_rounds`), in a

@@ -29,7 +29,13 @@ if TYPE_CHECKING:
 MAX_ROUNDS = 2  # proof rounds of the live check per Start
 ROUNDS = "proof_rounds"  # state.extra: the rounds used
 BRIEF = "proof_brief"  # state.extra: the running round's brief, until its report is settled
-NONE_TICKED = "No part is ticked, so Ship would close nothing: tick the finished parts, then Retry"
+MAX_IMPLEMENT_NUDGES = 2  # extra implement turns per Start when Ship is entered with no part ticked
+IMPLEMENT_NUDGES = "implement_nudges"  # state.extra: the extra turns used (scheduler.RESET clears it)
+RETRY_BRIEF = (
+    "none_ticked_brief"  # state.extra: the brief a Retry of the resting run hands the implement turn
+)
+NONE_TICKED = "No part is ticked: {open} are still open. Retry runs another implement turn."
+NUDGE = "(runner) No part is ticked; finish and tick, or say with `A:` what stops you. Open: {open}"
 
 
 def _said(part: Part, rows: list[dict[str, object]]) -> str:
@@ -42,17 +48,50 @@ def _said(part: Part, rows: list[dict[str, object]]) -> str:
     return f"[{part.key}] {part.title}: " + ("; ".join(own) if own else "no criterion names it")
 
 
+def _open(d: Driver) -> str:
+    return "; ".join(f"[{p.key}] {p.title}" for p in files.unticked(d.ctx.run_dir, d.item))
+
+
+def _none_ticked(d: Driver) -> str:
+    """Send a run that reached Ship with no ticked part back to an implement turn; rest after the bound.
+
+    Every route into Ship passes here (a normal `D:`, a killed turn's retry, a reship): the turn said neither
+    `D:` with a tick nor `A:`, so it is unfinished (T2678: a session ended on a ScheduleWakeup that never
+    resumed it). The brief names no tick command: the resumed session has it.
+    """
+    st = d.state
+    used = int(st.extra.get(IMPLEMENT_NUDGES, 0))
+    brief = NUDGE.format(open=_open(d))
+    if used < MAX_IMPLEMENT_NUDGES and st.last_tag not in ("Q", "A"):
+        st.extra.update({IMPLEMENT_NUDGES: used + 1, "nudge": brief})
+        d.activity(
+            f"no part is ticked, another implement turn ({used + 1}/{MAX_IMPLEMENT_NUDGES}): {_open(d)}"
+        )
+        return "implement"
+    st.extra[RETRY_BRIEF] = brief
+    names = ", ".join(f"[{p.key}] {p.title}" for p in files.unticked(d.ctx.run_dir, d.item))
+    raise NeedsYouError(NONE_TICKED.format(open=names), "run_failed", stage="implement")
+
+
+def resumed(d: Driver) -> None:
+    """Hand an implement turn after the NONE_TICKED rest its brief: Retry restarted it with a fresh budget."""
+    brief = d.state.extra.pop(RETRY_BRIEF, None)
+    if brief and d.item.parts and not files.ticked(d.ctx.run_dir, d.item):
+        d.state.extra.setdefault("nudge", brief)
+
+
 def owed(d: Driver, report: str) -> str | None:
     """Return `live_check` while a ticked part lacks its proof and a round is left; None when Ship may go.
 
-    Past the rounds the unproven parts are unticked here. Raises NeedsYouError when nothing ticked is left.
+    Past the rounds the unproven parts are unticked here.
+    With nothing ticked it returns `implement` (twice per Start), then raises NeedsYouError.
     """
     if not d.item.parts:  # a plain card: nothing to tick
         return None
     st, run_dir = d.state, d.ctx.run_dir
     ticked = files.ticked(run_dir, d.item)
     if not ticked:
-        raise NeedsYouError(NONE_TICKED, "run_failed")
+        return _none_ticked(d)
     rows = parse_live(report)
     unproven = files.unproven(run_dir, d.item, rows)
     if not unproven:

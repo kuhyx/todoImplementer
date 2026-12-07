@@ -21,10 +21,11 @@ ROUTE_SUFFIX = ".route"  # `plan` or `credits`: which route started the turn (re
 class NeedsYouError(Exception):
     """The run cannot go on without kuhy; `text` names exactly what is needed, `kind` is a needs_kind."""
 
-    def __init__(self, text: str, kind: str = "run_failed") -> None:  # noqa: D107
+    def __init__(self, text: str, kind: str = "run_failed", stage: str | None = None) -> None:  # noqa: D107
         super().__init__(text)
         self.kind = kind
         self.text = text
+        self.stage = stage  # the stage a Retry restarts, when it is not the one that raised
 
 
 class KilledError(NeedsYouError):
