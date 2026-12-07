@@ -43,6 +43,9 @@ LOST = 255  # the exit code reported for a job whose unit vanished (reboot, kill
 # A session's job is stopped after this long; the board's gate job has its own timeout (shipgate). Before, a
 # job that waited for a file nothing would write held its card for ever (ab42e0a7-0, 2026-12-05, T2667).
 SESSION_LIMIT = 3600.0
+# A session's job whose processes only wait (shell, sleep, grep ...) and whose output stays the same this long
+# is stopped (T2681, runner/jobidle.py): d3142f69-0's job polled for a marker of a chain that had died.
+IDLE_LIMIT = 600.0
 STARTED = "job {id} started; the turn ends now, you will be resumed with the result"
 _NAME = re.compile(r"[^A-Za-z0-9_.-]+")
 # pgrep/pkill options that take a value as the next word (procps-ng 4); `--opt=value` is one word already.
@@ -172,9 +175,9 @@ def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how
     env["PATH"] = f"{buildlock.ensure(buildlock.root())}:{env.get('PATH', '')}"  # build shims
     (run / DIR).mkdir(exist_ok=True)
     invoke = path(run, jid, ".invoke.json")
-    atomic.write_text(
-        invoke, json.dumps({"cwd": str(cwd), "env": env, "command": command, "limit": limit}), mode=0o600
-    )
+    idle = IDLE_LIMIT if limit is not None else None  # the board's gate job (no limit) is never idle-stopped
+    body = {"cwd": str(cwd), "env": env, "command": command, "limit": limit, "idle": idle}
+    atomic.write_text(invoke, json.dumps(body), mode=0o600)
     clean = _NAME.sub("-", name).strip("-")[:40]
     record = {"id": jid, "name": clean, "command": command, "unit": unit, "started": time.time()}
     write_json(run / JOB, record)  # before the host runs: a restart in between still finds the job

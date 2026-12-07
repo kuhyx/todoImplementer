@@ -4,7 +4,8 @@ Reads `<run>/jobs/<id>.invoke.json` (cwd, env, command; deleted at once: the env
 `bash -lc <command>` with stdout and stderr together in `<id>.out`, and writes `<id>.exit.json` atomically
 when it ends. A SIGTERM (a stop of the unit, Cancel) goes to the command's process group and still ends
 with a record. A job past its `limit` (seconds; a session's job, T2667) is stopped the same way and reads
-exit 124 with the reason.
+exit 124 with the reason, and so is one that only waited and wrote nothing for its `idle` seconds (T2681,
+runner/jobidle.py).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import jobidle
 from .files import write_json
 from .turnhost import BAD_INVOCATION, SPAWN_FAILED, Stop
 
@@ -47,10 +49,12 @@ def run(run_dir: Path, jid: str, stop: Stop) -> int:
         invoke.unlink()
         command, cwd, env = str(inv["command"]), str(inv["cwd"]), dict(inv["env"])
         limit = float(inv["limit"]) if inv.get("limit") else None
+        idle_limit = float(inv["idle"]) if inv.get("idle") else None
     except OSError, ValueError, KeyError, TypeError:
         return _finish(run_dir, jid, BAD_INVOCATION, "the invocation file is missing or unreadable")
+    out_path = path(run_dir, jid, ".out")
     try:
-        with path(run_dir, jid, ".out").open("ab") as out:
+        with out_path.open("ab") as out:
             proc = subprocess.Popen(  # noqa: S603 - the command is the session's own, run as it would be
                 [BASH, "-lc", command], cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
                 stderr=subprocess.STDOUT, start_new_session=True,
@@ -59,18 +63,26 @@ def run(run_dir: Path, jid: str, stop: Stop) -> int:
         return _finish(run_dir, jid, SPAWN_FAILED, str(exc))
     stop.proc = proc
     deadline = None if limit is None else time.monotonic() + limit
-    over = False
+    idle = None if idle_limit is None else jobidle.Idle(out_path, proc.pid, idle_limit)
+    look = time.monotonic() + jobidle.SAMPLE
+    over: str | None = None
     while True:
         try:
             code = proc.wait(timeout=TICK)
             break
         except subprocess.TimeoutExpired:
-            if deadline is not None and not over and stop.at is None and time.monotonic() > deadline:
-                over = True
-                stop(signal.SIGTERM, None)  # the command's group, SIGKILL after the grace
+            now = time.monotonic()
+            if over is None and stop.at is None:
+                if deadline is not None and now > deadline:
+                    over = f"the job ran over {limit:g} s and was stopped"
+                elif idle is not None and now >= look:
+                    look = now + jobidle.SAMPLE
+                    over = idle.reason() if idle.check() else None  # T2681
+                if over is not None:
+                    stop(signal.SIGTERM, None)  # the command's group, SIGKILL after the grace
             stop.escalate()
-    if over:
-        return _finish(run_dir, jid, OVER, f"the job ran over {limit:g} s and was stopped")
+    if over is not None:
+        return _finish(run_dir, jid, OVER, over)
     return _finish(run_dir, jid, 128 - code if code < 0 else code)
 
 
