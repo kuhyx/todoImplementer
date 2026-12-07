@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from apkfakes import FILES, GREEN, RED, calls, fakes, plug
 from runnerfakes import Env, FakeClient, make_repo, task
-from schedfakes import CARD, LIVE_OK, PLAN, state, wait, wait_stage
+from schedfakes import CARD, LIVE_OK, PLAN, reply, state, wait, wait_stage
 from todoimpl.board import status as board_status
 from todoimpl.runner.phone_sched import PhoneWatcher
 from todoimpl.runner.scheduler import Scheduler
@@ -26,10 +26,13 @@ IMPL = (
 )
 
 
-def _boot(world: Env) -> tuple[Scheduler, FakeClient]:
+FIX = reply("bumped the build and pushed\n\nD: done")
+
+
+def _boot(world: Env, fixes: int = 0) -> tuple[Scheduler, FakeClient]:
     make_repo(world, files=FILES)
     client = FakeClient({"abcd1234": task(body=BODY)})
-    for turn in (PLAN, IMPL, LIVE_OK):
+    for turn in (PLAN, IMPL, LIVE_OK, *[FIX] * fixes):
         world.script("abcd1234", *turn)
     sched = Scheduler(client, world.root, check_timeout=20)
     sched.start(CARD, auto_ship=True)
@@ -84,17 +87,56 @@ def test_t2686_no_pixel_waits_for_it_not_done_and_installs_when_it_attaches(
         sched.close()
 
 
-def test_t2686_a_red_ci_run_stops_the_card_in_needs_you_with_the_reason(
+def test_t2686_a_red_ci_run_goes_to_a_fix_turn_with_its_log_then_installs(
     world: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     base = fakes(world, monkeypatch, runs=RED)
-    sched, client = _boot(world)
+    (base / "ci_log").write_text("build\tFAIL: lib/main.dart:3: Undefined name 'hello'", encoding="utf-8")
+    sched, client = _boot(world, fixes=1)
     try:
-        st = wait_stage(world, sched, "failed", turns=3)
+        wait(lambda: state(world).extra.get("deploy_fixes") == 1)
+        (base / "runs.json").write_text(json.dumps(GREEN), encoding="utf-8")  # what the session's fix did
+        st = wait_stage(world, sched, "shipped", turns=3)
+        prompt = world.calls()[-1]["prompt"]
+        assert "CI run https://gh/run/7 of release-apk.yml ended failure" in prompt
+        assert "Undefined name 'hello'" in prompt  # the failed steps' log, from gh run view --log-failed
+        assert "the CI release workflow (release-apk.yml)" in prompt
+        assert st.extra["deploy_fixes"] == 1
+        assert len(client.closed) == 1
+        assert any("install -r" in c for c in calls(base, "-s"))
+    finally:
+        sched.close()
+
+
+def test_t2686_a_ci_run_red_after_the_fix_turns_stops_the_card_in_needs_you(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = fakes(world, monkeypatch, runs=RED)
+    sched, client = _boot(world, fixes=2)
+    try:
+        st = wait_stage(world, sched, "failed", turns=5)
         assert "CI run https://gh/run/7 of release-apk.yml ended failure" in str(st.error)
+        assert len(world.calls()) == 5  # plan, implement, live check, two fix turns
         assert "phone_update" not in st.extra
         assert _status(world) == board_status.Status.NEEDS_YOU
         assert client.closed == []
         assert not calls(base, "-s")  # nothing touched the phone
+    finally:
+        sched.close()
+
+
+def test_t2686_a_signer_mismatch_goes_to_kuhy_at_once_and_never_installs(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = fakes(world, monkeypatch)
+    (base / "sig_release").write_text("cd" * 32, encoding="utf-8")
+    sched, client = _boot(world)
+    try:
+        st = wait_stage(world, sched, "failed", turns=3)
+        assert "not kuhy's release key" in str(st.error)
+        assert len(world.calls()) == 3  # no fix turn: kuhy decides
+        assert _status(world) == board_status.Status.NEEDS_YOU
+        assert client.closed == []
+        assert not [c for c in calls(base, "-s") if "install" in c]
     finally:
         sched.close()

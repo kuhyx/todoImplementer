@@ -9,7 +9,10 @@ while the card reads "shipping: <what it waits on>". The note closes, and the ru
 after the install is checked. The Pixel away (exit 30) is a `DeployFailedError`: the run rests as "wait for
 phone to connect, then update the app" and the phone watcher ships it again when the Pixel attaches
 (`appfix.phone_wait`, `appfix.restart`). Anything else (CI red, no run or release in time, a signature
-refusal, the wrong version) stops the run with the reason, in Needs you; Retry waits for GitHub again.
+refusal, the wrong version) stops the run with the reason. What the repo can fix (a red CI run, no release,
+a failed install, the wrong version) goes to the session first, briefed with the CI log, like a red deploy
+(`shipfix.deploy_fix`); a phone leased by another session reruns later. What it cannot (a signer mismatch, a
+protected package, no apksigner) and spent fix turns wait in Needs you; Retry waits for GitHub again.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any
 
-from . import apkhost, apkworkflow, cardslice, deploy, deployline, launch
+from . import apkguard, apkhost, apkworkflow, cardslice, deploy, deployline, launch
 from .checks import CheckResult, clean_env
 from .deploy import DeployFailedError
 from .emudeploy import PHONE_EXIT
@@ -36,6 +39,33 @@ PREFIX = deployline.INSTALL_PREFIX
 POLL = 1.0
 MARGIN = 1800.0  # above the host's own waits: download and install
 _run = subprocess.run  # systemd-run: tests swap it
+HOST_ENV = ("TODOIMPL_ADB", "GH_TOKEN", "ANDROID_HOME", "EXPECTED_SIGNER_SHA256", "PHONE_LEASE_PKG_DIR")
+FIXABLE = (
+    apkguard.CI_RED,
+    apkguard.NO_RELEASE,
+    apkguard.INSTALL_RED,
+    apkguard.WRONG_VERSION,
+)  # the repo's to fix
+RELEASE_ASK = (
+    "Fix it yourself: the CI release workflow ({workflow}) of the shipped commit did not put a working APK "
+    "on the Pixel. Read the failure above (`gh run view <id> --log-failed` for the whole log), fix the build "
+    "or the workflow, bump the version so CI releases a new build, commit and push; Ship then waits for the "
+    "new CI run and installs its APK on the Pixel. You have permission; never uninstall or `pm clear`."
+)
+
+
+class ReleaseFailedError(DeployFailedError):
+    """The CI release of the pushed commit is red or unusable: the session's fix turn gets its log."""
+
+    def __init__(self, text: str, exit_code: int, log: str, workflow: str) -> None:  # noqa: D107
+        super().__init__(text, exit_code, log)
+        self.workflow = workflow
+
+    @property
+    def output(self) -> str:
+        """The brief for the session's fix turn: the failure, the CI log and what to do."""
+        log = f"\n\n{self.tail[-deploy.FIX_TAIL * 2 :]}" if self.tail else ""
+        return f"{self.text}{log}\n\n{RELEASE_ASK.format(workflow=self.workflow)}"
 
 
 def unit_name(card: str) -> str:
@@ -53,7 +83,7 @@ def _start(card: str, run_dir: Path, argv: list[str]) -> None:
         threading.Thread(target=host.wait, daemon=True).start()
         return
     env = clean_env()
-    keep = [f"{key}={env[key]}" for key in (*UNIT_ENV, "TODOIMPL_ADB", "GH_TOKEN") if key in env]
+    keep = [f"{key}={env[key]}" for key in (*UNIT_ENV, *HOST_ENV) if key in env]
     unit = unit_name(card)
     done = _run(
         ["systemd-run", "--user", "--collect", "--quiet", f"--unit={unit}",
@@ -109,7 +139,9 @@ def run(  # noqa: PLR0913, PLR0917 - one ship's parts
 ) -> list[CheckResult]:
     """Install the CI release of the pushed HEAD on the Pixel; [] when no workflow releases an APK of it.
 
-    Raises `DeployFailedError` (exit 30) when the Pixel is away, NeedsYouError for every other failure.
+    Raises `DeployFailedError` when the Pixel is away (exit 30) or the app's phone lease is held elsewhere
+    (exit 52, rerun later), `ReleaseFailedError` (a session fix turn) for a red CI run, no release, a failed
+    install or the wrong version, NeedsYouError for the rest (a signer mismatch, a protected package).
     """
     workflow = apkworkflow.release_workflow(wt, branch)
     if workflow is None or not repo:
@@ -124,8 +156,11 @@ def run(  # noqa: PLR0913, PLR0917 - one ship's parts
     tail, command = str(done.get("tail", "")), f"{workflow}: install the release APK on the Pixel"
     if done.get("ok"):
         return [CheckResult("phone", command, 0, tail, "")]
-    if done.get("exit") == PHONE_EXIT:  # the phone watcher ships it again when the Pixel attaches
-        away = f"{PREFIX}: {tail}"
-        raise DeployFailedError(away, PHONE_EXIT, tail)
-    msg = f"{PREFIX}: {tail} (exit {done.get('exit')}; Retry waits for GitHub again)"
+    code = int(done.get("exit") or apkguard.CRASHED)
+    if code in (PHONE_EXIT, apkguard.BUSY):  # Pixel away: the phone watcher; leased: the ladder, later
+        waits = f"{PREFIX}: {tail}"
+        raise DeployFailedError(waits, code, tail)
+    msg = f"{PREFIX}: {tail} (exit {code}; Retry waits for GitHub again)"
+    if code in FIXABLE:  # shipfix.deploy_fix: a session fix turn, MAX_DEPLOY_FIXES per Start, then kuhy
+        raise ReleaseFailedError(msg, code, str(done.get("log") or tail), workflow)
     raise NeedsYouError(msg, "run_failed")

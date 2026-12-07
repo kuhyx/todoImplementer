@@ -70,13 +70,17 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   its `on: push` filter (branches, `paths`, `paths-ignore`) takes the shipped commit's files, Ship adds a step after
   the deploy: the unit `todoimpl-apk-<card>` (outside the gate lock: it mostly waits on GitHub) waits for that
   workflow's run of the commit (15 min to show up, 1 h to finish), takes the release whose target is the commit,
-  downloads its `.apk`, runs `adb install -r` on the Pixel and reads the version back (`dumpsys package`) against
-  `<app>-<x.y.z>-build.<code>.apk`. A Pixel already on that build or newer is left alone. Meanwhile the card reads
+  downloads its `.apk` and, holding the app's package lease (`python_pkg.phone_lease`, as phone_deploy does), checks
+  its signer with apksigner (the installed app's, or kuhy's release key for a first install), runs `adb install -r`
+  and reads the version back (`dumpsys package`) against `<app>-<x.y.z>-build.<code>.apk` (`runner/apkguard.py`).
+  A Pixel already on that build or newer is left alone. Meanwhile the card reads
   "shipping: waiting for CI run <link> (in_progress)", then "downloading ...", "installing ..."; its parts read built.
   The note closes and the run is `shipped` only after the check. The Pixel not in adb (exit 30) rests the card as
   "wait for phone to connect, then update the app" (`appfix.phone_wait`), and the phone watcher ships it again when
-  the Pixel attaches. A red CI run, no run or release in time, a signature refusal (never worked around, never an
-  uninstall), a protected package or the wrong version stops in Needs you with the reason; Retry waits again.
+  the Pixel attaches; the lease held by another session reruns later (exit 52). A red CI run, no release, a failed
+  install or the wrong version goes to the session's fix turn first, briefed with the failed steps' log (`gh run
+  view --log-failed`), like a red deploy (2 per Start); then Needs you. A signer mismatch (never worked around,
+  never an uninstall), no apksigner, a protected package or CI still running after 1 h go to Needs you at once.
 - **Checks red after the rebase (T2008).** Ship's re-run of the checks on the rebased tree used to end in Needs you.
   Now the session gets a fix turn (red tails, "fix them yourself: commit, rebase, push, deploy"), same bounce and counter
   (`ship_fixes`, 2) as a refused commit; the third time is Needs you. `ask_grants` could not bound it: a finished turn
