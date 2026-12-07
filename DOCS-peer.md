@@ -128,6 +128,11 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
   board-side stop, not a prompt request). `jobwait.hold` then waits for the unit (card line `waits_for`
   `job <name>`, Cancel works) and the same session resumes (`--resume`) with `job <id> (<command>) exited
   <code>` plus the last 40 lines. A session idle over an hour starts fresh: that text follows its handoff.
+- `ScheduleWakeup` is denied in every board turn, with or without the peer server (`waitdeny.wakeup_rules()`;
+  T2678): a board turn ends with its reply, so a timer never resumes it and a turn that ended on one went to Ship
+  unfinished. The standing prompt and the `run_job` tool text say it does not exist and that `run_job` resumes the
+  session when its command ends. The deny is also the cover of the Stop hook below: the call never runs, so a
+  turn cannot end on a pending wakeup and `stop_bg` needs no transcript parsing.
 - Launch denies (`waitdeny.rules()`, only when the peer server is present, kept under a loose policy):
   `Bash(sleep:*)`, `Bash(tail --pid*)`, `Bash(inotifywait*)`, `Monitor`,
   `Read(//tmp/claude-*/**/tasks/**)` and the same under the server's temp dir (`/var/disktmp`): the harness's

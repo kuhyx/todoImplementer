@@ -74,6 +74,7 @@ def _implement(d: Driver) -> str | None:  # noqa: PLR0911 - one return per way o
     if isinstance(d, ResearchDriver):  # a note of URLs: report and choices (triage/research.py)
         return run_stage(d)
     tail = str(d.state.extra.get("failure_tail", ""))
+    partproof.resumed(d)  # a Retry of the no-part-ticked rest brings its brief
     res = d.turn("implement", "fix" if tail else "implement", failure_tail=tail)
     if tiering.gave_up(d, res):  # the cheap tier hands over: the same stage again, now on Opus
         return "implement"

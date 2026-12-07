@@ -135,7 +135,9 @@ class Driver:
     def fail(self, exc: NeedsYouError) -> None:
         """Stop in `failed` with the reason; a missing repo hands the item to kuhy."""
         st = self.state
-        st.extra["failed_stage"] = st.stage
+        st.extra["failed_stage"] = exc.stage or st.stage
+        if exc.stage:
+            st.extra["resume_stage"] = exc.stage
         st.error = exc.text
         if exc.kind == "handed_to_you":
             st.assignee = "human"

@@ -160,6 +160,7 @@ def options(  # noqa: PLR0913, PLR0917 - one set of turn options, built in one p
     servers = mcpconf.servers(worktree)
     peer = mcpconf.PEER in servers
     hooks = policy.turn_settings(hooks_off=pol.disable_hooks, jobs=peer)
+    deny += waitdeny.wakeup_rules()  # no timer resumes a board turn, with or without the peer server
     deny += waitdeny.rules() if peer else ()  # without the peer server there is no `run_job` to wait through
     allow = (*allow, *(mcpconf.PEER_ALLOW if peer else ()))
     deny += mcpconf.PEER_DENY if peer else ()  # of the peer server only run_job is offered

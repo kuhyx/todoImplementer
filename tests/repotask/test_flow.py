@@ -82,7 +82,7 @@ def test_start_after_a_shipped_cycle_begins_the_next_one(rig: Rig) -> None:
     rig.wait(card, {"gate", "failed"})
 
 
-def test_unticked_parts_are_asked_for_twice_and_a_ship_with_none_ticked_is_refused(rig: Rig) -> None:
+def test_unticked_parts_are_asked_for_twice_and_a_ship_with_none_ticked_nudges_again(rig: Rig) -> None:
     _, card, _, _ = seed(rig)
     rig.script(card, PLAN, IMPL, reply("still working\n\nD: done"), reply("again\n\nD: done"), LIVE)
     rig.sched.start(card)
@@ -90,10 +90,10 @@ def test_unticked_parts_are_asked_for_twice_and_a_ship_with_none_ticked_is_refus
     assert st.extra["part_nudges"] == 2
     nudged = [c for c in rig.world.calls() if "Parts not ticked" in str(c["prompt"])]
     assert len(nudged) == 2
-    rig.sched.ship(card)
-    failed = rig.wait(card, {"failed"})
-    assert "No part is ticked" in str(failed.error)
-    assert failed.extra["failed_stage"] == "shipping"
+    rig.script(card, reply("ticks nothing\n\nD: done"), LIVE)
+    rig.sched.ship(card)  # Ship finds no ticked part: one more implement turn (T2678), then the gate again
+    again = rig.wait(card, {"gate"})
+    assert (again.extra["implement_nudges"], again.extra["part_nudges"]) == (1, 2)
 
 
 def test_a_repo_with_only_human_work_cannot_be_started(rig: Rig) -> None:

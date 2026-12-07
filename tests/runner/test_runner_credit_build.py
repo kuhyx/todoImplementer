@@ -43,7 +43,7 @@ def test_credit_invocation_mirrors_the_plan_options_and_carries_the_key(
     assert spec["permission_mode"] == "bypassPermissions"
     assert spec["add_dirs"] == []  # bypass reaches every path: no --add-dir list
     assert spec["allowed_tools"] == ["Bash(ls:*)"]
-    assert spec["disallowed_tools"] == [*claude.DENY_ALWAYS, *src_deny()]  # T2515
+    assert spec["disallowed_tools"] == [*claude.DENY_ALWAYS, *src_deny(), "ScheduleWakeup"]  # T2515
     assert spec["settings"] == HOOKS_OFF
     assert spec["setting_sources"] == ["project"]
     assert spec["tools"] == {"type": "preset", "preset": "claude_code"}  # = --tools default

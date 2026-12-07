@@ -54,7 +54,8 @@ def send_peer(to: str, text: str, reply_to: str = "") -> str:
 @mcp.tool(
     description=(
         "Run a build, test suite, deploy or APK build as a job outside this session: bash -lc in the "
-        "worktree. This turn ends and you are resumed with its exit code and last 40 lines. Never wait."
+        "worktree. This turn ends and you are resumed with its exit code and last 40 lines. Never wait. "
+        "ScheduleWakeup does not exist here: this is how you come back when a command ends."
     ),
     structured_output=False,
 )
