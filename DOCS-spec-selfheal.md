@@ -70,3 +70,8 @@ The server also checks `adb devices` itself (kuhy, 2026-11-19): a turn that ends
 listed as `device` (emulators beside it do not matter) goes straight back to the session on the attached prompt,
 once; a Send to a waiting card does the same, and the watcher (5 s) resumes any card that waits while the Pixel
 shows. `phone_ready.json` is applied in implement and live-check turns only: a spec or plan turn never re-parks.
+
+A plain `A:` line can name a lost Pixel with no `A: phone:` tag.
+Then `phone.gone_line` asks `adb devices` too (`T2679`).
+A list with no Pixel makes the board park the card on the phone.
+The poll starts the card once more when the Pixel comes back.

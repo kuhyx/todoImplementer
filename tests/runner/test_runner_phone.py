@@ -111,3 +111,43 @@ def test_t1508_adb_trouble_means_no_phone(world: Env, monkeypatch: pytest.Monkey
     assert phone.adb_command() == "/no/such/adb"
     monkeypatch.delenv("TODOIMPL_ADB")
     assert phone.adb_command() == "adb"
+
+
+KARTKA = (
+    "Nothing in this session could run on the phone.\n\nA: I ticked one part. The other twelve stay open "
+    "because the Pixel isn't connected. `adb devices` is empty."
+)
+
+
+def test_t2679_a_plain_a_saying_the_pixel_is_away_waits_for_the_phone(world: Env) -> None:
+    fake_adb(world)  # no Pixel in `adb devices`
+    run, res = st(), TurnResult(text=KARTKA, tag="A")
+    phone.after_turn(run, world.tmp, res)
+    assert run.extra["waiting_phone"] == {"note": "The other twelve stay open because the Pixel isn't connected"}
+    assert run.last_tag == "A"
+
+
+def test_t2679_a_plain_a_about_the_pixel_does_not_wait_while_adb_lists_it(world: Env) -> None:
+    fake_adb(world, f"{SERIAL} device")
+    run, res = st(), TurnResult(text=KARTKA, tag="A")
+    phone.after_turn(run, world.tmp, res)
+    assert "waiting_phone" not in run.extra
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A: the fix still needs real work once the phone is back on adb",
+        "A: the Pixel is no longer on adb",
+        "A: Pixel not attached, so C4 stays open",
+    ],
+)
+def test_t2679_gone_line_reads_the_away_phrasings(world: Env, text: str) -> None:
+    fake_adb(world)
+    assert phone.gone_line(text)
+
+
+@pytest.mark.parametrize("text", ["A: please tap Save on the phone", "A: the server is not connected", "D: done"])
+def test_t2679_gone_line_ignores_other_asks(world: Env, text: str) -> None:
+    fake_adb(world)
+    assert phone.gone_line(text) is None

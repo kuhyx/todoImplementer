@@ -150,8 +150,18 @@ def _rebase(plan: ShipPlan, ref: str) -> None:
 
 
 def _verified(plan: ShipPlan, ref: str, *, changed: bool) -> list[CheckResult]:
-    """Rerun the checks on the rebased tree, then the repo's pre-push gate (it leaves the hook's receipt)."""
+    """Rerun the checks on the rebased tree, then the repo's pre-push gate (it leaves the hook's receipt).
+
+    A red check runs once more on the same tree before the session gets a fix turn (T2679): bfff790f-2 went
+    red three times on a different load-timed test each time (20 s scheduler waits while flutter builds held
+    the heavy lane), all green on a rerun, and its fix turns chased tests its change never touched.
+    """
     results, _ = run_all(plan.checks, plan.worktree, plan.run_dir, plan.timeout)
+    if red := [r for r in results if not r.passed]:
+        plan.step(f"rerunning the red checks once: {', '.join(r.name for r in red)}")
+        again, _ = run_all([(r.name, r.command) for r in red], plan.worktree, plan.run_dir, plan.timeout)
+        rerun = {r.name: r for r in again}
+        results = [rerun.get(r.name, r) for r in results]
     if red := [r for r in results if not r.passed]:
         msg = f"Checks went red after the rebase on {ref}: {', '.join(r.name for r in red)}"
         tail = "\n\n".join(f"== {r.name}: {r.command} (exit {r.exit_code})\n{r.tail}" for r in red)

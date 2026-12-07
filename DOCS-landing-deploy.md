@@ -67,6 +67,9 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   Now the session gets a fix turn (red tails, "fix them yourself: commit, rebase, push, deploy"), same bounce and counter
   (`ship_fixes`, 2) as a refused commit; the third time is Needs you. `ask_grants` could not bound it: a finished turn
   clears it.
+- **A red check gets one more run (`T2679`).** Ship runs each red check once more on the same tree.
+  If that run is green, Ship sends the work out with no fix turn.
+  Builds that load the box can make a test time out. One more run saves a fix turn.
 - **Deploy red after the push (T2050).** `DeployFailedError` (exit N or timeout) no longer waits for a Retry click: the
   session gets a fix turn with the deploy output and "fix it yourself: bump and tag the changed package, push,
   redeploy, read the result" (a deploy check like "X changed after <tag>: bump and release" is its job, `DEPLOY` in

@@ -39,11 +39,32 @@ HANDS_NUDGE = (
     "`D:`, `Q:` or `A:`."
 )
 PHONE_TAG = re.compile(r"^[\s>*_#-]*A[*_]*:[*_]*\s*phone\s*:\s*(.*?)\s*$", re.IGNORECASE | re.MULTILINE)
+# A plain `A:` that says the Pixel is away ("the Pixel isn't connected", "once the phone is back on adb").
+GONE = re.compile(
+    r"\b(?:pixel|phone)\b[^.\n]{0,40}?\b(?:isn't|is not|not|no longer|wasn't|was not)\b[^.\n]{0,25}?"
+    r"\b(?:connected|attached|plugged in|on adb|in adb|on usb)\b"
+    r"|\b(?:pixel|phone)\b[^.\n]{0,20}\bback on (?:adb|usb)\b",
+    re.IGNORECASE,
+)
 
 
 def phone_line(text: str) -> str | None:  # noqa: D103
     found = PHONE_TAG.findall(text)
     return found[-1] if found else None
+
+
+def gone_line(text: str) -> str | None:
+    """Return the sentence of a plain `A:` reply saying the Pixel is away, when adb agrees (T2679).
+
+    bcf6a474-0 (kartka) ended "A: ... the Pixel isn't connected" with no `A: phone:` line, so it rested in
+    Needs you showing its last paragraph and nothing restarted it when the Pixel came back.
+    """
+    found = GONE.search(text)
+    if found is None or SERIAL in attached_serials(adb_command()):
+        return None
+    start = max(text.rfind(".", 0, found.start()), text.rfind("\n", 0, found.start())) + 1
+    end = min((i for i in (text.find(".", found.end()), text.find("\n", found.end())) if i >= 0), default=-1)
+    return " ".join(text[start : end if end >= 0 else len(text)].split())
 
 
 def asks_for_hands(text: str, *, plug: bool = True) -> bool:
@@ -105,6 +126,8 @@ def after_turn(st: RunState, run_dir: Path, res: TurnResult, stage: str = "") ->
         return
     staged = read_json(run_dir / READY)
     line = phone_line(res.text)
+    if line is None and res.tag == "A":  # the phone is away but the reply forgot `A: phone:` (T2679)
+        line = gone_line(res.text)
     if attached and line is None:
         (run_dir / READY).unlink(missing_ok=True)
         staged = None
