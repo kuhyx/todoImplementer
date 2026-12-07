@@ -82,10 +82,11 @@ def test_auto_ship_with_no_diff_closes_once_and_pushes_nothing(world: Env) -> No
 
 def test_auto_ship_red_recheck_after_two_fix_turns_fails_and_send_reopens_implement(world: Env) -> None:
     count = world.tmp / "runs"
-    # Runs 2 to 4 of the check (Ship's rechecks after the rebase) are red, every other run is green (T2008).
+    # Runs 2 to 7 of the check (Ship's three rechecks after the rebase, each with its one rerun, T2679) are red,
+    # every other run is green (T2008).
     # Leading `:` so the check reads as a command and not as a sentence (it is not run otherwise).
     bump = f"n=$(cat {count} 2>/dev/null || echo 0); echo $((n+1)) > {count}"
-    check = f': ; {bump}; [ "$n" -lt 1 ] || [ "$n" -gt 3 ]'
+    check = f': ; {bump}; [ "$n" -lt 1 ] || [ "$n" -gt 6 ]'
     fix = reply("tried a fix\n\nD: done")
     sched, client = boot(world, PLAN, IMPL, LIVE_OK, fix, fix, done_check=check)
     try:
