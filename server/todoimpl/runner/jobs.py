@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import shlex
 import shutil
 import time
 from pathlib import Path
@@ -25,7 +26,7 @@ from todoimpl.peer.limits import Refusal
 
 from . import buildlock, claude, launch, orphans, worktree
 from .files import CHILDREN_DIR, read_json, write_json
-from .jobhost import DIR, path
+from .jobhost import BASH, DIR, path
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -44,6 +45,76 @@ LOST = 255  # the exit code reported for a job whose unit vanished (reboot, kill
 SESSION_LIMIT = 3600.0
 STARTED = "job {id} started; the turn ends now, you will be resumed with the result"
 _NAME = re.compile(r"[^A-Za-z0-9_.-]+")
+# pgrep/pkill options that take a value as the next word (procps-ng 4); `--opt=value` is one word already.
+_PGREP_ARG_SHORT = frozenset("dgGPstuUF")
+_PGREP_ARG_LONG = frozenset({
+    "--delimiter", "--pgroup", "--group", "--parent", "--session", "--terminal", "--euid", "--uid",
+    "--pidfile", "--signal", "--ns", "--nslist", "--runstates", "--cgroup", "--env",
+})  # fmt: skip
+SELF_MATCH = (
+    "`{tool} -f {pattern}` matches this job's own command line (`bash -lc <your command>` holds that text), "
+    "so it always finds the job itself: a wait on it never ends and a pkill stops the job. Write the "
+    "pattern so it cannot match its own text{hint}, or wait on a pid, then call run_job again"
+)
+
+
+def _pgrep_patterns(command: str) -> list[tuple[str, str, bool]]:
+    """Return `(tool, pattern, ignore_case)` of every `pgrep -f`/`pkill -f` call in `command` (not `-x`)."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:  # unbalanced quotes: bash would refuse it too
+        return []
+    found: list[tuple[str, str, bool]] = []
+    for at, word in enumerate(words):
+        tool = word.rsplit("/", 1)[-1]
+        if tool not in {"pgrep", "pkill"}:
+            continue
+        flags, pattern, skip = set(), None, False
+        for arg in words[at + 1 :]:
+            if arg and set(arg) <= set(";&|()<>"):  # the end of this command
+                break
+            if skip:
+                skip = False
+            elif arg.startswith("--"):
+                flags.add(arg.split("=", 1)[0])
+                skip = arg in _PGREP_ARG_LONG
+            elif arg.startswith("-") and len(arg) > 1:
+                flags.update(arg[1:])
+                skip = arg[-1] in _PGREP_ARG_SHORT
+            else:
+                pattern = arg
+                break
+        full = "f" in flags or "--full" in flags
+        exact = "x" in flags or "--exact" in flags
+        if pattern and full and not exact:
+            found.append((tool, pattern, "i" in flags or "--ignore-case" in flags))
+    return found
+
+
+def self_match(command: str) -> str | None:
+    """Return why `command` would find itself with `pgrep -f`/`pkill -f`, None when it would not (T2680).
+
+    The job runs as `bash -lc <command>`, and `pgrep -f` reads every process's full command line, the job's
+    own shell's too: a pattern that matches its own text always finds the job. d3142f69-0 (2026-12-07) waited
+    on `while pgrep -f "phone_deploy.sh.*--stage dart"; do sleep 5; done` with no dart build running, and
+    the card read "job slot-build waiting" until the 1 h limit.
+    """
+    line = f"{BASH} -lc {command}"
+    for tool, pattern, nocase in _pgrep_patterns(command):
+        try:
+            if not re.search(pattern, line, re.IGNORECASE if nocase else 0):
+                continue
+        except re.error:  # an ERE Python reads otherwise: leave it to bash
+            continue
+        hint = ""
+        if pattern[:1].isalnum():
+            fixed = f"[{pattern[0]}]{pattern[1:]}"
+            if not re.search(fixed, line.replace(pattern, fixed), re.IGNORECASE if nocase else 0):
+                hint = f" (e.g. {shlex.quote(fixed)})"
+        return SELF_MATCH.format(tool=tool, pattern=shlex.quote(pattern), hint=hint)
+    return None
 
 
 def unit_name(card: str, jid: str) -> str:
@@ -89,6 +160,8 @@ def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how
     if not command.strip() or len(command.encode()) > MAX_COMMAND:
         msg = f"the command is empty or over {MAX_COMMAND // 1000} KB"
         raise Refusal(msg)
+    if (why := self_match(command)) is not None:
+        raise Refusal(why)
     if (old := active(run)) is not None:
         msg = f"job {old['id']} ({old['command'][:60]}) is still running: end your turn, you will be resumed"
         raise Refusal(msg, code="disabled")
