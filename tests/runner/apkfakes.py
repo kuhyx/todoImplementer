@@ -108,6 +108,14 @@ SIGNER = r"""
 import os, sys
 from pathlib import Path
 base = Path(os.environ["FAKE_APK_ADB"])
+args = sys.argv[1:]
+if args[0] in ("rotate", "sign"):  # key rotation: the lineage, then the APK re-signed with it
+    with (base / "calls").open("a") as log:
+        log.write("apksigner " + " ".join(args) + "\n")
+    out = Path(args[args.index("--out") + 1])
+    src = "lineage" if args[0] == "rotate" else Path(args[args.index("--in") + 1]).read_text() + " rotated"
+    out.write_text(src)
+    sys.exit(0)
 apk = Path(sys.argv[-1])
 name = "sig_installed" if apk.read_text() == "installed" else "sig_release"
 sig = (base / name).read_text().strip() if (base / name).exists() else os.environ["EXPECTED_SIGNER_SHA256"]

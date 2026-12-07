@@ -81,7 +81,10 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   the Ship ladder: about 4 h of waits, then Needs you). A red CI run, no release, a failed
   install or the wrong version goes to the session's fix turn first, briefed with the failed steps' log (`gh run
   view --log-failed`), like a red deploy (2 per Start); then Needs you. A signer mismatch (never worked around,
-  never an uninstall) or no apksigner go to Needs you at once. A protected app (the workout app) installs too,
+  never an uninstall) or no apksigner go to Needs you at once, except the Pixel's app on this PC's debug key
+  under a CI build on kuhy's release key: `runner/apkrotate.py` re-signs it with the debug -> release lineage
+  (`~/.android/release/debug-to-release.lineage`, APK Signature Scheme v3) and `install -r` keeps the data while
+  the app takes the release key (kuhy 2026-12-07: "resilient to losing data when the app gets uninstalled"). A protected app (the workout app) installs too,
   `install -r` only (kuhy 2026-12-07: "make todo implementer be able to install it itself"). The app's gradle
   file may sit 3 folders deep.
 - **Checks red after the rebase (T2008).** Ship's re-run of the checks on the rebased tree used to end in Needs you.
