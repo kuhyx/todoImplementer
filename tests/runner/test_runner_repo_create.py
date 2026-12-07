@@ -15,6 +15,11 @@ MISSING = "GraphQL: Could not resolve to a Repository with the name 'kuhyx/{name
 GH = """#!/bin/sh
 echo "$@" >> "$GH_LOG"
 if [ "$1 $2" = "repo create" ]; then touch "$GH_MADE/$(basename "$3")"; exit 0; fi
+if [ "$1" = api ]; then
+  case "$2" in */lookup-down) echo "error connecting to api.github.com" >&2; exit 1;; esac
+  [ -e "$GH_ARCHIVED/$2" ] && exit 0
+  echo "gh: Not Found (HTTP 404)" >&2; exit 1
+fi
 if [ "$1 $2" = "repo clone" ]; then
   name=$(basename "$3")
   [ "$name" = offline ] && { echo "error connecting to api.github.com" >&2; exit 1; }
@@ -35,9 +40,11 @@ def gh(world: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     shim.write_text(GH, encoding="utf-8")
     shim.chmod(0o755)
     (tmp_path / "made").mkdir()
+    (tmp_path / "archived").mkdir()
     monkeypatch.setattr(clone, "GH", str(shim))
     monkeypatch.setenv("GH_LOG", str(tmp_path / "log"))
     monkeypatch.setenv("GH_MADE", str(tmp_path / "made"))
+    monkeypatch.setenv("GH_ARCHIVED", str(tmp_path / "archived"))
     monkeypatch.setenv("MISSING", MISSING)
     return tmp_path / "log"
 
@@ -49,7 +56,7 @@ def calls(log: Path) -> list[list[str]]:
 def test_t2377_a_missing_kuhyx_repo_is_created_public_then_cloned(world: Env, gh: Path) -> None:
     path = worktree.repo_dir("kuhyx/draft-studio", clone=True, public=True)
     assert path == world.src / "draft-studio"
-    made = calls(gh)
+    made = [c for c in calls(gh) if c[0] == "repo"]  # the archive lookups (`gh api`) come between
     assert made[1][:3] == ["repo", "create", "kuhyx/draft-studio"]
     assert "--public" in made[1]
     assert "--add-readme" in made[1]
@@ -104,4 +111,36 @@ def test_t2377_an_existing_dir_of_another_origin_creates_nothing(world: Env, gh:
     (world.src / "cleanup-plate").mkdir(parents=True)  # T2272: ~/src/<name> whose origin is someone else's
     with pytest.raises(NeedsYouError, match="Could not resolve to a Repository"):
         worktree.repo_dir("kuhyx/cleanup-plate", clone=True)
+    assert not any(c[:2] == ["repo", "create"] for c in calls(gh))
+
+
+def archive(gh: Path, archive_repo: str, name: str) -> None:
+    """Give the stub's `kuhyx/<archive_repo>` a top-level `<name>/` folder."""
+    folder = gh.parent / "archived" / "repos" / "kuhyx" / archive_repo / "contents" / name
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    folder.touch()
+
+
+@pytest.mark.parametrize("archive_repo", ["archive", "archive-private"])
+def test_a_repo_retired_into_an_archive_is_never_recreated(world: Env, gh: Path, archive_repo: str) -> None:
+    archive(gh, archive_repo, "untools")  # kuhy, 2026-12-07: deleted repos came back empty from stale notes
+    with pytest.raises(NeedsYouError, match=f"retired into kuhyx/{archive_repo}") as err:
+        worktree.repo_dir("kuhyx/untools", clone=True)
+    assert err.value.kind == "handed_to_you"
+    assert not any(c[:2] == ["repo", "create"] for c in calls(gh))
+    assert not (world.src / "untools").exists()
+
+
+def test_a_repo_no_archive_holds_is_still_created(world: Env, gh: Path) -> None:
+    archive(gh, "archive", "someone-else")
+    worktree.repo_dir("kuhyx/fresh-idea", clone=True)
+    looked = [c[1] for c in calls(gh) if c[0] == "api"]
+    assert looked == ["repos/kuhyx/archive/contents/fresh-idea", "repos/kuhyx/archive-private/contents/fresh-idea"]
+    assert any(c[:3] == ["repo", "create", "kuhyx/fresh-idea"] for c in calls(gh))
+
+
+def test_an_archive_lookup_that_fails_creates_nothing(world: Env, gh: Path) -> None:
+    with pytest.raises(NeedsYouError, match="error connecting") as err:
+        worktree.repo_dir("kuhyx/lookup-down", clone=True)
+    assert err.value.kind == "run_failed"
     assert not any(c[:2] == ["repo", "create"] for c in calls(gh))

@@ -99,12 +99,22 @@ def repo_dir(repo: str | None, *, clone: bool = False, public: bool = False) -> 
 
 
 def _clone_or_create(full: str, dest: Path, *, public: bool) -> None:
-    """Clone `full`; a kuhyx repo GitHub does not have is created first. Only gh NOT_FOUND creates."""
+    """Clone `full`; a kuhyx repo GitHub does not have is created first. Only gh NOT_FOUND creates.
+
+    A repo kuhy retired into his archive repo is never recreated: the note goes to kuhy instead.
+    """
     try:
         clones.gh_clone(full, dest)
     except clones.RepoMissingError:
         if full.partition("/")[0].lower() != OWNER.lower() or dest.exists():  # another origin (T2272)
             raise
+        name = full.partition("/")[2]
+        if (archive := clones.archived_in(OWNER, name)) is not None:
+            msg = (
+                f"Repo {full} was retired into {archive} ({name}/) and deleted on GitHub, so it is not"
+                " recreated: point the note at a live repo, or close it"
+            )
+            raise NeedsYouError(msg, "handed_to_you") from None
         clones.gh_create(full, public=public)
         clones.gh_clone(full, dest)
 
