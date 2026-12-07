@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from todoimpl.repotask import files
 from todoimpl.todo_mcp.model import TodoError
 
-from . import deploy, deployline, gate
+from . import apkrelease, deploy, deployline, gate
 from .checks import CheckResult, run_all
 from .files import NeedsYouError
 from .worktree import base_ref, git, has_conflicts, on_origin, output_tail, remove, settled
@@ -252,11 +252,15 @@ def _finish(  # noqa: PLR0913, PLR0917 - one ship's parts
     head: str = "",
     command: str | None = None,
 ) -> dict[str, Any]:
-    """Deploy what was pushed (a close with no code change deploys nothing), then close with the evidence."""
+    """Deploy what was pushed, put its CI release APK on the Pixel, then close with the evidence.
+
+    A close with no code change deploys nothing; the APK step runs only when a workflow releases one (T2686).
+    """
     if info["commit"]:
         plan.step("deploying")
         card = f"{plan.item.note_id}-{plan.item.index}"
         results = [*results, deploy.run(plan.worktree, plan.run_dir, card, plan.item.repo, command)]
+        results += apkrelease.run(plan.worktree, plan.run_dir, card, plan.item.repo, branch, plan.step)
     text = evidence(str(info["commit"]), branch, results, plan.live_summary, head)
     return _close(plan, client, text, info, now)
 

@@ -1,0 +1,190 @@
+"""The host of one release install: `python -m todoimpl.runner.apkhost <run> <repo> <sha> <workflow> <pkg>`.
+
+Runs as its own unit while Ship waits (`apkrelease`, T2686). It waits for the workflow's GitHub run of the
+pushed commit, finds the release whose target is that commit and that carries an `.apk`, downloads it, and
+installs it on the Pixel with `adb install -r` (data-preserving). Then it reads the installed version back
+(`dumpsys package`) and compares it with the release's (`<name>-<semver>-build.<code>.apk`, or the tag). It
+never uninstalls, never clears data, never touches a protected package, and a signature refusal is reported,
+never worked around. `<run>/apk/exit.json` gets the record (`commit`, `ok`, `exit`, `tail`) whatever
+happens; `<run>/apk/step.txt` says what it waits on now, for the card.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from .emudeploy import PHONE_EXIT
+from .files import write_json
+from .phone import SERIAL, adb_command, attached_serials
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+DIR = "apk"
+EXIT_FILE = "exit.json"
+STEP_FILE = "step.txt"
+CI_RED, NO_RELEASE, LATE, SIGNER, INSTALL_RED, WRONG_VERSION, PROTECTED, CRASHED = 2, 3, 4, 32, 35, 36, 46, 70
+PROTECTED_DEFAULT = "com.kuhy.workout_app"  # ~/.claude/scripts/lib/phone_protect.sh: never touched
+GH_TIMEOUT, INSTALL_TIMEOUT = 120.0, 600.0
+_VERSION = re.compile(r"(\d+\.\d+\.\d+)-build\.(\d+)")
+_SIGNER = re.compile(r"INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures? do not match|uninstall", re.IGNORECASE)
+
+
+class Stop(Exception):  # noqa: N818 - one way out of the host, with its exit code and reason
+    """End the host with `code` and `why` (the card's text)."""
+
+    def __init__(self, code: int, why: str) -> None:  # noqa: D107
+        super().__init__(code, why)
+        self.code, self.why = code, why
+
+
+def limits() -> tuple[float, float, float]:
+    """Return (poll, appear, run_max) seconds: how often GitHub is asked, how long a run may take.
+
+    `appear` bounds the wait for the run to show up, `run_max` for it to finish. The env overrides them
+    (tests: `TODOIMPL_APK_POLL`, `TODOIMPL_APK_APPEAR`, `TODOIMPL_APK_RUN_MAX`).
+    """
+    env = os.environ.get
+    return (
+        float(env("TODOIMPL_APK_POLL", "15")),
+        float(env("TODOIMPL_APK_APPEAR", "900")),  # a push's run shows up in seconds; 15 min is lost
+        float(env("TODOIMPL_APK_RUN_MAX", "3600")),  # a release build takes 4-8 min
+    )
+
+
+def _gh(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        ["gh", *args],  # noqa: S607 - gh from PATH, as everywhere in the board
+        capture_output=True, text=True, timeout=GH_TIMEOUT, check=False,
+    )  # fmt: skip
+
+
+def _adb(*args: str, timeout: float = GH_TIMEOUT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        [adb_command(), "-s", SERIAL, *args], capture_output=True, text=True, timeout=timeout, check=False
+    )
+
+
+def _step(run_dir: Path, text: str) -> None:
+    (run_dir / DIR / STEP_FILE).write_text(text, encoding="utf-8")
+
+
+def ci_run(run_dir: Path, repo: str, sha: str, workflow: str) -> dict[str, Any]:
+    """Wait for the workflow's run of `sha` to finish green and return it; Stop when red or too late."""
+    poll, appear, run_max = limits()
+    start, last = time.monotonic(), ""
+    while True:
+        done = _gh("run", "list", "-R", repo, "--workflow", workflow, "--commit", sha,
+                   "--json", "databaseId,status,conclusion,url", "--limit", "5")  # fmt: skip
+        try:
+            runs = json.loads(done.stdout) if done.returncode == 0 else []
+        except ValueError:
+            runs = []
+        last = done.stderr.strip()[-200:] if done.returncode else last
+        waited = time.monotonic() - start
+        if runs and (found := runs[0]).get("status") == "completed":
+            if found.get("conclusion") != "success":
+                raise Stop(CI_RED, f"CI run {found.get('url')} of {workflow} ended {found.get('conclusion')}")
+            return found
+        if runs:
+            _step(run_dir, f"waiting for CI run {found.get('url', '')} ({found.get('status')})")
+            if waited > run_max:
+                why = f"CI run {found.get('url')} still {found.get('status')} after {run_max / 60:g} min"
+                raise Stop(LATE, why)
+        elif waited > appear:
+            gh = f" (gh: {last})" if last else ""
+            raise Stop(
+                NO_RELEASE, f"no {workflow} run for {sha[:12]} on GitHub after {appear / 60:g} min{gh}"
+            )
+        else:
+            _step(run_dir, f"waiting for the {workflow} run of {sha[:12]} to start on GitHub")
+        time.sleep(poll)
+
+
+def release(repo: str, sha: str) -> tuple[str, str, str, int]:
+    """Return (tag, asset, versionName, versionCode) of the release of `sha` with an .apk; Stop if none."""
+    done = _gh("api", f"repos/{repo}/releases?per_page=30")
+    try:
+        rows = json.loads(done.stdout) if done.returncode == 0 else []
+    except ValueError:
+        rows = []
+    for row in rows if isinstance(rows, list) else []:
+        if row.get("target_commitish") != sha:
+            continue
+        for asset in row.get("assets", []):
+            name = str(asset.get("name", ""))
+            found = _VERSION.search(name) or _VERSION.search(str(row.get("tag_name", "")))
+            if name.endswith(".apk") and found:
+                return str(row["tag_name"]), name, found.group(1), int(found.group(2))
+    why = done.stderr.strip()[-200:] or "none with an .apk named <app>-<x.y.z>-build.<code>.apk"
+    raise Stop(NO_RELEASE, f"the CI run is green but no release of {repo} targets {sha[:12]}: {why}")
+
+
+def installed(package: str) -> tuple[str, int] | None:
+    """Return the Pixel's (versionName, versionCode) of `package`, None when it is not installed."""
+    out = _adb("shell", "dumpsys", "package", package).stdout
+    name, code = re.search(r"versionName=(\S+)", out), re.search(r"versionCode=(\d+)", out)
+    return (name.group(1), int(code.group(1))) if name and code else None
+
+
+def _protected(package: str) -> bool:
+    file = Path(os.environ.get("PHONE_PROTECT_FILE") or Path.home() / ".config" / "phone_protect.txt")
+    listed = file.read_text(encoding="utf-8").split() if file.is_file() else []
+    return package in {PROTECTED_DEFAULT, *listed}
+
+
+def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> str:
+    """Do it all; return the evidence line, or Stop."""
+    found = ci_run(run_dir, repo, sha, workflow)
+    tag, asset, name, code = release(repo, sha)
+    want = f"{name} ({code})"
+    if _protected(package):
+        raise Stop(PROTECTED, f"{package} is protected: the board never installs it (phone_protect.sh)")
+    if SERIAL not in attached_serials(adb_command()):
+        away = f"the phone is unreachable (Pixel {SERIAL} not in adb, exit 30)"
+        raise Stop(PHONE_EXIT, f"release {tag} is built; {away}: it installs {want} when the Pixel attaches")
+    if (have := installed(package)) is not None and have[1] >= code:
+        return f"the Pixel already has {package} {have[0]} ({have[1]}), release {tag} is {want}"
+    _step(run_dir, f"downloading {asset}")
+    folder = run_dir / DIR / "download"
+    done = _gh("release", "download", tag, "-R", repo, "--pattern", asset, "-D", str(folder), "--clobber")
+    if done.returncode != 0 or not (folder / asset).is_file():
+        raise Stop(NO_RELEASE, f"gh release download {tag} failed: {done.stderr.strip()[-300:]}")
+    _step(run_dir, f"installing {package} {want} on the Pixel")
+    out = _adb("install", "-r", str(folder / asset), timeout=INSTALL_TIMEOUT)
+    said = f"{out.stdout}{out.stderr}".strip()
+    if _SIGNER.search(said):
+        raise Stop(SIGNER, f"adb install -r of {asset} refused (signature): {said[-300:]}. The board never "
+                           "uninstalls or clears data: kuhy decides")  # fmt: skip
+    if out.returncode != 0 or "Success" not in said:
+        raise Stop(INSTALL_RED, f"adb install -r of {asset} failed: {said[-300:]}")
+    if (have := installed(package)) != (name, code):
+        raise Stop(WRONG_VERSION, f"installed {asset}, but the Pixel reports {package} {have}, not {want}")
+    return f"installed {package} {want} from release {tag} (CI run {found.get('url')}) on the Pixel"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Install the release named by `<run_dir> <repo> <sha> <workflow> <package>` and write the record."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    run_dir, repo, sha, workflow, package = Path(args[0]), *args[1:5]
+    (run_dir / DIR).mkdir(parents=True, exist_ok=True)
+    row: dict[str, Any] = {"commit": sha, "workflow": workflow, "package": package}
+    try:
+        row.update(exit=0, tail=install(run_dir, repo, sha, workflow, package))
+    except Stop as stop:
+        row.update(exit=stop.code, tail=stop.why)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:  # gh or adb gone, hung, odd
+        row.update(exit=CRASHED, tail=f"the release install crashed: {exc!r}"[-600:])
+    write_json(run_dir / DIR / EXIT_FILE, {**row, "ok": row["exit"] == 0, "ended": time.time()})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
