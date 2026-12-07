@@ -8,12 +8,14 @@ import importlib
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
 from todoimpl.relay import worker as relay
 from todoimpl.runner import disktmp
+from todoimpl.sessions import api as sessions_api
 
 from . import buildname
 from .app import DEFAULT_DIST, make_server
@@ -89,6 +91,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8786)
     args = parser.parse_args(argv)
     disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
+    # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
+    threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
     try:
         backend = load_backend()
     except ImportError as exc:

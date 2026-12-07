@@ -1,7 +1,8 @@
 """Walk every project directory, re-reading only transcripts that changed.
 
 The cache key is ``(mtime_ns, size)`` per path, so a warm scan costs one
-``stat`` per file and nothing else. Only top-level ``*.jsonl`` files count:
+``stat`` per file and nothing else. The live scanner keeps its cache in a file
+across restarts (``scanstore.py``). Only top-level ``*.jsonl`` files count:
 the ``<uuid>/`` subdirectories beside them hold subagent transcripts, which
 are not sessions anyone resumes.
 """
@@ -10,9 +11,14 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from todoimpl.sessions import parse
+from todoimpl.sessions import parse, scanstore
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _CacheKey = tuple[int, int]
 
@@ -20,11 +26,30 @@ _CacheKey = tuple[int, int]
 class Scanner:
     """An in-process cache of parsed transcripts, keyed by file version."""
 
-    def __init__(self) -> None:
-        """Start empty; the first scan is the cold one."""
+    def __init__(self, store: Callable[[], Path] | None = None) -> None:
+        """Start empty; `store` names the file the cache is kept in across restarts (`scanstore.py`)."""
         self._cache: dict[str, tuple[_CacheKey, parse.Session | None]] = {}
         # The HTTP server is threaded, and a resume mutation can race a GET.
         self._lock = threading.Lock()
+        self._store = store
+        self._loaded = store is None
+        self._dirty = False
+        self._saved_at = float("-inf")
+
+    def _load(self) -> None:
+        if not self._loaded and self._store is not None:
+            self._loaded = True
+            self._cache = scanstore.load(self._store()) | self._cache
+
+    def _save(self) -> None:
+        now = time.monotonic()
+        if self._store is None or not self._dirty or now - self._saved_at < scanstore.SAVE_EVERY:
+            return
+        self._saved_at, self._dirty = now, False
+        try:
+            scanstore.save(self._store(), self._cache)
+        except OSError:
+            self._dirty = True  # a full or read-only disk: the memory cache still serves
 
     def _read(self, path: str, key: _CacheKey) -> parse.Session | None:
         """Return the cached parse for this file version, or parse it now."""
@@ -38,6 +63,7 @@ class Scanner:
             # version only, so the next write retries it.
             session = None
         self._cache[path] = (key, session)
+        self._dirty = True
         return session
 
     def cached(self) -> list[str]:
@@ -62,6 +88,7 @@ class Scanner:
         keeps the most recently written transcript.
         """
         with self._lock:
+            self._load()
             found: dict[str, parse.Session] = {}
             seen: set[str] = set()
             for path, key in _transcripts(projects):
@@ -74,6 +101,8 @@ class Scanner:
                     found[session.id] = session
             for gone in self._cache.keys() - seen:
                 del self._cache[gone]
+                self._dirty = True
+            self._save()
             return found, len(seen)
 
 

@@ -25,11 +25,22 @@ if TYPE_CHECKING:
     from todoimpl.sessions.commands import CommandRunner
     from todoimpl.sessions.parse import Session
 
-__all__ = ["SCANNER", "STATE", "Scanner", "canonical_id", "find", "listing", "marks_path", "projects_dir", "state_listing"]
+__all__ = [
+    "SCANNER",
+    "STATE",
+    "Scanner",
+    "canonical_id",
+    "find",
+    "listing",
+    "marks_path",
+    "projects_dir",
+    "state_listing",
+    "warm",
+]
 
 # One process-wide cache: GETs and mutations share it, so a resume right after
 # a page load re-reads nothing.
-SCANNER = Scanner()
+SCANNER = Scanner(store=lambda: paths.user_path(".cache/todoImplementer/sessions-scan.json"))
 # What each open session left running outside it (jobs, units, CI, errors): `sessions/state.py`.
 STATE = StateCache()
 # Open sessions in the order they need attention; everything done after them.
@@ -64,6 +75,11 @@ def canonical_id(value: object) -> str | None:
     except ValueError:
         return None
     return value if str(parsed) == value else None
+
+
+def warm() -> None:
+    """Fill the scan cache before the first request needs it (the server calls this once, at start)."""
+    SCANNER.scan(projects_dir())
 
 
 def find(session_id: str) -> Session | None:
@@ -131,13 +147,18 @@ def listing(runner: CommandRunner) -> dict[str, Any]:
 
 
 def state_listing(runner: CommandRunner) -> dict[str, Any]:
-    """Return the outside-the-session state of every open session written in the last WINDOW_DAYS days (the GET body)."""
+    """Return the outside-the-session state of each open session written in the last WINDOW_DAYS days.
+
+    The GET body.
+    """
     sessions, _ = _scan()
     marks = read_marks(marks_path())
     horizon_ns = time.time_ns() - WINDOW_DAYS * 86_400 * 1_000_000_000
     open_ones = [
         s
         for s in sessions.values()
-        if s.status not in _DONE_STATUSES and (marks.get(s.id) or {}).get("mark") != "done" and s.mtime_ns >= horizon_ns
+        if s.status not in _DONE_STATUSES
+        and (marks.get(s.id) or {}).get("mark") != "done"
+        and s.mtime_ns >= horizon_ns
     ]
     return STATE.compute(runner, open_ones)
