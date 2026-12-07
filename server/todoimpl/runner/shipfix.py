@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, NoReturn
 from todoimpl.errors import marks
 
 from . import appfix, retry
-from .deployline import NoDeployLineError
+from .deployline import INSTALL_PREFIX, NoDeployLineError
 from .gate import GateRedError
 
 if TYPE_CHECKING:
@@ -58,7 +58,8 @@ def heal(st: RunState, err: GateRedError | NoDeployLineError | DeployFailedError
     if err.exit_code == BUSY_EXIT:  # nothing to fix: the target is busy (music playing); rerun later
         if int(st.extra.get("retries", 0)) >= MAX_DEPLOY_WAITS:
             raise err
-        raise retry.later(st, now, f"deploy busy (exit {BUSY_EXIT}): it runs again later")
+        busy = f"deploy busy (exit {BUSY_EXIT}): it runs again later"  # T2686: a late CI run or held lease
+        raise retry.later(st, now, err.text if err.text.startswith(INSTALL_PREFIX) else busy)
     appfix.phone_wait(st, err, now)  # pushed, not deployed: maybe only because the phone is away
     if err.exit_code is not None and err.exit_code < 0 and _count(st, "deploy_kills", MAX_KILL_RERUNS):
         raise retry.later(st, now, f"deploy was killed (exit {err.exit_code}): it runs again", "killed")
