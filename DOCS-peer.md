@@ -129,6 +129,15 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
   Then a wait on it does not end, and `pkill -f` kills the job.
   The board says no to such a job before it runs.
   Its text names a form that does not fit its own line: `[p]hone_deploy...`.
+- `runner/jobidle.py` stops a job that only waits (`T2681`).
+  It checks the job's tasks at each `jobidle.SAMPLE` tick.
+  `jobidle.WAITERS` lists the wait tasks, like `bash`, `sleep`, `grep` and `tail`.
+  A job may run just wait tasks and keep its log the same size.
+  The host stops such a job after `jobs.IDLE_LIMIT` (10 min), with code 124.
+  The next turn gets the task names.
+  The session then checks what went wrong.
+  A build, a test, `adb` or `flock` keeps the job live.
+  The board's gate job has no such stop.
 - `jobs.arm` ends the turn once the `run_job` result is in and no tool call is in flight (the `ctxcap` way:
   board-side stop, not a prompt request). `jobwait.hold` then waits for the unit (card line `waits_for`
   `job <name>`, Cancel works) and the same session resumes (`--resume`) with `job <id> (<command>) exited
