@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.board.parts import TICKS
 from todoimpl.errors.marks import free_ok
+from todoimpl.runner import buildqueue
 from todoimpl.runner.files import read_json, write_json
 
 from . import change, lane
@@ -78,6 +79,22 @@ def snapshot(run_dir: Path, item: Item, note_priority: str = "medium") -> None:
     # a no-limit red may go free (T2623); any other app-error ticket keeps the run off free models (T2445)
     fix = any(not free_ok(text) for text in (item.body, *(p.body for p in item.parts if p.actionable)))
     write_json(run_dir / PRIORITY, {"priority": level, "lane": first, "error_fix": fix})
+    buildqueue.write_level(run_dir, level)  # the build queue's order (T2683)
+
+
+def set_level(run_dir: Path, level: str) -> None:
+    """Store the priority kuhy picked (T2683): the weekly reserve and the build queue see it before a drive.
+
+    The next drive's snapshot writes it again from the notes; an umbrella's children take it too.
+    """
+    data = read_json(run_dir / PRIORITY)
+    if isinstance(data, dict):
+        write_json(run_dir / PRIORITY, {**data, "priority": level})
+    if run_dir.is_dir():
+        buildqueue.write_level(run_dir, level)
+    children = run_dir / buildqueue.CHILDREN
+    for child in sorted(children.iterdir()) if children.is_dir() else ():
+        buildqueue.write_level(child, level)
 
 
 def priority(run_dir: Path) -> str:

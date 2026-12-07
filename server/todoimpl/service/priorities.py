@@ -7,11 +7,13 @@ so the board shows the new order on the next read.
 
 from __future__ import annotations
 
+import contextlib
 from typing import TYPE_CHECKING
 
 from todoimpl.board.prioaction import refusal
+from todoimpl.board.state import run_dir
 from todoimpl.http.backend import BackendError
-from todoimpl.repotask import lane
+from todoimpl.repotask import files, lane
 from todoimpl.todo_mcp.model import TodoError, upstream_text
 
 from .view import ItemView
@@ -48,3 +50,7 @@ def set_priority(backend: ServiceBackend, id8: str, *, priority: str) -> None:
         raise BackendError(UPSTREAM, msg) from exc
     finally:
         backend.cache.poke()
+    root = getattr(backend, "root", None)  # a waiting build moves up or down at once (T2683)
+    if root is not None:
+        with contextlib.suppress(OSError):
+            files.set_level(run_dir(root, id8), priority)

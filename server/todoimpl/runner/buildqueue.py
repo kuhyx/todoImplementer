@@ -9,17 +9,25 @@ any build that ends lets it on), then takes a free slot lock (buildlock.py, T241
 flock anyone can take is dead: its owner was killed or the PC rebooted; the next look removes it, so no stale
 ticket blocks the queue.
 A ticket's line: `<pid> <wait|held> <card> (<cmd>) since <time>`.
+
+Priority first (T2683): a waiter counts as ahead every held ticket and every waiter that goes before it, by
+(rank, number). The rank is the card's priority (high 0, medium 1, low 2) from `<root>/<card>/priority` (an
+umbrella child's `<root>/<id8>-0/children/<card>/priority`; the board writes it, unknown is medium); a waiter
+whose `since` is `AGED` s old ranks as high, so a low card never waits for ever. A held build is never cut.
 """
 
 from __future__ import annotations
 
 import contextlib
 import fcntl
+import json
 import os
 import re
 import time
 from dataclasses import dataclass
 from typing import IO, TYPE_CHECKING, Any
+
+from todoimpl import atomic
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -34,6 +42,13 @@ RESERVE = 300.0  # s a dead board check's place is kept for its restarted server
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
 BOARD = " board"  # a ticket of the server's own checks (`buildlock.held`) ends with this
+AGED = 600.0  # s a waiter waits, then ranks as high whatever its priority (T2683; the wrapper's AGED)
+LEVEL_FILE = "priority"  # a run dir's one-word priority for the queue (T2683); unknown or missing: medium
+LEVELS = {"high": 0, "medium": 1, "low": 2}
+CARD_JSON = "priority.json"  # the drive's priority (repotask/files.py, T2533): a turn start copies it over
+CHILDREN = "children"
+SINCE = "%Y-%m-%d %H:%M:%S"
+CARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 LINE = re.compile(
     r"(?P<pid>\d+) (?P<state>wait|held|gone|parked) (?P<card>\S+) \((?P<cmd>.*)\) since (?P<at>.+?)"
     r"(?P<board> board)?"
@@ -72,9 +87,59 @@ def _parse(path: Path) -> Ticket:
     return Ticket(int(path.name), pid, found["state"], card, cmd, found["at"], bool(found["board"]))
 
 
-def _line(state: str, card: str, command: str) -> str:
-    since = time.strftime("%Y-%m-%d %H:%M:%S")
+def _line(state: str, card: str, command: str, since: str = "") -> str:
+    since = since or time.strftime(SINCE)
     return f"{os.getpid()} {state} {card} ({command[:WIDE]}) since {since}{BOARD}\n"
+
+
+def level(base: Path, card: str) -> str:
+    """Return a ticket card's priority: its run dir's `priority` (or a child's), else medium."""
+    if not CARD_NAME.fullmatch(card):
+        return "medium"
+    for run in (base / card, base / f"{card.split('-', 1)[0]}-0" / CHILDREN / card):
+        try:
+            words = (run / LEVEL_FILE).read_text(encoding="utf-8").split()
+        except OSError:
+            continue
+        return words[0] if words and words[0] in LEVELS else "medium"
+    return "medium"
+
+
+def cutoff(now: float | None = None) -> str:
+    """Return the `since` at or before which a waiter has waited `AGED` s (same text form: it compares)."""
+    return time.strftime(SINCE, time.localtime((time.time() if now is None else now) - AGED))
+
+
+def rank(base: Path, ticket: Ticket, aged: str) -> int:
+    """Return a waiting ticket's rank: 0 high (or waited since `aged` or before), 1 medium, 2 low (T2683)."""
+    if ticket.since[:1].isdigit() and ticket.since <= aged:
+        return 0
+    return LEVELS[level(base, ticket.card)]
+
+
+def write_level(run: Path, priority: str) -> None:
+    """Write a run's priority for the build queue when it changed (drive start, turn start, a pick)."""
+    word = priority if priority in LEVELS else "medium"
+    path = run / LEVEL_FILE
+    try:
+        if path.read_text(encoding="utf-8").strip() == word:
+            return
+    except OSError:
+        pass
+    with contextlib.suppress(OSError):
+        atomic.write_text(path, f"{word}\n", durable=False)
+
+
+def refresh(run: Path) -> None:
+    """At a turn start: copy the drive's priority (a child: its umbrella's) to the run's level file."""
+    for source in (run, run.parent.parent) if run.parent.name == CHILDREN else (run,):
+        try:
+            data = json.loads((source / CARD_JSON).read_text(encoding="utf-8"))
+        except OSError, ValueError:
+            continue
+        if isinstance(data, dict) and data.get("priority") in LEVELS:
+            write_level(run, data["priority"])
+        return
 
 
 def _settle(path: Path, fh: IO[bytes]) -> bool:
@@ -141,28 +206,48 @@ def lock_within(fh: IO[Any], limit: float | None) -> bool:
 
 
 def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
-    """Return the live tickets before `mine`; a dead one is settled on the way (kept places join `passed`)."""
-    live = []
-    for path in tickets(mine.parent.parent):
-        if path.name >= mine.name or path.name in passed:
+    """Return the tickets that go before `mine`: waiters by (rank, number), then the held ones (T2683).
+
+    A live held ticket always counts (no build is cut); a live waiter or a parked place counts when it goes
+    first. A dead one is settled on the way (a board check's kept place joins `passed`).
+    """
+    base = mine.parent.parent
+    aged = cutoff()
+    me = (rank(base, _parse(mine), aged), mine.name)
+    waiting: list[tuple[tuple[int, str], Path]] = []
+    held: list[Path] = []
+    for path in tickets(base):
+        if path.name == mine.name or path.name in passed:
             continue
         try:
             fh = path.open("rb")
         except FileNotFoundError:
             continue
         with fh:
+            found = _parse(path)
             try:
                 fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                live.append(path)
+                if found.state == "held":
+                    held.append(path)
+                    continue
             else:
-                if _settle(path, fh):
+                if not _settle(path, fh):
+                    continue
+                if found.state != "parked":  # a board check's place kept for its restarted server
                     passed.add(path.name)
-    return live
+                    continue
+            if (key := (rank(base, found, aged), path.name)) < me:
+                waiting.append((key, path))
+    return [path for _, path in sorted(waiting)] + held
 
 
 def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
-    """Wait until fewer than `slots` live tickets are ahead; a reserved place is passed over (T2168)."""
+    """Wait until fewer than `slots` tickets go before it; a reserved place is passed over (T2168).
+
+    It blocks on a held ticket when there is one (with one slot until it ends), else on the last waiter ahead
+    for `RECHECK` s: ranks change as waiters age or kuhy picks a priority, so it counts again.
+    """
     passed: set[str] = set()
     while len(ahead := _live_ahead(mine, passed)) >= slots:
         try:
@@ -171,8 +256,22 @@ def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
             continue
         with fh:
             on_wait(len(ahead))
-            if lock_within(fh, None if slots == 1 else RECHECK):
+            if not _live(fh):  # only a parked place is ahead: nothing to block on
+                time.sleep(RECHECK / 2)
+                continue
+            held = _parse(ahead[-1]).state == "held"
+            if lock_within(fh, None if slots == 1 and held else RECHECK):
                 passed.clear()  # a passed place may have been taken back meanwhile: look again
+
+
+def _live(fh: IO[bytes]) -> bool:
+    """Say whether someone holds `fh`'s ticket (a parked place's flock is free); a lock taken is let go."""
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    fcntl.flock(fh, fcntl.LOCK_UN)
+    return False
 
 
 def _claim(base: Path, card: str, command: str) -> tuple[Path, IO[str]] | None:
@@ -195,7 +294,7 @@ def _claim(base: Path, card: str, command: str) -> tuple[Path, IO[str]] | None:
             fh.close()
             continue
         fh.truncate(0)
-        fh.write(_line("wait", card, command))
+        fh.write(_line("wait", card, command, found.since))  # keeps its wait start: aging counts on (T2683)
         fh.flush()
         return path, fh
     return None
