@@ -124,6 +124,11 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
 - A session's job stops after `jobs.SESSION_LIMIT` (1 h): exit 124, and the resume says "the job ran over 3600 s
   and was stopped" (T2667: a loop waiting for a log line nothing would write held its card). The board's own gate
   job has no such limit (`limit=None`); shipgate's 4 h timeout stops it.
+- `jobs.self_match` guards each job (`T2680`). The host starts the job as `bash -lc <command>`.
+  So `pgrep -f` finds the job's own shell when its text fits the line.
+  Then a wait on it does not end, and `pkill -f` kills the job.
+  The board says no to such a job before it runs.
+  Its text names a form that does not fit its own line: `[p]hone_deploy...`.
 - `jobs.arm` ends the turn once the `run_job` result is in and no tool call is in flight (the `ctxcap` way:
   board-side stop, not a prompt request). `jobwait.hold` then waits for the unit (card line `waits_for`
   `job <name>`, Cancel works) and the same session resumes (`--resume`) with `job <id> (<command>) exited
