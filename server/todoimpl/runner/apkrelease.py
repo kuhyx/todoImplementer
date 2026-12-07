@@ -11,8 +11,9 @@ phone to connect, then update the app" and the phone watcher ships it again when
 (`appfix.phone_wait`, `appfix.restart`). Anything else (CI red, no run or release in time, a signature
 refusal, the wrong version) stops the run with the reason. What the repo can fix (a red CI run, no release,
 a failed install, the wrong version) goes to the session first, briefed with the CI log, like a red deploy
-(`shipfix.deploy_fix`); a phone leased by another session reruns later. What it cannot (a signer mismatch, a
-protected package, no apksigner) and spent fix turns wait in Needs you; Retry waits for GitHub again.
+(`shipfix.deploy_fix`); a phone leased by another session or a CI run still going after an hour reruns later
+(the ladder, about 4 h of waits). What it cannot (a signer mismatch, a protected package, no apksigner), spent
+fix turns and spent waits are in Needs you; Retry waits for GitHub again.
 """
 
 from __future__ import annotations
@@ -139,9 +140,10 @@ def run(  # noqa: PLR0913, PLR0917 - one ship's parts
 ) -> list[CheckResult]:
     """Install the CI release of the pushed HEAD on the Pixel; [] when no workflow releases an APK of it.
 
-    Raises `DeployFailedError` when the Pixel is away (exit 30) or the app's phone lease is held elsewhere
-    (exit 52, rerun later), `ReleaseFailedError` (a session fix turn) for a red CI run, no release, a failed
-    install or the wrong version, NeedsYouError for the rest (a signer mismatch, a protected package).
+    Raises `DeployFailedError` when the Pixel is away (exit 30), or when the app's phone lease is held
+    elsewhere or the CI run still goes after `TODOIMPL_APK_RUN_MAX` (exit 52: the ladder reruns the Ship
+    later, `shipfix.MAX_DEPLOY_WAITS` times, then kuhy); `ReleaseFailedError` (a session fix turn) for a red
+    CI run, no release, a failed install or the wrong version; NeedsYouError for the rest.
     """
     workflow = apkworkflow.release_workflow(wt, branch)
     if workflow is None or not repo:
@@ -157,7 +159,9 @@ def run(  # noqa: PLR0913, PLR0917 - one ship's parts
     if done.get("ok"):
         return [CheckResult("phone", command, 0, tail, "")]
     code = int(done.get("exit") or apkguard.CRASHED)
-    if code in (PHONE_EXIT, apkguard.BUSY):  # Pixel away: the phone watcher; leased: the ladder, later
+    if code == apkguard.LATE:  # CI still running after RUN_MAX: nothing to fix, GitHub is asked again later
+        code, tail = apkguard.BUSY, f"{tail}: GitHub is asked again later"
+    if code in (PHONE_EXIT, apkguard.BUSY):  # Pixel away: the phone watcher; leased or late: the ladder
         waits = f"{PREFIX}: {tail}"
         raise DeployFailedError(waits, code, tail)
     msg = f"{PREFIX}: {tail} (exit {code}; Retry waits for GitHub again)"
