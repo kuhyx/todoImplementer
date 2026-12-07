@@ -12,7 +12,7 @@ phone to connect, then update the app" and the phone watcher ships it again when
 refusal, the wrong version) stops the run with the reason. What the repo can fix (a red CI run, no release,
 a failed install, the wrong version) goes to the session first, briefed with the CI log, like a red deploy
 (`shipfix.deploy_fix`); a phone leased by another session or a CI run still going after an hour reruns later
-(the ladder, about 4 h of waits). What it cannot (a signer mismatch, a protected package, no apksigner), spent
+(the ladder, about 4 h of waits). What it cannot (a signer mismatch, no apksigner), spent
 fix turns and spent waits are in Needs you; Retry waits for GitHub again.
 """
 
@@ -148,8 +148,9 @@ def run(  # noqa: PLR0913, PLR0917 - one ship's parts
     workflow = apkworkflow.release_workflow(wt, branch)
     if workflow is None or not repo:
         return []
-    if (package := apkworkflow.package(wt)) is None:
-        msg = f"{PREFIX}: {workflow} releases an APK, but no android/app/build.gradle names its applicationId"
+    if (package := apkworkflow.package(wt, workflow)) is None:
+        where = "no android/app/build.gradle (up to 3 folders deep) names its applicationId"
+        msg = f"{PREFIX}: {workflow} releases an APK, but {where}"
         raise NeedsYouError(msg, "run_failed")
     commit = git(wt, "rev-parse", "HEAD").stdout.strip()
     step(f"waiting for the CI release ({workflow}), then installing it on the Pixel")

@@ -140,10 +140,31 @@ def release_workflow(wt: Path, branch: str) -> str | None:
     return None
 
 
-def package(wt: Path) -> str | None:
-    """Return the app's applicationId from its `android/app/build.gradle(.kts)`, None when there is none."""
-    for pattern in ("android/app/build.gradle*", "*/android/app/build.gradle*"):
-        for path in sorted(wt.glob(pattern)):
-            if found := _APP_ID.search(path.read_text(encoding="utf-8", errors="replace")):
-                return found.group(1)
-    return None
+def package(wt: Path, workflow: str | None = None) -> str | None:
+    """Return the app's applicationId from its `android/app/build.gradle(.kts)`, None when there is none.
+
+    The app may sit up to three folders deep (screen-locker: `stronglift_replacement/workout_app/android`,
+    card d3142f69-0, 2026-12-07); dot folders (`.claude/worktrees`) and build output are skipped. With
+    several apps, the one whose folder the release `workflow` names (`working-directory`) wins, else the
+    shallowest.
+    """
+    found: list[tuple[bool, int, str, str]] = []
+    text = _workflow_text(wt, workflow)
+    for depth in range(4):
+        for path in sorted(wt.glob("*/" * depth + "android/app/build.gradle*")):
+            rel = path.relative_to(wt)
+            if any(part.startswith(".") or part in _SKIP for part in rel.parts[:-3]):
+                continue
+            if app := _APP_ID.search(path.read_text(encoding="utf-8", errors="replace")):
+                folder = rel.parents[2].as_posix()
+                named = folder != "." and folder in text
+                found.append((not named, depth, folder, app.group(1)))
+    return min(found)[3] if found else None
+
+
+_SKIP = frozenset({"build", "node_modules"})
+
+
+def _workflow_text(wt: Path, workflow: str | None) -> str:
+    path = wt / ".github" / "workflows" / (workflow or "")
+    return path.read_text(encoding="utf-8", errors="replace") if workflow and path.is_file() else ""
