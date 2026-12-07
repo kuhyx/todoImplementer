@@ -76,6 +76,25 @@ def test_an_archive_folder_is_retired_and_the_listing_is_cached(folders: list[st
     assert folders.count("archive") == 2
 
 
+def test_a_hit_on_an_old_listing_asks_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    held = {"archive": frozenset({"testsandmisc", "rally"}), "archive-private": frozenset()}
+    asked: list[str] = []
+
+    def ask(name: str) -> frozenset[str] | None:
+        asked.append(name)
+        return held[name]
+
+    monkeypatch.setattr(retired, "ask", ask)
+    assert retired.reason("kuhyx/testsAndMisc", now=0.0) is not None
+    assert retired.reason("kuhyx/testsAndMisc", now=retired.RECHECK) is not None
+    assert asked == ["archive"]  # a hit on a fresh listing asks nothing more
+    held["archive"] = frozenset({"rally"})  # kuhy took testsAndMisc back out of the archive
+    assert retired.reason("kuhyx/testsAndMisc", now=retired.RECHECK + 1.0) is None
+    assert asked == ["archive", "archive", "archive-private"]
+    assert retired.reason("kuhyx/todo-app", now=retired.RECHECK + 2.0) is None
+    assert asked == ["archive", "archive", "archive-private"]  # a miss keeps the listing for TTL
+
+
 def test_retired_repos_read_as_archived(listfile: Path, folders: list[str]) -> None:
     assert archived.archived("kuhyx/hosts-blocker")
     assert archived.archived("kuhyx/untools")
@@ -87,7 +106,8 @@ def test_retired_repos_read_as_archived(listfile: Path, folders: list[str]) -> N
 def test_ask_reads_gh_and_fails_soft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
     gh = tmp_path / "gh"
-    gh.write_text('#!/bin/sh\n[ "$2" = repos/kuhyx/archive/contents/ ] || exit 1\nprintf "Rally\\n\\nUntools\\n"\n')
+    script = '#!/bin/sh\n[ "$2" = repos/kuhyx/archive/contents/ ] || exit 1\nprintf "Rally\\n\\nUntools\\n"\n'
+    gh.write_text(script)
     gh.chmod(0o755)
     monkeypatch.setattr(retired, "GH", str(gh))
     assert retired.ask("archive") == frozenset({"rally", "untools"})

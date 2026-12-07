@@ -13,7 +13,9 @@ A kuhyx repo is retired when
 `runner/worktree.py` refuses to create a listed repo (an archived one is refused by `clone.archived_in`).
 `errors/archive.py` and `umbrella/archived.py` treat a retired repo as archived: its error tickets are not
 filed, and its open umbrella children are dropped. The archive folder listing is cached; if gh does not
-answer, the repo reads as live and is asked again after `RETRY`.
+answer, the repo reads as live and is asked again after `RETRY`. A hit on a listing older than `RECHECK` is
+asked again first: kuhy took testsAndMisc and pacman-yay-gui back out of the archive the same evening, and a
+6-hour-old listing would have kept them retired.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ GH = "gh"
 ARCHIVES = ("archive", "archive-private")
 TTL = 6 * 3600.0  # seconds a folder listing holds: archiving is rare and kuhy's own act
 RETRY = 600.0  # seconds before a failed listing is asked again
+RECHECK = 300.0  # seconds a listing may be old and still retire a repo without being asked again
 TIMEOUT = 30.0
 _folders: dict[str, tuple[float, frozenset[str] | None]] = {}
 _lock = threading.Lock()
@@ -88,12 +91,12 @@ def ask(archive: str) -> frozenset[str] | None:
     return frozenset(line.strip().lower() for line in done.stdout.splitlines() if line.strip())
 
 
-def folders(archive: str, *, now: float | None = None) -> frozenset[str] | None:
-    """Return an archive's folder names, cached for `TTL`; a failed ask is tried again after `RETRY`."""
+def folders(archive: str, *, now: float | None = None, within: float = TTL) -> frozenset[str] | None:
+    """Return an archive's folder names, cached for `within`; a failed ask is retried after `RETRY`."""
     at = time.monotonic() if now is None else now
     with _lock:
         hit = _folders.get(archive)
-        if hit is not None and at - hit[0] <= TTL:
+        if hit is not None and at - hit[0] <= within:
             return hit[1]
     names = ask(archive)
     with _lock:
@@ -110,6 +113,8 @@ def reason(repo: str | None, *, now: float | None = None) -> str | None:
         return None
     for archive in ARCHIVES:
         names = folders(archive, now=now)
+        if names is not None and name in names:
+            names = folders(archive, now=now, within=RECHECK)  # still there? kuhy may have taken it back out
         if names is not None and name in names:
             return f"{OWNER}/{name} was retired into {OWNER}/{archive} and deleted on GitHub"
     return None
