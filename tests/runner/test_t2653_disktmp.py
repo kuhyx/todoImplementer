@@ -44,9 +44,9 @@ def test_t2653_sweep_removes_only_stale_flutter_leftovers(tmp_path: Path) -> Non
     for d in (old, fresh, other):
         (d / "x").mkdir(parents=True)
     now = 1_000_000.0
-    os.utime(old, (now - disktmp.STALE - 1, now - disktmp.STALE - 1))
-    os.utime(fresh, (now - 60, now - 60))
-    os.utime(other, (0, 0))
+    for d, at in ((old, now - disktmp.STALE - 1), (fresh, now - 60), (other, 0)):
+        os.utime(d / "x", (at, at))
+        os.utime(d, (at, at))
     assert disktmp.sweep(tmp_path, now) == 1
     assert not old.exists()
     assert fresh.exists()
