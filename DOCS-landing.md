@@ -69,11 +69,15 @@ branch, so worktrees branch off it), clones it, and the run goes on; the session
 `visibility: public` (or `private`, outside code fences, case-blind) picks the visibility; no line, or both, means
 private. Any other clone failure (network, auth) and any other owner fail as before and create nothing. The
 standing grant tells sessions to write that line on every new-project note they file.
-A retired repo is never a new project (kuhy, 2026-12-07): before creating, Start asks GitHub whether `kuhyx/archive`
-or `kuhyx/archive-private` has a top-level `<name>/` folder (`gh api repos/kuhyx/<archive>/contents/<name>`). A hit
-ends the run in Needs you (`handed_to_you`): point the note at a live repo or close it. Only a 404 from both counts as
-"not archived"; any other lookup failure creates nothing (`run_failed`). Stale no-limit notes had brought 17 deleted
-repos back as empty private ones.
+
+Start does not bring back a repo that kuhy put in `kuhyx/archive` (kuhy, 2026-12-07).
+Start first asks GitHub for a `<name>/` folder in `kuhyx/archive` and `kuhyx/archive-private`.
+If one has it, Start puts the run in Needs you (`handed_to_you`).
+Then kuhy points the note at a live repo, or shuts it.
+A 404 from both means no such folder, so Start makes the repo.
+Each other fail of that check makes no repo (`run_failed`).
+Old notes had brought back 17 gone repos as blank ones.
+
 Sessions work in their own worktree off the resolved checkout; Ship, closing and deploy run there too, so claude-config
 deploys with a pull in `~/.claude` (`- deploy:` line of its CLAUDE.md: a ff-only pull there).
 
