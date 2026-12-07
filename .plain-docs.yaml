@@ -6,5 +6,10 @@ terms:
   spec:
     forms: [spec, specs]
     means: A spec file sets out what the app must do.
+  gateway:
+    forms: [gateway]
+    means: The gateway is the local OmniRoute app that sends free calls to a model.
 names:
   kuhy: kuhy owns this repo.
+  OmniRoute: OmniRoute is the gateway app that runs in a box on this PC.
+  nemotron: nemotron is a free model from nvidia.

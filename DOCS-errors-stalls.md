@@ -65,6 +65,22 @@ the shims, the last `job-python3` 5 min before the background deny); `stall-buil
 the only live signature is `stall-model`: 21 episodes since 2026-11-27 12:04, all of card bcf6a474-0 on a free
 route (nemotron through the gateway, one answer after 100-515 s, nothing streamed), so the gap is the provider's.
 
+We read the stalls of `3f9de200-0`, `ab42e0a7-0` and `d3142f69-0` on 2026-12-07.
+The stall log shows `gap n/a` for pi turns.
+Pi keeps its own log in `<card>/pi-sessions/*.jsonl`.
+That log shows each slow call took `224 s`, short or long.
+The gateway log tells us why: `docker exec omniroute tail /app/data/logs/application/app.log`.
+The first model of `free-best` (`nvidia` nemotron) hit a `110 s` time cap.
+OmniRoute then tried it once more and hit the cap again.
+Next, `kilo-auto/free` gave its text in `2 s`.
+No config told OmniRoute to race a slow model.
+Commit `074cbd6` of `~/src/utils` holds the fix: `LATENCY` in `omniroute_offload/_gw_api.py`.
+OmniRoute now starts the next model if the first sends no text in `15 s`.
+For scale, `nvidia` sends its first text by `5.6 s` in 95 of 100 calls.
+The health check runs each `10` minutes; it puts a lost config back.
+For the live check, we sent `8` calls with tools while `nvidia` hung.
+Each got its text in `2-16.3 s`; the last call with no race took `223.5 s`.
+
 ## Heavy builds (T2424)
 
 kuhy, 2026-11-21: three builds run at once (DOCS-turns-builds.md), and "if we get a heavy build optimize the hell out of
