@@ -68,6 +68,12 @@ lists the numbers and resets (T2348). Add task is a full-screen page: a repo cho
 routes, all = one repo-less note triage routes as all_repos, some = one per picked repo) that folds once picked, one text box whose first
 line is the title, and the image buttons, images and send in one row (T2349-T2352).
 
+The shell builds a page the first time its tab is picked and keeps it from then on (`shell/shell.dart`, todo 460be3e7).
+Before, each tab switch built the board again. The new board listened a second time to the usage stream the gate makes once.
+That throw showed as a grey screen.
+A widget that throws while it builds now shows the error glyph (`shell/error_tile.dart`): its label holds the error, and a long press copies it.
+Flutter's release grey box no longer appears.
+
 The server keeps one dispatcher for both transports. The HTTP routes and the relay worker call the same function
 for every action, so the server-computed rules (an action runs only when the card offers it enabled) hold for both.
 
