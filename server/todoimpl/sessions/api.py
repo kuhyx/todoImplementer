@@ -13,7 +13,7 @@ import uuid
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.sessions import movable
+from todoimpl.sessions import live, movable
 from todoimpl.sessions.markstore import read_marks
 from todoimpl.sessions.scan import Scanner
 from todoimpl.sessions.state import WINDOW_DAYS, StateCache
@@ -36,7 +36,8 @@ STATE = StateCache()
 # `group` is that rank, sent with every row so the page sorts on it and never computes status itself.
 _GROUP = {"needs_action": 0, "question": 1, "untagged": 2, "running": 3}
 _DONE_GROUP = len(_GROUP)
-_DONE_STATUSES = frozenset({"done", "continuing"})
+# `abandoned`: its claude is gone and its last turn never finished (sessions/live.py)
+_DONE_STATUSES = frozenset({"done", "continuing", live.ABANDONED})
 
 
 def projects_dir() -> Path:
@@ -67,7 +68,13 @@ def canonical_id(value: object) -> str | None:
 
 def find(session_id: str) -> Session | None:
     """Look an id up in a (warm, cheap) rescan of the transcripts."""
-    return SCANNER.scan(projects_dir())[0].get(session_id)
+    return _scan()[0].get(session_id)
+
+
+def _scan() -> tuple[dict[str, Session], int]:
+    """Scan the transcripts and settle each status by whether its claude still runs."""
+    sessions, scanned = SCANNER.scan(projects_dir())
+    return live.settle(sessions), scanned
 
 
 def _quote(text: str) -> str:
@@ -116,7 +123,7 @@ def _ordered(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def listing(runner: CommandRunner) -> dict[str, Any]:
     """Return the whole session list with the scan's cost (the GET body); `runner` asks git for repos."""
     started = time.perf_counter()
-    sessions, scanned = SCANNER.scan(projects_dir())
+    sessions, scanned = _scan()
     marks = read_marks(marks_path())
     rows = _ordered([_row(runner, s, marks.get(s.id)) for s in sessions.values()])
     elapsed = (time.perf_counter() - started) * 1000
@@ -125,7 +132,7 @@ def listing(runner: CommandRunner) -> dict[str, Any]:
 
 def state_listing(runner: CommandRunner) -> dict[str, Any]:
     """Return the outside-the-session state of every open session written in the last WINDOW_DAYS days (the GET body)."""
-    sessions, _ = SCANNER.scan(projects_dir())
+    sessions, _ = _scan()
     marks = read_marks(marks_path())
     horizon_ns = time.time_ns() - WINDOW_DAYS * 86_400 * 1_000_000_000
     open_ones = [

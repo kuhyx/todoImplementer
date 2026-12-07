@@ -24,7 +24,10 @@ enum SessionStatus {
   done,
 
   /// The last reply ended on `C:` (continued in a new session).
-  continuing;
+  continuing,
+
+  /// Its claude is closed and its last turn never finished.
+  abandoned;
 
   /// The wire spelling.
   String get wire => this == needsAction ? 'needs_action' : name;

@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://todoimplementer.local/contracts/sessions.schema.json",
   "title": "GET /api/sessions (this schema's root), GET /api/sessions/state (`state`) and POST /api/sessions/<resume|mark|delete|handoff>",
-  "description": "Claude Code sessions kuhy started by hand (headless runs, entrypoint sdk-cli and sdk-py, are never listed), read from ~/.claude/projects. `status` comes from the tag line of the last reply; `done` also counts a manual mark in ~/.claude/session-status.json; `group` is the server's urgency rank (0 needs_action, 1 question, 2 untagged, 3 running, 4 done or continuing), and the list arrives sorted by it, newest first. POSTs send Content-Type application/json, X-Todoimpl-Token and a same-origin Origin like every other action; the body is `resume_body`, `mark_body`, `delete_body` or `handoff_body`, the answer is `result`.",
+  "description": "Claude Code sessions kuhy started by hand (headless runs, entrypoint sdk-cli and sdk-py, are never listed), read from ~/.claude/projects. `status` comes from the tag line of the last reply, then from whether its claude still runs (server sessions/live.py: a closed session with no tag is done or abandoned); `done` also counts a manual mark in ~/.claude/session-status.json; `group` is the server's urgency rank (0 needs_action, 1 question, 2 untagged, 3 running, 4 done, continuing or abandoned), and the list arrives sorted by it, newest first. POSTs send Content-Type application/json, X-Todoimpl-Token and a same-origin Origin like every other action; the body is `resume_body`, `mark_body`, `delete_body` or `handoff_body`, the answer is `result`.",
   "$ref": "#/$defs/list",
   "$defs": {
     "session_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "Canonical lowercase hyphenated UUID, the only spelling the mutations accept."},
-    "status": {"enum": ["needs_action", "question", "untagged", "running", "done", "continuing"]},
+    "status": {"enum": ["needs_action", "question", "untagged", "running", "done", "continuing", "abandoned"]},
     "session": {
       "type": "object",
       "description": "One session. Title, prompt and reply are the user's own content (last_user cut to 400 characters, last_assistant to its last 600).",

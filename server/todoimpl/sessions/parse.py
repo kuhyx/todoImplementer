@@ -55,6 +55,9 @@ class Session:
     last_assistant: str
     mtime_ns: int
     path: str  # the transcript, as read (under the test root in tests)
+    # The last turn finished: its last assistant record stopped on `end_turn` and no prompt came after it.
+    # A session cut off mid-work ends on `tool_use` (sessions/live.py tells done from abandoned by it).
+    ended: bool = False
 
 
 @dataclass(slots=True)
@@ -66,6 +69,8 @@ class _Tail:
     user: str | None = None
     user_ts: str | None = None
     prompt_after_answer: bool = False
+    last_stop: str | None = None  # stop_reason of the last main-thread assistant record
+    stop_seen: bool = False
 
 
 def _turn(line: bytes) -> dict[str, Any] | None:
@@ -123,6 +128,10 @@ def _tail(mm: mmap.mmap) -> _Tail:
         if record is None:
             continue
         kind = record.get("type")
+        if kind == "assistant" and not seen.stop_seen and not record.get("isSidechain"):
+            message = record.get("message")
+            seen.stop_seen = True
+            seen.last_stop = message.get("stop_reason") if isinstance(message, dict) else None
         if kind == "assistant" and seen.assistant is None:
             if not record.get("isSidechain"):
                 seen.assistant = tags.assistant_text(record)
@@ -167,14 +176,19 @@ def _title(mm: mmap.mmap, first_prompt: str) -> str:
     return first_line
 
 
+def _interrupted(seen: _Tail) -> bool:
+    """Say whether the user typed after the last answer."""
+    interrupted = seen.prompt_after_answer
+    if interrupted and seen.user_ts and seen.assistant_ts:
+        interrupted = seen.user_ts > seen.assistant_ts
+    return interrupted
+
+
 def _status_of(seen: _Tail) -> str:
     """Classify the last answer, unless the user typed after it."""
     if seen.assistant is None:
         return tags.UNTAGGED
-    interrupted = seen.prompt_after_answer
-    if interrupted and seen.user_ts and seen.assistant_ts:
-        interrupted = seen.user_ts > seen.assistant_ts
-    return tags.UNTAGGED if interrupted else tags.classify(seen.assistant)
+    return tags.UNTAGGED if _interrupted(seen) else tags.classify(seen.assistant)
 
 
 def read_session(path: Path) -> Session | None:
@@ -201,4 +215,5 @@ def read_session(path: Path) -> Session | None:
         last_assistant=(seen.assistant or "")[-ASSISTANT_CHARS:],
         mtime_ns=stat.st_mtime_ns,
         path=str(path),
+        ended=seen.last_stop == "end_turn" and not _interrupted(seen),
     )

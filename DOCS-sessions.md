@@ -30,6 +30,19 @@ replies are his own content and stay text.
   Caddy and Google sign-in; control-panel is loopback only. A refusal by the guard is HTTP 200 with `refused: true` (the guard working); bad
   JSON is 400, a bad Origin or token 403.
 
+## Closed sessions
+
+Claude no longer ends a reply with a status tag, so the page filled up with old sessions.
+kuhy asked on 2026-12-07 for a page that is close to empty.
+The server now checks if each claude still runs (`sessions/live.py`).
+
+- A running claude has a file in `~/.claude/sessions`. The file counts only while its process lives.
+- A running claude that works shows `running`. One that waits for kuhy shows `untagged`.
+- A session that went on in a `cont-auto-<id>` session shows `continuing`.
+- A closed session whose last turn ended shows `done`.
+- A closed session cut off in the middle shows `abandoned`. It counts as done, and it can still move to the board.
+- A transcript written in the last 2 minutes counts as running.
+
 ## Resume
 
 Desktop: `systemd-run --user --collect --unit=claude-resume-<id8>-<epoch> --setenv=DISPLAY --setenv=XAUTHORITY terminator --working-directory=<cwd>

@@ -93,7 +93,7 @@ describe("helpers", () => {
   });
 
   it("counts every status, zero included", () => {
-    expect(statusCounts(sessionRows())).toEqual({ continuing: 1, done: 1, needs_action: 2, question: 2, running: 1, untagged: 1 });
+    expect(statusCounts(sessionRows())).toEqual({ abandoned: 0, continuing: 1, done: 1, needs_action: 2, question: 2, running: 1, untagged: 1 });
   });
 
   it("lists projects sorted, plus a project the data no longer has", () => {

@@ -2,7 +2,8 @@
 
 kuhy's rule (2026-11-18): a session with no status tag, or one still tagged `R:` that has been quiet for an
 hour, has stalled and can go to the board's headless mode. `A:` and `Q:` wait for kuhy himself; done,
-continuing and hand-marked sessions are finished. The board needs a repo, so the cwd must be a clone with a
+continuing and hand-marked sessions are finished. An `abandoned` one (closed mid-work, sessions/live.py) has
+stalled too and can move. The board needs a repo, so the cwd must be a clone with a
 GitHub `origin` the board has a clone of, unless the request names the repo (`repos` in the handoff body).
 """
 

@@ -15,6 +15,7 @@ from todoimpl.apikey import cache
 from todoimpl.apikey.monitor import KeyMonitor
 from todoimpl.board import clone as clones
 from todoimpl.relay.status import NOTIFY, STATUS
+from todoimpl.sessions import live as sessions_live
 from todoimpl.stall import subagent
 
 
@@ -27,6 +28,24 @@ def _scratch(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     root: Path = tmp_path_factory.mktemp("scratch")
     yield root
     shutil.rmtree(root, ignore_errors=True)
+
+
+class _AllIdle(dict[str, str]):
+    """Every session id reads as a live, idle claude."""
+
+    def get(self, key: str, default: object = None) -> str:  # type: ignore[override]
+        """Answer idle for any id."""
+        del key, default
+        return "idle"
+
+
+@pytest.fixture(autouse=True)
+def _sessions_all_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Count each test transcript's claude as live and idle, so its own tag stands (sessions/live.py).
+
+    The tests of live.py itself pass their own map, or put the real `running` back.
+    """
+    monkeypatch.setattr(sessions_live, "running", lambda *_args: _AllIdle())
 
 
 _DEPS = deps_record.plugin()  # `make fast`'s record of what each test file runs (scripts/deps_record.py)

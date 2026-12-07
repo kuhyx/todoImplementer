@@ -108,7 +108,7 @@ describe("filters, search and the hash", () => {
 
   it("filters by status chip, with counts, and by project", async () => {
     const { app } = await mount();
-    expect(qa(app, ".chip-count").map((count) => count.textContent)).toEqual(["2", "2", "1", "1", "1", "1"]);
+    expect(qa(app, ".chip-count").map((count) => count.textContent)).toEqual(["2", "2", "1", "1", "1", "1", "0"]);
     await click(q(app, '.chip[data-status="running"]'));
     expect(ids(app)).toEqual(n(5));
     expect(q(app, '.chip[data-status="running"]').getAttribute("aria-pressed")).toBe("true");
