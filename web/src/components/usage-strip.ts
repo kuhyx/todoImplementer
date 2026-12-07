@@ -45,7 +45,7 @@ function reserveTicks(hold: string): HTMLElement[] {
   });
 }
 
-/** The daily allowance: a tick where day N of 7 ends (N/7), lit while it holds the board. */
+/** The daily allowance: a tick at the server's share for today (Tue-Thu add half a day), lit while it holds the board. */
 function allowanceTick(allowance: null | number, hold: string): HTMLElement[] {
   if (allowance === null) return [];
   const tick = h("span", { attrs: { "data-lit": String(hold === "allowance") }, class: "a-tick" });

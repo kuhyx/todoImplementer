@@ -6,8 +6,9 @@ and pauses until the window resets, then resumes its own session. The hold has i
 Two sources feed it: the limit probe (`apply_probe`) and every plan turn's `rate_limit_event` (`guard.py`).
 A reading under 90 % clears it; so does the window's reset instant passing.
 
-The daily allowance (kuhy 2026-11-28; the board burned 91 % of a week in 12 h): on day N of the window
-(`resets_at - 7 d` is day 0) at most N/7 of `seven_day` may be used, whoever spent it. Above it no card
+The daily allowance (kuhy 2026-11-28; the board burned 91 % of a week in 12 h): by day N of the window
+(`resets_at - 7 d` is day 0) at most the first N days' share of `seven_day` may be used, whoever spent it.
+Tuesday to Thursday count half a day (kuhy 2026-12-07, `allowance_at`). Above it no card
 starts a plan turn (high ones too) and a running chain stops at its next turn (`chain._hold`) until the next
 day starts. The mark keeps every reading, and the allowance is worked out when it is read.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
@@ -28,6 +30,9 @@ ALL, ALLOWANCE, LOW_MEDIUM, NONE = "all", "allowance", "low_medium", "none"
 STOP_AT, HOLD_AT = 0.95, 0.90
 DAY = 86400.0
 DAYS = 7
+# Tuesday, Wednesday, Thursday (tm_wday) add half a day to the daily allowance (kuhy 2026-12-07)
+WORK_DAYS = frozenset({1, 2, 3})
+HALF = 0.5
 HIGH = "high"
 
 
@@ -48,9 +53,22 @@ def _day(resets_at: float, now: float) -> int:
     return min(DAYS, max(1, math.ceil((now - (resets_at - DAYS * DAY)) / DAY)))
 
 
+def _weight(start: float) -> float:
+    """Return how much a window day starting at `start` adds: half on a Tuesday, Wednesday or Thursday (local)."""
+    return HALF if time.localtime(start).tm_wday in WORK_DAYS else 1.0
+
+
 def allowance_at(resets_at: float, now: float) -> float:
-    """Return the share of `seven_day` that may be used by `now`: day N of 7 allows N/7."""
-    return _day(resets_at, now) / DAYS
+    """Return the share of `seven_day` that may be used by `now`.
+
+    kuhy (2026-12-07): Tuesday to Thursday add half a day each. One whole day adds `x`, rounded up to a
+    whole percent so the seven days reach 100 %: a Friday reset gives 4 + 3/2 = 5.5 days, x = ceil(100/5.5) = 19 %,
+    so Monday (day 4) allows 76 %, Thursday 100 %.
+    """
+    start = resets_at - DAYS * DAY
+    weights = [_weight(start + k * DAY) for k in range(DAYS)]
+    unit = math.ceil(100 / sum(weights)) / 100
+    return min(1.0, round(unit * sum(weights[: _day(resets_at, now)]), 6))
 
 
 def observe(root: Path, used: float, resets_at: float, now: float) -> str:
