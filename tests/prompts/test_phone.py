@@ -22,7 +22,7 @@ def test_t1520_live_check_stages_the_phone_after_the_emulator(ctx: PromptContext
     assert "`- [~] Cn: needs phone: <why>`" in text
     assert "`A: phone: <one line>`" in text
     assert "adb -s emulator-5554 only" in text
-    assert "PHONE_DEPLOY_ABI=android-arm64,android-x64" in text
+    assert "ADB_SERIAL=emulator-5554 ~/.claude/scripts/phone_deploy.sh" in text  # x64 only (T2685)
     assert "never install" in text
     assert "shared by parallel runs: never stop it" in text
     assert "Never sign in or add a Firebase account" in text

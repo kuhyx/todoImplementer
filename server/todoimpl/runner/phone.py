@@ -114,6 +114,11 @@ def adb_command() -> str:  # noqa: D103
     return os.environ.get("TODOIMPL_ADB", "adb")
 
 
+def pixel_here() -> bool:
+    """Say whether kuhy's Pixel is in `adb devices` now: a live check then tests on it first (T2685)."""
+    return SERIAL in attached_serials(adb_command())
+
+
 def after_turn(st: RunState, run_dir: Path, res: TurnResult, stage: str = "") -> None:
     """Record or clear the phone wait after a turn; a staged check turns any non-question tag into `A`.
 
