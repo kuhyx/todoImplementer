@@ -1,4 +1,4 @@
-"""T2686 fakes: a `gh` that knows CI runs and releases, an `adb` that installs fake APKs, a release repo."""
+"""T2686 fakes: `gh` (CI runs, releases, logs), `adb`, `apksigner`, the phone lease tool, a release repo."""
 
 from __future__ import annotations
 
@@ -63,6 +63,8 @@ elif args[:2] == ["release", "download"]:
     name, folder = args[args.index("--pattern") + 1], Path(args[args.index("-D") + 1])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_text(name)
+elif args[:2] == ["run", "view"]:
+    print((base / "ci_log").read_text() if (base / "ci_log").exists() else "build\tFAIL: gradle red")
 elif args[0] == "api":
     print("false")
 """
@@ -87,6 +89,13 @@ if rest[:2] == ["install", "-r"]:
         found = re.search(r"(\d+\.\d+\.\d+)-build\.(\d+)", Path(rest[2]).read_text())
         (base / "installed").write_text(f"{found.group(1)} {found.group(2)}")
     sys.exit(0 if "Success" in said else 1)
+if rest[:3] == ["shell", "pm", "path"]:
+    if (base / "installed").exists():
+        print(f"package:/data/app/~~x/{rest[3]}-1/base.apk\r")
+    sys.exit(0)
+if rest[:1] == ["pull"]:
+    Path(rest[2]).write_text("installed")
+    sys.exit(0)
 if rest[:3] == ["shell", "dumpsys", "package"]:
     if (base / "installed").exists():
         name, code = (base / "installed").read_text().split()
@@ -95,6 +104,27 @@ if rest[:3] == ["shell", "dumpsys", "package"]:
 sys.exit(2)
 """
 
+SIGNER = r"""
+import os, sys
+from pathlib import Path
+base = Path(os.environ["FAKE_APK_ADB"])
+apk = Path(sys.argv[-1])
+name = "sig_installed" if apk.read_text() == "installed" else "sig_release"
+sig = (base / name).read_text().strip() if (base / name).exists() else os.environ["EXPECTED_SIGNER_SHA256"]
+print(f"Signer #1 certificate DN: CN=kuhy\nSigner #1 certificate SHA-256 digest: {sig}")
+"""
+LEASE = r"""
+import os, sys
+from pathlib import Path
+base = Path(os.environ["FAKE_APK_ADB"])
+with (base / "calls").open("a") as log:
+    log.write("lease " + os.environ["PHONE_LEASE_OWNER"].split(":")[0] + " " + " ".join(sys.argv[1:]) + "\n")
+rc = int((base / "lease_rc").read_text()) if sys.argv[1] == "acquire" and (base / "lease_rc").exists() else 0
+print("held by claude:1 (testing the app)" if rc == 3 else "ok", file=sys.stderr)
+sys.exit(rc)
+"""
+KEY = "ab" * 32  # the fake release key
+
 
 def fakes(
     world: Env, monkeypatch: Any, *, runs: list[dict[str, Any]] | None = None, pixel: bool = True
@@ -102,10 +132,11 @@ def fakes(
     """Put the fake gh and adb on the world's PATH; return their shared state dir."""
     base = world.tmp / "apkfakes"
     base.mkdir(exist_ok=True)
-    (base / "gh.py").write_text(GH, encoding="utf-8")
-    (base / "adb.py").write_text(ADB, encoding="utf-8")
-    executable(world.bin / "gh", f'#!/bin/sh\nexec "{sys.executable}" "{base / "gh.py"}" "$@"\n')
-    executable(world.bin / "adb", f'#!/bin/sh\nexec "{sys.executable}" "{base / "adb.py"}" "$@"\n')
+    for name, text in (("adb", ADB), ("gh", GH), ("apksigner", SIGNER), ("phone_lease", LEASE)):
+        (base / f"{name}.py").write_text(text, encoding="utf-8")
+        executable(world.bin / name, f'#!/bin/sh\nexec "{sys.executable}" "{base / name}.py" "$@"\n')
+    monkeypatch.setenv("TODOIMPL_PHONE_LEASE", str(world.bin / "phone_lease"))
+    monkeypatch.setenv("EXPECTED_SIGNER_SHA256", KEY)
     monkeypatch.setenv("FAKE_GH_DIR", str(base))
     monkeypatch.setenv("FAKE_APK_ADB", str(base))
     monkeypatch.delenv("TODOIMPL_ADB", raising=False)

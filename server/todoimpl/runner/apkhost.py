@@ -1,12 +1,13 @@
 """The host of one release install: `python -m todoimpl.runner.apkhost <run> <repo> <sha> <workflow> <pkg>`.
 
 Runs as its own unit while Ship waits (`apkrelease`, T2686). It waits for the workflow's GitHub run of the
-pushed commit, finds the release whose target is that commit and that carries an `.apk`, downloads it, and
-installs it on the Pixel with `adb install -r` (data-preserving). Then it reads the installed version back
-(`dumpsys package`) and compares it with the release's (`<name>-<semver>-build.<code>.apk`, or the tag). It
-never uninstalls, never clears data, never touches a protected package, and a signature refusal is reported,
-never worked around. `<run>/apk/exit.json` gets the record (`commit`, `ok`, `exit`, `tail`) whatever
-happens; `<run>/apk/step.txt` says what it waits on now, for the card.
+pushed commit, finds the release whose target is that commit and that carries an `.apk`, downloads it, and,
+holding the app's phone lease with its signer checked (`apkguard`), installs it on the Pixel with
+`adb install -r` (data-preserving). Then it reads the installed version back (`dumpsys package`) and compares
+it with the release's (`<name>-<semver>-build.<code>.apk`, or the tag). It never uninstalls, never clears
+data, never touches a protected package, and a signature mismatch is reported, never worked around.
+`<run>/apk/exit.json` gets the record (`commit`, `ok`, `exit`, `tail`, and `log`: a red CI run's failed
+steps) whatever happens; `<run>/apk/step.txt` says what it waits on now, for the card.
 """
 
 from __future__ import annotations
@@ -20,6 +21,19 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .apkguard import (
+    CI_RED,
+    CRASHED,
+    INSTALL_RED,
+    LATE,
+    NO_RELEASE,
+    PROTECTED,
+    SIGNER,
+    WRONG_VERSION,
+    Stop,
+    check_signer,
+    leased,
+)
 from .emudeploy import PHONE_EXIT
 from .files import write_json
 from .phone import SERIAL, adb_command, attached_serials
@@ -30,19 +44,11 @@ if TYPE_CHECKING:
 DIR = "apk"
 EXIT_FILE = "exit.json"
 STEP_FILE = "step.txt"
-CI_RED, NO_RELEASE, LATE, SIGNER, INSTALL_RED, WRONG_VERSION, PROTECTED, CRASHED = 2, 3, 4, 32, 35, 36, 46, 70
 PROTECTED_DEFAULT = "com.kuhy.workout_app"  # ~/.claude/scripts/lib/phone_protect.sh: never touched
 GH_TIMEOUT, INSTALL_TIMEOUT = 120.0, 600.0
+LOG_CHARS = 4000  # of a red CI run's failed-step log: the fix turn's brief
 _VERSION = re.compile(r"(\d+\.\d+\.\d+)-build\.(\d+)")
 _SIGNER = re.compile(r"INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures? do not match|uninstall", re.IGNORECASE)
-
-
-class Stop(Exception):  # noqa: N818 - one way out of the host, with its exit code and reason
-    """End the host with `code` and `why` (the card's text)."""
-
-    def __init__(self, code: int, why: str) -> None:  # noqa: D107
-        super().__init__(code, why)
-        self.code, self.why = code, why
 
 
 def limits() -> tuple[float, float, float]:
@@ -91,8 +97,9 @@ def ci_run(run_dir: Path, repo: str, sha: str, workflow: str) -> dict[str, Any]:
         waited = time.monotonic() - start
         if runs and (found := runs[0]).get("status") == "completed":
             if found.get("conclusion") != "success":
-                raise Stop(CI_RED, f"CI run {found.get('url')} of {workflow} ended {found.get('conclusion')}")
-            return found
+                why = f"CI run {found.get('url')} of {workflow} ended {found.get('conclusion')}"
+                raise Stop(CI_RED, why, failed_log(repo, found))
+            return dict(found)
         if runs:
             _step(run_dir, f"waiting for CI run {found.get('url', '')} ({found.get('status')})")
             if waited > run_max:
@@ -106,6 +113,15 @@ def ci_run(run_dir: Path, repo: str, sha: str, workflow: str) -> dict[str, Any]:
         else:
             _step(run_dir, f"waiting for the {workflow} run of {sha[:12]} to start on GitHub")
         time.sleep(poll)
+
+
+def failed_log(repo: str, run: dict[str, Any]) -> str:
+    """Return the tail of a red run's failed steps (`gh run view --log-failed`): what the fix turn reads."""
+    done = _gh("run", "view", str(run.get("databaseId", "")), "-R", repo, "--log-failed")
+    said = (
+        done.stdout if done.returncode == 0 else f"(gh run view --log-failed: {done.stderr.strip()[-300:]})"
+    )
+    return said[-LOG_CHARS:]
 
 
 def release(repo: str, sha: str) -> tuple[str, str, str, int]:
@@ -157,15 +173,19 @@ def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> 
     done = _gh("release", "download", tag, "-R", repo, "--pattern", asset, "-D", str(folder), "--clobber")
     if done.returncode != 0 or not (folder / asset).is_file():
         raise Stop(NO_RELEASE, f"gh release download {tag} failed: {done.stderr.strip()[-300:]}")
-    _step(run_dir, f"installing {package} {want} on the Pixel")
-    out = _adb("install", "-r", str(folder / asset), timeout=INSTALL_TIMEOUT)
+    _step(run_dir, f"waiting for the phone lease of {package}, then installing {want} on the Pixel")
+    with leased(SERIAL, package, f"todoImplementer Ship is installing {asset}"):
+        check_signer(_adb, folder / asset, package)  # a mismatch stops before adb is asked
+        _step(run_dir, f"installing {package} {want} on the Pixel")
+        out = _adb("install", "-r", str(folder / asset), timeout=INSTALL_TIMEOUT)
+        have = installed(package)
     said = f"{out.stdout}{out.stderr}".strip()
     if _SIGNER.search(said):
         raise Stop(SIGNER, f"adb install -r of {asset} refused (signature): {said[-300:]}. The board never "
                            "uninstalls or clears data: kuhy decides")  # fmt: skip
     if out.returncode != 0 or "Success" not in said:
         raise Stop(INSTALL_RED, f"adb install -r of {asset} failed: {said[-300:]}")
-    if (have := installed(package)) != (name, code):
+    if have != (name, code):
         raise Stop(WRONG_VERSION, f"installed {asset}, but the Pixel reports {package} {have}, not {want}")
     return f"installed {package} {want} from release {tag} (CI run {found.get('url')}) on the Pixel"
 
@@ -179,7 +199,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         row.update(exit=0, tail=install(run_dir, repo, sha, workflow, package))
     except Stop as stop:
-        row.update(exit=stop.code, tail=stop.why)
+        row.update(exit=stop.code, tail=stop.why, log=stop.log)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:  # gh or adb gone, hung, odd
         row.update(exit=CRASHED, tail=f"the release install crashed: {exc!r}"[-600:])
     write_json(run_dir / DIR / EXIT_FILE, {**row, "ok": row["exit"] == 0, "ended": time.time()})
