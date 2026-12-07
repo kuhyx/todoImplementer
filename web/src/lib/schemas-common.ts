@@ -169,7 +169,7 @@ export const umbrellaCounts = z.strictObject({
 export const autoStart = z.strictObject({ passed_at: epoch, reason: z.literal("done_check") });
 
 /** One part of a repo task (repotask.schema.json $defs/part): its state and, when split, the sub-step counts. */
-export const PART_STATES = ["todo", "working", "done", "human", "held"] as const;
+export const PART_STATES = ["todo", "working", "built", "done", "human", "held"] as const;
 /** Whether kuhy may edit the part now (856c0f0a); a disabled one says why. */
 export const partEdit = z.union([z.strictObject({ enabled: z.literal(true), reason: z.null() }), z.strictObject({ enabled: z.literal(false), reason: z.string().min(1) })]);
 export const repoPart = z.strictObject({

@@ -44,24 +44,23 @@ every implement turn re-reads them: a part kuhy adds mid-run is listed first and
 |---|---|
 | todo | not ticked yet |
 | working | the first part still owed while the run works (display only, from the card status) |
-| done | ticked in this cycle |
+| `built` | Claude ticked it, but the run has not shipped it to the device yet. |
+| `done` | The run shipped it: Ship pushed and deployed it, or kuhy marked it done. |
 | human | a `MANUAL WORK REQUIRED:` part (title start, exact caps): on the repo card, never run or ticked |
 | held | an older per-section run still owns the section (`DOCS-repotask-migrate.md`); it has its own card |
+
+kuhy set this rule on 2026-12-07 (`T2682`): done means it is on the device.
+A tick on its own makes the part `built`.
+The card draws a built part with its own mark, not a check.
+The part turns `done` when the run's stage is `shipped` or `done_manually`.
+Ship sets `shipped` only when its push and its deploy both pass (`board/parts.py`).
+The board locks a built part, just like a done one (`board/partedit.py`).
 
 A card with parts but none for Claude (only manual or held ones) is **Yours** and its Start is disabled with the MANUAL
 reason; its line is the parts' `Needs:` lines (T1951). A repo with only held parts has no `-0` card. Part titles are user content; the page adds no words (icon per
 state, a number for steps, names in `aria-label` and `title`).
 
-**Editing a part before the run reaches it** (kuhy, 856c0f0a: "edit a note if it is in backlog before it is
-ran"). Every part carries `edit: {enabled, reason}` (`board/partedit.py`): a resting card (Backlog, Yours) offers
-every part but a held one; a live run (queued, working, paused, gate, Needs you, cancelled) holds the first part
-it still owes, so only the parts after it and the manual ones stay editable; a ticked part never is. The drawer
-and the app's card sheet draw a pencil per part (disabled with that reason); the save goes to
-`POST /api/task/<card>/part-edit` `{part, title, body}` (relay kind `task_part_edit`), which checks the same flag,
-rewrites only that section through `TodoClient.edit_section` (fails closed on a section that moved or closed, or
-on text that would add a `## ` heading or open a fence) and returns the re-read card. `GET /api/task` adds each
-part's `body` as the editor's start value; the board does not carry it. `ItemView.update_task` still refuses
-title and body edits through a card.
+`DOCS-repotask-partedit.md` tells which parts kuhy can edit, and when.
 
 ## One run, cycles, ticks
 

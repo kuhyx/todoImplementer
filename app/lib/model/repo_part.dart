@@ -41,7 +41,8 @@ class RepoPart {
   /// null when it equals [title].
   final String? titleSource;
 
-  /// `todo`, `working`, `done`, `human`, `held`.
+  /// `todo`, `working`, `built` (ticked, not on the device yet), `done`
+  /// (shipped and deployed, T2682), `human`, `held`.
   final String state;
 
   /// The run has not reached it and it is not ticked: the pencil works.

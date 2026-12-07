@@ -12,10 +12,16 @@ import '../support/fakes.dart';
 const Json _open = {'enabled': true, 'reason': null};
 const Json _done = {'enabled': false, 'reason': 'ticked: Ship closes it'};
 
-Json _part(String id, String title, Json edit, {String? body}) => {
+Json _part(
+  String id,
+  String title,
+  Json edit, {
+  String? body,
+  String state = 'todo',
+}) => {
   'id': id,
   'title': title,
-  'state': 'todo',
+  'state': state,
   'steps': null,
   'edit': edit,
   'body': ?body,
@@ -78,6 +84,24 @@ void main() {
       isNotNull,
     );
     expect(_name(tester, 'aaaa1111-0'), 'Old title');
+    expect(relay.sent, isEmpty);
+  });
+
+  testWidgets('[T2682] a built part is locked like a done one', (tester) async {
+    const reason = 'built: not on the device yet, Ship deploys it';
+    final relay = await _sheet(
+      tester,
+      parts: [
+        _part('aaaa1111-0', 'Old title', _open),
+        _part('aaaa1111-1', 'Built', const {
+          'enabled': false,
+          'reason': reason,
+        }, state: 'built'),
+      ],
+    );
+    final locked = tester.widget<IconButton>(_key('part-edit-aaaa1111-1'));
+    expect(locked.onPressed, isNull);
+    expect(find.bySemanticsLabel('Edit Built: $reason'), findsOneWidget);
     expect(relay.sent, isEmpty);
   });
 

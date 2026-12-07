@@ -16,6 +16,13 @@ if TYPE_CHECKING:
 _NEEDS = re.compile(r"(?m)^\s*Needs:\s*(.+?)\s*$")
 NO_ASK = "yours: the note has no Needs: line saying what"
 TICKS = "parts_ticks"  # overlay of the run dir's parts-done.json: {"done": [...], "progress": {key: {...}}}
+# A ticked part is done only once it is on the device (kuhy, 2026-12-07, T2682: "done means installed and
+# deployed"). `shipped` is the one stage Ship sets after its push and the repo's deploy both went green
+# (runner/shipstage.py: a refused push or a red deploy returns `implement` or fails, never `shipped`;
+# DOCS-landing-deploy.md). `done_manually` is kuhy's own word that it is done. Every earlier stage
+# (live_check, checks, gate, shipping, a failed or paused run) has only built the part. A new cycle clears
+# the ticks, so a part ticked in cycle N+1 is built again until that cycle ships.
+DEPLOYED = ("shipped", "done_manually")
 
 
 def is_repo_task(task: TaskLike) -> bool:
@@ -35,8 +42,8 @@ def kuhys(title: str, parts: tuple[Part, ...] | list[Part] = ()) -> bool:
 def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dict[str, Any]] | None:
     """Return the card's `parts`, None for a card that is not a repo task.
 
-    done = ticked in the run; human / held = never the run's; working = the first part still owed while the
-    run works; every other part waits (todo).
+    built = ticked in the run, not yet deployed; done = ticked and the run shipped (DEPLOYED); human / held =
+    never the run's; working = the first part still owed while the run works; every other part waits (todo).
     """
     parts = getattr(task, "parts", ())
     if not parts:
@@ -44,6 +51,7 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
     ticks = run.extra.get(TICKS, {}) if run is not None else {}
     done = set(ticks.get("done", ()))
     progress = ticks.get("progress", {})
+    ticked = "done" if run is not None and run.stage in DEPLOYED else "built"
     out, current = [], working
     for part in parts:
         if part.held:
@@ -51,7 +59,7 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
         elif part.human:
             state = "human"
         elif part.key in done:
-            state = "done"
+            state = ticked
         elif current:
             state, current = "working", False
         else:

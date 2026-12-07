@@ -51,8 +51,8 @@ def test_a_working_run_holds_its_current_part_and_its_ticked_ones() -> None:
     run = RunState(task_id="deadbeef-0", stage="implement", extra={"parts_ticks": {"done": ["aaaa1111-0"]}})
     parts = (part("aaaa1111-0"), part("aaaa1111-1"), part("aaaa1111-2"))
     card = build_card(card_of(*parts), run, Context(live=frozenset({"deadbeef-0"}), now=1.0))
-    assert [p["state"] for p in card["parts"]] == ["done", "working", "todo"]
-    assert edits(card["parts"]) == [(False, REASONS["done"]), (False, REACHED), (True, None)]
+    assert [p["state"] for p in card["parts"]] == ["built", "working", "todo"]  # not deployed yet (T2682)
+    assert edits(card["parts"]) == [(False, REASONS["built"]), (False, REACHED), (True, None)]
 
 
 def test_a_live_run_that_is_not_working_still_holds_the_part_it_reached() -> None:

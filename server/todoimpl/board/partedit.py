@@ -17,7 +17,13 @@ if TYPE_CHECKING:
 
 RESTING = frozenset({Status.BACKLOG, Status.YOURS, Status.DONE, Status.DONE_MANUALLY})
 REACHED = "the run is on this part"
-REASONS = {"done": "ticked: Ship closes it", "held": "an older run owns it", "working": REACHED}
+BUILT = "built: not on the device yet, Ship deploys it"  # ticked, locked like done (T2682)
+REASONS = {
+    "built": BUILT,
+    "done": "ticked: Ship closes it",
+    "held": "an older run owns it",
+    "working": REACHED,
+}
 
 
 def with_edit(parts: list[dict[str, Any]], status: Status) -> list[dict[str, Any]]:
