@@ -1,6 +1,7 @@
 """Clone a note's repo when no checkout exists anywhere (T2079, DOCS-landing.md, "Where a repo lives").
 
-A `kuhyx/<name>` repo that GitHub says does not exist is a new project: it is created first (T2377).
+A `kuhyx/<name>` repo that GitHub says does not exist is a new project: it is created first (T2377), unless
+kuhy's archive repo has a `<name>/` folder: then it was retired on purpose and is never recreated.
 """
 
 from __future__ import annotations
@@ -15,6 +16,10 @@ TIMEOUT_S = 900.0  # a big repo over a slow line; the drive waits, the click nev
 # gh's own words for a repo GitHub does not have (GraphQL NOT_FOUND). Anything else (network, auth, rate
 # limit) is a real clone failure and must never create a repo.
 NOT_FOUND = "Could not resolve to a Repository"
+# kuhy's archive monorepos: a retired repo lives on as one top-level folder of one of them and is deleted on
+# GitHub, so a note still naming it must never bring it back as an empty repo (kuhy, 2026-12-07).
+ARCHIVES = ("archive", "archive-private")
+HTTP_404 = "HTTP 404"  # `gh api`'s words for a path GitHub does not have
 _VISIBILITY = re.compile(r"^\s*visibility:\s*(public|private)\s*$", re.IGNORECASE)
 _FENCE = "```"
 
@@ -64,6 +69,25 @@ def _gh(*args: str) -> None:
 def gh_clone(repo: str, dest: Path) -> None:
     """Run `gh repo clone <owner>/<name> <dest>`; any failure raises OSError naming gh's own words."""
     _gh("repo", "clone", repo, str(dest))
+
+
+def archived_in(owner: str, name: str) -> str | None:
+    """Return the archive repo (`owner/archive...`) holding a `name/` folder, None when none holds it.
+
+    Only gh's 404 means "not there"; any other failure raises OSError, so an unproven repo is never created.
+    """
+    for archive in ARCHIVES:
+        full = f"{owner}/{archive}"
+        try:
+            _gh("api", f"repos/{full}/contents/{name}", "--silent")
+        except RepoMissingError:
+            continue
+        except OSError as exc:
+            if HTTP_404 in str(exc):
+                continue
+            raise
+        return full
+    return None
 
 
 def gh_create(repo: str, *, public: bool) -> None:
