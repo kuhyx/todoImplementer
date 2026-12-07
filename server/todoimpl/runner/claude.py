@@ -14,7 +14,7 @@ from typing import Any
 
 from todoimpl.newtask import images
 
-from . import buildlock, mcpconf, policy, symindex, userbase, venvless, waitdeny
+from . import buildlock, buildqueue, mcpconf, policy, symindex, userbase, venvless, waitdeny
 
 # Every card role runs Sonnet 5.5 at high effort unpinned (kuhy, 2026-11-27: "default model should be SONNET,
 # NOT opus"; Opus is a conscious pick in the model picker). T2615; T2471 had set Opus.
@@ -121,6 +121,7 @@ def turn_env(worktree: Path) -> dict[str, str]:
     A worker's `python3` is the system one, never the server's venv (T2500).
     """
     env = {k: v for k, v in venvless.strip(os.environ).items() if k not in {KEY_VAR, buildlock.HELD_VAR}}
+    buildqueue.refresh(worktree.parent)  # the card's priority orders its builds (T2683)
     return env | {
         "PATH": f"{symindex.BIN}{os.pathsep}{env.get('PATH', '')}",  # `sym` (scripts/bin)
         "CLAUDE_AUTO_CONTINUE": "0",

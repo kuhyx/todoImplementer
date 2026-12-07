@@ -108,3 +108,34 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - Not locked on purpose: a job started with `systemd-run` that keeps the user manager's PATH (no shims). It may
   outlive the turn, and a server or watcher there would hold the lock for good; the slice caps its memory. A
   job that passes PATH on (a repo's `scripts/bg.sh` does) takes the lock, with `?` as its card.
+
+## High cards get the build slots first (`T2683`)
+
+kuhy saw high cards wait for low cards on 2026-12-07.
+The board had run those low cards on its own.
+`buildqueue.py` holds the code; `buildlock_queue.sh` keeps the same rules.
+
+- Each card in line gets a rank. `high` gets 0, `medium` gets 1, `low` gets 2.
+- Two cards of one rank keep the old rule. The first to come gets the first slot.
+- No one stops a build that holds a slot.
+  Each held build counts as one in front of the rest.
+- A card counts each held build in front of it.
+  It counts each wait with a rank that beats its own too.
+  The card takes a slot when it counts less than `SLOTS`.
+- One word in the file `<run>/priority` sets the rank.
+  A child card of an `umbrella` reads its own `<run>/priority`.
+  Its turn puts the rank of the `umbrella` there.
+  With no file or an odd word, the card gets `medium`.
+- The board writes that file at the start of each drive and each turn.
+  It writes it once more when kuhy picks a new rank.
+- No card waits for good: 10 min in line make it rank as `high`.
+  The board sets that time in `buildqueue.AGED` and the shell's `AGED`.
+- The clock reads the `since` time in the card's line.
+  A `parked` card keeps that time when it comes back.
+  A board check keeps that time too.
+- A card checks the line once more each `2 s`.
+  A new pick can change its rank.
+- With one slot, a card holds a wait on a held build's lock.
+  The end of that build frees the card.
+- We keep the old rules for `dead` lines, `board` spots and `parked` lines.
+  We keep the hold cap and the `--queue` list as well.

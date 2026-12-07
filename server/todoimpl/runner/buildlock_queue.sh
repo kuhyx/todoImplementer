@@ -12,6 +12,14 @@
 # released): the same command run again takes that ticket back and keeps its place; a parked ticket still
 # counts as ahead for the others for those PARK s. Only run_locked sets DEADLINE: board checks (buildqueue.py)
 # and a hand-held `flock` wait as long as it takes.
+#
+# Priority first (T2683, buildqueue.py): a waiter counts as ahead every held ticket and every waiter that goes
+# before it by (rank, number); the rank is the card's `priority` file in its run dir (high 0, medium 1, low 2,
+# unknown medium), and a waiter whose `since` is AGED s old ranks as high. A held build is never cut.
+
+AGED=600            # s a waiter waits, then ranks as high whatever its priority (buildqueue.AGED)
+LEVEL_FILE=priority # a run dir's one-word priority (buildqueue.LEVEL_FILE)
+CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -47,9 +55,10 @@ over_cap() {
 
 # park: this call has waited its CAP s: say the place and who holds the slots, park the ticket, exit 75.
 park() {
-	local f n=0
+	local f n=0 line=""
 	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && n=$((n + 1)); done
-	write_ticket "$TICKET" parked
+	read -r line <"$TICKET" || true
+	write_ticket "$TICKET" parked "${line##* since }" # the wait start stays: aging counts on (T2683)
 	exec {TFD}>&-
 	exec 9>&-
 	echo "buildlock: queued: position $((AHEAD + 1)) of $n, held by $(held_by); run the same command again within" \
@@ -75,7 +84,7 @@ claim_parked() {
 			read -r line <&"$fd" || true
 			if parked_ticket "$f" "$line" && [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]]; then
 				TICKET="$f" TFD="$fd"
-				write_ticket "$f" wait
+				write_ticket "$f" wait "${line##* since }" # it keeps its wait start: aging counts on
 				return 0
 			fi
 		fi
@@ -135,11 +144,11 @@ whose() {
 	CARD="${CARD:-?}" OWNER="${OWNER:-${CARD:-?}}"
 }
 
-# write_ticket PATH STATE: what `--queue` and the hold ceiling read; rewritten in place, never replaced,
+# write_ticket PATH STATE [SINCE]: what `--queue` and the hold ceiling read; rewritten in place, never replaced,
 # because the owner's flock is on this inode. CARD may be unset: a wrapper older than this lib (T2516).
 write_ticket() {
-	local now
-	printf -v now '%(%F %T)T' -1
+	local now="${3:-}"
+	[[ "$now" == [0-9]* ]] || printf -v now '%(%F %T)T' -1
 	printf '%s %s %s (%s) since %s\n' "$$" "$2" "${CARD:-${TODOIMPL_BUILD_CARD:-?}}" "${WHAT:0:120}" "$now" >"$1"
 }
 
@@ -164,38 +173,78 @@ take_ticket() {
 	exec {qfd}>&-
 }
 
-# wait_turn: wait until fewer than SLOTS live tickets are ahead. Each look settles the dead ones (removed; a
-# kept board place is passed over). With one slot it blocks on the nearest live ticket until it ends; with
-# more, for RECHECK s, then it counts again, so any build that ends lets it on (T2420).
+# card_rank LINE: set RANK from a ticket line: 0 when its `since` is CUTOFF or older, else its card's level
+# from `<card>/priority` under HERE (a child's under `<id8>-0/children`): high 0, low 2, anything else 1.
+card_rank() {
+	local rest card since word="" f
+	rest="${1#* }" && rest="${rest#* }" && card="${rest%% *}"
+	since="${1##* since }" && since="${since% board}"
+	if [[ "$since" == [0-9]* && ! "$since" > "$CUTOFF" ]]; then
+		RANK=0
+		return 0
+	fi
+	if [[ "$card" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+		for f in "$HERE/$card/$LEVEL_FILE" "$HERE/${card%%-*}-0/children/$card/$LEVEL_FILE"; do
+			[[ -f "$f" ]] || continue
+			read -r word _ <"$f" 2>/dev/null || true
+			break
+		done
+	fi
+	case "$word" in high) RANK=0 ;; low) RANK=2 ;; *) RANK=1 ;; esac
+}
+
+# wait_turn: wait until fewer than SLOTS tickets go before ours (T2683): every live held one, and every live
+# waiter or parked place whose (rank, number) is lower than ours. Each look settles the dead ones (removed; a
+# kept board place is passed over). It blocks on a held ticket when there is one (one slot: until it ends),
+# else on the last waiter ahead for RECHECK s, then it counts again: any build that ends lets it on (T2420),
+# and ranks change as waiters age or kuhy picks a priority.
 wait_turn() {
-	local mine="${TICKET##*/}" f prev fd ahead line skip=" "
+	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" "
 	while :; do
-		prev="" ahead=0
+		printf -v now '%(%s)T' -1
+		printf -v CUTOFF '%(%F %T)T' "$((now - AGED))"
+		line=""
+		read -r line <"$TICKET" || true
+		card_rank "$line"
+		me="$RANK"
+		prev="" held="" ahead=0
 		for f in "$QUEUE"/[0-9]*; do
-			[[ -e "$f" && "${f##*/}" < "$mine" && "$skip" != *" ${f##*/} "* ]] || continue
+			n="${f##*/}"
+			[[ -e "$f" && "$n" != "$mine" && "$skip" != *" $n "* ]] || continue
 			{ exec {fd}<"$f"; } 2>/dev/null || continue
+			line=""
+			read -r line <&"$fd" || true
 			if "$FLOCK" -n "$fd"; then
-				read -r line <&"$fd" || true
 				if [[ "$line" == *" board" ]]; then
-					skip+="${f##*/} "
+					skip+="$n "
 				elif parked_ticket "$f" "$line"; then
-					ahead=$((ahead + 1)) # a parked place counts until its PARK s run out
+					card_rank "$line" # a parked place counts until its PARK s run out
+					((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; } && ahead=$((ahead + 1))
 				else
 					rm -f "$f"
 				fi
+			elif [[ "${line#* }" == held\ * ]]; then
+				held="$f" ahead=$((ahead + 1))
 			else
-				prev="$f" ahead=$((ahead + 1))
+				card_rank "$line"
+				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
+					prev="$f" ahead=$((ahead + 1))
+				fi
 			fi
 			exec {fd}<&-
 		done
 		AHEAD="$ahead"
 		((ahead >= SLOTS)) || break
 		over_cap && park
+		words="-w $RECHECK"
+		if [[ -n "$held" ]]; then
+			prev="$held" words="$(limit)"
+		fi
 		[[ -n "$prev" ]] || { sleep 1 && continue; } # only parked places ahead: nothing to block on
 		{ exec {fd}<"$prev"; } 2>/dev/null || continue
 		say_waiting "$ahead"
-		# shellcheck disable=SC2046 # limit prints flock words
-		"$FLOCK" $(limit) "$fd" && skip=" "
+		# shellcheck disable=SC2086 # words are flock options
+		"$FLOCK" $words "$fd" && skip=" "
 		exec {fd}<&-
 	done
 }
