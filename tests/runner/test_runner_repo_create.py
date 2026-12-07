@@ -144,3 +144,15 @@ def test_an_archive_lookup_that_fails_creates_nothing(world: Env, gh: Path) -> N
         worktree.repo_dir("kuhyx/lookup-down", clone=True)
     assert err.value.kind == "run_failed"
     assert not any(c[:2] == ["repo", "create"] for c in calls(gh))
+
+
+def test_a_repo_merged_into_another_is_never_recreated(
+    world: Env, gh: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listed = tmp_path / "retired-repos"
+    listed.write_text("hosts-blocker merged into kuhyx/digital-wellbeing/hosts-blocker\n", encoding="utf-8")
+    monkeypatch.setenv("TODOIMPL_RETIRED", str(listed))
+    with pytest.raises(NeedsYouError, match="digital-wellbeing/hosts-blocker") as err:
+        worktree.repo_dir("kuhyx/hosts-blocker", clone=True)
+    assert err.value.kind == "handed_to_you"
+    assert not any(c[:2] == ["repo", "create"] for c in calls(gh))

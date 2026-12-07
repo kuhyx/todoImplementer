@@ -14,6 +14,7 @@ import test_shard
 from todoimpl.apikey import cache
 from todoimpl.apikey.monitor import KeyMonitor
 from todoimpl.board import clone as clones
+from todoimpl.board import retired
 from todoimpl.relay.status import NOTIFY, STATUS
 from todoimpl.sessions import live as sessions_live
 from todoimpl.stall import subagent
@@ -268,6 +269,9 @@ def _no_real_archived(monkeypatch: pytest.MonkeyPatch) -> None:
     from todoimpl.errors import archive  # noqa: PLC0415 - only where the errors loop is in reach
 
     archive.forget()
+    retired.forget()
+    monkeypatch.setattr(retired, "ask", lambda _archive: frozenset())
+    monkeypatch.setenv("TODOIMPL_RETIRED", "/nonexistent/todoimpl-retired-repos")
     monkeypatch.setattr(archive, "listing", dict)
     monkeypatch.setattr(archive, "ask_one", lambda _repo: False)
 

@@ -77,6 +77,11 @@ Then kuhy points the note at a live repo, or shuts it.
 A 404 from both means no such folder, so Start makes the repo.
 Each other fail of that check makes no repo (`run_failed`).
 Old notes had brought back 17 gone repos as blank ones.
+A repo kuhy merged into another repo has no archive folder.
+List it in `~/.config/todoImplementer/retired-repos`: one `<name> <where it went>` per line.
+Start does not make a listed repo either (`board/retired.py`).
+The errors loop and umbrella drives count each retired repo as archived.
+So no new ticket names it, and an open child of it is dropped.
 
 Sessions work in their own worktree off the resolved checkout; Ship, closing and deploy run there too, so claude-config
 deploys with a pull in `~/.claude` (`- deploy:` line of its CLAUDE.md: a ff-only pull there).

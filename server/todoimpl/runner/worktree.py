@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.board import clone as clones
+from todoimpl.board import retired
 from todoimpl.board.repos import OWNER, is_clone_of, repo_path
 from todoimpl.prompts.standing import REBASE_NOTE
 
@@ -101,7 +102,8 @@ def repo_dir(repo: str | None, *, clone: bool = False, public: bool = False) -> 
 def _clone_or_create(full: str, dest: Path, *, public: bool) -> None:
     """Clone `full`; a kuhyx repo GitHub does not have is created first. Only gh NOT_FOUND creates.
 
-    A repo kuhy retired into his archive repo is never recreated: the note goes to kuhy instead.
+    A repo kuhy retired into his archive repo, or merged into another repo and listed in
+    `board/retired.py`'s local list, is never recreated: the note goes to kuhy instead.
     """
     try:
         clones.gh_clone(full, dest)
@@ -109,6 +111,9 @@ def _clone_or_create(full: str, dest: Path, *, public: bool) -> None:
         if full.partition("/")[0].lower() != OWNER.lower() or dest.exists():  # another origin (T2272)
             raise
         name = full.partition("/")[2]
+        if (why := retired.merged(full)) is not None:
+            msg = f"Repo {why}, so it is not recreated: point the note at a live repo, or close it"
+            raise NeedsYouError(msg, "handed_to_you") from None
         if (archive := clones.archived_in(OWNER, name)) is not None:
             msg = (
                 f"Repo {full} was retired into {archive} ({name}/) and deleted on GitHub, so it is not"
