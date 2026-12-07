@@ -136,12 +136,21 @@ def test_t2686_a_signature_refusal_is_reported_never_worked_around(
     assert not [c for c in calls(base) if "uninstall" in c]
 
 
-def test_t2686_a_protected_package_is_never_installed(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2686_a_protected_app_is_installed_too_data_kept(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The workout app (card d3142f69-0) installs too.
+
+    Kuhy 2026-12-07: "make todo implementer be able to install it itself".
+    """
     base = fakes(world, monkeypatch)
     (base / "protect.txt").write_text("com.kuhy.demo\n", encoding="utf-8")
     record = _host(world)
-    assert record["exit"] == apkguard.PROTECTED
-    assert not [c for c in calls(base) if "install" in c]
+    assert record["ok"] is True
+    assert "installed com.kuhy.demo 1.0.9 (12)" in str(record["tail"])
+    assert any(c.startswith("-s 23181JEGR08034 install -r ") for c in calls(base, "-s"))
+    banned = ("uninstall", "pm clear", "force-stop", "am kill")
+    assert not [c for c in calls(base) if any(word in c for word in banned)]
 
 
 def test_t2686_a_release_with_no_apk_for_the_commit_is_reported(
@@ -217,3 +226,20 @@ def test_t2686_no_apksigner_installs_nothing(world: Env, monkeypatch: pytest.Mon
     record = _host(world)
     assert record["exit"] == apkguard.NO_SIGNER
     assert not [c for c in calls(base) if "install -r" in c]
+
+
+def test_t2686_the_app_may_sit_deep_and_the_workflows_folder_wins(tmp_path: Path) -> None:
+    def app(folder: str, package: str) -> None:
+        path = tmp_path / folder / "android" / "app" / "build.gradle.kts"
+        path.parent.mkdir(parents=True)
+        path.write_text(f'android {{ defaultConfig {{ applicationId = "{package}" }} }}\n', encoding="utf-8")
+
+    app("stronglift_replacement/workout_app", "com.kuhy.workout_app")  # screen-locker, card d3142f69-0
+    app(".claude/worktrees/agent-1/stronglift_replacement/workout_app", "com.kuhy.stale")
+    assert apkworkflow.package(tmp_path) == "com.kuhy.workout_app"
+    app("other", "com.kuhy.other")
+    flow = tmp_path / ".github" / "workflows" / "release-apk.yml"
+    flow.parent.mkdir(parents=True)
+    flow.write_text("defaults:\n  run:\n    working-directory: stronglift_replacement/workout_app\n")
+    assert apkworkflow.package(tmp_path, "release-apk.yml") == "com.kuhy.workout_app"
+    assert apkworkflow.package(tmp_path) == "com.kuhy.other"  # no workflow: the shallowest

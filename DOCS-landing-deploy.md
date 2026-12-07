@@ -81,7 +81,9 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   the Ship ladder: about 4 h of waits, then Needs you). A red CI run, no release, a failed
   install or the wrong version goes to the session's fix turn first, briefed with the failed steps' log (`gh run
   view --log-failed`), like a red deploy (2 per Start); then Needs you. A signer mismatch (never worked around,
-  never an uninstall), no apksigner or a protected package go to Needs you at once.
+  never an uninstall) or no apksigner go to Needs you at once. A protected app (the workout app) installs too,
+  `install -r` only (kuhy 2026-12-07: "make todo implementer be able to install it itself"). The app's gradle
+  file may sit 3 folders deep.
 - **Checks red after the rebase (T2008).** Ship's re-run of the checks on the rebased tree used to end in Needs you.
   Now the session gets a fix turn (red tails, "fix them yourself: commit, rebase, push, deploy"), same bounce and counter
   (`ship_fixes`, 2) as a refused commit; the third time is Needs you. `ask_grants` could not bound it: a finished turn

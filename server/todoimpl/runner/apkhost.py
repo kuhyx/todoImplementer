@@ -5,7 +5,10 @@ pushed commit, finds the release whose target is that commit and that carries an
 holding the app's phone lease with its signer checked (`apkguard`), installs it on the Pixel with
 `adb install -r` (data-preserving). Then it reads the installed version back (`dumpsys package`) and compares
 it with the release's (`<name>-<semver>-build.<code>.apk`, or the tag). It never uninstalls, never clears
-data, never touches a protected package, and a signature mismatch is reported, never worked around.
+data, and a signature mismatch is reported, never worked around. A protected app (phone_protect.sh: kuhy's
+workout app) installs too (kuhy, 2026-12-07: "make todo implementer be able to install it itself"):
+`install -r` of main's signer-checked CI release keeps its data and, per phone_protect.sh, an open app is
+no reason to wait; never an older version, and the destructive actions stay out for every package.
 `<run>/apk/exit.json` gets the record (`commit`, `ok`, `exit`, `tail`, and `log`: a red CI run's failed
 steps) whatever happens; `<run>/apk/step.txt` says what it waits on now, for the card.
 """
@@ -27,7 +30,6 @@ from .apkguard import (
     INSTALL_RED,
     LATE,
     NO_RELEASE,
-    PROTECTED,
     SIGNER,
     WRONG_VERSION,
     Stop,
@@ -44,7 +46,6 @@ if TYPE_CHECKING:
 DIR = "apk"
 EXIT_FILE = "exit.json"
 STEP_FILE = "step.txt"
-PROTECTED_DEFAULT = "com.kuhy.workout_app"  # ~/.claude/scripts/lib/phone_protect.sh: never touched
 GH_TIMEOUT, INSTALL_TIMEOUT = 120.0, 600.0
 LOG_CHARS = 4000  # of a red CI run's failed-step log: the fix turn's brief
 _VERSION = re.compile(r"(\d+\.\d+\.\d+)-build\.(\d+)")
@@ -150,19 +151,11 @@ def installed(package: str) -> tuple[str, int] | None:
     return (name.group(1), int(code.group(1))) if name and code else None
 
 
-def _protected(package: str) -> bool:
-    file = Path(os.environ.get("PHONE_PROTECT_FILE") or Path.home() / ".config" / "phone_protect.txt")
-    listed = file.read_text(encoding="utf-8").split() if file.is_file() else []
-    return package in {PROTECTED_DEFAULT, *listed}
-
-
 def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> str:
     """Do it all; return the evidence line, or Stop."""
     found = ci_run(run_dir, repo, sha, workflow)
     tag, asset, name, code = release(repo, sha)
     want = f"{name} ({code})"
-    if _protected(package):
-        raise Stop(PROTECTED, f"{package} is protected: the board never installs it (phone_protect.sh)")
     if SERIAL not in attached_serials(adb_command()):
         away = f"the phone is unreachable (Pixel {SERIAL} not in adb, exit 30)"
         raise Stop(PHONE_EXIT, f"release {tag} is built; {away}: it installs {want} when the Pixel attaches")

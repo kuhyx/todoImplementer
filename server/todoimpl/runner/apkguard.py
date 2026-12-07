@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-CI_RED, NO_RELEASE, LATE, SIGNER, INSTALL_RED, WRONG_VERSION, PROTECTED, CRASHED = 2, 3, 4, 32, 35, 36, 46, 70
+CI_RED, NO_RELEASE, LATE, SIGNER, INSTALL_RED, WRONG_VERSION, CRASHED = 2, 3, 4, 32, 35, 36, 70
 LEASE_RED, NO_SIGNER, BUSY = 40, 41, 52  # BUSY: shipfix.BUSY_EXIT, the ladder reruns the Ship later
 EXPECTED_SIGNER_DEFAULT = (
     "9dcc2e6c053c44bb0507903b9dd351015ea7d4315b6ee6c853dd8d807b98f846"  # phone_deploy.sh
