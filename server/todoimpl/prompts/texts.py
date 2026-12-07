@@ -25,12 +25,14 @@ SPEC_NIGHT = (
 TAIL_CHARS = 3000
 CARD = "❓ **Q1** - **<title>**: <body>\n➡️ <your recommended answer>"
 # The standing rules block (grant, landing, 60 s steps, build lock, phone, night, deploy, Claude Code blocks)
-# and the inlined plan are gone from every work stage, and NIGHT from the plan stage (kuhy, 2026-11-28: "drop them completely"). What the
-# board parses stays: `Cn: done` lines, the `(kuhy)` approve ask, the `ask` block, the end tag.
+# and the inlined plan are gone from every work stage, and NIGHT from the plan stage (kuhy, 2026-11-28: "drop
+# them completely"). What the board parses stays: `Cn: done` lines, the `(kuhy)` approve ask, the `ask`
+# block, the end tag.
 ASK = (
     "Need kuhy? A fenced `ask` block, one line each: "
     "`choice <id>: <title> | opt | *recommended | "
-    "risk=reversible`, `command <id>: <exact command>`, `screenshot <id>: <what to check> | shots/<name>.png`."
+    "risk=reversible`, `command <id>: <exact command>`, "
+    "`screenshot <id>: <what to check> | shots/<name>.png`."
 )
 SELF_CHECK = (
     "Self-check: walk every acceptance criterion, run the done_check yourself, and state per "
@@ -57,9 +59,7 @@ def item(ctx: PromptContext) -> str:
     if body:
         lines.append(body)
     if files := images.copy_into(pictures, ctx.run_dir):  # the run dir's own copy outlives the dufs folder
-        lines.append(
-            f"Files attached to this item: {', '.join(map(str, files))}"
-        )
+        lines.append(f"Files attached to this item: {', '.join(map(str, files))}")
     lines += [f"done_check: {ctx.done_check or 'none'}", *nolimitctx.pointer(ctx.run_dir)]
     if ctx.spec_answers:
         lines += ["Spec answers:", *(f"- {q}: {a}" for q, a in ctx.spec_answers)]
@@ -134,6 +134,7 @@ def live_check(ctx: PromptContext) -> str:
         phone.attached(ctx) if ctx.phone is not None else phone.staging(ctx),
         f"Write {ctx.run_dir}/live_check.md, one line per criterion:",
         "- [x] C1: what I did -> what I saw   (use `- [ ]` if it failed or could not be tried, and say why)",
+        "Work that is missing or broken is a `- [ ]` row, never an `A:`: the board sends it back for a fix.",
         "A criterion that only passes once the work is on main (merged, deployed, restarted from main): land "
         "the work yourself, then check it. One that needs the Pixel: `- [~] C7: needs phone: <why>`.",
         KUHY_LIVE,

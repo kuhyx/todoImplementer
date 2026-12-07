@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from todoimpl.errors.marks import signatures
 from todoimpl.todo_mcp.model import TodoError
 
-from . import approval, retry
+from . import approval, nowork, retry
 from .files import NeedsYouError
 from .parsing import parse_criteria, parse_live
 
@@ -75,7 +75,7 @@ def _criterion(cid: str, criteria: list[str]) -> str:
     return f"- {cid}: {text}" if text else f"- {cid}"
 
 
-DONE_NOTE = 300  # characters of a met criterion's live check note in a follow-up (the earlier card has it all)
+DONE_NOTE = 300  # chars of a met criterion's live check note in a follow-up (the earlier card has it all)
 OPEN_NOTE = 800  # an open one's: what the next run starts from (T2647: notes stay under 15 KB)
 
 
@@ -169,6 +169,7 @@ def _unfinished(d: Driver, report: str, found: Verdict, criteria: list[str]) -> 
     if fixes < MAX_LIVE_FIXES:
         extra["live_fixes"] = fixes + 1
         extra["failure_tail"] = report
+        nowork.bounce(d)  # free work that failed its live check is fixed on Claude
         return "implement"
     if found.done:
         _followup(d, found, criteria)
@@ -178,6 +179,7 @@ def _unfinished(d: Driver, report: str, found: Verdict, criteria: list[str]) -> 
         extra["zero_done_retry"] = 1
         extra["failure_tail"] = report
         d.state.sessions.pop("implement", None)
+        nowork.bounce(d)
         return "implement"
     msg = f"{STILL_OPEN}: {', '.join(found.open_ids)}"
     raise NeedsYouError(msg)

@@ -20,7 +20,9 @@ def main(argv: list[str] | None = None) -> int:
     cli = argparse.ArgumentParser(prog="tick", description="Tick a part of the repo task.")
     cli.add_argument("run_dir", type=Path)
     sub = cli.add_subparsers(dest="action", required=True)
-    sub.add_parser("done").add_argument("key")
+    done = sub.add_parser("done")
+    done.add_argument("key")
+    done.add_argument("--no-code", dest="no_code", help="why this part needs no code change")
     split = sub.add_parser("split")
     split.add_argument("key")
     split.add_argument("titles", nargs="+")
@@ -30,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     args = cli.parse_args(argv)
     try:
         if args.action == "done":
-            files.mark_done(args.run_dir, args.key)
+            files.mark_done(args.run_dir, args.key, args.no_code)
         elif args.action == "split":
             files.split(args.run_dir, args.key, args.titles)
         else:

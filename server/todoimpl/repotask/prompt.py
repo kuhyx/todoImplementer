@@ -55,10 +55,12 @@ def addendum(item: Item, run_dir: Path) -> str:
             "Owned by an older run, do not touch: " + "; ".join(f"[{p.key}] {p.title}" for p in held)
         )
     lines.append(
-        f"When a part is finished and checked, tick it: `{tick} done <key>`. To split a big part, write the "
-        f'steps first: `{tick} split <key> "step one" "step two"`, then `{tick} step <key> <n>` per finished '
-        "step. Never end the implement stage with `D:` while a part is unticked: finish it, or say with `A:` "
-        "what stops you. Only ticked parts are closed in the todo app when kuhy ships."
+        f"When a part is finished and checked, tick it: `{tick} done <key>`. The tick is refused while the "
+        'worktree has no change; a part that truly needs no code takes `--no-code "<why>"`. To split a big '
+        f'part, write the steps first: `{tick} split <key> "step one" "step two"`, then '
+        f"`{tick} step <key> <n>` per finished step. Never end the implement stage with `D:` while a part is "
+        "unticked: finish it, or say with `A:` what stops you. Only ticked parts are closed in the todo app "
+        "when kuhy ships."
     )
     if files.keyed(item):  # Ship closes a part only on a passed live row naming it (T2460)
         lines.append(KEYED)
