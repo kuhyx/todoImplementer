@@ -81,6 +81,8 @@ def umbrella_again(st: RunState, run_dir: Path, now: float) -> bool:
 
 def _back_to_work(st: RunState, run_dir: Path, notes: Notes) -> bool:
     """Move a failed run the board can take on itself back to work; True when it did."""
+    if st.stage == "live_check" and st.last_tag == "A":  # a live check parked on "the ship" ships (T2684)
+        return parked(notes, st) and live.revive_ship_wait(st, run_dir)
     if st.stage != "failed":
         return False
     if "umbrella" in st.extra:  # its children Claude can fix work again (T2344), while kuhy has not closed it

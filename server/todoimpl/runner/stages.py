@@ -17,7 +17,7 @@ from . import devicework, hold, nowork, partproof, phone, shipgate, tiering
 from .checks import SENTENCE_NOTE, discover, record, run_all
 from .closing import closing_stage
 from .files import NeedsYouError, write_json
-from .live import rejudge, settle
+from .live import rejudge, settle, ship_wait
 from .parsing import parse_criteria, parse_questions, parse_self_check
 from .shipstage import shipping
 
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from todoimpl.board.state import SpecQuestion
 
     from .pipeline import Driver
+    from .stream import TurnResult
 
 MAX_CHECK_FIXES = 2
 MAX_PART_NUDGES = 2
@@ -152,7 +153,7 @@ def _live_turn(d: Driver) -> str | None:
         return "live_check"
     if phone.attach_if_present(st, run_dir, res.tag):  # the Pixel is in adb: test on it, never rest (T2083)
         return "live_check"
-    settles = phone.answered(st, run_dir, res.tag, replied=replied)
+    settles = phone.answered(st, run_dir, res.tag, replied=replied) or _ship_wait(d, res, report_file)
     if res.tag == "Q" or (res.tag == "A" and not settles and not devicework.to_claude(d, res)):
         if not bounce.again(st):
             return None
@@ -173,6 +174,19 @@ def _live_turn(d: Driver) -> str | None:
         "shots": sorted(str(p.relative_to(run_dir)) for p in shots.rglob("*") if p.is_file()),
     }
     return settle(d, report)
+
+
+def _ship_wait(d: Driver, res: TurnResult, report_file: Path) -> bool:
+    """Say whether an `A:` only repeats a checklist that waits for the ship: it settles, Ship next (T2684)."""
+    if res.tag != "A":
+        return False
+    report = report_file.read_text(encoding="utf-8") if report_file.is_file() else res.text
+    if not ship_wait(report, parse_criteria(d.plan_md())):
+        return False
+    d.state.extra.pop("waiting_phone", None)
+    (d.ctx.run_dir / phone.READY).unlink(missing_ok=True)  # as phone.answered: no later turn parks on it
+    d.state.last_tag = None
+    return True
 
 
 def _checks(d: Driver) -> str | None:

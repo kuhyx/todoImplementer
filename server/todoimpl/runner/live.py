@@ -14,6 +14,8 @@ from .files import NeedsYouError
 from .parsing import parse_criteria, parse_live
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from todoimpl.board.state import RunState
 
     from .pipeline import Driver
@@ -24,6 +26,7 @@ NO_CHECKLIST = (
     "`- [x] Cn:` checklist now from what you already saw in this session. No background agent, no `R:`."
 )
 CRITERION_ID = re.compile(r"C\d+")
+AFTER_SHIP = re.compile(r"\bafter[ -]ship", re.IGNORECASE)  # a `[~]` row's reason: only the ship proves it
 BOARD_URL = "http://127.0.0.1:8786"  # the loopback board (auth.DEFAULT_ORIGINS[0]); its #task= opens a card
 STILL_OPEN = "The live check still saw criteria not done"
 JUDGED = (STILL_OPEN, "follow-up note failed")  # errors the judge wrote; a rule change may undo them
@@ -183,6 +186,37 @@ def _unfinished(d: Driver, report: str, found: Verdict, criteria: list[str]) -> 
         return "implement"
     msg = f"{STILL_OPEN}: {', '.join(found.open_ids)}"
     raise NeedsYouError(msg)
+
+
+def ship_wait(report: str, criteria: list[str]) -> bool:
+    """Say whether a checklist leaves nothing open and every `[~]` row waits only for the ship (T2684).
+
+    Such a live check is finished: Ship comes next and its rows become the after-ship follow-up. An `A:` that
+    asks kuhy for "the ship" then repeats the rows; it must not park the card in Needs you, since kuhy has
+    nothing to do (ab42e0a7-0, 2026-12-07: "C20/C21 need the ship" sat in Needs you, Ship never ran).
+    """
+    rows = parse_live(report)
+    deferred = [str(row["note"]) for row in rows if row["deferred"]]
+    found = verdict(rows, criteria)
+    return bool(deferred) and not found.open and all(AFTER_SHIP.search(note) for note in deferred)
+
+
+def revive_ship_wait(st: RunState, run_dir: Path) -> bool:
+    """Settle a live check parked in Needs you on a ship wait again, no turn; True when it did (T2684)."""
+    report_file = run_dir / "live_check.md"
+    if st.stage != "live_check" or st.last_tag != "A" or not report_file.is_file():
+        return False
+    plan = run_dir / "plan.md"
+    criteria = parse_criteria(plan.read_text(encoding="utf-8")) if plan.is_file() else []
+    report = report_file.read_text(encoding="utf-8")
+    if not criteria or not ship_wait(report, criteria):
+        return False
+    st.last_tag, st.error, st.assignee = None, None, "claude"
+    st.extra.pop("waiting_phone", None)
+    (run_dir / "phone_ready.json").unlink(missing_ok=True)  # phone.READY; phone imports nothing from here
+    st.live_check = {**(st.live_check or {}), "report_md": report}
+    st.extra["resettle"] = True
+    return True
 
 
 def _report(st: RunState) -> str:
