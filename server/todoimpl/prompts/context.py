@@ -23,6 +23,7 @@ class PromptContext:
     failure_tail: str = ""  # tail of the failed live_check / checks output
     handoff: str = ""  # summary carried into a fresh session after idle
     phone: dict[str, Any] | None = None  # phone_ready.json of a run whose phone is attached now
+    pixel: bool = False  # a live check with the Pixel in adb: it tests on the phone first (T2685)
     brief: str = ""  # umbrella manager: this round's children, rendered by the runner
     base: str = "main"  # the repo's default branch on origin: where a session lands its work
     resumed: bool = False  # the session is resumed: it already holds plan.md, so prompts name its path only

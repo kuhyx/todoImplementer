@@ -174,6 +174,7 @@ class Driver:
             plan_md=self.plan_md(), spec_answers=answers,
             notes=notes, failure_tail=failure_tail, handoff=handoff,
             phone=st.extra.get("waiting_phone") if st.extra.get("phone_attached") else None,
+            pixel=st.stage == "live_check" and not st.extra.get("phone_attached") and phone.pixel_here(),
             base=str(st.extra.get("base_branch", "main")), tier=tier, resumed=resumed,
             parts=addendum(item, self.ctx.run_dir),
         )  # fmt: skip

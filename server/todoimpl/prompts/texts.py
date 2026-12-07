@@ -131,7 +131,11 @@ def live_check(ctx: PromptContext) -> str:
         f"Start the changed thing from {ctx.worktree}; exercise every criterion for real, as a user would.",
         f"Driver: {HINTS[kind]}",
         "Tests or reading code never count. No video. Never use kuhy's display :0.",
-        phone.attached(ctx) if ctx.phone is not None else phone.staging(ctx),
+        phone.attached(ctx)
+        if ctx.phone is not None
+        else phone.first(ctx)
+        if ctx.pixel
+        else phone.staging(ctx),
         f"Write {ctx.run_dir}/live_check.md, one line per criterion:",
         "- [x] C1: what I did -> what I saw   (use `- [ ]` if it failed or could not be tried, and say why)",
         "Work that is missing or broken is a `- [ ]` row, never an `A:`: the board sends it back for a fix.",
