@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/shell/app.dart';
+import 'package:todo_implementer/shell/error_tile.dart';
 import 'package:todo_implementer/sync/services.dart';
 
 // The entry point is the one line flutter_test cannot run; everything it
@@ -8,6 +9,7 @@ import 'package:todo_implementer/sync/services.dart';
 // coverage:ignore-start
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  installErrorTile();
   runApp(
     TodoImplementerApp(services: AppServices.open(FirebaseConfig.compiled)),
   );

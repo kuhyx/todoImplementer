@@ -24,7 +24,8 @@ const shellPages = <ShellPage>[
   ShellPage(key: 'usage', icon: Icons.insights_outlined, semantics: 'Usage'),
 ];
 
-/// Three-page shell: icon-only navigation bar over an empty page body.
+/// Three-page shell: icon-only navigation bar over the page bodies, each kept
+/// alive once opened.
 ///
 /// The board page plugs in through [board]; sessions and usage are still
 /// their page glyph until P4b/P4c.
@@ -48,43 +49,57 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    final page = shellPages[_index];
-    return Scaffold(
-      body: SafeArea(
-        child: KeyedSubtree(
-          key: ValueKey(page.key),
-          child:
-              switch (page.key) {
-                'board' => widget.board,
-                'sessions' => widget.sessions,
-                'usage' => widget.usage,
-                _ => null,
-              } ??
-              Center(
-                child: Icon(
-                  page.icon,
-                  size: AppSpacing.xxl * 2,
-                  color: AppPalette.mutedOnDark,
-                  semanticLabel: page.semantics,
-                ),
-              ),
+  /// Pages opened so far. A page is built the first time its tab is picked
+  /// and kept from then on (460be3e7): building the board again on each
+  /// return listened to the gate's one usage stream twice, and the throw
+  /// showed as a grey screen; kept, it also keeps its filters and scroll.
+  final Set<int> _opened = {0};
+
+  Widget _body(ShellPage page) =>
+      switch (page.key) {
+        'board' => widget.board,
+        'sessions' => widget.sessions,
+        'usage' => widget.usage,
+        _ => null,
+      } ??
+      Center(
+        child: Icon(
+          page.icon,
+          size: AppSpacing.xxl * 2,
+          color: AppPalette.mutedOnDark,
+          semanticLabel: page.semantics,
         ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          for (final p in shellPages)
-            NavigationDestination(
-              key: ValueKey('nav-${p.key}'),
-              icon: Icon(p.icon),
-              label: p.semantics,
-            ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: IndexedStack(
+        index: _index,
+        children: [
+          for (final (i, p) in shellPages.indexed)
+            if (_opened.contains(i))
+              KeyedSubtree(key: ValueKey(p.key), child: _body(p))
+            else
+              const SizedBox.shrink(),
         ],
       ),
-    );
-  }
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: _index,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+      onDestinationSelected: (i) => setState(() {
+        _index = i;
+        _opened.add(i);
+      }),
+      destinations: [
+        for (final p in shellPages)
+          NavigationDestination(
+            key: ValueKey('nav-${p.key}'),
+            icon: Icon(p.icon),
+            label: p.semantics,
+          ),
+      ],
+    ),
+  );
 }

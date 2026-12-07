@@ -159,6 +159,37 @@ void main() {
     expect(find.byType(SessionsPage), findsOneWidget);
   });
 
+  // 460be3e7 (kuhy, 2026-12-07): Board -> Sessions -> Board showed a grey
+  // screen. The usage stream is one `async*` stream per gate build; a board
+  // page built again listened to it twice ("Stream has already been
+  // listened to") and release builds draw that throw as a grey box.
+  testWidgets('[460be3e7] board, sessions, board five times keeps the board', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    await tester.pumpWidget(
+      TodoImplementerApp(
+        services: Future.value(
+          _services(auth: _Auth()..session = true, sessions: true),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final board = tester.state(find.byType(BoardPage));
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const ValueKey('nav-sessions')));
+      await _settle(tester);
+      expect(find.byType(SessionsPage), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('nav-board')));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ErrorWidget), findsNothing);
+      expect(find.byType(BoardPage), findsOneWidget);
+    }
+    // The page is kept, not built again: its filters and scroll survive.
+    expect(tester.state(find.byType(BoardPage)), same(board));
+  });
+
   testWidgets('a locked key shows the lock until a retry opens it', (
     tester,
   ) async {
