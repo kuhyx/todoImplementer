@@ -3,6 +3,7 @@ import type { IconName } from "@/components/icons";
 import type { Mark, Status } from "@/sessions/schemas";
 
 export const STATUS_LABEL: Record<Status, string> = {
+  abandoned: "abandoned: closed before its work ended",
   continuing: "continuing in a new session",
   done: "done",
   needs_action: "needs action",
@@ -12,6 +13,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export const STATUS_ICON: Record<Status, IconName> = {
+  abandoned: "abandoned",
   continuing: "continuing",
   done: "done",
   needs_action: "attention",
@@ -22,6 +24,7 @@ export const STATUS_ICON: Record<Status, IconName> = {
 
 /** The semantic token each status draws in: what wants kuhy is danger, unknown is warning, live work is info, finished is muted. */
 export const STATUS_TONE: Record<Status, string> = {
+  abandoned: "muted",
   continuing: "muted",
   done: "muted",
   needs_action: "danger",

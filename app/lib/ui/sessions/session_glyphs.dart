@@ -17,6 +17,7 @@ IconData statusIcon(SessionStatus s) => switch (s) {
   SessionStatus.running => Icons.autorenew,
   SessionStatus.done => Icons.check_circle_outline,
   SessionStatus.continuing => Icons.redo,
+  SessionStatus.abandoned => Icons.block,
 };
 
 /// Tone: what wants kuhy is danger, unknown is warning, live work is info,
@@ -25,7 +26,9 @@ Color statusTone(SessionStatus s) => switch (s) {
   SessionStatus.needsAction || SessionStatus.question => AppPalette.danger,
   SessionStatus.untagged => AppPalette.warning,
   SessionStatus.running => AppPalette.info,
-  SessionStatus.done || SessionStatus.continuing => AppPalette.mutedOnDark,
+  SessionStatus.done ||
+  SessionStatus.continuing ||
+  SessionStatus.abandoned => AppPalette.mutedOnDark,
 };
 
 /// Screen-reader name of a status tag.
@@ -36,6 +39,7 @@ String statusName(SessionStatus s) => switch (s) {
   SessionStatus.running => 'running',
   SessionStatus.done => 'done',
   SessionStatus.continuing => 'continuing in a new session',
+  SessionStatus.abandoned => 'abandoned: closed before its work ended',
 };
 
 /// Glyph of a mark (null: the "all marks" filter).

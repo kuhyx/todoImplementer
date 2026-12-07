@@ -3,6 +3,7 @@ import { h } from "@/lib/dom";
 
 const NS = "http://www.w3.org/2000/svg";
 const PATHS = {
+  abandoned: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8",
   all: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   attach: "M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7",
   attention: "M6 17h12l-1.5-2v-4a4.5 4.5 0 0 0-9 0v4zM10 20a2 2 0 0 0 4 0",

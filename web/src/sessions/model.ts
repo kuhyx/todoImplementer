@@ -25,7 +25,7 @@ export const SORT_KEYS = ["group", "age", "project", "title", "markRank"] as con
 export const MAX_RESUME = 5;
 export const DAY_MS = 86_400_000;
 const MARK_RANK: Record<Mark, number> = { manual: 0, open: 2, tag: 1 };
-const DONE_STATUSES: ReadonlySet<Status> = new Set(["continuing", "done"]);
+const DONE_STATUSES: ReadonlySet<Status> = new Set(["abandoned", "continuing", "done"]);
 
 /** What the search box looks at: project, title, cwd, id and the status words. */
 const SEARCH: Column<Item>[] = [

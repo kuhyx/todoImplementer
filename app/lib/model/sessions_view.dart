@@ -125,6 +125,7 @@ class SessionQuery {
 const Set<SessionStatus> _doneStatuses = {
   SessionStatus.done,
   SessionStatus.continuing,
+  SessionStatus.abandoned,
 };
 
 bool _doneAllowed(Session s, SessionQuery q) =>
