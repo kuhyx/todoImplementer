@@ -10,8 +10,11 @@ refusal. Now, like `~/.claude/scripts/phone_deploy.sh`:
   missing or broken is exit 40 and nothing is installed (fails closed, as phone_deploy does);
 - before the install, apksigner reads the downloaded APK's certificate. It must be the installed app's (an
   `adb pull` of its base.apk), or, with the app not on the Pixel, `EXPECTED_SIGNER_SHA256` (kuhy's release
-  key, the one CI signs with). A mismatch is exit 32 before adb is asked: the board never uninstalls and
-  never clears data, kuhy decides. No apksigner is exit 41, never a skip.
+  key, the one CI signs with). The one mismatch it mends: the Pixel's app on this PC's debug key and the APK
+  on kuhy's release key, which `apkrotate` re-signs with the debug -> release lineage so `install -r` keeps
+  the data (kuhy: "make the phone resilient to losing data when the app gets uninstalled"). Any other
+  mismatch is exit 32 before adb is asked: the board never uninstalls and never clears data, kuhy decides.
+  No apksigner is exit 41, never a skip.
 """
 
 from __future__ import annotations
@@ -23,6 +26,8 @@ import subprocess
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from . import apkrotate
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -112,8 +117,12 @@ def digest(tool: str, apk: Path) -> str | None:
     return found.group(1).lower() if found else None
 
 
-def check_signer(adb: Callable[..., subprocess.CompletedProcess[str]], apk: Path, package: str) -> str:
-    """Return the APK's signer when it can install over the Pixel's `package`; Stop when it cannot."""
+def _release_key() -> str:
+    return os.environ.get("EXPECTED_SIGNER_SHA256", EXPECTED_SIGNER_DEFAULT).lower()
+
+
+def check_signer(adb: Callable[..., subprocess.CompletedProcess[str]], apk: Path, package: str) -> Path:
+    """Return the APK to install over the Pixel's `package` (`apk`, or its key-rotated copy); Stop if none."""
     tool = apksigner()
     if tool is None:
         why = "no apksigner on PATH or under $ANDROID_HOME/build-tools: the signer check cannot run, nothing "
@@ -125,11 +134,11 @@ def check_signer(adb: Callable[..., subprocess.CompletedProcess[str]], apk: Path
     paths = adb("shell", "pm", "path", package).stdout.replace("\r", "").splitlines()
     found = [line.removeprefix("package:") for line in paths if line.startswith("package:")]
     if not found:  # not on the Pixel: it must be kuhy's release key, or no later CI build installs over it
-        want = os.environ.get("EXPECTED_SIGNER_SHA256", EXPECTED_SIGNER_DEFAULT).lower()
+        want = _release_key()
         if want and got != want:
             raise Stop(SIGNER, f"{apk.name} is signed by {got[:16]}…, not kuhy's release key {want[:16]}…: "
                                "nothing installed")  # fmt: skip
-        return got
+        return apk
     base = next((path for path in found if path.endswith("/base.apk")), found[0])
     local = apk.parent / f"installed-{package}.apk"
     pulled = adb("pull", base, str(local), timeout=TOOL_TIMEOUT * 5)
@@ -139,9 +148,10 @@ def check_signer(adb: Callable[..., subprocess.CompletedProcess[str]], apk: Path
         raise Stop(
             NO_SIGNER, f"could not read the signer of the Pixel's {package} ({base}): nothing installed"
         )
-    if have != got:
-        why = f"{apk.name} is signed by {got[:16]}…, the Pixel's {package} by {have[:16]}…"
-        raise Stop(
-            SIGNER, f"{why}: adb install -r would be refused. The board never uninstalls: kuhy decides"
-        )
-    return got
+    if have == got:
+        return apk
+    rotated = apkrotate.rotated(tool, apk, have, got, _release_key())
+    if rotated is not None and digest(tool, rotated) == got:
+        return rotated  # the debug-signed app takes the release key in place, data kept
+    why = f"{apk.name} is signed by {got[:16]}…, the Pixel's {package} by {have[:16]}…"
+    raise Stop(SIGNER, f"{why}: adb install -r would be refused. The board never uninstalls: kuhy decides")

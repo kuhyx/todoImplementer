@@ -168,9 +168,9 @@ def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> 
         raise Stop(NO_RELEASE, f"gh release download {tag} failed: {done.stderr.strip()[-300:]}")
     _step(run_dir, f"waiting for the phone lease of {package}, then installing {want} on the Pixel")
     with leased(SERIAL, package, f"todoImplementer Ship is installing {asset}"):
-        check_signer(_adb, folder / asset, package)  # a mismatch stops before adb is asked
+        apk = check_signer(_adb, folder / asset, package)  # a mismatch stops before adb is asked
         _step(run_dir, f"installing {package} {want} on the Pixel")
-        out = _adb("install", "-r", str(folder / asset), timeout=INSTALL_TIMEOUT)
+        out = _adb("install", "-r", str(apk), timeout=INSTALL_TIMEOUT)
         have = installed(package)
     said = f"{out.stdout}{out.stderr}".strip()
     if _SIGNER.search(said):
@@ -180,7 +180,10 @@ def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> 
         raise Stop(INSTALL_RED, f"adb install -r of {asset} failed: {said[-300:]}")
     if have != (name, code):
         raise Stop(WRONG_VERSION, f"installed {asset}, but the Pixel reports {package} {have}, not {want}")
-    return f"installed {package} {want} from release {tag} (CI run {found.get('url')}) on the Pixel"
+    key = (
+        "" if apk == folder / asset else ", its key rotated from the debug key to the release key, data kept"
+    )
+    return f"installed {package} {want} from release {tag} (CI run {found.get('url')}) on the Pixel{key}"
 
 
 def main(argv: Sequence[str] | None = None) -> int:

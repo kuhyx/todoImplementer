@@ -153,6 +153,53 @@ def test_t2686_a_protected_app_is_installed_too_data_kept(
     assert not [c for c in calls(base) if any(word in c for word in banned)]
 
 
+def _debug_signed(world: Env, monkeypatch: pytest.MonkeyPatch, base: Path) -> Path:
+    """Put the Pixel's app on this PC's debug key, with the release keystore and key.properties."""
+    android = world.tmp / "android"
+    (android / "release").mkdir(parents=True)
+    (android / "debug.keystore").write_text("debug", encoding="utf-8")
+    (android / "release" / "kuhy.jks").write_text("release", encoding="utf-8")
+    store = android / "release" / "kuhy.jks"
+    props = f"storeFile={store}\nstorePassword=s3cret\nkeyAlias=kuhy\nkeyPassword=s3cret\n"
+    (android / "release" / "key.properties").write_text(props, encoding="utf-8")
+    monkeypatch.setenv("TODOIMPL_ANDROID_DIR", str(android))
+    monkeypatch.setenv("TODOIMPL_DEBUG_SIGNER_SHA256", "cd" * 32)
+    (base / "installed").write_text("1.0.8 5", encoding="utf-8")
+    (base / "sig_installed").write_text("cd" * 32, encoding="utf-8")
+    return android
+
+
+def test_t2686_a_debug_signed_app_takes_the_release_key_in_place(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kuhy 2026-12-07: "make the phone resilient to losing data when the app gets uninstalled"."""
+    base = fakes(world, monkeypatch)
+    android = _debug_signed(world, monkeypatch, base)
+    record = _host(world)
+    assert record["ok"] is True, record
+    assert "key rotated from the debug key to the release key, data kept" in str(record["tail"])
+    assert (android / "release" / "debug-to-release.lineage").is_file()
+    signed = calls(base, "apksigner sign")
+    assert len(signed) == 1
+    assert "--lineage" in signed[0]
+    assert "s3cret" not in "".join(calls(base))  # passwords reach apksigner as env, never argv
+    assert any(c.endswith("-rotated.apk") for c in calls(base, "-s") if " install -r " in c)
+    assert not [c for c in calls(base) if "uninstall" in c or "pm clear" in c]
+
+
+def test_t2686_another_key_or_no_release_keystore_is_still_kuhys_call(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = fakes(world, monkeypatch)
+    android = _debug_signed(world, monkeypatch, base)
+    (android / "release" / "key.properties").unlink()
+    assert _host(world)["exit"] == apkguard.SIGNER
+    (base / "sig_installed").write_text("ef" * 32, encoding="utf-8")  # not this PC's debug key
+    (android / "release" / "key.properties").write_text("storeFile=/nope\n", encoding="utf-8")
+    assert _host(world)["exit"] == apkguard.SIGNER
+    assert not [c for c in calls(base) if " install " in c or c.startswith("apksigner sign")]
+
+
 def test_t2686_a_release_with_no_apk_for_the_commit_is_reported(
     world: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
