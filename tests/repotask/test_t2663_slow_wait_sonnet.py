@@ -49,8 +49,8 @@ def test_t2663_one_slow_wait_puts_the_run_on_sonnet(monkeypatch: pytest.MonkeyPa
     assert ticketmodel.choose("kuhyx/leetcode-guard", [], f"{CRASH}\n\n{SLOW}") == ticketmodel.SONNET
 
 
-def test_t2687_a_foreign_slow_wait_runs_on_sonnet_kuhys_own_task_there_on_opus() -> None:
-    assert ticketmodel.choose("Sepci0/cleanup-plate", [], SLOW) == ticketmodel.SONNET
+def test_t2663_a_foreign_slow_wait_stays_on_opus() -> None:
+    assert ticketmodel.choose("Sepci0/cleanup-plate", [], SLOW) == foreign.OPUS
     assert ticketmodel.choose("Sepci0/cleanup-plate", [], "## Fix the plate\nkuhy's own words") == foreign.OPUS
 
 

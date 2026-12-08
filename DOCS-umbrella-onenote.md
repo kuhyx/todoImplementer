@@ -8,7 +8,7 @@ kuhy, 2026-12-08: "ALL automatic tasks (regardless of type or repo or private/pu
 ONE TASK/NOTE", "ALWAYS done by CLAUDE SONNET", "ALWAYS LOWEST PRIORITY", "ALWAYS done AFTER user created tasks",
 with "a CLAUDE OPUS AGENT babysitting them" so they are "ALWAYS either RUNNING or DONE". Automatic = every ticket the
 board files itself (an `Error-Signature:` or `Reset-Key:` line: app errors, no-limit reds, stalls, slow steps, heavy
-builds), on any repo, any owner. His answers: a Claude-made umbrella of his request is still his (not automatic),
+builds), on any repo, any owner (another owner's repo runs on Opus). His answers: a Claude-made umbrella of his request is still his (not automatic),
 but every umbrella gets a babysitter too; a task of his in Needs you blocks nothing; his own pick in the model
 picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the one-run-per-repo lock.
 
@@ -22,9 +22,10 @@ picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the o
   child, `rounds._whole`). What does not fit in 15 KB waits in the ledger for room.
 - Twins (`errors/autotwin.py`): a ticket whose signature or `Error:` line an open child of its repo already holds
   joins that child (the signature line on the note, its block on the saved text); same-tick twins are one child.
-- Model (`repotask/ticketmodel.py`): every automatic ticket on `claude-sonnet-5-5`, private or public, any owner,
-  any kind (it replaces Haiku T2647, Sonnet-for-slow T2663, foreign Opus T2659 for tickets, the free models T2623).
-  kuhy's own task on another owner's repo still runs Opus. `marks.free_ok`: a ticket never goes free.
+- Model (`repotask/ticketmodel.py`): every automatic ticket on `claude-sonnet-5-5`, private or public, any kind
+  (it replaces Haiku T2647, Sonnet-for-slow T2663, the free models T2623). A repo kuhy does not own keeps Opus
+  (T2659), its tickets too, on the same automatic note (kuhy, 2026-12-08: "repos that I don't own should still be
+  in the same category but they should run on opus"). `marks.free_ok`: a ticket never goes free.
 - Priority (`repotask/lane.priority`): every automatic ticket is `low`, the board's own too.
 - kuhy first (`errors/userfirst.py`): each tick the errors loop writes `<run root>/user-first.json`: `busy` (a run
   of his works, is queued or paused for a limit) and `repos` (repos with an open task of his). A card of his that

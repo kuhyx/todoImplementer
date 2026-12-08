@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from todoimpl.errors import archive, route, userfirst
-from todoimpl.repotask import lane
+from todoimpl.repotask import lane, ticketmodel
+from todoimpl.runner import foreign
 from todoimpl.runner.files import write_json
 from todoimpl.umbrella import note
 from todoimpl.umbrella.run import Umbrella
@@ -33,6 +34,13 @@ def test_t2687_every_ticket_routes_to_the_automatic_note_but_an_archived_repo(mo
         assert route.of_text(repo, BOARD) == route.AUTO
     assert route.of_text("kuhyx/old", APP) == route.ARCHIVED
     assert route.of_text("kuhyx/alpha", "Add a dark mode.") is None
+
+
+def test_t2687_tickets_run_on_sonnet_another_owners_on_opus() -> None:
+    for repo in ("kuhyx/alpha", "kuhyx/private"):
+        assert ticketmodel.choose(repo, [], APP) == ticketmodel.SONNET
+    assert ticketmodel.choose("Sepci0/cleanup-plate", [], APP) == foreign.OPUS  # same note, Opus (kuhy)
+    assert ticketmodel.choose("kuhyx/alpha", [], "Add a dark mode.") is None  # kuhy's own: the default
 
 
 def test_t2687_append_to_child_adds_lines_at_the_end_of_that_section() -> None:

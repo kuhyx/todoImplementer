@@ -3,8 +3,8 @@
 kuhy: "repos that are NOT MINE, should ALWAYS get opus 5.5 to fix them EVEN IF they are automatic tasks".
 Live: `Sepci0/cleanup-plate`'s error tickets sat on the private one-note (Tier: haiku), run by Haiku.
 
-T2687 (kuhy, 2026-12-08) overrides it for automatic tickets: they "should ALWAYS be done by CLAUDE SONNET"
-"regardless of type or repo". kuhy's own task on another owner's repo still runs Opus.
+T2687 (kuhy, 2026-12-08) puts every automatic ticket on one note on Sonnet, but kept this: "repos that I don't
+own should still be in the same category but they should run on opus".
 """
 
 from __future__ import annotations
@@ -29,19 +29,19 @@ def test_t2659_only_another_owner_is_foreign(repo: str | None, *, theirs: bool) 
     assert foreign.model(repo) == (foreign.OPUS if theirs else None)
 
 
-def test_t2687_a_foreign_ticket_runs_on_sonnet_kuhys_own_task_on_opus() -> None:
-    assert ticketmodel.choose(FOREIGN, [], TICKET) == ticketmodel.SONNET
+def test_t2687_a_foreign_ticket_runs_on_opus_kuhys_repos_tickets_on_sonnet() -> None:
+    assert ticketmodel.choose(FOREIGN, [], TICKET) == foreign.OPUS
     assert ticketmodel.choose("kuhyx/herosi", [], TICKET) == ticketmodel.SONNET
     assert ticketmodel.choose(FOREIGN, [], "## Fix the plate\nkuhy wrote this") == foreign.OPUS
 
 
 @pytest.mark.parametrize("extra", [{}, {haikurescue.FAILS: 2, haikurescue.SONNET_KEY: 1}])
-def test_t2687_a_foreign_ticket_marks_sonnet_after_any_rescue(extra: dict[str, object]) -> None:
+def test_t2659_opus_wins_over_the_haiku_rescue_and_the_sonnet_escalation(extra: dict[str, object]) -> None:
     st = store.RunState(task_id="umbr0005-3", stage="implement", repo=FOREIGN)
     st.extra.update(extra)
     item = type("Item", (), {"repo": FOREIGN, "parts": [], "body": TICKET})()
     ticketmodel.mark(st, item, None)  # type: ignore[arg-type]
-    assert ticketmodel.of(st) == ticketmodel.SONNET
+    assert ticketmodel.of(st) == foreign.OPUS
 
 
 def test_t2659_a_foreign_child_never_takes_the_free_route(monkeypatch: pytest.MonkeyPatch) -> None:

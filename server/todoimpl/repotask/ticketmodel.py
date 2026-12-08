@@ -1,9 +1,11 @@
 """Error tickets run on a fixed model: Sonnet (kuhy, 2026-12-08, T2687).
 
-kuhy: automatic tasks "should ALWAYS be done by CLAUDE SONNET", whatever their repo (private, public, another
-owner's), kind or difficulty, but "it should not override my conscious choice": his pick in the model picker
-(`model_pin`) still wins. Before: Haiku (T2641, T2647), Sonnet for slow waits (T2663), Opus on another owner's
-repo (T2659), the free models for no-limit reds (T2623). kuhy's own task on another owner's repo still runs Opus.
+kuhy: automatic tasks "should ALWAYS be done by CLAUDE SONNET", whatever their repo (private, public), kind or
+difficulty, but "it should not override my conscious choice": his pick in the model picker (`model_pin`) still
+wins. A repo he does not own keeps Opus for everything, its tickets too (T2659; kuhy, 2026-12-08: "repos that I
+don't own should still be in the same category but they should run on opus"): they sit on the automatic note
+like any other ticket. Before: Haiku (T2641, T2647), Sonnet for slow waits (T2663), the free models for no-limit
+reds (T2623).
 
 A run whose open parts are all tickets records `state.extra.ticket_model`; every turn then runs it on every
 route (credits too), like a pin but below kuhy's own pick (`model_pin`) and never shown as his. A kuhy part
@@ -51,18 +53,19 @@ def _texts(parts: Iterable[Part], body: str) -> list[str]:
 def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
     """Return the model tickets of `repo` run on, None for the default (a kuhy part, no ticket).
 
-    T2687 (kuhy, 2026-12-08): every automatic ticket runs on Sonnet, whatever its repo (private, public,
-    another owner's) or kind. Only kuhy's own pick in the model picker wins over it (`model_pin`).
+    T2687 (kuhy, 2026-12-08): every automatic ticket runs on Sonnet, whatever its repo (private or public) or
+    kind; a repo kuhy does not own runs on Opus, tickets too ("repos that I don't own should still be in the
+    same category but they should run on opus", T2659). Only kuhy's own pick wins over it (`model_pin`).
     """
     parts = list(parts)
+    if foreign.foreign(repo):  # not kuhy's repo: Opus, its automatic tickets too (T2659, kept by T2687)
+        return foreign.OPUS
     if not repo:
         if note.tier(body) in note.CLAUDE_TIERS:  # the automatic note (and an older private one): Sonnet
             return SONNET
         return SONNET if lane.first(parts, body) != lane.KUHY else None
     texts = _texts(parts, body)
-    if all(signatures(text) for text in texts):
-        return SONNET
-    return foreign.OPUS if foreign.foreign(repo) else None  # kuhy's own task on another owner's repo (T2659)
+    return SONNET if all(signatures(text) for text in texts) else None
 
 
 def for_item(item: Item, run_dir: Path | None = None) -> str | None:
@@ -82,7 +85,10 @@ def for_card(card: object) -> str | None:
 
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
-    """Record (or drop) the ticket model before a turn: an automatic ticket always on Sonnet (T2687)."""
+    """Record (or drop) the ticket model before a turn: an automatic ticket on Sonnet, another owner's on Opus."""
+    if foreign.foreign(item.repo or st.repo):  # not kuhy's repo: Opus whatever failed before (T2659)
+        st.extra[KEY] = foreign.OPUS
+        return
     model = for_item(item, run_dir)
     if model is None and (haikurescue.rescued(st) or haikurescue.escalated(st)):
         model = SONNET  # an old free or Haiku child: Sonnet from now on (T2687)
