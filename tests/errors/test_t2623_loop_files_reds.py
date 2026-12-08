@@ -1,4 +1,4 @@
-"""T2623: the errors loop files a no-limit red on the one free note, never as a repo part, and starts it free."""
+"""T2623: the errors loop files a no-limit red on the one note, never as a repo part (since T2687: the automatic note)."""
 
 from __future__ import annotations
 
@@ -43,26 +43,26 @@ def _loop(world: World, fake: FakeTodoMcp, made: list[str], *, free: bool) -> Er
     )
 
 
-def test_t2623_reds_go_on_one_note_and_it_starts_free_while_the_gate_is_shut(
-    world: World, fake: FakeTodoMcp
-) -> None:
-    world.reason = None  # the plan is out: no app-error card would start
+def test_t2687_reds_go_on_one_note_and_it_waits_for_the_gate(world: World, fake: FakeTodoMcp) -> None:
+    world.reason = None  # the plan is out: nothing starts, the free models take nothing (T2687)
     world.entries(kartka_entry("nolimit-0a1b2c3d4e"), kartka_entry("nolimit-9f8e7d6c5b"))
     made: list[str] = []
     loop = _loop(world, fake, made, free=True)
     loop.tick()
     assert world.tools("add_task") == []  # no repo part, no "Fix kartka: nolimit.red" card
     (one,) = made
-    kids = note.children(fake.store.notes[one].text.partition("\n\n")[2])
-    assert [k.repo for k in kids] == ["kuhyx/kartka", "kuhyx/kartka"]
+    (kid,) = note.children(fake.store.notes[one].text.partition("\n\n")[2])  # one issue: one child (T2570)
+    assert kid.repo == "kuhyx/kartka"
     assert {e["state"] for e in world.ledger().values()} == {"ticket"}
     for _ in range(2):  # the board's cache refreshes on its own thread; the loop only reads it
         world.rig.backend.cache.refresh(fresh=True)
         loop.tick()
     assert made == [one]  # the same note grows, never a second
-    starts = world.starts()
-    assert starts == [("start", f"{one[:8]}-0", True)]
-    assert world.sched.extras[0]["app_error"]["reason"] == "free"  # type: ignore[index]
+    assert world.starts() == []
+    world.reason = "weekly"
+    world.rig.backend.cache.refresh(fresh=True)
+    loop.tick()
+    assert world.starts() == [("start", f"{one[:8]}-0", True)]
 
 
 def test_t2623_the_one_note_waits_for_the_gate_when_free_models_cannot_take_it(

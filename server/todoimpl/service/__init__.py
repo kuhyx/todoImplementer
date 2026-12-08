@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from todoimpl.babysit.loop import Babysitter
 from todoimpl.board.state import run_dir, run_root
 from todoimpl.credits import ledger
 from todoimpl.errors.loop import ErrorLoop
@@ -164,6 +165,8 @@ def build_backend(
             starter=scheduler, refresh=cache.refresh,
             reds=Ports(retire=SchedulerRetire(cast("Scheduler", scheduler))),
         ).start()  # fmt: skip
+        # Opus babysits the automatic note and every umbrella: running or done, never stuck (T2687).
+        Babysitter(root, cards=lambda: cache.snapshot().tasks, starter=scheduler).start()
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
         # A running card quiet over 60 s is logged and filed (DOCS-errors-stalls.md, "Stalls").
         StallWatch(root).start()

@@ -1,19 +1,16 @@
-"""A stall ticket (a running card idle over 60 s) starts first and skips the usage gate (T2403)."""
+"""A stall ticket goes on the automatic note and waits for the usage gate like any ticket (T2687; was T2403).
+
+Before T2687 a stall ticket started first and skipped the gate; kuhy (2026-12-08): every automatic task has
+the LOWEST priority and runs after his own.
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from errfakes import kartka_entry
-from loopfakes import CARD, World
-from test_t2623_loop_files_reds import _loop
-from todoimpl.board.state import RunState, run_dir, save
+from loopfakes import World
 from todoimpl.errors.sources import Source, state_base
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.stall import report, slowstep
-
-if TYPE_CHECKING:
-    from fake_todo_mcp import FakeTodoMcp
 
 
 def _with_stall(world: World) -> str:
@@ -23,45 +20,38 @@ def _with_stall(world: World) -> str:
     return repo_card_id(report.REPO)
 
 
-def test_t2403_a_stall_ticket_starts_even_when_usage_is_high(world: World) -> None:
+def test_t2687_a_stall_ticket_waits_for_the_gate_on_the_automatic_note(world: World) -> None:
     board = _with_stall(world)
-    world.reason = None  # weekly use over 80 %, no credits, no free models
+    world.reason = None  # weekly use over 80 %, no credits
     world.tick()
-    assert world.starts() == [("start", board, True)]
+    world.tick()
+    assert world.starts() == []
+    assert f"Error-Signature: {report.APP}:stall-memory" in world.auto_text()
+    world.reason = "weekly"
+    world.tick()
+    assert world.starts() == [("start", world.card, True)]
+    assert world.card != board
     extra = world.sched.extras[0]
     assert extra is not None
-    assert extra["app_error"]["reason"] == "stall"
-    assert extra["app_error"]["keys"] == [f"{report.APP}:stall-memory"]
+    assert extra["app_error"]["reason"] == "weekly"
 
 
-def test_t2403_a_stall_ticket_starts_before_any_other_error_card(world: World) -> None:
+def test_t2687_a_stall_and_an_app_report_are_one_card(world: World) -> None:
     world.entries(kartka_entry())
-    board = _with_stall(world)
+    _with_stall(world)
     world.tick()
     world.tick()
-    assert [start[1] for start in world.starts()] == [
-        board
-    ]  # kartka's report waits for an idle board (T2582)
-    save(run_dir(world.rig.root, board), RunState(task_id=board, stage="cancelled"))
-    world.tick()
-    assert [start[1] for start in world.starts()] == [board, CARD]
+    assert [start[1] for start in world.starts()] == [world.card]
+    assert world.auto_text().count("Error-Signature: ") == 2
 
 
-def test_t2641_a_public_repo_s_slow_step_goes_on_the_free_note(world: World, fake: FakeTodoMcp) -> None:
-    """A public repo's slow step is free-model work (T2641): on the one free note, started free, gate shut."""
+def test_t2687_a_slow_step_goes_on_the_automatic_note_and_never_free(world: World) -> None:
     slowstep.file("kuhyx/kartka", "gate-test-s3", "card x quiet 70 s: gate step over 60 s", 1000.0)
     stall = Source("kartka", "", "contract", state_base() / "app-errors" / slowstep.FILE)
-    made: list[str] = []
-    loop = _loop(world, fake, made, free=True)
-    loop.sources = lambda: [world.source, stall]
-    world.reason = None  # weekly use over 80 %, no credits
-    loop.tick()
+    world.loop.sources = lambda: [world.source, stall]
+    world.reason = None  # weekly use over 80 %, no credits: no free models take it either
+    world.tick()
+    world.tick()
     assert world.tools("add_task") == []  # not a part of kartka's card
-    (one,) = made
-    world.rig.backend.cache.refresh(fresh=True)
-    loop.tick()
-    assert world.starts() == [("start", f"{one[:8]}-0", True)]
-    extra = world.sched.extras[0]
-    assert extra is not None
-    assert extra["app_error"]["reason"] == "free"
-    assert extra["app_error"]["keys"] == ["kartka:slow-gate-test-s3"]
+    assert "Error-Signature: kartka:slow-gate-test-s3" in world.auto_text()
+    assert world.starts() == []

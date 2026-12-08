@@ -1,26 +1,23 @@
-"""Error tickets run on a fixed model (kuhy, 2026-11-27, T2582; 2026-11-30, T2641; 2026-12-04, T2647).
+"""Error tickets run on a fixed model: Sonnet (kuhy, 2026-12-08, T2687).
 
-- every automatic ticket on Haiku 5.5: a private repo's ("private tasks ... should be solved by haiku models")
-  and, since T2647, a public repo's too (other apps' reports such as diet-guard's, the board's own stalls and
-  builds; kuhy: "lowest priority should be done by haiku", "only automatic tickets"); a public repo's
-  free-model work (no-limit reds, slow steps, heavy builds) takes the free route, so it gets no model here
-- an app's slow wait (`Error: perf.slow: ...`, kartka's reader waits, leetcode-guard's `tk.mainloop`) on Sonnet
-  5.5, private or public (kuhy, 2026-12-05, T2663: "perf.slow issues should be fixed with sonnet"); one such
-  part open puts the whole run on Sonnet. A foreign repo still runs Opus (T2659), kuhy's pick still wins
+kuhy: automatic tasks "should ALWAYS be done by CLAUDE SONNET", whatever their repo (private, public, another
+owner's), kind or difficulty, but "it should not override my conscious choice": his pick in the model picker
+(`model_pin`) still wins. Before: Haiku (T2641, T2647), Sonnet for slow waits (T2663), Opus on another owner's
+repo (T2659), the free models for no-limit reds (T2623). kuhy's own task on another owner's repo still runs Opus.
 
 A run whose open parts are all tickets records `state.extra.ticket_model`; every turn then runs it on every
 route (credits too), like a pin but below kuhy's own pick (`model_pin`) and never shown as his. A kuhy part
-or a token optimization still open runs the default model. A repo-less note (an umbrella) keeps the old rule:
-Haiku when its open members are only other apps' reports; its children each run by their own repo.
+still open runs the default model. The automatic note (`Tier: sonnet`) and any repo-less note of only
+tickets run on Sonnet.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from todoimpl.errors.marks import free_only, signatures
+from todoimpl.errors.marks import signatures
 from todoimpl.errors.ticket import ERROR_LINE
-from todoimpl.runner import foreign, freeok, haikurescue
+from todoimpl.runner import foreign, haikurescue
 from todoimpl.umbrella import note
 
 from . import files, lane
@@ -35,9 +32,9 @@ if TYPE_CHECKING:
     from .model import Part
 
 HAIKU: Final = "claude-haiku-5-5"
-MODEL: Final = HAIKU  # every automatic ticket (T2647; Sonnet from T2582 to T2647)
+SONNET: Final = "claude-sonnet-5-5"  # every automatic ticket (T2687, kuhy 2026-12-08)
+MODEL: Final = SONNET  # every automatic ticket (T2687; Haiku from T2647 to T2687, Sonnet from T2582 to T2647)
 KEY: Final = "ticket_model"
-SONNET: Final = "claude-sonnet-5-5"  # an app's slow wait (T2663)
 SLOW: Final = "perf.slow"  # exactly: perf.slowstep, perf.heavybuild and perf.stall keep their routes
 
 
@@ -52,22 +49,20 @@ def _texts(parts: Iterable[Part], body: str) -> list[str]:
 
 
 def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
-    """Return the model tickets of `repo` run on, None for the default (a kuhy part, free work, no ticket)."""
+    """Return the model tickets of `repo` run on, None for the default (a kuhy part, no ticket).
+
+    T2687 (kuhy, 2026-12-08): every automatic ticket runs on Sonnet, whatever its repo (private, public,
+    another owner's) or kind. Only kuhy's own pick in the model picker wins over it (`model_pin`).
+    """
     parts = list(parts)
-    if foreign.foreign(repo):  # not kuhy's repo: Opus, automatic tickets too (T2659)
-        return foreign.OPUS
     if not repo:
-        if note.tier(body) == note.HAIKU_TIER:  # the private note: its children run on Haiku (T2641)
-            return HAIKU
-        return MODEL if lane.first(parts, body) == lane.APP else None
+        if note.tier(body) in note.CLAUDE_TIERS:  # the automatic note (and an older private one): Sonnet
+            return SONNET
+        return SONNET if lane.first(parts, body) != lane.KUHY else None
     texts = _texts(parts, body)
-    if not all(signatures(text) for text in texts):
-        return None
-    if any(slow_wait(text) for text in texts):  # an app's slow wait: Sonnet, private or public (T2663)
+    if all(signatures(text) for text in texts):
         return SONNET
-    if not freeok.public(repo):
-        return HAIKU
-    return None if all(free_only(text) for text in texts) else MODEL
+    return foreign.OPUS if foreign.foreign(repo) else None  # kuhy's own task on another owner's repo (T2659)
 
 
 def for_item(item: Item, run_dir: Path | None = None) -> str | None:
@@ -87,13 +82,10 @@ def for_card(card: object) -> str | None:
 
 
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
-    """Record (or drop) the ticket model before a turn; a free child the free models failed: Haiku (T2648)."""
-    if foreign.foreign(item.repo or st.repo):  # not kuhy's repo: Opus whatever failed before (T2659)
-        model: str | None = foreign.OPUS
-    elif haikurescue.escalated(st):  # Haiku failed it twice: Sonnet runs it (T2651)
-        model = haikurescue.SONNET
-    else:
-        model = HAIKU if haikurescue.rescued(st) else for_item(item, run_dir)
+    """Record (or drop) the ticket model before a turn: an automatic ticket always on Sonnet (T2687)."""
+    model = for_item(item, run_dir)
+    if model is None and (haikurescue.rescued(st) or haikurescue.escalated(st)):
+        model = SONNET  # an old free or Haiku child: Sonnet from now on (T2687)
     if model is not None:
         st.extra[KEY] = model
     else:

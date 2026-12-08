@@ -3,6 +3,8 @@
 "Fix perf.slow slow wait across apps" (5 kartka children) is lane `app`, but the Backlog sorts by priority
 first, so it stood above kuhy's `low` cards and a Start of one of them asked about the umbrella. A card
 whose text is only other apps' reports counts as `low` everywhere (card, picker, outrank), like a repo card.
+Since T2687 (kuhy, 2026-12-08: automatic tasks "should ALWAYS have LOWEST PRIORITY") the board's own tickets
+are `low` too; only kuhy's own text keeps its note's priority.
 """
 
 from __future__ import annotations
@@ -53,9 +55,9 @@ def test_t2592_an_old_medium_ticket_note_is_low_too() -> None:
     assert _card(_ticket("kartka", "02b0d43d9f"), repo="kuhyx/kartka").priority == "low"
 
 
-def test_t2592_kuhys_and_the_boards_cards_keep_their_note_priority() -> None:
+def test_t2687_only_kuhys_cards_keep_their_note_priority_the_boards_are_low() -> None:
     assert _card("Make the kuhy fix.\ndone: it works", "high").priority == "high"
-    assert _card(BOARD).priority == "medium"
+    assert _card(BOARD).priority == "low"
 
 
 def test_t2592_starting_kuhys_low_card_names_no_app_umbrella() -> None:

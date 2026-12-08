@@ -2,7 +2,8 @@
 
 The errors loop appends its tickets to the repo's open note, so they share kuhy's priority; the "easiest
 first" tie-break then put every short ticket before kuhy's long part. A part kuhy wrote now always comes
-first, then the board's own automatic parts, then other apps' error reports (always low priority).
+first, then the board's own automatic parts, then other apps' error reports. Since T2687 (kuhy, 2026-12-08)
+every automatic ticket, the board's own too, is the lowest priority.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ def test_t2580_board_tickets_before_app_tickets_after_kuhy() -> None:
     body = "\n\n".join([_ticket("kartka", "07626036aa"), board, KUHY])
     card = _card(body, "high")
     assert [lane.of_text(p.body) for p in card.parts] == [lane.KUHY, lane.BOARD, lane.APP]
-    assert [p.priority for p in card.parts] == ["high", "high", "low"]
+    assert [p.priority for p in card.parts] == ["high", "low", "low"]  # every automatic ticket lowest (T2687)
 
 
 def test_t2580_a_card_of_only_app_tickets_is_low() -> None:

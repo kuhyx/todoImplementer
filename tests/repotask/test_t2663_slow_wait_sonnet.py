@@ -2,6 +2,7 @@
 
 kuhy: "perf.slow issues should be fixed with sonnet". Live: card 5ad97967-0 (leetcode-guard, part e8ae0d87-2,
 `Error: perf.slow: slow wait: tk.mainloop`) would run on Haiku like every other automatic ticket (T2647).
+Since T2687 every automatic ticket runs on Sonnet, a slow wait among them.
 """
 
 from __future__ import annotations
@@ -32,10 +33,10 @@ def test_t2663_a_slow_wait_runs_on_sonnet_private_or_public(monkeypatch: pytest.
     assert ticketmodel.choose("kuhyx/leetcode-guard", [], SLOW) == ticketmodel.SONNET == "claude-sonnet-5-5"
 
 
-def test_t2663_other_tickets_keep_haiku(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2687_other_tickets_run_on_sonnet_too(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(freeok, "public", lambda repo: True)
     assert not ticketmodel.slow_wait(CRASH)
-    assert ticketmodel.choose("kuhyx/diet-guard", [], CRASH) == ticketmodel.HAIKU
+    assert ticketmodel.choose("kuhyx/diet-guard", [], CRASH) == ticketmodel.SONNET
 
 
 @pytest.mark.parametrize("kind", ["perf.slowstep", "perf.heavybuild", "perf.stall"])
@@ -48,8 +49,9 @@ def test_t2663_one_slow_wait_puts_the_run_on_sonnet(monkeypatch: pytest.MonkeyPa
     assert ticketmodel.choose("kuhyx/leetcode-guard", [], f"{CRASH}\n\n{SLOW}") == ticketmodel.SONNET
 
 
-def test_t2663_a_foreign_slow_wait_stays_on_opus() -> None:
-    assert ticketmodel.choose("Sepci0/cleanup-plate", [], SLOW) == foreign.OPUS
+def test_t2687_a_foreign_slow_wait_runs_on_sonnet_kuhys_own_task_there_on_opus() -> None:
+    assert ticketmodel.choose("Sepci0/cleanup-plate", [], SLOW) == ticketmodel.SONNET
+    assert ticketmodel.choose("Sepci0/cleanup-plate", [], "## Fix the plate\nkuhy's own words") == foreign.OPUS
 
 
 def test_t2663_mark_records_sonnet(monkeypatch: pytest.MonkeyPatch) -> None:

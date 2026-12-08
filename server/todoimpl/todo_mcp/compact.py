@@ -22,6 +22,11 @@ LINE_CHARS: Final = 300  # one line of a ticket (an `Error:` or `Detail:` line c
 _KEEP: Final = re.compile(r"^[ \t]*(?:Error-Signature|Reset-Key|done|done_check):", re.IGNORECASE)
 
 
+def keep_line(line: str) -> bool:
+    """Say whether a ticket line is an identity line every copy keeps (signature, reset key, done check)."""
+    return _KEEP.match(line) is not None
+
+
 def _cut(line: str, size: int) -> str:
     return line if len(line) <= size else line[: size - 1].rstrip() + "…"
 

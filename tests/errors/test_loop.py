@@ -1,26 +1,31 @@
-"""The errors loop: one ticket per error, the gated start, the count and the twin."""
+"""The errors loop: one ticket per error, the gated start, the count and the twin.
+
+Since T2687 every ticket is a child of the one automatic note (`world.card`), not a part of its repo's card.
+"""
 
 from __future__ import annotations
 
-import pytest
 from errfakes import kartka_entry, write_kartka
 from loopfakes import CARD, KEY, World
 from todoimpl.board.state import run_dir
-from todoimpl.errors import ledger
+from todoimpl.errors import ledger, onenote
 from todoimpl.errors.sources import Source
-from todoimpl.http.backend import BackendError
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner.scheduler import RunnerError
+from todoimpl.todo_mcp.model import TodoError
 
 
 def test_t2009_one_open_error_becomes_one_ticket_and_starts_the_card(world: World) -> None:
     world.entries(kartka_entry())
     world.tick()
-    (added,) = world.tools("add_task")
-    assert added["repo"] == "kuhyx/kartka"
-    assert added["title"].startswith("Fix kartka: updates.check SuwayomiException: x")
-    assert f"Error-Signature: {KEY}" in added["body"]
-    assert world.starts() == [("start", CARD, True)]
+    world.tick()  # the board's cache shows the new note: it starts
+    assert world.tools("add_task") == []  # no part on kartka's card (T2687)
+    assert len(world.made) == 1
+    body = world.auto_text()
+    assert "## kuhyx/kartka" in body
+    assert "Fix kartka: updates.check SuwayomiException: x" in body
+    assert f"Error-Signature: {KEY}" in body
+    assert world.starts() == [("start", world.card, True)]
     extra = world.sched.extras[0]
     assert extra is not None
     assert extra["app_error"]["keys"] == [KEY]
@@ -33,7 +38,7 @@ def test_t2010_the_same_error_never_makes_a_second_ticket(world: World) -> None:
     world.entries(kartka_entry())
     for _ in range(4):
         world.tick()
-    assert len(world.tools("add_task")) == 1
+    assert len(world.made) == 1
     assert len(world.starts()) == 1  # the card now works: no second start
 
 
@@ -43,7 +48,8 @@ def test_t2010_a_lost_ledger_finds_the_ticket_by_its_signature_line(world: World
     world.tick()
     (world.rig.root / ledger.FILE).unlink()
     world.tick()
-    assert len(world.tools("add_task")) == 1
+    assert len(world.made) == 1
+    assert world.auto_text().count(f"Error-Signature: {KEY}") == 1
     assert world.ledger()[KEY]["state"] == "ticket"
 
 
@@ -53,29 +59,30 @@ def test_t2011_a_card_made_while_usage_is_high_starts_when_the_gate_opens(world:
     world.tick()
     world.tick()
     assert world.starts() == []
-    assert len(world.tools("add_task")) == 1
+    assert len(world.made) == 1
     world.reason = "credits"  # the weekly reset, or free credits again
     world.tick()
     assert len(world.starts()) == 1
     assert world.sched.extras[0]["app_error"]["reason"] == "credits"  # type: ignore[index]
 
 
-def test_t2012_at_most_one_card_starts_per_tick(world: World) -> None:
+def test_t2687_every_repo_s_tickets_are_one_card_started_once(world: World) -> None:
     world.entries(kartka_entry("aaa"), kartka_entry("bbb"))
     other = Source("tutor", "kuhyx/tutor", "kartka", world.tmp / "tutor.json")
     write_kartka(other.path, kartka_entry("ccc"))
     world.loop.sources = lambda: [world.source, other]
     world.tick()
-    assert len(world.starts()) == 1  # kartka's two errors are one card, tutor's is another
-    world.run("cancelled")  # other apps' reports start one at a time, on an idle board (T2582)
     world.tick()
-    assert len(world.starts()) == 2
-    assert {c[1] for c in world.starts()} == {CARD, repo_card_id("kuhyx/tutor")}
+    assert len(world.made) == 1  # kartka's two errors and tutor's are children of the one note
+    assert world.auto_text().count("Error-Signature: ") == 3
+    assert world.starts() == [("start", world.card, True)]
+    assert CARD != world.card != repo_card_id("kuhyx/tutor")
 
 
 def test_t2013_t2445_a_started_ticket_is_never_marked_cheap(world: World) -> None:
     world.entries(kartka_entry())
     world.reason = "credits"
+    world.tick()
     world.tick()
     assert "Tier: cheap" not in world.note_text()
     assert world.sched.extras[0]["app_error"]["reason"] == "credits"  # type: ignore[index]
@@ -146,15 +153,18 @@ def test_a_broken_source_is_skipped_and_the_loop_goes_on(world: World) -> None:
     assert world.tools("add_task") == []
 
 
-def test_a_refused_twin_title_is_left_alone(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_refused_note_is_left_alone_and_tried_again(world: World) -> None:
     world.entries(kartka_entry())
 
-    def refuse(_task: object) -> tuple[str, str]:
-        raise BackendError("conflict", "already open")
+    def refuse(_text: str) -> str:
+        raise TodoError("the todo CLI failed")
 
-    monkeypatch.setattr(world.rig.backend.new_task_service, "create", refuse)
+    world.loop.reds = onenote.Ports(create=refuse)
     world.tick()
     assert world.ledger() == {}
+    world.loop.reds = onenote.Ports(create=world.create)
+    world.tick()
+    assert world.ledger()[KEY]["state"] == "ticket"
 
 
 def test_a_part_that_vanishes_for_two_ticks_is_forgotten_and_made_again(world: World) -> None:
@@ -166,9 +176,8 @@ def test_a_part_that_vanishes_for_two_ticks_is_forgotten_and_made_again(world: W
     world.rig.backend.cache.refresh()
     world.tick()
     assert world.ledger()[KEY]["missing"] == 1  # a ship may be closing it right now: wait one tick
-    assert len(world.tools("add_task")) == 1
     world.tick()
-    assert len(world.tools("add_task")) == 2
+    assert f"Error-Signature: {KEY}" in world.note_text()
     assert world.ledger()[KEY]["state"] == "ticket"
 
 
@@ -176,7 +185,7 @@ def test_a_part_that_comes_back_before_the_second_tick_resets_its_missing_count(
     world.entries(kartka_entry())
     world.reason = None
     world.tick()
-    (note,) = world.fake.store.notes.values()
+    note = world.fake.store.notes[world.made[0]]
     kept = note.text
     note.text = "## Something else\ntext"
     world.rig.backend.cache.refresh()
@@ -186,7 +195,7 @@ def test_a_part_that_comes_back_before_the_second_tick_resets_its_missing_count(
     world.rig.backend.cache.refresh()
     world.tick()
     assert world.ledger()[KEY]["missing"] == 0
-    assert len(world.tools("add_task")) == 1
+    assert len(world.made) == 1
 
 
 def test_a_count_that_cannot_be_written_is_tried_again_next_tick(world: World) -> None:
@@ -205,7 +214,7 @@ def test_a_card_with_an_unreadable_run_is_left_alone(world: World) -> None:
     world.entries(kartka_entry())
     world.reason = None
     world.tick()
-    path = run_dir(world.rig.root, CARD)
+    path = run_dir(world.rig.root, world.card)
     path.mkdir(parents=True, exist_ok=True)
     (path / "state.json").write_text("{not json", encoding="utf-8")
     world.reason = "weekly"

@@ -3,6 +3,9 @@
 Live (2026-11-29): 15 children of the no-limit umbrella sat `paused_limit` for about 4.9 days. Free work uses
 no Claude limit, so when the free models are out a free child waits a few minutes for them (`paused_retry`,
 kind `gateway`) instead of falling to the plan and resting until the weekly limit lifts.
+
+Since T2687 (kuhy, 2026-12-08) no ticket runs on the free models: Sonnet works every automatic task, so a
+ticket child marked free before rests on the plan like any other card, and the free models' state is moot.
 """
 
 from __future__ import annotations
@@ -37,13 +40,12 @@ def _child(stage: str = "implement", *, marked: bool = True) -> RunState:
     return RunState(task_id="umbr0001-1", stage=stage, repo="kuhyx/alpha", note_body=RED, extra=extra)
 
 
-def test_t2632_a_free_child_waits_minutes_for_the_free_models_not_days_for_the_plan(tmp_path: Path) -> None:
+def test_t2687_a_marked_ticket_child_rests_on_the_plan_like_any_card(tmp_path: Path) -> None:
     st = _child()
-    assert chain.choose(tmp_path, 100.0, st) == route.Choice(None, 100.0 + chain.FREE_WAIT)
-    assert chain.claim(tmp_path, 100.0, st.task_id, st) == route.Choice(None, 100.0 + chain.FREE_WAIT)
-    wait = chain.free_wait(st, 100.0 + chain.FREE_WAIT)
-    assert isinstance(wait, retry.RetryLaterError)
-    assert (wait.until, wait.kind) == (100.0 + chain.FREE_WAIT, "gateway")
+    assert not chain.free_child(st)
+    assert chain.choose(tmp_path, 100.0, st) == route.Choice(None, WEEK)
+    assert chain.claim(tmp_path, 100.0, st.task_id, st) == route.Choice(None, WEEK)
+    assert chain.free_wait(st, WEEK) is None
 
 
 def test_t2632_any_other_card_still_rests_on_the_plan(tmp_path: Path) -> None:
@@ -52,29 +54,26 @@ def test_t2632_any_other_card_still_rests_on_the_plan(tmp_path: Path) -> None:
     assert chain.free_wait(st, WEEK) is None
 
 
-def test_t2632_an_umbrella_never_rests_days_on_a_free_child_held_before_the_fix() -> None:
-    old = _child("paused_limit")
-    old.resume_at = WEEK
-    with pytest.raises(retry.RetryLaterError) as hit:
-        rest.pause({"a-1": old}, 100.0)
-    assert (hit.value.until, hit.value.kind) == (100.0 + chain.FREE_WAIT, "gateway")
-    private = _child("paused_limit", marked=False)
-    private.resume_at = WEEK
-    with pytest.raises(LimitHitError):
-        rest.pause({"a-2": private}, 100.0)
+def test_t2687_an_umbrella_rests_on_the_plan_for_a_child_held_before() -> None:
+    for name, marked in (("a-1", True), ("a-2", False)):
+        old = _child("paused_limit", marked=marked)
+        old.resume_at = WEEK
+        with pytest.raises(LimitHitError):
+            rest.pause({name: old}, 100.0)
 
 
-def test_t2632_a_held_free_child_goes_on_once_the_free_models_answer(
+def test_t2687_a_held_ticket_child_waits_for_the_plan_not_the_free_models(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old = _child("paused_limit")
+    old.resume_at = WEEK
     assert rest.waits(tmp_path, 100.0, old, noted=False)
     monkeypatch.setattr(freeok, "gateway_up", lambda: True)
-    assert not rest.waits(tmp_path, 100.0, old, noted=False)
+    assert rest.waits(tmp_path, 100.0, old, noted=False)  # the free models answering changes nothing
 
 
-def test_t2632_a_direct_child_checked_while_the_harness_was_out_counts_as_free(tmp_path: Path) -> None:
+def test_t2687_a_direct_ticket_child_is_not_free_either(tmp_path: Path) -> None:
     st = _child(marked=False)  # live: dufs-cloud's first check found no harness, so no `free_first` mark
     st.extra["verdict"] = {"kind": freeroute.DIRECT, "detail": ""}
-    assert chain.free_child(st)
-    assert chain.choose(tmp_path, 100.0, st) == route.Choice(None, 100.0 + chain.FREE_WAIT)
+    assert not chain.free_child(st)
+    assert chain.choose(tmp_path, 100.0, st) == route.Choice(None, WEEK)

@@ -12,6 +12,7 @@ from todoimpl.errors.sources import Source
 from todoimpl.runner import parsemiss
 from todoimpl.runner.stream import TurnResult
 from todoimpl.stall import report
+from todoimpl.umbrella import note
 
 MISS = "Looked.\n\n❓ Q1 / Scope — which file?\n➡️ hello.txt\n\nQ: answer it"
 KEY = f"{report.APP}:{parsemiss.SIGNATURE}"
@@ -30,10 +31,10 @@ def test_t2527_a_parse_miss_becomes_one_ticket_and_a_second_raises_its_count(wor
     board = Source(report.APP, "", "contract", report.path())
     world.loop.sources = lambda: [world.source, board]
     world.tick()
-    (added,) = [a for a in world.tools("add_task") if a["repo"] == report.REPO]
-    assert f"Error-Signature: {KEY}" in added["body"]
+    (added,) = [kid.text for kid in note.children(world.auto_text()) if kid.repo == report.REPO]
+    assert f"Error-Signature: {KEY}" in added  # a child of the automatic note (T2687)
     assert world.ledger()[KEY]["count"] == 1
     _miss()
     world.tick()
-    assert len([a for a in world.tools("add_task") if a["repo"] == report.REPO]) == 1
+    assert len([kid for kid in note.children(world.auto_text()) if kid.repo == report.REPO]) == 1
     assert world.ledger()[KEY]["count"] == 2  # the second miss

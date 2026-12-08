@@ -36,7 +36,7 @@ def _public(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_t2630_a_cut_no_limit_step_is_a_no_limit_finding() -> None:
     assert marks.nolimit_key(CUT)
     assert marks.nolimit_only(ticket(CUT))
-    assert marks.free_ok(ticket(CUT))
+    assert not marks.free_ok(ticket(CUT))  # T2687: on Claude Sonnet, never free
     assert not marks.nolimit_key("todoimplementer:slow-gate")  # a stalled card's slow gate step stays a stall
     assert not marks.nolimit_key("kartka:slow-nolimit")  # only the prefix with its step
 
@@ -66,10 +66,10 @@ def test_t2630_an_old_umbrella_left_with_a_cut_step_folds_and_closes(
     assert fake.store.notes[umb].status == "done"
 
 
-def test_t2630_the_loop_files_a_cut_step_on_the_one_note_and_starts_it_free(
+def test_t2687_the_loop_files_a_cut_step_on_the_automatic_note_and_it_waits_for_the_gate(
     world: World, fake: FakeTodoMcp
 ) -> None:
-    world.reason = None  # the plan is out: only the free route may start it
+    world.reason = None  # the plan is out: no free route takes it any more (T2687)
     world.entries(kartka_entry("slow-nolimit-coverage"))
     made: list[str] = []
     loop = _loop(world, fake, made, free=True)
@@ -77,9 +77,8 @@ def test_t2630_the_loop_files_a_cut_step_on_the_one_note_and_starts_it_free(
         world.rig.backend.cache.refresh(fresh=True)
         loop.tick()
     assert world.tools("add_task") == []  # no repo part, no card of its own
-    (one,) = made
-    assert world.starts() == [("start", f"{one[:8]}-0", True)]
-    assert world.sched.extras[0]["app_error"]["reason"] == "free"  # type: ignore[index]  # not a Claude stall
+    assert len(made) == 1
+    assert world.starts() == []
 
 
 def test_t2630_a_cut_step_never_starts_the_one_note_past_the_gate(world: World, fake: FakeTodoMcp) -> None:

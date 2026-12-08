@@ -22,7 +22,7 @@ from todoimpl.runner import freeok
 from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
-from . import idle, ledger, offfree, onenote, repair, route, settle, ticket, twin
+from . import autotwin, idle, ledger, offfree, onenote, repair, route, settle, ticket, twin, userfirst
 from . import sources as sources_mod
 from .gate import Gate
 from .marks import KEY
@@ -107,8 +107,9 @@ class ErrorLoop:
         self._file_reds()
         repair.fold(self.root, list(self.cards()), self.tasks)  # twins made before T2570
         offfree.archived(self.root, list(self.cards()), self.tasks)  # an archived repo's: not tracked (T2641)
-        for kind in onenote.KINDS:  # free-model work on one card (T2623), private repos' on another (T2641)
+        for kind in onenote.KINDS:  # every automatic ticket on ONE note (T2687)
             onenote.fold(self.root, list(self.cards()), self.tasks, self.reds, kind)
+        userfirst.write(self.root, list(self.cards()))  # what the automatic note waits for (T2687)
         offfree.evict(self.root, list(self.cards()), self.tasks, self.reds.retire)  # misplaced tickets leave
         self._start_one(list(self.cards()))
 
@@ -153,7 +154,15 @@ class ErrorLoop:
     def _create(self, record: AppError, regression: int | None) -> None:
         title, body = ticket.title(record), ticket.body(record, regression=regression)
         where = route.of_key(record.repo, record.key)
-        if where in (route.FREE, route.PRIVATE):  # on its one note (T2623, T2633, T2641)
+        if where == route.AUTO:  # on the one automatic note (T2687)
+            try:  # the todo app, not the board's cache, says whether a child already holds it (T2570)
+                held = autotwin.join(self.tasks, self.root, record, body)
+            except TodoError as exc:
+                log.warning("error %s: no ticket made: %s", record.key, exc)
+                return
+            if held is not None:
+                self._put(record, held, count=0, starts=0, missing=0)
+                return
             self._new_reds.setdefault(where, []).append(
                 (record, onenote.entry(record.repo, title, body), title)
             )
@@ -177,13 +186,19 @@ class ErrorLoop:
         new, self._new_reds = self._new_reds, {}
         for kind in onenote.KINDS:
             reds = new.get(kind.route, [])
+            if not reds:
+                continue
+            groups = autotwin.group([(r.app, red) for r, red, _t in reds])  # one child per issue (T2570)
+            entries = [autotwin.merged([reds[n][1] for n in members]) for members in groups]
             try:
-                onenote.file(self.tasks, self.root, [red for _r, red, _t in reds], self.reds.create, kind)
+                made = onenote.file(self.tasks, self.root, entries, self.reds.create, kind)
+                have = onenote.held(self.tasks.get_task(made).body) if made else set()
             except TodoError as exc:  # the todo app is down, or the CLI failed: the next tick tries again
                 log.warning("%d %s tickets: no ticket made: %s", len(reds), kind.route, exc)
                 continue
-            for record, _red, title in reds:
-                self._put(record, title, count=record.count, starts=0, missing=0)
+            for record, _red, title in reds:  # one the full note has no room for is filed on a later tick
+                if record.key in have:
+                    self._put(record, title, count=record.count, starts=0, missing=0)
 
     def _adopt(self, record: AppError, found: ticket.Found) -> None:
         self._put(record, found.title, count=0, starts=0, missing=0)
@@ -248,15 +263,12 @@ class ErrorLoop:
             keys = [key for key, _found in parts]
             if not self._resting(card) or (idle.app_only(keys) and idle.busy(self.root, card)):
                 continue
-            # the one no-limit note starts on the free models while they may take it (T2623); its cut no-limit
-            # steps read as stalls, but they never start it past the free check or the gate (T2630)
-            one = onenote.is_one(parts[0][1].text)
-            # the private note's cut steps are no stall either: Haiku waits for the gate (T2641)
-            noted = one or onenote.is_one(parts[0][1].text, onenote.PRIVATE)
+            # a one-note's stall tickets are no stall: the automatic note waits for the gate like any card
+            # (T2630, T2641); it runs on Sonnet only, never the free models (T2687)
+            noted = onenote.any_one(parts[0][1].text)
             stall = not noted and any(is_stall(key) for key in keys)
-            free = one and self.free(parts[0][1].text)
             repo = str(data[keys[0]]["repo"])
-            reason = "stall" if stall else "free" if free else self.gate.check(self.root, repo, now)
+            reason = "stall" if stall else self.gate.check(self.root, repo, now)
             if reason is None:
                 continue
             try:

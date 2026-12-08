@@ -3,7 +3,7 @@
 Live (04ad52f9-0, the free one-note): 11 children sat `failed` on their own work: a 404 from
 xkiro/mistral-large, nemotron's context window, gates red after 5 free fix turns, a refused privacy check.
 kuhy: "free child that failed on the free models -> rerun on Haiku 5.5". A pushed child whose deploy failed
-(the phone away) is not the model's and stays.
+(the phone away) is not the model's and stays. Since T2687 (kuhy, 2026-12-08) the rerun is on Sonnet.
 """
 
 from __future__ import annotations
@@ -58,13 +58,13 @@ def test_t2648_a_free_models_failure_reruns_on_haiku_due_now(tmp_path: Path) -> 
     assert "crash_retries" not in st.extra
 
 
-def test_t2648_a_rescued_child_runs_haiku_and_never_goes_free(tmp_path: Path) -> None:
+def test_t2687_a_rescued_child_runs_sonnet_and_never_goes_free(tmp_path: Path) -> None:
     st = _failed(MISTRAL)
     revive.haiku_again(st, tmp_path, NOW)
     assert not chain._free(tmp_path, st)
     item = type("Item", (), {"repo": st.repo, "parts": [], "body": "no-limit red"})()
     ticketmodel.mark(st, item, None)  # type: ignore[arg-type]
-    assert ticketmodel.of(st) == ticketmodel.HAIKU
+    assert ticketmodel.of(st) == ticketmodel.SONNET  # T2687: every automatic task on Sonnet, never Haiku
 
 
 def test_t2648_red_checks_go_back_to_checks_with_a_fresh_budget(tmp_path: Path) -> None:

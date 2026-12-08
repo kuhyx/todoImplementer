@@ -6,9 +6,10 @@ no cards, `_missing` counted every open ticket as closed by hand and made each o
 
 from __future__ import annotations
 
+import pytest
 from errfakes import kartka_entry
-from loopfakes import CARD, KEY, World
-from todoimpl.errors import ledger, ticket
+from loopfakes import CARD, KEY, World, old_tick
+from todoimpl.errors import ledger, onenote, ticket
 from todoimpl.errors.loop import ErrorLoop
 from todoimpl.todo_mcp.client import TodoClient
 from todoimpl.todo_mcp.items import sections
@@ -35,11 +36,13 @@ def blind_loop(world: World) -> ErrorLoop:
         gate=world.gate,
         sources=lambda: [world.source],
         clock=lambda: world.now,
+        reds=onenote.Ports(create=world.create),
     )
 
 
 def fixes(world: World) -> int:
-    return len([a for a in world.tools("add_task") if a["title"].startswith(TITLE)])
+    """Count the tickets filed: children on the automatic notes (T2687)."""
+    return sum(f"Error-Signature: {KEY}" in text for text in world.filed())
 
 
 def test_t2570_two_blind_ticks_after_a_restart_make_no_second_part(world: World) -> None:
@@ -73,11 +76,14 @@ def test_t2570_the_todo_app_down_at_create_time_makes_nothing(world: World) -> N
     assert world.ledger() == {}
 
 
-def make_twin(world: World) -> None:
-    """Make the live state: one ticket twice as open parts of the repo's note, the board showing both."""
+def make_twin(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the live state: one ticket twice as open parts of the repo's note, the board showing both.
+
+    Only a ticket filed before T2687 is a repo part (`old_tick`); the repair still folds such twins.
+    """
     world.entries(kartka_entry())
     world.reason = None
-    world.tick()
+    old_tick(world, monkeypatch)
     found = ticket.find(world.rig.backend.cache.snapshot().tasks, KEY)
     assert found is not None
     TodoClient(world.fake.url, world.fake.token).add_task("kuhyx/kartka", found.title, found.text)
@@ -85,23 +91,22 @@ def make_twin(world: World) -> None:
     assert open_parts(world) == 2
 
 
-def test_t2570_the_board_folds_twins_already_made_into_one_part(world: World) -> None:
-    make_twin(world)
+def test_t2570_the_board_folds_twins_already_made_into_one_part(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    make_twin(world, monkeypatch)
     world.entries(kartka_entry(count=7))
     world.tick()
     assert open_parts(world) == 1
     assert "closed: duplicate of" in world.note_text()
     world.rig.backend.cache.refresh()
     world.tick()
-    assert "Seen: 7x" in "\n".join(
-        "\n".join(s.lines) for n in world.fake.store.notes.values() for s in sections(n.text) if not s.done
-    )
+    assert world.ledger()[KEY]["count"] == 7
+    assert any("Seen: 7x" in text for text in world.filed())  # on the automatic note now (T2687)
 
 
-def test_t2570_the_repair_is_idempotent(world: World) -> None:
-    make_twin(world)
+def test_t2570_the_repair_is_idempotent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    make_twin(world, monkeypatch)
     world.tick()
-    world.rig.backend.cache.refresh()
+    world.tick()  # the fold moves the merged ticket onto the automatic note (T2687)
     writes = len(world.tools("update_task"))
     world.tick()
     world.tick()
@@ -109,8 +114,8 @@ def test_t2570_the_repair_is_idempotent(world: World) -> None:
     assert open_parts(world) == 1
 
 
-def test_t2570_a_card_at_work_keeps_its_twins_until_it_rests(world: World) -> None:
-    make_twin(world)
+def test_t2570_a_card_at_work_keeps_its_twins_until_it_rests(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    make_twin(world, monkeypatch)
     world.run("implement")
     world.tick()
     assert open_parts(world) == 2

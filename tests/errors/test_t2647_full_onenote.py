@@ -28,6 +28,7 @@ def red(n: int) -> onenote.Entry:
 
 
 def test_t2647_a_full_one_note_drains_and_a_new_one_takes_the_rest(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    """The split (T2647) stays for a split kind such as the old free note; the automatic note never splits."""
     client, made = TodoClient(fake.url, fake.token), []
 
     def create(text: str) -> str:
@@ -35,27 +36,39 @@ def test_t2647_a_full_one_note_drains_and_a_new_one_takes_the_rest(fake: FakeTod
         made.append(fake.seed(None, head.removeprefix("# "), body))
         return made[-1]
 
-    first = onenote.file(client, tmp_path, [red(n) for n in range(10)], create)
+    free = onenote.FREE
+    first = onenote.file(client, tmp_path, [red(n) for n in range(10)], create, free)
     assert first is not None and notesize.fits(client.get_task(first).body)
-    second = onenote.file(client, tmp_path, [red(n) for n in range(5, 20)], create)  # 5..9 already held
+    second = onenote.file(client, tmp_path, [red(n) for n in range(5, 20)], create, free)  # 5..9 already held
     old, new = client.get_task(first).body, client.get_task(second or "").body
     assert second != first and len(made) == 2
-    assert onenote.is_full(old) and onenote.is_one(old) and not onenote.is_full(new)
+    assert onenote.is_full(old) and onenote.is_one(old, free) and not onenote.is_full(new)
     assert len(note.children(old)) + len(note.children(new)) == 20  # the old one filled up, nothing twice
     assert notesize.fits(old) and notesize.fits(new)
-    assert onenote.find(client, tmp_path).id == second  # type: ignore[union-attr]
+    assert onenote.find(client, tmp_path, free).id == second  # type: ignore[union-attr]
     assert onenote.mark_full(old) == old
 
 
-def test_t2647_a_big_batch_is_split_over_notes_each_within_the_cap(fake: FakeTodoMcp, tmp_path: Path) -> None:
-    client = TodoClient(fake.url, fake.token)
+def test_t2687_the_automatic_note_is_never_split_what_does_not_fit_waits(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    client, made = TodoClient(fake.url, fake.token), []
 
     def create(text: str) -> str:
         head, _, body = text.partition("\n")
-        return fake.seed(None, head.removeprefix("# "), body)
+        made.append(fake.seed(None, head.removeprefix("# "), body))
+        return made[-1]
 
-    notes = onenote.file_all(client, tmp_path, [red(n) for n in range(30)], create)
-    bodies = [client.get_task(one).body for one in notes]
-    assert len(notes) >= 3 and all(notesize.fits(body) for body in bodies)
-    assert [onenote.is_full(body) for body in bodies] == [True] * (len(notes) - 1) + [False]
-    assert sum(len(note.children(body)) for body in bodies) == 30
+    big = [red(n) for n in range(200)]
+    notes = onenote.file_all(client, tmp_path, big, create)
+    assert len(notes) == 1 and len(made) == 1  # ONE note, whatever comes (T2687)
+    body = client.get_task(notes[0]).body
+    kids = note.children(body)
+    assert notesize.fits(body) and not onenote.is_full(body)
+    assert 30 < len(kids) < 200  # short children: many fit, the rest wait in the ledger for room
+    assert all("x" * 100 not in kid.text for kid in kids)  # the note keeps the title and identity lines only
+    first = big[0]
+    assert onenote.full_text(tmp_path, first.label, "") == first.text  # the whole ticket in the run root
+    again = onenote.file_all(client, tmp_path, big, create)
+    assert again == notes and len(made) == 1  # still the same note, nothing twice
+    after = client.get_task(notes[0]).body
+    labels = [kid.label for kid in note.children(after)]
+    assert len(labels) == len(set(labels)) and len(labels) - len(kids) <= 1 and notesize.fits(after)
