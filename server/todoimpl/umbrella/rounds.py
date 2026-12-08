@@ -21,7 +21,7 @@ from todoimpl.runner import checks, freegate, freeworker, worktree
 from todoimpl.runner.files import KilledError, NeedsYouError
 from todoimpl.runner.freeroute import DIRECT, FREE_FIRST
 
-from . import bounce, issues, note, outage, ramp
+from . import bounce, issues, note, outage, ramp, scope
 from .children import fresh_state
 from .store import child_dir, children_root
 from .view import child_state
@@ -104,7 +104,7 @@ def _plan(kid: Child) -> str:
         kid.text,
         "",
         "## Acceptance criteria",
-        "C1. I run the changed thing for real and see the task satisfied.",
+        scope.CRITERION,  # this repo's part, not the whole note (T2687)
     ]
     if kid.done_check:
         lines.append(f"C2. I run `{kid.done_check}` and it passes.")
@@ -114,12 +114,12 @@ def _plan(kid: Child) -> str:
 def _write_task(cdir: Path, kid: Child) -> None:
     """Write the worker's task file: the textgate rules first when the child is a textgate rework."""
     text = coach.task_text(kid.text, textgate=coach.is_textgate(kid.text, kid.title))
-    scope = (  # T2464: a note saying "everywhere" sent free workers into kuhy's checkouts of other repos
+    own = (  # T2464: a note saying "everywhere" sent free workers into kuhy's checkouts of other repos
         f"This is one part of a larger note: yours is {kid.repo}. Other repos have their own parts, "
         'so "everywhere" or "every app" above means this repo only; never edit another repo.'
     )
     atomic.write_text(
-        cdir / "task.md", f"{text}\n\n{scope}\nWork only in this checkout. Do not run git push.\n"
+        cdir / "task.md", f"{text}\n\n{own}\nWork only in this checkout. Do not run git push.\n"
     )
 
 

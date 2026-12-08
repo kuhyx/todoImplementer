@@ -59,8 +59,8 @@ children without one come after, shortest text first; file order breaks ties. Th
 Round width `w` starts at 1. Each round:
 
 1. The next `w` children get a worktree each, in `<run dir>/children/<child id>/wt` (`runner/worktree.attach`, base
-   `origin/main` of `~/src/<repo>`), a server-written `plan.md` (criteria: the task satisfied, the `done_check`
-   passes) and a `task.md`. A repo that is not cloned fails that child alone (it counts against doubling).
+   `origin/main` of `~/src/<repo>`), a server-written `plan.md` (criteria: this repo's part of the task satisfied,
+   work for other repos named as a follow-up, T2687; the `done_check` passes) and a `task.md`. A repo that is not cloned fails that child alone (it counts against doubling).
 2. The server asks `freegate.check` per child: public repo, gateway answering, tools present. Anything else = **not
    free**: the manager does that child itself and it never counts as clean. A dead gateway also writes its exact
    error to the issue log.
@@ -130,6 +130,10 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
 
 - A child whose live check or implement turn ends on `Q:`/`A:` goes back to implement with the reply as its fix
   brief (3 passes, T1952; the counter resets when a live check passes) and rests on kuhy only after that.
+- A child whose live check still sees criteria open after its fix round and fresh retry works on from that
+  report, its counts afresh, twice per child (`revive.live_again`, T2687: dufs-cloud's third check read "PARTLY
+  FIXED" with the next step named). A Retry or a revive also rescopes an older plan's C1 to the child's repo.
+- A failed child whose repo was retired is dropped (`[-]`) before the card would ask kuhy (`_drop_retired`).
 - Red checks get 5 fix turns (T1954) and the brief says old red (stale pins, format) is the child's to fix.
 - The card text names what each child waits for: its `A:`/`Q:` line, else its error, else its last issue (T1953).
 - A child never ships on unpassed checks (T1955): `_shipping` sends it to Checks first, and the umbrella does not
