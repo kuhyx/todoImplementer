@@ -12,7 +12,9 @@ import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
+import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:uuid/uuid.dart';
 
 const _devKey = 'todoimpl.device_id';
@@ -72,8 +74,20 @@ class AppServices {
     );
     // Offline-first (T2603): the last board, sessions, usage and card
     // details stay on disk.
-    final local = PrefsLocalCopy(await SharedPreferences.getInstance());
-    final relay = OfflineRelay(live, local);
+    // The outbox and the add-task draft also live in the uninstall backup
+    // (ac034412-0): a reinstall merges them back before the relay reads the
+    // queue.
+    final backup = sdcardBackup;
+    final local = PrefsLocalCopy(
+      await SharedPreferences.getInstance(),
+      mirror: backup.writeOutbox,
+    );
+    final drafts = newTaskDrafts;
+    await backup.attach(local, switch (drafts) {
+      final RawDrafts raw => raw,
+      _ => null,
+    });
+    final relay = OfflineRelay(live, local, restored: backup.restored);
     return AppServices(
       config: config,
       auth: auth,

@@ -153,7 +153,10 @@ web-lint:
 web-test:
 	@$(KEY); $(SKIP) || if [[ -f web/package.json ]]; then $(WEBCAP) test; else echo "web: no web/package.json yet"; fi; $(MARK)
 
-# Release APK for a live check (T2483/T2506): the Pixel is arm64 and the emulator x64, so no 32-bit arm AOT.
-# Lint disabled keeps warm at ~13 s and cold at ~24 s (was 67 s). CI still builds every ABI for the published APK.
+# Release APK for a live check (T2483/T2506/T2687): one ABI per build, the device's own, like phone_deploy (T2685):
+# arm64 for the Pixel, x64 when ADB_SERIAL names the emulator, APK_ABI=... to choose. Each ABI is a frontend
+# compile plus a gen_snapshot of its own, so the fat arm64+x64 APK doubled the CPU work and held a slot 62 s under
+# load. Lint disabled (T2506). CI still builds every ABI for the published APK.
+APK_ABI ?= $(if $(filter emulator-%,$(ADB_SERIAL)),android-x64,android-arm64)
 apk:
-	@cd app && flutter build apk --release --target-platform android-arm64,android-x64 $(APK_ARGS)
+	@cd app && flutter build apk --release --target-platform $(APK_ABI) $(APK_ARGS)
