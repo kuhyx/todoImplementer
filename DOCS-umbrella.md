@@ -117,7 +117,8 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
 
 - **Start / Retry:** Start (no options; the children bring their own `done_check`). Retry on a
   failed umbrella also restarts the failed, cancelled or asking children at the stage they stopped in
-  (`extra.retry_children`).
+  (`extra.retry_children`). A failed child whose repo was retired since its round took it (archived, or deleted
+  into `kuhyx/archive`) is dropped (`[-]`) instead of restarted (T2688: logo-review failed on "no origin/main").
 - **Ship** is no click (T2060): every child ships at its gate through the normal Ship path (squash, rebase, gate,
   push, tick). A child that fails there fails the umbrella with "N of M children need you". The umbrella has no
   Ready to ship rest: once every child is done the note closes, else the umbrella pauses or asks.
