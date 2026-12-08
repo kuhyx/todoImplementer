@@ -20,9 +20,15 @@ from .files import NeedsYouError, worktree_path
 if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
-# Machine-local files a repo's gate needs but git ignores (tunedeck: chaquopy.buildPython lives in
-# android/local.properties). A named list, not a glob: nothing else leaves the main clone.
-MACHINE_LOCAL = ("local.properties", "android/local.properties")
+# Machine-local files a repo's build needs but git ignores, by file name at any depth (T1860, T2687):
+# tunedeck's chaquopy.buildPython lives in android/local.properties; a phone build of an app under
+# app/android or daily-limits/app/android needs that dir's key.properties (release signing, phone_deploy
+# exit 36 without it) and the Flutter app's lib/config/firebase_local.dart (no compile without it).
+# A named list, not a glob: nothing else leaves the main clone.
+MACHINE_LOCAL = frozenset({"local.properties", "key.properties", "firebase_local.dart"})
+# The main clone's copy always wins: a session that wrote its own throwaway key (kartka, T2687) builds an
+# APK that never installs over kuhy's, so a worktree copy that differs is replaced.
+AUTHORITATIVE = frozenset({"key.properties"})
 GIT_TIMEOUT = 50.0
 
 
@@ -142,14 +148,27 @@ def base_ref(repo: Path) -> tuple[str, str]:  # noqa: D103
     raise NeedsYouError(msg, "run_failed")
 
 
+def _machine_local(repo: Path) -> list[str]:
+    """Return the repo's ignored files named in MACHINE_LOCAL, relative paths, at any depth.
+
+    `--directory` lists a wholly ignored dir (.venv, build, .claude/worktrees) as one entry, so the walk
+    stays cheap and never picks a file out of another worktree or a build tree.
+    """
+    proc = git(repo, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", check=False)
+    return [rel for rel in proc.stdout.split("\0") if rel and Path(rel).name in MACHINE_LOCAL]
+
+
 def copy_machine_local(repo: Path, wt: Path) -> None:
     """Copy the repo's ignored MACHINE_LOCAL files into the worktree where they are missing (T1860).
 
-    Only files git ignores are copied, so `git add -A` can never ship them.
+    Only files git ignores are copied, so `git add -A` can never ship them. A worktree's own copy stays,
+    except an AUTHORITATIVE file that differs from the main clone's.
     """
-    for rel in MACHINE_LOCAL:
+    for rel in _machine_local(repo):
         src, dest = repo / rel, wt / rel
-        if not src.is_file() or dest.exists() or git(repo, "check-ignore", "-q", rel, check=False).returncode:
+        if not src.is_file() or git(wt, "check-ignore", "-q", rel, check=False).returncode:
+            continue
+        if dest.exists() and (dest.name not in AUTHORITATIVE or dest.read_bytes() == src.read_bytes()):
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
