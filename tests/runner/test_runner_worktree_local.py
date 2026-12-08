@@ -47,3 +47,47 @@ def test_local_properties_not_ignored_are_not_copied(world: Env) -> None:
 def test_a_repo_without_local_properties_is_untouched(world: Env) -> None:
     wt = worktree.add(make_repo(world), world.root, "abcd1234-0")
     assert not list(wt.path.rglob("local.properties"))
+
+
+def test_t2687_nested_app_gets_signing_and_firebase_local(world: Env) -> None:
+    """An app under app/android (digital-wellbeing, tutor, signal-bot) gets key.properties and firebase_local.
+
+    Without them a board worktree's phone_deploy stops at exit 36 and `flutter test` cannot compile, so the
+    live check of every such ticket waited on kuhy (T2687, card 3ee7a119-0).
+    """
+    repo = make_repo(world, files={".gitignore": "x\n"})
+    (repo / "app" / "android").mkdir(parents=True)
+    (repo / "app" / "lib" / "config").mkdir(parents=True)
+    (repo / "app" / ".gitignore").write_text("/lib/config/firebase_local.dart\n/build/\n", encoding="utf-8")
+    (repo / "app" / "android" / ".gitignore").write_text("key.properties\nlocal.properties\n", encoding="utf-8")
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-q", "-m", "app")
+    sh(repo, "git", "push", "-q", "origin", "main")
+    files = {
+        "app/android/key.properties": "storeFile=/k.jks\n",
+        "app/android/local.properties": LOCAL,
+        "app/lib/config/firebase_local.dart": "const k = 1;\n",
+        "app/build/key.properties": "a build tree's copy\n",
+    }
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    wt = worktree.add(repo, world.root, "abcd1234-0")
+    for rel in list(files)[:3]:
+        assert (wt.path / rel).read_text(encoding="utf-8") == files[rel]
+    assert not (wt.path / "app" / "build").exists()  # a wholly ignored dir is never walked
+    assert sh(wt.path, "git", "status", "--porcelain") == ""
+
+
+def test_t2687_a_throwaway_signing_key_is_replaced_by_the_main_clones(world: Env) -> None:
+    repo = make_repo(world, files={".gitignore": "x\n"})
+    (repo / "android").mkdir()
+    (repo / "android" / ".gitignore").write_text("key.properties\n", encoding="utf-8")
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-q", "-m", "android")
+    sh(repo, "git", "push", "-q", "origin", "main")
+    (repo / "android" / "key.properties").write_text("storeFile=/real.jks\n", encoding="utf-8")
+    wt = worktree.add(repo, world.root, "abcd1234-0")
+    (wt.path / "android" / "key.properties").write_text("storeFile=/throwaway.jks\n", encoding="utf-8")
+    worktree.add(repo, world.root, "abcd1234-0")
+    assert (wt.path / "android" / "key.properties").read_text(encoding="utf-8") == "storeFile=/real.jks\n"
