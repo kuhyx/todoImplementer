@@ -113,7 +113,7 @@ def up(idea: str = "") -> None:
         {
             "repo": f"kuhyx/{n}",
             "title": f"{n} hello",
-            "body": "## add hello\nCreate hello.txt with the word hi.",
+            "body": "## add hello\nCreate hello.txt with the word hi.\nDone: hello.txt holds hi.",
             "priority": PRIORITY[n],
         }
         for n in REPOS

@@ -90,16 +90,21 @@ abstract interface class RawDrafts {
 bool hasDraft(Json? state, List<Uint8List> images) =>
     images.isNotEmpty || (state != null && str(state, 'text').trim() != '');
 
-/// The backup's items missing from [mine] (whole `{kind, body}` compared,
-/// as many times as they appear), in their order, then [mine].
+/// The backup's items missing from [mine] (the request id compared, or the
+/// whole `{kind, body}` for an item made before ids, as many times as they
+/// appear), in their order, then [mine].
 List<Json> mergeOutbox(List<Json> kept, List<Json> mine) {
+  String keyOf(Json item) => switch (strOr(item, 'id')) {
+    final id? => id,
+    null => jsonEncode(item),
+  };
   final left = <String, int>{};
   for (final m in mine) {
-    left.update(jsonEncode(m), (n) => n + 1, ifAbsent: () => 1);
+    left.update(keyOf(m), (n) => n + 1, ifAbsent: () => 1);
   }
   final missing = <Json>[];
   for (final k in kept) {
-    final key = jsonEncode(k);
+    final key = keyOf(k);
     final n = left[key] ?? 0;
     if (n > 0) {
       left[key] = n - 1;

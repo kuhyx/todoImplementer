@@ -58,6 +58,10 @@ class OfflineRelay implements BoardRelay {
   /// then; otherwise on the next live board, as always).
   bool _live = false;
 
+  /// Shows the kept board with the queue as it is now; null while nothing
+  /// listens to [boards].
+  void Function()? _reshow;
+
   final DateTime Function() _clock;
 
   /// Writes made offline, sent on the next sync (T2604).
@@ -112,14 +116,20 @@ class OfflineRelay implements BoardRelay {
         if (local.board() case final kept?) {
           out.add(_withQueued(kept) ?? Board.fromJson(kept));
         }
-        back = restored?.listen((_) {
+        void reshow() {
           final kept = local.board();
           if (kept != null) out.add(_withQueued(kept) ?? Board.fromJson(kept));
+        }
+
+        _reshow = reshow;
+        back = restored?.listen((_) {
+          reshow();
           if (_live) unawaited(_outbox.drain(inner.send));
         });
         connect();
       },
       onCancel: () {
+        _reshow = null;
         retry?.cancel();
         unawaited(back?.cancel());
         return sub?.cancel();
@@ -180,12 +190,22 @@ class OfflineRelay implements BoardRelay {
   Json? cachedDetail(String card) => local.detail(card);
 
   @override
-  Future<RelayOutcome> send(String kind, Json body, {Duration? timeout}) async {
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  }) async {
     // The stamp as sent: a card that moves meanwhile is fetched again.
     final card = str(body, 'card');
     final stamp = _updated[card];
-    final out = await inner.send(kind, body, timeout: timeout);
-    if (Outbox.takes(kind, out)) return await _keepOffline(kind, body, out);
+    // A write that may be queued keeps its first request id, so its resend
+    // is the same request and the worker never runs it twice.
+    final id = rid ?? (kOutboxKinds.contains(kind) ? ulid() : null);
+    final out = await inner.send(kind, body, timeout: timeout, rid: id);
+    if (Outbox.takes(kind, out)) {
+      return await _keepOffline(kind, body, out, id);
+    }
     if (kind == 'task_detail' && out is RelayOk) {
       await _keep(() => local.saveDetail(card, out.data, stamp: stamp));
     }
@@ -198,12 +218,16 @@ class OfflineRelay implements BoardRelay {
     String kind,
     Json body,
     RelayOutcome failed,
+    String? id,
   ) async {
     try {
-      await _outbox.add(kind, body);
+      await _outbox.add(kind, body, id);
     } on Object {
       return failed;
     }
+    // The unsent card shows now, not on the next live board (offline there
+    // may be none until the app is opened again).
+    if (kind == 'new_task') _reshow?.call();
     return const RelayOk({'queued': true});
   }
 

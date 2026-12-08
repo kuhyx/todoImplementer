@@ -169,9 +169,14 @@ class RtdbBoardRelay implements BoardRelay {
   Json? cachedDetail(String card) => null;
 
   @override
-  Future<RelayOutcome> send(String kind, Json body, {Duration? timeout}) async {
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  }) async {
     final now = _clock();
-    final rid = ulid(now: now);
+    rid ??= ulid(now: now);
     final result = Completer<Json>();
     final sub = watch(rid).listen((node) {
       final r = node is Json ? objOr(node, 'result') : null;

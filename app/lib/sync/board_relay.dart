@@ -60,8 +60,15 @@ abstract interface class BoardRelay {
   Stream<Board> boards();
 
   /// Sends one request of [kind] with [body] and waits for its result; with
-  /// [timeout], no answer by then is a retryable `timeout` failure.
-  Future<RelayOutcome> send(String kind, Json body, {Duration? timeout});
+  /// [timeout], no answer by then is a retryable `timeout` failure. A [rid]
+  /// is the request id to use: a resend with the id of an earlier try is
+  /// answered from the worker's done-log and never runs twice.
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  });
 
   /// Every new `snap/merges` the worker publishes.
   Stream<List<MergeSuggestion>> merges();

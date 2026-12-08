@@ -102,4 +102,22 @@ void main() {
     await sub.cancel();
     expect(PrefsLocalCopy(prefs).outbox(), isEmpty);
   });
+
+  test('[C7] a task sent offline shows its unsent card at once, with no '
+      'relaunch', () async {
+    await prefs.setString('local.board', '{"tasks": []}');
+    final offline = FakeRelay()..outcomes['new_task'] = _offline;
+    final relay = restart(offline);
+    final seen = <Board>[];
+    final sub = relay.boards().listen(seen.add);
+    await pumpEventQueue();
+    final before = seen.length;
+    await relay.send('new_task', task('backupProbeA'));
+    await pumpEventQueue();
+    expect(seen.length, before + 1);
+    expect(seen.last.tasks.map((t) => (t.title, t.status)), [
+      ('backupProbeA', 'unsent'),
+    ]);
+    await sub.cancel();
+  });
 }
