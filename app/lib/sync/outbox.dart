@@ -28,10 +28,12 @@ class Outbox {
       out is RelayFailed &&
       out.code == 'offline';
 
-  /// Queues one request.
-  Future<void> add(String kind, Json body) => local.saveOutbox([
+  /// Queues one request under its request id [id] (a new one when null):
+  /// every resend carries it, so the worker answers a repeat from its
+  /// done-log instead of running it again.
+  Future<void> add(String kind, Json body, [String? id]) => local.saveOutbox([
     ...local.outbox(),
-    {'kind': kind, 'body': body},
+    {'kind': kind, 'body': body, 'id': id ?? ulid()},
   ]);
 
   /// The queued new tasks as Backlog cards (`status: unsent`, no actions).
@@ -51,9 +53,11 @@ class Outbox {
   ];
 
   /// Sends the queue in order through [send] until one is still offline.
-  /// A refusal drops the request: resending would be refused again.
+  /// A refusal drops the request: resending would be refused again. An
+  /// entry kept before ids existed gets one, written back before it is sent,
+  /// so a kill mid-send still resends the same request.
   Future<void> drain(
-    Future<RelayOutcome> Function(String kind, Json body) send,
+    Future<RelayOutcome> Function(String kind, Json body, {String? rid}) send,
   ) async {
     if (_draining) return;
     _draining = true;
@@ -63,7 +67,20 @@ class Outbox {
         head != null;
         head = local.outbox().firstOrNull
       ) {
-        final out = await send(str(head, 'kind'), objOr(head, 'body') ?? {});
+        var id = strOr(head, 'id');
+        if (id == null) {
+          id = ulid();
+          final rest = local.outbox().skip(1);
+          await local.saveOutbox([
+            {...head, 'id': id},
+            ...rest,
+          ]);
+        }
+        final out = await send(
+          str(head, 'kind'),
+          objOr(head, 'body') ?? {},
+          rid: id,
+        );
         if (out is RelayFailed && out.code == 'offline') return;
         await local.saveOutbox(local.outbox().skip(1).toList());
       }

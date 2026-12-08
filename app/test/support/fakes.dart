@@ -91,6 +91,9 @@ class FakeRelay implements BoardRelay {
   /// Requests sent, in order.
   final List<(String, Json)> sent = [];
 
+  /// The request id each send carried, in step with [sent].
+  final List<String?> rids = [];
+
   /// Outcome per kind (default ok with empty data).
   final Map<String, RelayOutcome> outcomes = {};
 
@@ -104,8 +107,14 @@ class FakeRelay implements BoardRelay {
   void push(Json json) => boardsOut.add(Board.fromJson(json));
 
   @override
-  Future<RelayOutcome> send(String kind, Json body, {Duration? timeout}) async {
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  }) async {
     sent.add((kind, body));
+    rids.add(rid);
     final wait = gate?.future;
     if (wait != null && timeout != null) {
       try {

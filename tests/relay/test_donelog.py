@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from todoimpl.relay.donelog import KEEP_MS, DoneLog
+from todoimpl.relay.donelog import KEEP_MS, KEPT, DoneLog
 
 NOW = 1_800_000_000_000
 
@@ -34,3 +34,21 @@ def test_read_kinds_and_a_pathless_log_stay_in_memory(tmp_path: Path) -> None:
     assert memory.get("write") == {"ok": True}
     log.add("write", {"ok": True}, durable=True)
     assert DoneLog(path).get("write") == {"ok": True}
+
+
+def test_a_write_stays_for_thirty_days_and_past_the_read_cap(tmp_path: Path) -> None:
+    path = tmp_path / "done.jsonl"
+    day = 24 * 3600 * 1000
+    rows = [
+        json.dumps({"rid": "29d", "at": NOW - 29 * day, "result": {"ok": True}}),
+        json.dumps({"rid": "31d", "at": NOW - 31 * day, "result": {"ok": True}}),
+    ]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    log = DoneLog(path, now_ms=NOW)
+    assert log.get("29d") == {"ok": True}
+    assert log.get("31d") is None
+    log.add("w", {"ok": True}, durable=True)
+    for i in range(KEPT + 5):
+        log.add(f"r{i}", {"ok": True}, durable=False)
+    assert log.get("w") == {"ok": True}
+    assert log.get("r0") is None

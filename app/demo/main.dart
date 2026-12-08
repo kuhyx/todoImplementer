@@ -29,6 +29,7 @@ class _DemoRelay implements BoardRelay {
     String kind,
     Json body, {
     Duration? timeout,
+    String? rid,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (kind == 'task_detail') {
