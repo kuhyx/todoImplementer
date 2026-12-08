@@ -8,8 +8,10 @@ Sonnet fallback (tests/umbrella/test_t2651_sonnet_rescue.py).
 
 from __future__ import annotations
 
+import pytest
+
 from errfakes import kartka_entry, rec
-from loopfakes import World
+from loopfakes import World, old_tick
 from todoimpl.errors import ticket
 from todoimpl.errors.record import AppError, parse
 
@@ -103,15 +105,18 @@ def test_t2651_regoal_gives_a_perf_part_the_wait_goal_and_leaves_other_parts() -
     assert ticket.regoal("a note with no ticket") is None
 
 
-def test_t2651_the_loop_rewrites_an_old_goal_line_when_it_sees_the_error_again(world: World) -> None:
+def test_t2651_the_loop_rewrites_an_old_goal_line_when_it_sees_the_error_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ticket filed before T2687 is a repo part (`old_tick`); its goal line still changes when seen again."""
     world.entries(kartka_entry(count=2))
-    world.tick()
+    old_tick(world, monkeypatch)
     for note in world.fake.store.notes.values():  # as every ticket read before T2651
         note.text = note.text.replace(ticket.GOAL, ticket.OLD_GOAL)
     world.entries(kartka_entry(count=5))
-    world.tick()  # seen again: the count and the goal line change in one write
+    old_tick(world, monkeypatch)  # seen again: the count and the goal line change in one write
     (update,) = world.tools("update_task")
     assert ticket.OLD_GOAL not in update["body"]
     assert ticket.GOAL in update["body"]
-    world.tick()
+    old_tick(world, monkeypatch)
     assert len(world.tools("update_task")) == 1

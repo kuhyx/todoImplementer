@@ -1,4 +1,7 @@
-"""One issue, one part: the todo app is asked before a ticket is made (`errors/twin.py`, T2570)."""
+"""One issue, one part: the todo app is asked before a ticket is made (`errors/twin.py`, T2570).
+
+Since T2687 a ticket is a child of the automatic note: `errors/autotwin.py` asks that note.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ from todoimpl.errors.record import AppError, parse
 from todoimpl.todo_mcp.client import TodoClient
 from todoimpl.todo_mcp.items import sections
 from todoimpl.todo_mcp.model import TodoError
+from todoimpl.umbrella import note
 
 if TYPE_CHECKING:
     from fake_todo_mcp import FakeTodoMcp
@@ -36,7 +40,8 @@ def test_one_issue_under_two_signatures_is_one_part(world: World) -> None:
     world.entries(kartka_entry("aaaa000001"), kartka_entry("bbbb000002"))
     world.reason = None
     world.tick()
-    assert len(world.tools("add_task")) == 1
+    assert world.tools("add_task") == []
+    assert len(world.made) == 1
     (part,) = [text for text in open_sections(world) if "Error-Signature" in text]
     assert f"Error-Signature: {A}" in part
     assert f"Error-Signature: {B}" in part
@@ -52,8 +57,9 @@ def test_each_signature_of_one_part_keeps_its_own_count(world: World) -> None:
     world.tick()
     (part,) = [text for text in open_sections(world) if "Error-Signature" in text]
     lines = part.split("\n")
-    assert lines[lines.index(f"Error-Signature: {A}") - 1].startswith("Seen: 2x")
+    assert not any(line.startswith("Seen: 9x") for line in lines[: lines.index(f"Error-Signature: {A}")])
     assert lines[lines.index(f"Error-Signature: {B}") - 1].startswith("Seen: 9x")
+    assert (world.ledger()[A]["count"], world.ledger()[B]["count"]) == (2, 9)
 
 
 def test_another_message_is_another_issue(world: World) -> None:
@@ -61,7 +67,21 @@ def test_another_message_is_another_issue(world: World) -> None:
     world.entries(kartka_entry("aaaa000001"), kartka_entry("bbbb000002", sample=other))
     world.reason = None
     world.tick()
-    assert len(world.tools("add_task")) == 2
+    assert len(note.children(world.auto_text())) == 2
+
+
+def test_t2687_a_twin_seen_on_a_later_tick_joins_the_automatic_child(world: World) -> None:
+    world.entries(kartka_entry("aaaa000001"))
+    world.reason = None
+    world.tick()
+    world.entries(kartka_entry("aaaa000001"), kartka_entry("bbbb000002"))
+    world.tick()
+    (kid,) = note.children(world.auto_text())
+    assert f"Error-Signature: {A}" in kid.text
+    assert f"Error-Signature: {B}" in kid.text
+    assert {k: v["state"] for k, v in world.ledger().items()} == {A: "ticket", B: "ticket"}
+    world.tick()
+    assert len(note.children(world.auto_text())) == 1
 
 
 def test_lookup_skips_closed_parts_and_keeps_the_first_issue(fake: FakeTodoMcp) -> None:

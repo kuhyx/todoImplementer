@@ -26,7 +26,10 @@ _CHECK = re.compile(r"^(?:member )?done_check:\s*`?(.*?)`?\s*$", re.IGNORECASE)
 _FENCE = "```"
 FREE_TIER = "free"  # `Tier: free`: no Claude manager, each public child on the free models (T2623)
 HAIKU_TIER = "haiku"  # `Tier: haiku`: no Claude manager, each child on Haiku (private repos' errors, T2641)
-DIRECT_TIERS = frozenset({FREE_TIER, HAIKU_TIER})  # tiers whose children go straight to their own pipeline
+# `Tier: sonnet`: no Claude manager, each child on Sonnet: the ONE automatic note (kuhy, 2026-12-08, T2687)
+SONNET_TIER = "sonnet"
+DIRECT_TIERS = frozenset({FREE_TIER, HAIKU_TIER, SONNET_TIER})  # children go straight to their own pipeline
+CLAUDE_TIERS = frozenset({HAIKU_TIER, SONNET_TIER})  # direct tiers no free model runs: no gateway check
 
 
 def _cid(key: str, occ: int) -> str:
@@ -205,3 +208,16 @@ def tick(body: str, cid: str, mark: str = "x") -> str:
         if _cid(key, seen[key]) == cid:
             lines[i] = lines[i].replace("[ ]", f"[{mark}]", 1)
     return "\n".join(lines)
+
+
+def append_to_child(body: str, index: int, extra: list[str]) -> str:
+    """Return the body with `extra` lines at the end of the `index`-th child's section (T2687's twins)."""
+    lines = body.split("\n")
+    open_ = _outside_fences(lines)
+    heads = [i for i, line in enumerate(lines) if open_[i] and _HEAD.match(line)]
+    if index >= len(heads):
+        return body
+    end = heads[index + 1] if index + 1 < len(heads) else len(lines)
+    while end > heads[index] + 1 and not lines[end - 1].strip():
+        end -= 1
+    return "\n".join([*lines[:end], *extra, *lines[end:]])

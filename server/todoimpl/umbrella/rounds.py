@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextvars
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -83,6 +84,18 @@ def _direct(u: Umbrella, cur: dict[str, Any], live: list[Child]) -> None:
     u.d.save()
 
 
+def _whole(root: Path, kid: Child) -> Child:
+    """Return the child with its whole ticket text when the automatic note keeps it in the run root."""
+    from todoimpl.errors import onenote  # noqa: PLC0415 - errors imports the umbrella package
+    from todoimpl.errors.marks import signatures  # noqa: PLC0415
+
+    keys = signatures(kid.text)
+    if not keys:
+        return kid
+    text = onenote.full_text(root, onenote.Entry(kid.repo, tuple(keys), "").label, kid.text)
+    return replace(kid, text=text) if text != kid.text else kid
+
+
 def _plan(kid: Child) -> str:
     lines = [
         "## Approach",
@@ -133,9 +146,10 @@ def _prepare(u: Umbrella, cur: dict[str, Any], kids: list[Child]) -> None:
             store.save(cdir, st)
             cur["failed"][kid.cid] = exc.text
             continue
-        atomic.write_text(cdir / "plan.md", _plan(kid))
-        _write_task(cdir, kid)
-        if u.rec.get("tier") == note.HAIKU_TIER:  # no free model runs it: no gateway check holds it (T2641)
+        whole = _whole(d.ctx.root, kid)  # the automatic note keeps a short child, its text on disk (T2687)
+        atomic.write_text(cdir / "plan.md", _plan(whole))
+        _write_task(cdir, whole)
+        if u.rec.get("tier") in note.CLAUDE_TIERS:  # no free model runs it: no gateway check holds it (T2641)
             cur["free"][kid.cid] = False
             st.extra.update(free=False, umbrella_round=cur["n"])
             store.save(cdir, st)

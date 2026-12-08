@@ -58,8 +58,8 @@ def rank(name: str) -> int:
 
 
 def priority(note_priority: str, text: str) -> str:
-    """Return a part's priority: its note's, but other apps' reports are always the lowest."""
-    return LOWEST if of_text(text) == APP else note_priority
+    """Return a part's priority: its note's, but every automatic ticket is always the lowest (T2687)."""
+    return LOWEST if of_text(text) != KUHY else note_priority
 
 
 def first(parts: Iterable[Part], body: str) -> str:

@@ -130,10 +130,23 @@ class Umbrella:
             if (
                 len(batch) < width
                 and not self._archived(cid)
+                and not self._kuhy_first(cid)
                 and locks.acquire(self.kids[cid].repo, cid) is None
             ):
                 batch.append(cid)
         return batch
+
+    def _kuhy_first(self, cid: str) -> bool:
+        """Say whether an automatic child waits for kuhy's own tasks (T2687): a run of his, his repo task."""
+        if self.rec.get("tier") != note.SONNET_TIER:
+            return False
+        from todoimpl.errors import userfirst  # noqa: PLC0415 - errors imports the umbrella package
+
+        why = userfirst.blocked(self.d.ctx.root, self.kids[cid].repo, self.d.ctx.now())
+        if why is not None and self.rec.get("waits") != why:
+            self.rec["waits"] = why
+            self.d.activity(why)
+        return why is not None
 
     def _width(self) -> int:
         """Return how many children the next round may take: the ramp's width, or free slots (T2623)."""

@@ -1,6 +1,43 @@
-# Umbrella notes: the one-notes, `Tier: free` and `Tier: haiku`
+# Umbrella notes: the automatic note (`Tier: sonnet`), and before it `Tier: free` and `Tier: haiku`
 
 Split out of `DOCS-umbrella.md` (note format, rounds, state, card, actions).
+
+## `Tier: sonnet`: the ONE automatic note, and the Opus babysitter (T2687)
+
+kuhy, 2026-12-08: "ALL automatic tasks (regardless of type or repo or private/public or difficulty) should be in
+ONE TASK/NOTE", "ALWAYS done by CLAUDE SONNET", "ALWAYS LOWEST PRIORITY", "ALWAYS done AFTER user created tasks",
+with "a CLAUDE OPUS AGENT babysitting them" so they are "ALWAYS either RUNNING or DONE". Automatic = every ticket the
+board files itself (an `Error-Signature:` or `Reset-Key:` line: app errors, no-limit reds, stalls, slow steps, heavy
+builds), on any repo, any owner. His answers: a Claude-made umbrella of his request is still his (not automatic),
+but every umbrella gets a babysitter too; a task of his in Needs you blocks nothing; his own pick in the model
+picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the one-run-per-repo lock.
+
+- Route (`errors/route.py`): an archived repo's ticket is not tracked, every other one goes on the automatic note
+  (`onenote.AUTO`, title "Automatic tasks: every ticket the board files itself (Sonnet, lowest priority)", header
+  `Tier: sonnet` and `Automatic: all`, id in `<run root>/auto-note.json`). No repo parts, no free note, no private
+  note: each tick the fold (`errors/onefold.py`) moves the tickets of the old `Tier: free` / `Tier: haiku` notes,
+  of other umbrellas and of repo cards onto it (kuhy's own parts stay where they are).
+- Never split (`Kind.single`): a child keeps only its title and identity lines in the note (`onenote.short`), its
+  whole ticket lives in `<run root>/auto-tickets/<label>.md` (`full_text`; the umbrella's prepare hands that to the
+  child, `rounds._whole`). What does not fit in 15 KB waits in the ledger for room.
+- Twins (`errors/autotwin.py`): a ticket whose signature or `Error:` line an open child of its repo already holds
+  joins that child (the signature line on the note, its block on the saved text); same-tick twins are one child.
+- Model (`repotask/ticketmodel.py`): every automatic ticket on `claude-sonnet-5-5`, private or public, any owner,
+  any kind (it replaces Haiku T2647, Sonnet-for-slow T2663, foreign Opus T2659 for tickets, the free models T2623).
+  kuhy's own task on another owner's repo still runs Opus. `marks.free_ok`: a ticket never goes free.
+- Priority (`repotask/lane.priority`): every automatic ticket is `low`, the board's own too.
+- kuhy first (`errors/userfirst.py`): each tick the errors loop writes `<run root>/user-first.json`: `busy` (a run
+  of his works, is queued or paused for a limit) and `repos` (repos with an open task of his). A card of his that
+  waits on him (failed, spec, a question) counts for neither. The automatic note's drive (`umbrella/run.py`,
+  `_kuhy_first`) claims no child while he is busy, and no child of a repo of his until that task is done, so his
+  manual task is committed, pushed and deployed first. A file older than 10 min blocks nothing.
+- Babysitter (`babysit/loop.py`, started by the service): every 5 min it looks at each open umbrella card. One
+  stuck (its run failed, asks, has an error; the automatic note cancelled or never started with the gate open) for
+  10 min gets an Opus session (`babysit/host.py`, a unit of its own, so the deploy it does never kills it) in a
+  fresh detached worktree of the board's origin/main, briefed (`babysit/prompt.py`) to fix the pipeline's root
+  cause, `make fast`, push and deploy. At most 2 at once. When it ends the board retries the card (Start), unless
+  its last line is `BABYSIT: needs kuhy: ...`; each try waits longer (20 min, 1 h, 3 h, then 6 h); a card seen
+  running or done again starts from zero. kuhy's cancelled umbrella and a run paused for the limit are left alone.
 
 ## `Tier: free`: the one no-limit note (T2623)
 

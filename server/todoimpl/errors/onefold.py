@@ -19,7 +19,7 @@ from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
 
 from .marks import signatures
-from .onenote import FREE, TITLE, Entry, Kind, create_umbrella, entry, file_all, held, kind_of
+from .onenote import AUTO, Entry, Kind, create_umbrella, entry, file_all, held, kind_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -45,15 +45,23 @@ def quiet(root: Path, card: str, retire: Retirer | None) -> bool:
     return retire is not None and run.stage != "shipping" and not retire.driving(card)
 
 
+def _held(
+    tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str], kind: Kind
+) -> tuple[str | None, set[str]]:
+    """Put the entries on the one note; return its id and the signatures the one notes now hold."""
+    notes = file_all(tasks, root, entries, create, kind)
+    have = {key for one in notes for key in held(tasks.get_task(one).body)}
+    return (notes[-1] if notes else None), have
+
+
 def _moved(
     tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str], kind: Kind
 ) -> str | None:
     """Put the entries on the one note; return its id once it holds every one of them, else None."""
-    notes = file_all(tasks, root, entries, create, kind)
-    have = {key for one in notes for key in held(tasks.get_task(one).body)}
-    if not notes or not {key for e in entries for key in e.keys} <= have:
+    one, have = _held(tasks, root, entries, create, kind)
+    if one is None or not {key for e in entries for key in e.keys} <= have:
         return None  # fail closed: a red leaves its card only once the one notes hold it
-    return notes[-1]
+    return one
 
 
 def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports, kind: Kind) -> int:
@@ -63,8 +71,10 @@ def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports, kind: Kind
     kids = [k for k in note.children(body) if not k.done and kind.takes(k.repo, k.text)]
     if not kids or kind_of(body) is not None or not quiet(root, card.id, ports.retire):
         return 0
-    entries = [Entry(k.repo, tuple(signatures(k.text)), k.text) for k in kids]
-    if (one := _moved(tasks, root, entries, ports.create, kind)) is None:
+    entries = [Entry(k.repo, tuple(signatures(k.text)), _text(root, k)) for k in kids]
+    one, have = _held(tasks, root, entries, ports.create, kind)
+    kids = [k for k in kids if set(signatures(k.text)) <= have]  # the automatic note takes what fits (T2687)
+    if one is None or not kids:
         return 0
     left = tasks.edit_body(source, lambda text_: _drop(text_, [k.label for k in kids]))
     if all(k.done for k in note.children(left)):
@@ -72,6 +82,15 @@ def _umbrella(tasks: Tasks, root: Path, card: CardTask, ports: Ports, kind: Kind
         if ports.retire is not None and store.run_dir(root, card.id).exists():
             ports.retire.retire(card.id)
     return len(kids)
+
+
+def _text(root: Path, kid: note.Child) -> str:
+    """Return a child's whole text: an older automatic note's short child keeps it in the run root."""
+    from .onenote import full_text  # noqa: PLC0415 - onenote imports this module last
+
+    keys = signatures(kid.text)
+    label = Entry(kid.repo, tuple(keys), "").label if keys else kid.label
+    return full_text(root, label, kid.text)
 
 
 def _drop(body: str, labels: list[str]) -> str:
@@ -119,8 +138,9 @@ def _parts(root: Path, card: CardTask, kind: Kind, retire: Retirer | None) -> tu
     """
     open_ = [p for p in card.parts if p.actionable]
     taken = [p for p in open_ if kind.takes(card.repo, p.body) and live_reason(root, [p.key]) is None]
-    if _resting(root, card.id):
-        return taken, False
+    if _resting(root, card.id) or (kind.single and quiet(root, card.id, retire)):
+        # T2687: kuhy's own parts stay a note of their own; the tickets leave any card that drives nothing
+        return taken, bool(taken) and len(taken) == len(open_) and not _resting(root, card.id)
     whole = bool(taken) and len(taken) == len(open_) and quiet(root, card.id, retire)
     return (taken, True) if whole else ([], False)
 
@@ -143,7 +163,7 @@ def _reds(card: CardTask, kind: Kind) -> bool:
 
 
 def fold(
-    root: Path, cards: Sequence[CardTask], tasks: Tasks, ports: Ports | None = None, kind: Kind = FREE
+    root: Path, cards: Sequence[CardTask], tasks: Tasks, ports: Ports | None = None, kind: Kind = AUTO
 ) -> int:
     """Move every open ticket of the kind outside its one note into it (made when needed); return how many.
 
@@ -180,6 +200,6 @@ class SchedulerRetire:
         from todoimpl.runner.scheduler import RunnerError  # noqa: PLC0415 - the scheduler imports the service
 
         try:
-            self.sched.done_manually(card, title=TITLE)
+            self.sched.done_manually(card, title=AUTO.title)
         except RunnerError as exc:
             log.warning("folded umbrella %s not rested: %s", card, exc.message)

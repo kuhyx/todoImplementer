@@ -1,6 +1,8 @@
-"""T2623: every no-limit red is a child of ONE `Tier: free` umbrella note (kuhy, 2026-11-29).
+"""T2623: every no-limit red is a child of ONE umbrella note (kuhy, 2026-11-29).
 
 The live board had about thirty "Fix nolimit.red ..." cards: per-repo tickets Haiku merged into many umbrellas.
+Since T2687 (kuhy, 2026-12-08) that one note is the automatic note (`onenote.AUTO`, `Tier: sonnet`), and it
+takes every automatic ticket, an app error too; nothing runs on the free models.
 """
 
 from __future__ import annotations
@@ -84,7 +86,7 @@ def as_card(card: Card) -> CardTask:
 
 
 def the_one(fake: FakeTodoMcp) -> list[str]:
-    return [n.text for n in fake.store.notes.values() if onenote.TITLE in n.text]
+    return [n.text for n in fake.store.notes.values() if onenote.AUTO.title in n.text]
 
 
 def test_t2623_marks_tell_a_no_limit_red_from_an_app_error() -> None:
@@ -93,14 +95,14 @@ def test_t2623_marks_tell_a_no_limit_red_from_an_app_error() -> None:
     assert marks.nolimit_only(ticket(RED))
     assert not marks.nolimit_only("no ticket at all")
     assert not marks.nolimit_only(ticket(RED) + f"\nError-Signature: {APP}")
-    assert marks.free_ok("kuhy's own note") and marks.free_ok(ticket(RED))
+    assert marks.free_ok("kuhy's own note") and not marks.free_ok(ticket(RED))  # T2687: Sonnet, never free
     assert not marks.free_ok(f"Error-Signature: {APP}")
 
 
 def test_t2623_the_note_text_is_a_free_umbrella_and_grows_without_repeats() -> None:
     first = onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))
     body = onenote.text([first]).partition("\n")[2]  # as the todo app stores it: no `# title` line
-    assert onenote.is_one(body) and note.tier(body) == note.FREE_TIER
+    assert onenote.is_one(body) and note.tier(body) == note.SONNET_TIER
     second = onenote.entry("kuhyx/beta", "Fix beta", ticket(RED2, "kuhyx/beta"))
     grown = onenote.grow(onenote.grow(body, [first, second]), [second])
     kids = note.children(grown, "abcd1234")
@@ -130,7 +132,7 @@ def test_t2623_file_makes_the_note_once_and_finds_it_again(fake: FakeTodoMcp, tm
     client, create = TodoClient(fake.url, fake.token), Creator(fake)
     assert onenote.file(client, tmp_path, [], create) is None
     one = onenote.file(client, tmp_path, [onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))], create)
-    (tmp_path / onenote.FILE).unlink()  # a lost id: the repo-less list finds the note by its title
+    (tmp_path / onenote.AUTO.file).unlink()  # a lost id: the repo-less list finds the note by its title
     again = onenote.file(client, tmp_path, [onenote.entry("kuhyx/beta", "Fix b", ticket(RED2))], create)
     assert one == again
     assert len(create.made) == 1
@@ -199,26 +201,22 @@ def test_t2623_a_driving_umbrella_keeps_its_children_for_now(fake: FakeTodoMcp, 
     assert fake.store.notes[umb].status != "done"
 
 
-def test_t2623_an_app_error_child_stays_where_it_is(fake: FakeTodoMcp, tmp_path: Path) -> None:
+def test_t2687_an_app_error_child_moves_onto_the_automatic_note(fake: FakeTodoMcp, tmp_path: Path) -> None:
     client, create = TodoClient(fake.url, fake.token), Creator(fake)
     old = f"Umbrella: per-repo\n- [ ] kuhyx/kartka (aaaa1111)\n## kuhyx/kartka (aaaa1111)\n{ticket(APP)}"
     umb = fake.seed(None, "Fix kartka", old)
     card = Card(f"{umb[:8]}-0", "todo", old, None, ItemRef(umb[:8]))
-    assert onenote.fold(tmp_path, [as_card(card)], client, onenote.Ports(create=create)) == 0
-    assert create.made == []
+    assert onenote.fold(tmp_path, [as_card(card)], client, onenote.Ports(create=create)) == 1
+    assert len(create.made) == 1
+    (one,) = the_one(fake)
+    assert onenote.held(one.partition("\n\n")[2]) == {APP}
 
 
-def test_t2623_the_free_umbrella_may_go_free_while_a_public_child_is_open(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_t2687_the_automatic_note_never_goes_free(monkeypatch: pytest.MonkeyPatch) -> None:
     body = onenote.text([onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))]).partition("\n")[2]
     monkeypatch.setattr(freeok, "public", lambda repo: repo == "kuhyx/alpha")
-    assert freeok.free_umbrella(body)
-    assert freeok.free_text(None, body)
-    assert not freeok.free_umbrella(body.replace("Tier: free", "Tier: cheap"))
-    assert not freeok.free_umbrella(note.tick(body, note.children(body)[0].label))
-    monkeypatch.setattr(freeok, "public", lambda _repo: False)
     assert not freeok.free_umbrella(body)
+    assert not freeok.free_umbrella(body.replace("Tier: sonnet", "Tier: free"))
     assert not freeok.free_text("kuhyx/kartka", f"Error-Signature: {APP}")
 
 
@@ -240,7 +238,7 @@ def test_t2623_a_note_the_mcp_misses_at_first_is_read_again_and_never_made_twice
     client, create = TodoClient(fake.url, fake.token), LiveCli(fake)
     one = onenote.file(client, tmp_path, [onenote.entry("kuhyx/alpha", "Fix alpha", ticket(RED))], create)
     assert one is not None
-    (tmp_path / onenote.FILE).unlink()  # the listing finds it by its `# ` title too
+    (tmp_path / onenote.AUTO.file).unlink()  # the listing finds it by its `# ` title too
     assert onenote.file(client, tmp_path, [onenote.entry("kuhyx/b", "Fix b", ticket(RED2))], create) == one
     assert len(create.made) == 1
 

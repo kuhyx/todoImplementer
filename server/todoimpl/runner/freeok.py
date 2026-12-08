@@ -13,7 +13,6 @@ from pathlib import Path
 
 from todoimpl import fastjson
 from todoimpl.errors.marks import free_ok
-from todoimpl.umbrella import note
 
 from . import foreign, freegate
 
@@ -54,16 +53,14 @@ def gateway_up() -> bool:
 
 
 def free_umbrella(body: str | None) -> bool:
-    """Say whether a note is a `Tier: free` umbrella with an open child of a public repo (T2623).
+    """Say whether a note is a `Tier: free` umbrella that may go free: never since T2687 (was T2623).
 
     Such an umbrella runs no Claude manager: each public child's turns go on the free models, so the
     umbrella itself may start while the plan is out. Only the header's boxes are read: a long note's
     state copy is clipped, its header never.
     """
-    text = body or ""
-    if not note.is_umbrella(text) or note.tier(text) != note.FREE_TIER:
-        return False
-    return any(mark == " " and public(repo) for repo, _key, mark in note.boxes(text))
+    del body  # T2687 (kuhy, 2026-12-08): automatic tasks ALWAYS run on Claude Sonnet, never the free models
+    return False
 
 
 def free_text(repo: str | None, body: str | None) -> bool:

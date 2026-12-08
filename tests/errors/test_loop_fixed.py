@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from errfakes import kartka_entry, shim
-from loopfakes import CARD, KEY, World
+from loopfakes import KEY, World
 from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.errors import ledger
 from todoimpl.runner.files import NeedsYouError
@@ -58,7 +58,7 @@ def test_t2018_a_report_from_an_older_build_does_not_reopen_a_fixed_error(world:
     fixed(world)
     world.entries(kartka_entry(sample={"error": "x", "build": 49}))
     world.tick()
-    assert world.tools("add_task") == []
+    assert world.filed() == []
     assert world.ledger()[KEY]["state"] == "fixed"
 
 
@@ -66,8 +66,9 @@ def test_t2018_a_report_from_the_fixed_build_or_newer_reopens_it(world: World) -
     fixed(world)
     world.entries(kartka_entry(sample={"error": "x", "build": 50}))
     world.tick()
-    (added,) = world.tools("add_task")
-    assert "Regression: seen again on build 50; the fix shipped in build 50." in added["body"]
+    world.tick()  # the board's cache shows the new note: it starts
+    (added,) = world.filed()
+    assert "Regression: seen again on build 50; the fix shipped in build 50." in added
     assert world.ledger()[KEY]["state"] == "ticket"
     assert len(world.starts()) == 1  # the gate applies as for any new error
 
@@ -76,10 +77,10 @@ def test_t2019_with_no_build_a_report_after_the_install_reopens_and_one_before_d
     fixed(world, fixed_build=0, installed_at=1_800_000_000.0)  # 2027-01-15
     world.entries(kartka_entry(last="2026-11-02T10:00:00Z"))
     world.tick()
-    assert world.tools("add_task") == []  # the phone sent an old event late
+    assert world.filed() == []  # the phone sent an old event late
     world.entries(kartka_entry(last="2027-02-01T00:00:00Z"))
     world.tick()
-    assert len(world.tools("add_task")) == 1
+    assert len(world.filed()) == 1
 
 
 def test_a_fixed_entry_with_no_install_time_or_a_bad_date_stays_closed(world: World) -> None:
@@ -91,7 +92,7 @@ def test_a_fixed_entry_with_no_install_time_or_a_bad_date_stays_closed(world: Wo
     fixed(world, fixed_build=0)
     world.entries(kartka_entry(last="not a date"))
     world.tick()
-    assert world.tools("add_task") == []
+    assert world.filed() == []
 
 
 def test_a_shipped_entry_waits_for_its_resolve_before_anything_else(world: World) -> None:
@@ -100,7 +101,7 @@ def test_a_shipped_entry_waits_for_its_resolve_before_anything_else(world: World
     world.entries(kartka_entry())
     shim(world.tmp / "run.sh", world.hook_log, code=1)
     world.tick()
-    assert world.tools("add_task") == []
+    assert world.filed() == []
 
 
 def test_a_fixed_build_is_unknown_when_the_repo_is_not_cloned(
@@ -123,12 +124,10 @@ def test_t2027_the_done_card_of_a_shipped_cycle_is_not_a_ticket(world: World) ->
     world.entries(kartka_entry())
     world.reason = None
     world.tick()
-    (added,) = world.tools("add_task")
-    shipped = RunState(
-        task_id=CARD, stage="shipped", repo="kuhyx/kartka", note_body=added["body"], extra={"repotask": True}
-    )
-    save(run_dir(world.rig.root, CARD), shipped)
-    world.fake.store.notes.clear()  # the part is closed: no open note is left, only the Done card
+    card, body = world.card, world.auto_text()
+    shipped = RunState(task_id=card, stage="shipped", note_body=body)
+    save(run_dir(world.rig.root, card), shipped)
+    world.fake.store.notes[world.made[0]].status = "done"  # the note is closed: only the Done card is left
     world.rig.backend.cache.refresh()
     assert any(c.status == "done" and KEY in c.body for c in world.rig.backend.cache.snapshot().tasks)
     world.reason = "weekly"
@@ -136,4 +135,4 @@ def test_t2027_the_done_card_of_a_shipped_cycle_is_not_a_ticket(world: World) ->
     assert world.starts() == []  # a Done card is never started
     assert world.ledger()[KEY]["missing"] == 1  # and its text does not keep the ticket alive
     world.tick()
-    assert len(world.tools("add_task")) == 2
+    assert len(world.made) == 2  # filed again, on a new automatic note

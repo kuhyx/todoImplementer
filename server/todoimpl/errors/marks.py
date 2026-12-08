@@ -68,13 +68,13 @@ def free_only(text: str) -> bool:
 
 
 def free_ok(text: str) -> bool:
-    """Say whether a text may go to the free models: no ticket but free-model work (T2445, T2623, T2641).
+    """Say whether a text may go to the free models: no ticket at all (T2687; was T2445, T2623, T2641).
 
     kuhy keeps app-error fixes off free models (2026-11-21); the no-limit runner's red gates, coverage gaps
     and stale locks are the board's own chores on public repos, and he wants them on free models (2026-11-29),
     and a public repo's slow gate steps and heavy builds too (2026-11-30).
     """
-    return all(free_key(key) for key in signatures(text))
+    return not signatures(text)  # T2687: an automatic ticket ALWAYS runs on Claude Sonnet, never free
 
 
 def is_error_run(st: RunState) -> bool:

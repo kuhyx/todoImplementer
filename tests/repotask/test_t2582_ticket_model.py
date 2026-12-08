@@ -1,7 +1,7 @@
-"""T2582, T2641, T2647: every automatic error ticket runs on Haiku 5.5 (a public repo's ran on Sonnet before T2647).
+"""T2582, T2641, T2647, T2687: every automatic error ticket runs on Sonnet 5.5 (Haiku from T2647 to T2687).
 
-kuhy's parts and his own pick keep their model; a public repo's free-model work (no-limit reds, slow steps,
-heavy builds) gets none here: it takes the free route.
+kuhy's parts and his own pick keep their model; since T2687 a public repo's free-model work (no-limit reds,
+slow steps, heavy builds) runs on Sonnet too: nothing automatic goes on the free models.
 """
 
 from __future__ import annotations
@@ -76,17 +76,19 @@ def _ticket(key: str, repo: str = "kuhyx/demo") -> Item:
     return Item("abcd1234", 0, f"Fix {key}", f"Error: x\nError-Signature: {key}", repo, "todo", None)
 
 
-def test_t2641_a_private_repo_s_tickets_run_on_haiku(tmp_path: Path) -> None:
-    assert ticketmodel.for_item(_ticket("hidden:02b0d43d9f", PRIVATE), tmp_path) == ticketmodel.HAIKU
-    assert ticketmodel.for_item(_ticket("hidden:nolimit-0a1b2c3d4e", PRIVATE), tmp_path) == ticketmodel.HAIKU
+def test_t2687_a_private_repo_s_tickets_run_on_sonnet(tmp_path: Path) -> None:
+    assert ticketmodel.for_item(_ticket("hidden:02b0d43d9f", PRIVATE), tmp_path) == ticketmodel.SONNET
+    assert ticketmodel.for_item(_ticket("hidden:nolimit-0a1b2c3d4e", PRIVATE), tmp_path) == ticketmodel.SONNET
 
 
-def test_t2641_a_public_repo_s_free_work_gets_no_ticket_model(tmp_path: Path) -> None:
-    assert ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL
+def test_t2687_a_public_repo_s_free_work_runs_on_sonnet_too(tmp_path: Path) -> None:
+    assert ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL == ticketmodel.SONNET
     for key in ("demo:nolimit-0a1b2c3d4e", "demo:slow-gate-test-s3", "demo:heavy-flutter-build"):
-        assert ticketmodel.for_item(_ticket(key), tmp_path) is None, key
+        assert ticketmodel.for_item(_ticket(key), tmp_path) == ticketmodel.SONNET, key
 
 
-def test_t2641_the_private_note_shows_haiku() -> None:
+def test_t2687_an_old_private_note_and_the_automatic_note_show_sonnet() -> None:
     body = "Umbrella: per-repo\nTier: haiku\nPrivate: all\n- [ ] kuhyx/hidden (aaaa1111)"
-    assert ticketmodel.choose(None, (), body) == ticketmodel.HAIKU
+    assert ticketmodel.choose(None, (), body) == ticketmodel.SONNET
+    auto = "Umbrella: per-repo\nTier: sonnet\nAutomatic: all\n- [ ] kuhyx/hidden (aaaa1111)"
+    assert ticketmodel.choose(None, (), auto) == ticketmodel.SONNET

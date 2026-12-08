@@ -17,9 +17,16 @@ free models (`umbrella/rounds.py`). Each tick `fold` also moves every open no-li
 umbrella and every open no-limit part of a repo card into it (box `[-]` or part closed there, the note closed
 once nothing is left), so the board keeps exactly one such card. A source whose run drives waits a tick.
 
-The same code keeps a second one-note (kuhy, 2026-11-30, T2641): every error ticket of a private repo that is
+The same code kept a second one-note (kuhy, 2026-11-30, T2641): every error ticket of a private repo that is
 not archived, `Tier: haiku` (no manager, each child on Haiku). A `Kind` names the note; `route.of_text` says
-which tickets each one takes (`FREE` the default everywhere, so the free note's callers read as before).
+which tickets each one takes.
+
+Since T2687 (kuhy, 2026-12-08) there is ONE automatic note, `AUTO` (`Tier: sonnet`, `Automatic: all`): every
+ticket of every repo, worked by Sonnet at the lowest priority. The free and private notes are `LEGACY`: the
+fold empties them into it. The automatic note is never split (`Kind.single`): a child's note text is its title
+and identity lines only (`short`), its whole ticket text lives in `<run root>/auto-tickets/<label>.md`
+(`full_text`), and a ticket that does not fit waits in the ledger for room (the note closes once every child
+is done, and the next ticket starts a new one).
 """
 
 from __future__ import annotations
@@ -30,10 +37,10 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from todoimpl import notesize
+from todoimpl import atomic, notesize
 from todoimpl.board.status import CLOSED
 from todoimpl.runner.files import read_json, write_json
-from todoimpl.todo_mcp.compact import trim_ticket
+from todoimpl.todo_mcp.compact import CLOSED_KEEP, keep_line, trim_ticket
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
 
@@ -67,6 +74,7 @@ class Kind:
     file: str
     moved: str
     route: str
+    single: bool = False  # T2687: never a second open note; children short, their text in the run root
 
     def takes(self, repo: str | None, text: str) -> bool:
         """Say whether a ticket (part or child text) of `repo` belongs on this note."""
@@ -82,7 +90,18 @@ PRIVATE = Kind(
     "moved into {id}: every private repo's error is one card on Haiku (T2641)",
     route.PRIVATE,
 )
-KINDS = (FREE, PRIVATE)
+AUTO = Kind(
+    "Automatic tasks: every ticket the board files itself (Sonnet, lowest priority)",
+    "Automatic: all",
+    note.SONNET_TIER,
+    "auto-note.json",
+    "moved into {id}: every automatic task is one note, worked by Sonnet after kuhy's own tasks (T2687)",
+    route.AUTO,
+    single=True,
+)
+KINDS = (AUTO,)  # the one-notes tickets are filed on and folded into (T2687)
+LEGACY = (FREE, PRIVATE)  # one-notes before T2687: still recognised, their children folded into AUTO
+TEXTS = "auto-tickets"  # in the run root: <label>.md, the whole text of each automatic child (T2687)
 
 
 @dataclass(frozen=True)
@@ -115,7 +134,30 @@ def entry(repo: str, title: str, body: str) -> Entry:
     return Entry(repo, tuple(signatures(body)), trim_ticket(f"{title}\n\n{body.strip()}"))  # T2647
 
 
-def is_one(body: str, kind: Kind = FREE) -> bool:
+def short(text_: str) -> str:
+    """Return a child's text as the automatic note keeps it: its title line and its identity lines (T2687)."""
+    lines = [line for line in text_.split("\n") if line.strip()]
+    title = lines[0][:CLOSED_KEEP] if lines else ""
+    return "\n".join([title, *(line.strip() for line in lines[1:] if keep_line(line))])
+
+
+def save_text(root: Path, label: str, text_: str) -> None:
+    """Keep an automatic child's whole ticket text by its label (the first one stays: it has the detail)."""
+    path = root / TEXTS / f"{label}.md"
+    if not path.exists() or len(text_) > len(path.read_text(encoding="utf-8")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.write_text(path, text_)
+
+
+def full_text(root: Path, label: str, fallback: str) -> str:
+    """Return an automatic child's whole ticket text, else `fallback` (its note text)."""
+    try:
+        return (root / TEXTS / f"{label}.md").read_text(encoding="utf-8")
+    except OSError:
+        return fallback
+
+
+def is_one(body: str, kind: Kind = AUTO) -> bool:
     """Say whether a note is that one-note: its header has the kind's marker line (`Nolimit: all`)."""
     return note.is_umbrella(body) and kind.marker in _head(body)
 
@@ -135,13 +177,18 @@ def mark_full(body: str) -> str:
         return body
     lines = body.split("\n")
     at = next((n for n, line in enumerate(lines) if line.startswith("## ")), len(lines))
-    marker = next((n for n in range(at) if lines[n].strip() in {k.marker for k in KINDS}), at - 1)
+    marker = next((n for n in range(at) if lines[n].strip() in {k.marker for k in (*KINDS, *LEGACY)}), at - 1)
     return "\n".join([*lines[: marker + 1], FULL, *lines[marker + 1 :]])
 
 
 def kind_of(body: str) -> Kind | None:
-    """Return the one-note kind of a note, None for any other note."""
+    """Return the one-note kind of a live one-note, None for any other note (a LEGACY one is folded away)."""
     return next((kind for kind in KINDS if is_one(body, kind)), None)
+
+
+def any_one(body: str) -> bool:
+    """Say whether a note is a one-note of any kind, the automatic note or a LEGACY one."""
+    return any(is_one(body, kind) for kind in (*KINDS, *LEGACY))
 
 
 def held(body: str) -> set[str]:
@@ -149,7 +196,7 @@ def held(body: str) -> set[str]:
     return {key for kid in note.children(body) if not kid.done for key in signatures(kid.text)}
 
 
-def text(entries: Sequence[Entry], kind: Kind = FREE) -> str:
+def text(entries: Sequence[Entry], kind: Kind = AUTO) -> str:
     """Return a new note holding these children."""
     head = f"# {kind.title}\nUmbrella: per-repo\nTier: {kind.tier}\n{kind.marker}"
     return note.add_children(head, [(e.repo, e.label, e.text) for e in entries])
@@ -163,10 +210,12 @@ def grow(body: str, entries: Sequence[Entry]) -> str:
 
 
 def _open(task: Task, kind: Kind) -> bool:
-    return task.status not in CLOSED and is_one(task.body, kind) and not is_full(task.body)
+    if task.status in CLOSED or not is_one(task.body, kind):
+        return False
+    return kind.single or not is_full(task.body)  # the automatic note is never split: full or not, it is THE one
 
 
-def find(tasks: Tasks, root: Path, kind: Kind = FREE) -> Task | None:
+def find(tasks: Tasks, root: Path, kind: Kind = AUTO) -> Task | None:
     """Return the one note, read fresh: the id kept in the run root, else an open repo-less note so titled."""
     saved = read_json(root / kind.file)
     if isinstance(saved, dict) and isinstance(saved.get("id"), str):
@@ -190,7 +239,7 @@ def file(
     root: Path,
     entries: Sequence[Entry],
     create: Callable[[str], str] = create_umbrella,
-    kind: Kind = FREE,
+    kind: Kind = AUTO,
 ) -> str | None:
     """Put the entries on the one note (made when there is none); return its id, None when nothing was asked.
 
@@ -213,15 +262,18 @@ def file_all(
     root: Path,
     entries: Sequence[Entry],
     create: Callable[[str], str] = create_umbrella,
-    kind: Kind = FREE,
+    kind: Kind = AUTO,
 ) -> list[str]:
     """Put the entries on the one note, and on new ones past 15 KB; return the ids of the notes written to.
 
     A note the next entry would push past 15 KB is marked full (`Full: yes`): it drains what it holds and a
-    new note takes the rest (T2647). A child never moves, its run id is its place.
+    new note takes the rest (T2647). A child never moves, its run id is its place. The automatic note
+    (`Kind.single`, T2687) is never split: what does not fit waits, `held` says what went on.
     """
     if not entries:
         return []
+    if kind.single:
+        return _file_single(tasks, root, entries, create, kind)
     found, notes = find(tasks, root, kind), []
     rest = list(entries)
     if found is not None:
@@ -242,6 +294,26 @@ def file_all(
         if rest:
             tasks.edit_body(made, mark_full)
     return notes
+
+
+def _file_single(
+    tasks: Tasks, root: Path, entries: Sequence[Entry], create: Callable[[str], str], kind: Kind
+) -> list[str]:
+    """Put what fits of the entries (short) on the one automatic note, made when none is open (T2687)."""
+    for e in entries:
+        save_text(root, e.label, e.text)
+    rest = [Entry(e.repo, e.keys, short(e.text)) for e in entries]
+    found = find(tasks, root, kind)
+    if found is None:
+        take = max(1, _fitting(kind.title, text([], kind), rest))
+        return [_create(tasks, root, create, kind, rest[:take])]
+    have = held(found.body)
+    rest = [e for e in rest if not set(e.keys) <= have]
+    if take := _fitting(found.title, found.body, rest):
+        tasks.edit_body(found.id, lambda body: grow(body, rest[:take]))
+    if len(rest) > take:
+        log.info("automatic note %s is at the 15 KB cap: %d tickets wait for room", found.id, len(rest) - take)
+    return [found.id]
 
 
 def _create(
