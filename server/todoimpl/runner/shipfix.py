@@ -28,6 +28,9 @@ MAX_DEPLOY_WAITS = 12  # 1, 2, 5, 10 minutes, then 30 each: about 4 h, as long a
 BUSY_EXIT = 52  # a deploy's "busy, rerun later" (tunedeck while it plays): the ladder reruns it (T2409)
 LEASE_EXIT = 40  # phone_deploy: the app's phone lease is held elsewhere, or the lease tool failed
 LEASE_HELD = "is held by another session"  # phone_deploy's line for the held lease: a wait, not a fault (T2688)
+# phone_deploy exit 34: systemd would not start the warm gradle daemon's unit ("already loaded", T2687): the
+# machine's, not the repo's; a fix turn cannot change it, a rerun after phone_deploy's own fix does
+DAEMON_DOWN = "warm gradle daemon failed to start"
 MAX_DEPLOY_FIXES = 2  # session fix turns for a red or undeclared deploy per Start
 MAX_SHIP_FIXES = 2  # session fix turns for a refused commit, red checks or a red gate step per Start
 MAX_KILL_RERUNS = 1  # plain reruns of a gate step or deploy a signal killed, each per Start
@@ -69,14 +72,17 @@ def heal(st: RunState, err: GateRedError | NoDeployLineError | DeployFailedError
 
 
 def busy_deploy(err: DeployFailedError) -> bool:
-    """Say whether a red deploy only met a busy target: exit 52, or phone_deploy's lease held elsewhere.
+    """Say whether a red deploy only met a busy target: exit 52, phone_deploy's lease held elsewhere or its daemon.
 
     T2688: umbrella 60efce36-0's tunedeck child went to Needs you on exit 40 "held by another session", the
     lease its own live check had taken and that ran out an hour later; a fix turn cannot free it, a wait does.
+    T2687: its sufler child spent both fix turns on phone_deploy's exit 34 (`DAEMON_DOWN`), a stale systemd
+    unit of the shared warm gradle daemon; the repo's deploy wraps it, so its own exit is 1.
     """
     if err.exit_code == BUSY_EXIT:
         return True
-    return err.exit_code == LEASE_EXIT and LEASE_HELD in f"{err.text}\n{err.tail}"
+    said = f"{err.text}\n{err.tail}"
+    return DAEMON_DOWN in said or (err.exit_code == LEASE_EXIT and LEASE_HELD in said)
 
 
 def _count(st: RunState, key: str, cap: int) -> bool:

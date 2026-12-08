@@ -19,7 +19,7 @@ from todoimpl.runner.pipeline import WORK_STAGES, CancelledError
 from todoimpl.runner.restart import INTERRUPTED, resume_ship
 from todoimpl.todo_mcp.model import TodoError
 
-from . import archived, bounce, issues, note, rest, revive, sched
+from . import archived, bounce, issues, note, rest, revive, sched, scope
 from . import store as ustore
 from .cap import Cap
 from .children import REVIVE, Pool, Ticker
@@ -98,6 +98,7 @@ class Umbrella:
             if retry_failed and stuck and self._archived(cid):  # retired since its round took it (T2688)
                 continue
             if retry_failed and stuck:
+                scope.rescope(ustore.child_dir(self.run_dir, cid))  # T2687
                 self._reset(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below
             elif revive.gateway_again(st, now):  # the free models' gateway failed it, not the task (T2637)
@@ -176,6 +177,13 @@ class Umbrella:
         self.d.save()
         return True
 
+    def _drop_retired(self) -> None:
+        """Drop each failed child whose repo was retired before the card asks kuhy (T2687: logo-review)."""
+        for cid in list(self.kids):
+            st = child_state(self.run_dir, cid)
+            if st is not None and st.stage in ("failed", "cancelled") and not self.kids[cid].done:
+                self._archived(cid)
+
     def go(self) -> str | None:
         """Run the whole umbrella drive; return the next stage."""
         d = self.d
@@ -213,6 +221,7 @@ class Umbrella:
     def settle(self) -> str | None:
         """Close the note when every child is done; else pause or ask kuhy."""
         d = self.d
+        self._drop_retired()
         found, _ = rows(self.run_dir, d.state, live=False, limit_until=None)
         if not found and not self.kids and (self.dropped or self.gone):
             return self._close_empty()  # every child dropped (archived repos): nothing is left to do (T2664)

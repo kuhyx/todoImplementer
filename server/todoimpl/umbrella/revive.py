@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.errors import marks
-from todoimpl.runner import chain, deployheal, freeroute, haikurescue, phone, retry, shipfix
+from todoimpl.runner import chain, deployheal, freeroute, haikurescue, live, phone, retry, shipfix
 from todoimpl.runner.deploy import DeployFailedError
 from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
@@ -27,6 +27,7 @@ from todoimpl.runner.pipeline import WORK_STAGES
 from todoimpl.runner.restart import INTERRUPTED
 from todoimpl.runner.worktree import repo_dir
 
+from . import scope
 from .bounce import phone_away, undeployed
 from .store import children_root
 
@@ -224,6 +225,37 @@ def sonnet_again(st: RunState, run_dir: Path, now: float) -> bool:
     return True
 
 
+LIVE_REVIVES = "live_revives"  # times a child went back to implement after its live-check ladder (T2687)
+MAX_LIVE_REVIVES = 2
+LIVE_WHY = "its live check still saw work left after its fix rounds: it works on from the report"
+
+
+def live_again(st: RunState, run_dir: Path, now: float) -> bool:
+    """Send a child back to implement when its live check still saw criteria open after the ladder (T2687).
+
+    Live (60efce36-0, 2026-12-08): the dufs-cloud child's third live check read "PARTLY FIXED": the login and
+    the queue row now survived a reinstall, but the queued file lost its read grant, and the report said what
+    to do next. One fix round and one fresh-session retry were spent, so the child sat in Needs you though the
+    work was plainly the session's. It works on from that report, its counts afresh, `MAX_LIVE_REVIVES` times
+    per child (a Retry does not reset this bound); the plan's criterion is rescoped to its repo first.
+    """
+    failed = st.stage == "failed" and st.extra.get("failed_stage") == "live_check"
+    if not failed or not (st.error or "").startswith(live.STILL_OPEN):
+        return False
+    used = int(st.extra.get(LIVE_REVIVES, 0))
+    report = str((st.live_check or {}).get("report_md", "")).strip()
+    if used >= MAX_LIVE_REVIVES or not report:
+        return False
+    scope.rescope(run_dir)
+    st.extra[LIVE_REVIVES] = used + 1
+    for key in COUNTERS:
+        st.extra.pop(key, None)
+    st.extra["failure_tail"] = report
+    _back_to(st, "implement")
+    retry.pause(st, now, LIVE_WHY)
+    return True
+
+
 PHONE_RESHIPS = "phone_reships"  # deploys a child shipped again once the phone was back (T2649)
 MAX_PHONE_RESHIPS = 3
 
@@ -269,6 +301,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or _shipfix(st, run_dir, now)
         or haiku_again(st, run_dir, now)
         or sonnet_again(st, run_dir, now)
+        or live_again(st, run_dir, now)
         or phone_again(st)
     )
 
