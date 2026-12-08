@@ -44,6 +44,9 @@ dependencies:
   material_ui: 1.11.1
   # The add-task draft's images as files (T2493).
   path_provider: 2.1.6
+  # The "All files access" grant behind the /sdcard outbox and draft backup
+  # (ac034412-0), pinned as the workout app's.
+  permission_handler: 13.1.1
   # The relay client: RTDB REST/SSE, e2e sealing, request hub, rev watcher,
   # passphrase gate, session (shared with the tutor app).
   rtdb_relay:

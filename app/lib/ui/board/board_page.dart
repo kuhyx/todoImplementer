@@ -13,6 +13,8 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/uninstall_backup.dart';
+import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
@@ -24,13 +26,16 @@ import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 /// Board page fed by [relay].
 class BoardPage extends StatefulWidget {
   /// Creates the page.
-  const new({required this.relay, this.usage, super.key});
+  const new({required this.relay, this.usage, this.backup, super.key});
 
   /// The link to the PC.
   final BoardRelay relay;
 
   /// `snap/usage` as it changes (the plan ring), if the relay has it.
   final Stream<Json>? usage;
+
+  /// The uninstall backup behind the banner ([sdcardBackup] when null).
+  final SdcardBackup? backup;
 
   @override
   State<BoardPage> createState() => _BoardPageState();
@@ -135,6 +140,7 @@ class _BoardPageState extends State<BoardPage> {
               onRefresh: () => _global('snapshot_refresh', const {}),
               onCopyErrors: _copyErrors,
             ),
+            BackupBanner(backup: widget.backup ?? sdcardBackup),
             if (last != null)
               Icon(
                 codeIcon(last.code),

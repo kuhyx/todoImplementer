@@ -12,6 +12,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/draft_images.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
@@ -89,17 +91,46 @@ class MemoryNewTaskDrafts implements NewTaskDrafts {
 }
 
 /// The draft in the app's preferences (the text and the picks) and its
-/// images in [DraftImages].
-class PrefsNewTaskDrafts implements NewTaskDrafts {
-  /// The store; [prefs] opens the preferences, [images] keeps the images
-  /// (tests pass failing or temporary ones).
-  new({Future<SharedPreferences> Function()? prefs, DraftImages? images})
-    : _prefs = prefs ?? SharedPreferences.getInstance,
-      _images = images ?? platformDraftImages();
+/// images in [DraftImages], every change mirrored to the uninstall backup
+/// (ac034412-0).
+class PrefsNewTaskDrafts implements NewTaskDrafts, RawDrafts {
+  /// The store; [prefs] opens the preferences, [images] keeps the images,
+  /// [backup] is the mirror ([sdcardBackup] when null; tests pass failing
+  /// or temporary ones).
+  new({
+    Future<SharedPreferences> Function()? prefs,
+    DraftImages? images,
+    this.backup,
+  }) : _prefs = prefs ?? SharedPreferences.getInstance,
+       _images = images ?? platformDraftImages();
 
   final Future<SharedPreferences> Function() _prefs;
   final DraftImages _images;
+
+  /// The mirror; null is the app's [sdcardBackup] (read at each write).
+  final SdcardBackup? backup;
   static const _state = 'newtask.draft';
+
+  SdcardBackup get _mirror => backup ?? sdcardBackup;
+
+  @override
+  Future<Json?> rawState() async {
+    try {
+      final raw = jsonDecode((await _prefs()).getString(_state) ?? 'null');
+      return raw is Json && raw['text'] is String ? raw : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<Uint8List>> rawImages() => _images.load();
+
+  @override
+  Future<void> restore(Json state, List<Uint8List> images) async {
+    await _write((p) => p.setString(_state, jsonEncode(state)));
+    await _images.save(images);
+  }
 
   @override
   Future<NewTaskDraft?> load() async {
@@ -134,25 +165,30 @@ class PrefsNewTaskDrafts implements NewTaskDrafts {
   }
 
   @override
-  Future<void> saveState(NewTaskDraft draft) => _write(
-    (p) => p.setString(
-      _state,
-      jsonEncode({
-        'text': draft.text,
-        'scope': draft.scope?.name,
-        'picked': draft.picked,
-        'open': draft.open,
-      }),
-    ),
-  );
+  Future<void> saveState(NewTaskDraft draft) async {
+    final state = <String, dynamic>{
+      'text': draft.text,
+      'scope': draft.scope?.name,
+      'picked': draft.picked,
+      'open': draft.open,
+    };
+    await _write((p) => p.setString(_state, jsonEncode(state)));
+    await _mirror.writeDraft(state);
+  }
 
   @override
-  Future<void> saveImages(List<Uint8List> images) => _images.save(images);
+  Future<void> saveImages(List<Uint8List> images) async {
+    await _images.save(images);
+    await _mirror.writeDraftImages(images);
+  }
 
+  /// A sent task clears both copies.
   @override
   Future<void> clear() async {
     await _write((p) => p.remove(_state));
     await _images.save(const []);
+    await _mirror.writeDraft(null);
+    await _mirror.writeDraftImages(const []);
   }
 }
 

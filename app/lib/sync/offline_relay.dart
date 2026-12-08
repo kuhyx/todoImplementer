@@ -35,6 +35,7 @@ class OfflineRelay implements BoardRelay {
     this.inner,
     this.local, {
     this.retryAfter = kRetryFirst,
+    this.restored,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
        _outbox = Outbox(local);
@@ -47,6 +48,15 @@ class OfflineRelay implements BoardRelay {
 
   /// The first reconnect wait.
   final Duration retryAfter;
+
+  /// Fires when the uninstall backup put unsent writes back into [local]
+  /// (ac034412-0): the board shows them at once and, while the live board
+  /// flows, sends them.
+  final Stream<void>? restored;
+
+  /// True while the live board stream is up (a restored queue is sent only
+  /// then; otherwise on the next live board, as always).
+  bool _live = false;
 
   final DateTime Function() _clock;
 
@@ -68,6 +78,7 @@ class OfflineRelay implements BoardRelay {
     // A controller, not async*: a cancelled `await for` generator waits for
     // the next live board, which may never come offline.
     StreamSubscription<Board>? sub;
+    StreamSubscription<void>? back;
     Timer? retry;
     var wait = retryAfter;
     late final StreamController<Board> out;
@@ -75,6 +86,7 @@ class OfflineRelay implements BoardRelay {
       // The real stream ends after an offline error; the kept board stays
       // on screen and the stream is opened again later.
       void again() {
+        _live = false;
         retry = Timer(wait, connect);
         final doubled = wait * 2;
         wait = doubled > kRetryMax ? kRetryMax : doubled;
@@ -82,6 +94,7 @@ class OfflineRelay implements BoardRelay {
 
       sub = inner.boards().listen(
         (board) {
+          _live = true;
           wait = retryAfter;
           unawaited(_keep(() => local.saveBoard(board.raw)));
           _prefetch(board);
@@ -99,10 +112,16 @@ class OfflineRelay implements BoardRelay {
         if (local.board() case final kept?) {
           out.add(_withQueued(kept) ?? Board.fromJson(kept));
         }
+        back = restored?.listen((_) {
+          final kept = local.board();
+          if (kept != null) out.add(_withQueued(kept) ?? Board.fromJson(kept));
+          if (_live) unawaited(_outbox.drain(inner.send));
+        });
         connect();
       },
       onCancel: () {
         retry?.cancel();
+        unawaited(back?.cancel());
         return sub?.cancel();
       },
     );

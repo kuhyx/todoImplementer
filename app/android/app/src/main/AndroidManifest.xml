@@ -2,6 +2,15 @@
     <!-- Release builds get no INTERNET permission by default (only debug/profile
          manifests add it); without this line the RTDB relay is dead on device. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The offline outbox and the add-task draft are mirrored to
+         /sdcard/TodoImpl/ so they survive an uninstall (ac034412-0); on
+         Android 11+ only "All files access" reaches a folder there that a
+         reinstalled app can read again. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <application
         android:label="TodoImpl"
         android:name="${applicationName}"

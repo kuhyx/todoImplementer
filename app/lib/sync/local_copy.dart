@@ -46,13 +46,16 @@ abstract interface class LocalCopy {
 /// [LocalCopy] in the app's preferences.
 class PrefsLocalCopy implements LocalCopy {
   /// Creates the copy.
-  new(this.prefs, {this.budget = kDetailBudget});
+  new(this.prefs, {this.budget = kDetailBudget, this.mirror});
 
   /// The app's preferences.
   final SharedPreferences prefs;
 
   /// Characters of detail JSON kept at most.
   final int budget;
+
+  /// Gets every saved outbox too (the uninstall backup, ac034412-0).
+  final Future<void> Function(List<Json> items)? mirror;
 
   static const _boardKey = 'local.board';
 
@@ -89,8 +92,10 @@ class PrefsLocalCopy implements LocalCopy {
       objs(_decode(prefs.getString(_outboxKey)) ?? const {}, 'items');
 
   @override
-  Future<void> saveOutbox(List<Json> items) =>
-      prefs.setString(_outboxKey, jsonEncode({'items': items}));
+  Future<void> saveOutbox(List<Json> items) async {
+    await prefs.setString(_outboxKey, jsonEncode({'items': items}));
+    await mirror?.call(items);
+  }
 
   @override
   Future<void> saveBoard(Json node) =>

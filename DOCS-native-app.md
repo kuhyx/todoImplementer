@@ -74,6 +74,19 @@ That throw showed as a grey screen.
 A widget that throws while it builds now shows the error glyph (`shell/error_tile.dart`): its label holds the error, and a long press copies it.
 Flutter's release grey box no longer appears.
 
+Uninstall backup (ac034412-0, kuhy 2026-12-07, Android only): the offline outbox (`local.outbox`, tasks and notes
+never delivered) and the add-task draft are mirrored to `/sdcard/TodoImpl/` on every change (`sync/uninstall_backup*.dart`; a test slot built with `SYNC_NAMESPACE=sandbox/slotN` uses
+its own `/sdcard/TodoImpl-slotN`, so kuhy's app never merges a slot's test tasks):
+`backup.json` holds `{outbox, draft}` (outbox images stay base64 in the bodies), the draft images are
+`newtask-draft/<N>.img`, each written to `.part` and renamed. Plaintext, the workout app's trade-off. It needs "All
+files access" (`MANAGE_EXTERNAL_STORAGE`); while that is missing the board shows a one-tap banner ("Drafts and unsent
+tasks aren't backed up: allow storage") that opens the system page and is checked again when the app comes back to the
+front. It never blocks the board. Nothing is written before this install merged with the backup once, so a fresh store
+never overwrites it. The merge puts the backup's queued items not already queued first, keeps the local draft when it
+holds text or images (else takes the backup's), writes the result to both sides and re-emits the board; a restored queue
+goes out with the next live board (a delivery killed before the queue was rewritten may send twice: accepted).
+Credentials and the passphrase are the shared utils card's; the device id stays new per install.
+
 The server keeps one dispatcher for both transports. The HTTP routes and the relay worker call the same function
 for every action, so the server-computed rules (an action runs only when the card offers it enabled) hold for both.
 
