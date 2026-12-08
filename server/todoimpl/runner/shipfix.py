@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 
 MAX_DEPLOY_WAITS = 12  # 1, 2, 5, 10 minutes, then 30 each: about 4 h, as long as a 5xx is retried
 BUSY_EXIT = 52  # a deploy's "busy, rerun later" (tunedeck while it plays): the ladder reruns it (T2409)
+LEASE_EXIT = 40  # phone_deploy: the app's phone lease is held elsewhere, or the lease tool failed
+LEASE_HELD = "is held by another session"  # phone_deploy's line for the held lease: a wait, not a fault (T2688)
 MAX_DEPLOY_FIXES = 2  # session fix turns for a red or undeclared deploy per Start
 MAX_SHIP_FIXES = 2  # session fix turns for a refused commit, red checks or a red gate step per Start
 MAX_KILL_RERUNS = 1  # plain reruns of a gate step or deploy a signal killed, each per Start
@@ -55,15 +57,26 @@ def heal(st: RunState, err: GateRedError | NoDeployLineError | DeployFailedError
         return _fix(st, "ship_fixes", MAX_SHIP_FIXES, err, f"gate step {err.step} {what}")
     if isinstance(err, NoDeployLineError):
         return _fix(st, "deploy_fixes", MAX_DEPLOY_FIXES, err, "no deploy line, the session adds one")
-    if err.exit_code == BUSY_EXIT:  # nothing to fix: the target is busy (music playing); rerun later
+    if busy_deploy(err):  # nothing to fix: the target is busy (music playing, lease held); rerun later
         if int(st.extra.get("retries", 0)) >= MAX_DEPLOY_WAITS:
             raise err
-        busy = f"deploy busy (exit {BUSY_EXIT}): it runs again later"  # T2686: a late CI run or held lease
+        busy = f"deploy busy (exit {err.exit_code}): it runs again later"  # T2686: a late CI run or held lease
         raise retry.later(st, now, err.text if err.text.startswith(INSTALL_PREFIX) else busy)
     appfix.phone_wait(st, err, now)  # pushed, not deployed: maybe only because the phone is away
     if err.exit_code is not None and err.exit_code < 0 and _count(st, "deploy_kills", MAX_KILL_RERUNS):
         raise retry.later(st, now, f"deploy was killed (exit {err.exit_code}): it runs again", "killed")
     return deploy_fix(st, err)
+
+
+def busy_deploy(err: DeployFailedError) -> bool:
+    """Say whether a red deploy only met a busy target: exit 52, or phone_deploy's lease held elsewhere.
+
+    T2688: umbrella 60efce36-0's tunedeck child went to Needs you on exit 40 "held by another session", the
+    lease its own live check had taken and that ran out an hour later; a fix turn cannot free it, a wait does.
+    """
+    if err.exit_code == BUSY_EXIT:
+        return True
+    return err.exit_code == LEASE_EXIT and LEASE_HELD in f"{err.text}\n{err.tail}"
 
 
 def _count(st: RunState, key: str, cap: int) -> bool:

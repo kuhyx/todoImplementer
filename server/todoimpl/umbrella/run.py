@@ -88,13 +88,16 @@ class Umbrella:
         current = self.rec.get("current")
         held = set(current["ids"]) if current else set()  # the round in progress starts them itself
         now = self.d.ctx.now()
-        for cid, kid in self.kids.items():
+        for cid, kid in list(self.kids.items()):
             st = child_state(self.run_dir, cid)
             if st is None or kid.done or st.stage == "shipped" or cid in held:
                 continue
             if st.stage == "shipping":  # a restart cut its Ship: it goes on past the cap after a wait (T2510)
                 resume_ship(st, now)
-            if retry_failed and (st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")):
+            stuck = st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")
+            if retry_failed and stuck and self._archived(cid):  # retired since its round took it (T2688)
+                continue
+            if retry_failed and stuck:
                 self._reset(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below
             elif revive.gateway_again(st, now):  # the free models' gateway failed it, not the task (T2637)
