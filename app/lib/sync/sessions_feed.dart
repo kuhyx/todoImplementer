@@ -110,7 +110,9 @@ SessionOutcome sessionOutcome(RelayOutcome out) => switch (out) {
     kind: OutcomeKind.queued,
     summary: 'unsent',
   ),
-  RelayOk(:final data) when flag(data, 'ok') => (
+  // The relay drops a 200 body's `ok: true` (relay/bridge.py data_of) and
+  // keeps an `ok: false`: no `ok` over the relay is a success.
+  RelayOk(:final data) when flag(data, 'ok') || !data.containsKey('ok') => (
     kind: OutcomeKind.ok,
     summary: str(data, 'summary'),
   ),

@@ -58,7 +58,7 @@ def refusal(reply: Reply) -> RequestError:
 
 
 def data_of(reply: Reply) -> dict[str, Any]:
-    """Return the result data of a 200 Reply: its JSON object without `ok`, PNG as base64, text as {text}."""
+    """Return the result data of a 200 Reply: its JSON object without `ok: true`, PNG as base64, text as {text}."""
     if reply.status != 200:  # noqa: PLR2004 - HTTP OK
         raise refusal(reply)
     if reply.ctype == "image/png":
@@ -67,7 +67,9 @@ def data_of(reply: Reply) -> dict[str, Any]:
         data = {"data_b64": base64.b64encode(reply.body).decode(), "type": reply.ctype}
     elif reply.ctype.startswith("application/json"):
         body = json.loads(reply.body)
-        data = {k: v for k, v in body.items() if k != "ok"} if isinstance(body, dict) else {"data": body}
+        # `ok: true` is the envelope's own word; an `ok: false` in a 200 body is data (a session mutation's
+        # refusal or failure, sessions/result.py), so the phone can tell it from a success (c519e970-2).
+        data = {k: v for k, v in body.items() if (k, v) != ("ok", True)} if isinstance(body, dict) else {"data": body}
     else:
         data = {"text": reply.body.decode("utf-8", "replace")}
     if len(json.dumps(data, separators=(",", ":"))) > MAX_RESULT:

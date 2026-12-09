@@ -120,6 +120,10 @@ void main() {
     expect(relay.sent.last.$1, 'session_resume');
     await tester.longPress(_bulk('delete'));
     await tester.pumpAndSettle();
-    expect(relay.sent.last.$1, 'session_delete');
+    // A delete that went through asks for a fresh list after it.
+    expect(
+      relay.sent.map((s) => s.$1).where((k) => k != 'snapshot_refresh').last,
+      'session_delete',
+    );
   });
 }
