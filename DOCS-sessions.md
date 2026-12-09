@@ -122,8 +122,10 @@ the same routes, so the two stay in step.
 - **Transcript.** `GET /api/sessions/<id>/transcript?before=<offset>` gives one page read back from the newest entry,
   and `?after=<offset>` gives what was written since (relay kind `session_transcript`; `sessions/transcript.py`).
   Entries are prompts and replies in full, and tool rows. A tool row shows its input in full and its output cut at
-  4,000 characters with `cut: true`. A sub-agent call is one row holding only its prompt and final result. Thinking
-  blocks and hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
+  4,000 characters with `cut: true`. A sub-agent call is one row holding only its prompt and final result. A
+  sub-agent run in the background first answers with a launch notice. Its final result comes later in a
+  `<task-notification>` that names the call, and that result replaces the notice in the row. Thinking blocks and
+  hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
   the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
 - **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
   <id>` in the session's own cwd. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind
