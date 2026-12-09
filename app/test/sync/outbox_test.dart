@@ -170,4 +170,27 @@ void main() {
     expect(back.sent.where((s) => s.$1 == 'session_new'), hasLength(1));
     expect(relay.queued(), isEmpty);
   });
+
+  test('[C18] a kept entry whose id is no ULID (never claimed by the worker, '
+      'so it would wait for good and freeze every list) is sent once under a '
+      'fresh ULID', () async {
+    await PrefsLocalCopy(prefs).saveOutbox([
+      {'kind': 'new_task', 'body': task('seeded'), 'id': 'seed-req-1'},
+      {'kind': 'new_task', 'body': task('after'), 'id': ulid()},
+    ]);
+    final back = FakeRelay();
+    final relay = restart(back);
+    final sub = relay.boards().listen((_) {});
+    back.push(boardJson(const []));
+    await pumpEventQueue();
+    await sub.cancel();
+    final sends = [
+      for (final (i, s) in back.sent.indexed)
+        if (s.$1 == 'new_task') back.rids[i],
+    ];
+    expect(sends, hasLength(2));
+    expect(sends.every((rid) => rid != null && isUlid(rid)), isTrue);
+    expect(relay.queued(), isEmpty);
+    expect(isUlid('seed-req-1'), isFalse);
+  });
 }

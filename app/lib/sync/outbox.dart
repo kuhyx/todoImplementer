@@ -56,8 +56,11 @@ class Outbox {
 
   /// Sends the queue in order through [send] until one is still offline.
   /// A refusal drops the request: resending would be refused again. An
-  /// entry kept before ids existed gets one, written back before it is sent,
-  /// so a kill mid-send still resends the same request.
+  /// entry kept before ids existed, or restored with an id that is no ULID,
+  /// gets one, written back before it is sent, so a kill mid-send still
+  /// resends the same request. The worker never claims a request whose id is
+  /// no ULID, so such a head would wait unanswered for good, and the `rev`
+  /// listen, closed while a request is in flight, with it: no list moved.
   Future<void> drain(
     Future<RelayOutcome> Function(String kind, Json body, {String? rid}) send,
   ) async {
@@ -70,7 +73,7 @@ class Outbox {
         head = local.outbox().firstOrNull
       ) {
         var id = strOr(head, 'id');
-        if (id == null) {
+        if (id == null || !isUlid(id)) {
           id = ulid();
           final rest = local.outbox().skip(1);
           await local.saveOutbox([

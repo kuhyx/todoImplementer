@@ -98,3 +98,9 @@ String ulid({DateTime? now, Random? random}) {
   final rand = List.generate(16, (_) => _crockford[rng.nextInt(32)]);
   return time.join() + rand.join();
 }
+
+final _ulidShape = RegExp(r'^[0-9A-HJKMNP-TV-Z]{26}$');
+
+/// Whether [id] is a ULID: the only request id the worker claims
+/// (rtdb_relay's `valid_rid`); any other is never answered.
+bool isUlid(String id) => _ulidShape.hasMatch(id);
