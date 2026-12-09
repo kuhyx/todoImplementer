@@ -4,12 +4,22 @@
 exceptions:
   - ecosystem: pub
     package: material_ui
-    pinned: "1.11.1"
-    latest_known: "1.12.0"
+    pinned: "1.13.0"
+    latest_known: "1.13.0"
     reason: >-
-      design_system 0.5.1 (kuhyx/utils, itself the latest tag and main) pins
-      `material_ui: 1.11.1` exactly, so pub cannot resolve 1.12.0 beside it:
-      "design_system depends on material_ui 1.11.1". The pin moves when
-      design_system releases against 1.12.0 (a change in the utils repo, not
+      pubspec.yaml overrides material_ui to 1.13.0: crdt_sync_flutter 0.10.0
+      needs it, while design_system 0.5.1 (kuhyx/utils, itself the latest tag
+      and main) pins `material_ui: 1.11.1` exactly. The override goes when
+      design_system releases against 1.13.0 (a change in the utils repo, not
       here).
     blocked_by: "transitive:design_system@0.5.1"
+  - ecosystem: pub
+    package: uuid
+    pinned: "4.6.0"
+    latest_known: "4.7.0"
+    reason: >-
+      crdt_sync_flutter 0.10.0 (kuhyx/utils, itself the latest tag) pins
+      `uuid: 4.6.0` exactly, so pub cannot resolve 4.7.0 beside it. The pin
+      moves when crdt_sync_flutter releases against 4.7.0 (a change in the
+      utils repo, not here).
+    blocked_by: "transitive:crdt_sync_flutter@0.10.0"
