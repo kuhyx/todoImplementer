@@ -36,6 +36,22 @@ _CONT = re.compile(r"^cont-auto-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 _KEEP_WHEN_DEAD = frozenset({"done", "continuing"})
 
 
+HEADLESS = frozenset({"-p", "--print"})
+
+
+def _headless(pid: int, proc: Path) -> bool:
+    """Say whether the claude at `pid` is a `claude -p` turn (a board or phone turn), not one in a terminal.
+
+    Its session file says `kind: interactive` all the same, and `entrypoint` is inherited from the env
+    (`CLAUDE_CODE_ENTRYPOINT`), so a terminal opened from a board turn's env reads `sdk-cli` too: argv decides.
+    """
+    try:
+        args = (proc / str(pid) / "cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    return any(a.decode(errors="replace") in HEADLESS for a in args[1:])
+
+
 def sessions_dir() -> Path:
     """Where Claude Code keeps one file per live claude."""
     return paths.user_path(".claude/sessions")
@@ -52,7 +68,7 @@ def _start_time(pid: int, proc: Path) -> str | None:
 
 
 def running(folder: Path | None = None, proc: Path | None = None) -> dict[str, str]:
-    """Return {session id: busy|idle} of each live interactive claude."""
+    """Return {session id: busy|idle} of each live interactive claude (one in a terminal, not `claude -p`)."""
     from pathlib import Path  # noqa: PLC0415 - runtime only here
 
     folder = folder or sessions_dir()
@@ -74,6 +90,8 @@ def running(folder: Path | None = None, proc: Path | None = None) -> dict[str, s
             continue
         start = _start_time(pid, proc)
         if start is None or (data.get("procStart") is not None and str(data.get("procStart")) != start):
+            continue
+        if _headless(pid, proc):
             continue
         found[sid] = "busy" if data.get("status") == "busy" else "idle"
     return found

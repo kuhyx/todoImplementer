@@ -3,6 +3,7 @@
 One guard for the list's `send_ok` / `send_reason` and for `POST /api/sessions/send` itself, so a button and
 the route never disagree. In order:
 
+- a phone or page turn already runs in it: "a turn is already running" (checked first: it is the likeliest);
 - an interactive claude holds the session (`live.running`): "open in a terminal on the PC";
 - its cwd is gone: "its folder <path> no longer exists";
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
@@ -89,6 +90,9 @@ def folder_reason(cwd: str) -> str | None:
 
 def reason(session: Session, ctx: Context, gone_on: str | None) -> str | None:
     """Return why a send into `session` is refused now, None when it may go (`gone_on`: continuation title)."""
+    own = ctx.rows.get(session.id)
+    if own is not None and own.get("state") == phonestore.RUNNING:
+        return RUNNING  # its own phone or page turn, before anything it could be mistaken for
     if session.id in ctx.live:
         return TERMINAL
     if (missing := folder_reason(session.cwd)) is not None:
