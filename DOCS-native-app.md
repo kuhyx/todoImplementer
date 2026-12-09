@@ -101,6 +101,13 @@ for every action, so the server-computed rules (an action runs only when the car
   variant), every page fits one screen with no vertical scroll except list-shaped ones.
 - Device: emulator first (`~/.claude/scripts/emulator_run.sh`), then the Pixel through `phone_deploy.sh` with a
   `--release` build. The Wi-Fi-off check of D1 is the gate.
+- The emulator image has no Google sign-in. `app/demo/emulator_main.dart` is the real app signed in with the PC's
+  stored Firebase session instead. Build it with `--target demo/emulator_main.dart`,
+  `--dart-define=EMU_REFRESH_TOKEN=<refresh_token of ~/.config/todoImplementer/firebase_auth.json>` and
+  `--dart-define=SYNC_NAMESPACE=sandbox/<slot>`, and serve a sandbox relay on that namespace. It lives outside
+  `lib/`, so no release build contains it. Delete the APK afterwards, because it carries the token. To cut one
+  app off the network, run `cmd connectivity set-chain3-enabled true` first, or
+  `set-package-networking-enabled false <pkg>` has no effect.
 
 ## Implementation parts
 

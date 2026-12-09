@@ -1,4 +1,4 @@
-"""One page of a transcript (sessions/transcript.py): paging by byte offsets, cut outputs, sub-agents, no noise."""
+"""One page of a transcript (sessions/transcript.py): paging by offsets, cut outputs, sub-agents, no noise."""
 
 from __future__ import annotations
 
@@ -62,7 +62,12 @@ def test_prompts_replies_and_tools_and_nothing_else(sysroot: Path) -> None:
     ]
     found = _page(_write(sysroot, records))
     kinds = [(e["kind"], e["text"]) for e in found["entries"]]
-    assert kinds == [("prompt", "fix the thing"), ("reply", "Looking."), ("tool", "ls -la"), ("reply", "Done.")]
+    assert kinds == [
+        ("prompt", "fix the thing"),
+        ("reply", "Looking."),
+        ("tool", "ls -la"),
+        ("reply", "Done."),
+    ]
     tool = found["entries"][2]
     assert (tool["name"], tool["output"], tool["cut"], tool["error"]) == ("Bash", "a\nb", False, False)
     assert json.loads(tool["input"]) == {"command": "ls -la\nsecond line", "description": ""}
@@ -97,6 +102,55 @@ def test_a_sub_agent_is_one_row_with_its_prompt_and_final_result(sysroot: Path) 
         "look everywhere",
         "Found it in x.py.",
     )
+
+
+def _notice(tool_id: str, result: str, status: str = "completed") -> dict[str, Any]:
+    text = (
+        f"<task-notification>\n<task-id>a1b2</task-id>\n<tool-use-id>{tool_id}</tool-use-id>\n"
+        f"<output-file>/tmp/a1b2.output</output-file>\n<status>{status}</status>\n"
+        f'<summary>Agent "Find it" finished</summary>\n<result>{result}</result>\n</task-notification>'
+    )
+    return fx.user(text, "2026-12-08T08:00:03.000Z", origin={"kind": "task-notification"})
+
+
+LAUNCHED = [_text("Async agent launched successfully.\nagentId: a1b2 (internal ID)")]
+
+
+def test_a_background_sub_agent_shows_its_final_result_not_the_launch_notice(sysroot: Path) -> None:
+    records = [
+        _prompt("go"),
+        _say(_use("a1", "Agent", {"description": "Find it", "prompt": "look", "run_in_background": True})),
+        _result("a1", LAUNCHED),
+        _say(_text("Waiting for it.")),
+        _notice("a1", "first stop"),
+        _notice("a1", "Found it\nin x.py."),
+        _say(_text("It found it.")),
+    ]
+    entries = _page(_write(sysroot, records))["entries"]
+    assert [e["kind"] for e in entries] == ["prompt", "tool", "reply", "reply"]
+    assert (entries[1]["output"], entries[1]["error"]) == ("Found it\nin x.py.", False)
+
+
+def test_a_background_sub_agent_on_an_older_page_and_a_late_notice(sysroot: Path) -> None:
+    call = [
+        _prompt("go"),
+        _say(_use("a1", "Agent", {"description": "d", "prompt": "p"})),
+        _result("a1", LAUNCHED),
+    ]
+    path = _write(
+        sysroot, [*call, *[_prompt(f"p{n}") for n in range(transcript.PAGE)], _notice("a1", "x", "failed")]
+    )
+    newest = _page(path)
+    older = _page(path, before=newest["start"])
+    assert (older["entries"][1]["output"], older["entries"][1]["error"]) == ("x", True)
+    assert not any(e["kind"] == "prompt" and "task-notification" in e["text"] for e in newest["entries"])
+    fresh = _write(sysroot, call)
+    first = _page(fresh)
+    assert first["entries"][1]["output"].startswith("Async agent launched")
+    with fresh.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(_notice("a1", "done"), separators=(",", ":")) + "\n")
+    late = _page(fresh, after=first["end"])
+    assert [(e["kind"], e["id"], e["output"]) for e in late["entries"]] == [("result", "a1", "done")]
 
 
 def test_pages_go_back_by_offset_without_overlap(sysroot: Path) -> None:

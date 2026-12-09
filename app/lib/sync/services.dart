@@ -1,6 +1,7 @@
 /// Everything the app talks to, built once per start.
 library;
 
+import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
@@ -43,8 +44,12 @@ class AppServices {
     this.usage,
   });
 
-  /// Builds the production bundle for [config].
-  static Future<AppServices> open(FirebaseConfig config) async {
+  /// Builds the production bundle for [config]; [store] replaces the
+  /// keystore session (the emulator entry in `demo/` seeds the PC's).
+  static Future<AppServices> open(
+    FirebaseConfig config, {
+    FirebaseCredentialStore? store,
+  }) async {
     // Restore the sync login a reinstall lost (crdt_sync_flutter 0.10.0), and
     // ask for all-files access once when the mirror is unavailable.
     await restoreSyncLogin();
@@ -54,7 +59,7 @@ class AppServices {
     final auth = RelayAuth(
       config: config,
       googleToken: googleIdToken,
-      store: secureCredentialStore('todoimpl.firebase.credentials'),
+      store: store ?? secureCredentialStore('todoimpl.firebase.credentials'),
     );
     final client = RtdbClient(
       layout: kTodoImplLayout,

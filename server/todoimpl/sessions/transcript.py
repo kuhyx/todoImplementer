@@ -7,18 +7,21 @@ the client already holds:
 - `before=<start>`: the page before an earlier answer's `start` (scrolling up);
 - `after=<end>`: everything written after an earlier answer's `end` (the 3 s poll while a turn runs).
 
-Entries are what kuhy typed (`prompt`), Claude's text (`reply`) and one row per tool call (`tool`): its input in
-full as JSON text, its output cut at `CUT` characters (`cut`). A sub-agent call (Agent or Task) is one row
+Entries are what kuhy typed (`prompt`), Claude's text (`reply`) and one row per tool call (`tool`): its input
+in full as JSON text, its output cut at `CUT` characters (`cut`). A sub-agent call (Agent or Task) is one row
 holding its prompt and its final result. Thinking blocks, hook, meta and system records and a sub-agent's own
-records (`isSidechain`) are never sent. A tool result fills its call's row; when the call was served on an
-earlier page, an `after` page sends it as a `result` entry with the call's id. A call whose result lies past a
-page's end (an older page) is filled by looking ahead for its `tool_use_id`.
+records (`isSidechain`) are never sent. A sub-agent run in the background answers its call at once with a
+launch notice; its final result comes later as a `<task-notification>` naming the call's id, which fills the
+row like a late tool result (the newest one wins). A tool result fills its call's row; when the call was
+served on an earlier page, an `after` page sends it as a `result` entry with the call's id. A call whose
+result lies past a page's end (an older page) is filled by looking ahead for its `tool_use_id`.
 """
 
 from __future__ import annotations
 
 import json
 import mmap
+import re
 from typing import TYPE_CHECKING, Any, Final
 
 from . import tags
@@ -31,9 +34,22 @@ PAGE: Final = 60
 CUT: Final = 4000
 SUMMARY_CHARS: Final = 200
 AGENT_TOOLS: Final = frozenset({"Agent", "Task"})
-_SUMMARY_KEYS: Final = ("description", "command", "file_path", "notebook_path", "pattern", "path", "url", "query")
+_SUMMARY_KEYS: Final = (
+    "description",
+    "command",
+    "file_path",
+    "notebook_path",
+    "pattern",
+    "path",
+    "url",
+    "query",
+)
 _SKIP_FLAGS: Final = ("isSidechain", "isMeta", "isCompactSummary", "isVisibleInTranscriptOnly")
 _TURN_MARKERS: Final = (b'"type":"user"', b'"type":"assistant"')
+_NOTICE: Final = re.compile(
+    r"\A\s*<task-notification>.*?<tool-use-id>([^<]+)</tool-use-id>.*?<status>([^<]*)</status>.*?<result>(.*)</result>",
+    re.DOTALL,
+)
 
 type Entry = dict[str, Any]
 type Result = tuple[str, str | None, str | None, bool]  # tool_use id, ts, output, is_error
@@ -119,6 +135,13 @@ def _output(content: object, *, agent: bool) -> str:
     return "\n".join(parts)
 
 
+def _notice(content: object) -> tuple[str, object, bool] | None:
+    """Return a background sub-agent's final result (call id, text, failed) from its task notification."""
+    if not isinstance(content, str) or not (found := _NOTICE.match(content)):
+        return None
+    return found.group(1), found.group(3).strip(), found.group(2) not in {"completed", ""}
+
+
 def _parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, object, bool]]]:
     """Return a record's entries and its tool results (id, content, is_error)."""
     ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
@@ -135,9 +158,13 @@ def _parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, object,
             elif block.get("type") == "tool_use":
                 entries.append(_tool(block, ts))
         return entries, results
+    if (notice := _notice(content)) is not None:
+        return entries, [notice]
     for block in content if isinstance(content, list) else ():
         if isinstance(block, dict) and block.get("type") == "tool_result":
-            results.append((str(block.get("tool_use_id") or ""), block.get("content"), bool(block.get("is_error"))))
+            results.append(
+                (str(block.get("tool_use_id") or ""), block.get("content"), bool(block.get("is_error")))
+            )
     if not results and (typed := tags.prompt_text(record)):
         entries.append(_entry("prompt", ts, typed))
     return entries, results
@@ -173,20 +200,33 @@ def _boundary(mm: mmap.mmap, offset: int, last: int) -> None:
         raise OffsetError(msg)
 
 
+def _line_at(mm: mmap.mmap, hit: int) -> bytes:
+    """Return the whole line holding offset `hit`."""
+    start = mm.rfind(b"\n", 0, hit) + 1
+    stop = mm.find(b"\n", hit)
+    return mm[start : stop if stop >= 0 else len(mm)]
+
+
 def _look_ahead(mm: mmap.mmap, end: int, wanted: dict[str, Entry]) -> None:
-    """Fill the calls whose results come after the page from the lines that carry their ids."""
+    """Fill the calls whose results come after the page from the lines that carry their ids.
+
+    A background sub-agent's last task notification beats the launch notice its call got first.
+    """
     for tool_id, entry in wanted.items():
-        hit = mm.find(b'"tool_use_id":"' + tool_id.encode() + b'"', end)
-        if hit < 0:
-            continue
-        start = mm.rfind(b"\n", 0, hit) + 1
-        stop = mm.find(b"\n", hit)
-        record = _record(mm[start : stop if stop >= 0 else len(mm)])
-        if record is None:
-            continue
-        for found, content, error in _parts(record)[1]:
-            if found == tool_id:
-                _fill(entry, content, error=error)
+        key = tool_id.encode()
+        for hit in (
+            mm.rfind(b"<tool-use-id>" + key + b"</tool-use-id>", end),
+            mm.find(b'"tool_use_id":"' + key + b'"', end),
+        ):
+            record = _record(_line_at(mm, hit)) if hit >= 0 else None
+            found = (
+                [(content, error) for got, content, error in _parts(record)[1] if got == tool_id]
+                if record
+                else []
+            )
+            if found:
+                _fill(entry, found[-1][0], error=found[-1][1])
+                break
 
 
 def _older(mm: mmap.mmap, end: int) -> tuple[list[Entry], int]:
@@ -215,7 +255,7 @@ def _older(mm: mmap.mmap, end: int) -> tuple[list[Entry], int]:
             if entry["id"] in results:
                 content, error = results[entry["id"]]
                 _fill(entry, content, error=error)
-            else:
+            if entry["id"] not in results or entry["agent"]:  # a background sub-agent's notice may come later
                 open_calls[entry["id"]] = entry
     _look_ahead(mm, end, open_calls)
     return page, start
