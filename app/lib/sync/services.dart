@@ -9,6 +9,7 @@ import 'package:todo_implementer/sync/feed_cache.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
+import 'package:todo_implementer/sync/login_mirror_startup.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
@@ -44,7 +45,12 @@ class AppServices {
 
   /// Builds the production bundle for [config].
   static Future<AppServices> open(FirebaseConfig config) async {
+    // Restore the sync login a reinstall lost (crdt_sync_flutter 0.10.0), and
+    // ask for all-files access once when the mirror is unavailable.
+    await restoreSyncLogin();
+
     final dev = await deviceId();
+
     final auth = RelayAuth(
       config: config,
       googleToken: googleIdToken,
