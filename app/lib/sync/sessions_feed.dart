@@ -190,13 +190,12 @@ List<String> unsentPrompts(List<Json> outbox, String id) => [
 ];
 
 /// Sends one relay request (the board relay's `send`).
-typedef RelaySend =
-    Future<RelayOutcome> Function(
-      String kind,
-      Json body, {
-      Duration? timeout,
-      String? rid,
-    });
+typedef RelaySend = Future<RelayOutcome> Function(
+  String kind,
+  Json body, {
+  Duration? timeout,
+  String? rid,
+});
 
 /// How often an open sheet asks for new lines while a turn runs.
 const kTranscriptPoll = Duration(seconds: 3);
