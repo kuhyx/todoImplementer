@@ -124,6 +124,13 @@ void main() {
       kind: OutcomeKind.ok,
       summary: 'marked 1',
     ));
+    // Over the relay a success has no `ok` (the bridge drops `ok: true`).
+    expect(
+      sessionOutcome(
+        const RelayOk({'refused': false, 'summary': 'Turn started.'}),
+      ),
+      (kind: OutcomeKind.ok, summary: 'Turn started.'),
+    );
     expect(
       sessionOutcome(
         const RelayOk({'ok': false, 'refused': true, 'summary': 'too new'}),

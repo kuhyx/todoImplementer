@@ -37,6 +37,8 @@ def test_refusals(reply: Reply, code: str, message: str, retry: bool) -> None:
 
 def test_data_shapes() -> None:
     assert bridge.data_of(json_reply({"ok": True, "task": 1})) == {"task": 1}
+    refused = {"ok": False, "refused": True, "summary": "a turn is already running"}
+    assert bridge.data_of(json_reply(refused)) == refused  # a 200 refusal keeps its ok: false
     assert bridge.data_of(json_reply([1, 2])) == {"data": [1, 2]}
     assert bridge.data_of(Reply(200, b"a\nb", "application/x-ndjson")) == {"text": "a\nb"}
     assert bridge.data_of(Reply(200, b"\x01", "image/png")) == {"png_b64": "AQ=="}
