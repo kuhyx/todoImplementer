@@ -138,8 +138,32 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
         continued = Chains(sessions).continued_by(session_id)
         reason = sendguard.reason(session, ctx, continued["title"] if continued else None)
         if reason is not None:
+            _note_refused(session_id, reason, ctx.rows.get(session_id))
             return _refused(reason, session_id)
         return _run(session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False)
+
+
+def _note_refused(session_id: str, reason: str, row: dict[str, Any] | None) -> None:
+    """Keep a refused send as the session's failed turn, so its tile's failure glyph names why.
+
+    A send queued offline is refused on delivery with no sheet open to say so (C18). A running turn keeps its
+    row: the refusal is that it runs. The row is seen, so the session is not "waiting for you"; the next send
+    that starts replaces it.
+    """
+    if row is not None and row.get("state") == phonestore.RUNNING:
+        return
+    at = now()
+    phonestore.put(
+        session_id,
+        {
+            "origin": phonestore.VIA.get(),
+            "state": phonestore.FAILED,
+            "reason": reason[: phonestore.REASON_CHARS],
+            "started": at,
+            "ended": at,
+            "seen": True,
+        },
+    )
 
 
 def _model(session: Session, row: dict[str, Any] | None) -> str | None:
