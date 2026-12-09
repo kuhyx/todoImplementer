@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://todoimplementer.local/contracts/response.schema.json",
   "title": "POST /api/task/<item-id>/<action> response",
-  "description": "ok:true (HTTP 200) returns the updated card. ok:false carries the HTTP status: 400 bad_request, 403 forbidden (Origin or token), 404 not_found, 409 disabled (the action is not enabled; message is its reason) or conflict, 500 internal.",
+  "description": "ok:true (HTTP 200) returns the updated card. ok:false carries the HTTP status: 400 bad_request, 403 forbidden (Origin or token), 404 not_found, 409 disabled (the action is not enabled; message is its reason, and an action the card does not list says `<action> isn't offered: the card <state>`; a Start on a card already queued, working or paused on the plan limit is ok:true with the card instead) or conflict, 500 internal.",
   "oneOf": [
     {
       "type": "object",

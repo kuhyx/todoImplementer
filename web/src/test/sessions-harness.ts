@@ -54,6 +54,8 @@ export interface Options {
   /** The answer of every POST (default: ok). */
   reply?: unknown;
   rows?: Session[];
+  /** More routes ("METHOD path"), or replacements of the defaults. */
+  routes?: Record<string, unknown>;
 }
 
 /** Mount the page over a mutable list. */
@@ -66,6 +68,7 @@ export async function mount(hash = "", options: Options = {}): Promise<Harness> 
     "POST /api/sessions/handoff": () => reply,
     "POST /api/sessions/mark": () => reply,
     "POST /api/sessions/resume": () => reply,
+    ...options.routes,
   });
   harness.posts = () => {
     return harness.stub.calls

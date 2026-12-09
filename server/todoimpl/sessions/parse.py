@@ -58,6 +58,8 @@ class Session:
     # The last turn finished: its last assistant record stopped on `end_turn` and no prompt came after it.
     # A session cut off mid-work ends on `tool_use` (sessions/live.py tells done from abandoned by it).
     ended: bool = False
+    # The model of the last main-thread reply (`message.model`; the `<synthetic>` error records skipped).
+    model: str | None = None
 
 
 @dataclass(slots=True)
@@ -71,6 +73,7 @@ class _Tail:
     prompt_after_answer: bool = False
     last_stop: str | None = None  # stop_reason of the last main-thread assistant record
     stop_seen: bool = False
+    model: str | None = None  # model of the newest main-thread reply
 
 
 def _turn(line: bytes) -> dict[str, Any] | None:
@@ -103,14 +106,14 @@ def _backward(mm: mmap.mmap) -> Iterator[bytes]:
         end = start - 1
 
 
-def _head(mm: mmap.mmap) -> tuple[str, str] | None:
-    """Return (cwd, first prompt), or None for SDK runs and prompt-less files."""
+def _head(mm: mmap.mmap, *, headless: bool = False) -> tuple[str, str] | None:
+    """Return (cwd, first prompt), or None for SDK runs (unless `headless`) and prompt-less files."""
     cwd = ""
     for line in _forward(mm):
         record = _turn(line)
         if record is None:
             continue
-        if record.get("entrypoint") in EXCLUDED_ENTRYPOINTS:
+        if record.get("entrypoint") in EXCLUDED_ENTRYPOINTS and not headless:
             return None
         cwd = cwd or str(record.get("cwd") or "")
         if record.get("type") == "user":
@@ -128,6 +131,8 @@ def _tail(mm: mmap.mmap) -> _Tail:
         if record is None:
             continue
         kind = record.get("type")
+        if kind == "assistant" and seen.model is None and not record.get("isSidechain"):
+            seen.model = _model(record)
         if kind == "assistant" and not seen.stop_seen and not record.get("isSidechain"):
             message = record.get("message")
             seen.stop_seen = True
@@ -142,9 +147,16 @@ def _tail(mm: mmap.mmap) -> _Tail:
                 seen.user, seen.user_ts = prompt, record.get("timestamp")
                 # Met before the answer on a backward walk = typed after it.
                 seen.prompt_after_answer = seen.assistant is None
-        if seen.assistant is not None and seen.user is not None:
+        if seen.assistant is not None and seen.user is not None and seen.model is not None:
             break
     return seen
+
+
+def _model(record: dict[str, Any]) -> str | None:
+    """Return the model an assistant record names, None for an error record (`<synthetic>`)."""
+    message = record.get("message")
+    found = message.get("model") if isinstance(message, dict) else None
+    return found if isinstance(found, str) and found and not found.startswith("<") else None
 
 
 def _last_value(mm: mmap.mmap, needle: bytes, field: str) -> str | None:
@@ -191,14 +203,17 @@ def _status_of(seen: _Tail) -> str:
     return tags.UNTAGGED if _interrupted(seen) else tags.classify(seen.assistant)
 
 
-def read_session(path: Path) -> Session | None:
-    """Read one transcript; None when it is not an interactive session."""
+def read_session(path: Path, *, headless: bool = False) -> Session | None:
+    """Read one transcript; None when it is not an interactive session.
+
+    `headless` reads an SDK run too: a session a phone or page turn started (`sessions/phonestore.py`).
+    """
     with path.open("rb") as handle:
         stat = path.stat()
         if stat.st_size == 0:
             return None
         with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            head = _head(mm)
+            head = _head(mm, headless=headless)
             if head is None:
                 return None
             cwd, first_prompt = head
@@ -216,4 +231,5 @@ def read_session(path: Path) -> Session | None:
         mtime_ns=stat.st_mtime_ns,
         path=str(path),
         ended=seen.last_stop == "end_turn" and not _interrupted(seen),
+        model=seen.model,
     )

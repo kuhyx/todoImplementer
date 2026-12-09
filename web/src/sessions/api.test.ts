@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { result, sessionList } from "#fixtures/fixture-sessions";
+import { result, sessionList, sid, transcriptPage } from "#fixtures/fixture-sessions";
 import { stubFetch } from "#fixtures/net";
 import { ApiError } from "@/lib/http";
-import { actionUrl, loadSessions, postSessions } from "@/sessions/api";
+import { actionUrl, loadRepos, loadSessions, loadTranscript, postSessions, transcriptUrl } from "@/sessions/api";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -56,5 +56,32 @@ describe("postSessions", () => {
   it("rejects when the server cannot be reached", async () => {
     stubFetch({ "POST /api/sessions/mark": new Error("down") });
     await expect(post()).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("the transcript and the repos", () => {
+  const url = `/api/sessions/${sid(1)}/transcript`;
+
+  it("pages back with ?before=start and polls on with ?after=end", () => {
+    expect(transcriptUrl(sid(1))).toBe(url);
+    expect(transcriptUrl(sid(1), { before: 400 })).toBe(`${url}?before=400`);
+    expect(transcriptUrl(sid(1), { after: 900 })).toBe(`${url}?after=900`);
+  });
+
+  it("parses a page and rejects one the contract does not allow", async () => {
+    const stub = stubFetch({ [`GET ${url}`]: transcriptPage(1) });
+    expect((await loadTranscript(sid(1), { after: 900 })).end).toBe(900);
+    expect(stub.calls[0]?.url).toBe(`${url}?after=900`);
+    stubFetch({ [`GET ${url}`]: { ...transcriptPage(1), extra: 1 } });
+    await expect(loadTranscript(sid(1))).rejects.toThrow(/unexpected shape/v);
+  });
+
+  it("reads only the board's repos", async () => {
+    stubFetch({ "GET /api/board": { repos: ["kuhyx/a"], tasks: [{ anything: true }] } });
+    expect(await loadRepos()).toEqual(["kuhyx/a"]);
+  });
+
+  it("posts send, new and stop to their own routes", () => {
+    expect(["send", "new", "stop"].map((action) => actionUrl(action as "send"))).toEqual(["/api/sessions/send", "/api/sessions/new", "/api/sessions/stop"]);
   });
 });

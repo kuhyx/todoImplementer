@@ -158,15 +158,15 @@ void main() {
     expect(copied.value, contains('--resume $_a'));
     await tester.tap(find.byKey(const Key('session-mark')));
     await tester.pumpAndSettle();
-    expect(relay.sent[0].$1, 'session_mark');
-    expect(relay.sent[0].$2, {
+    expect(relay.acts[0].$1, 'session_mark');
+    expect(relay.acts[0].$2, {
       'args': {'id': _a, 'mark': 'done'},
     });
-    expect(relay.sent[1].$1, 'snapshot_refresh');
+    expect(relay.acts[1].$1, 'snapshot_refresh');
     expect(find.byKey(const Key('session-outcome')), findsOneWidget);
     // A tap on delete only buzzes; the long press sends.
     await tester.tap(find.byKey(const Key('session-delete')));
-    expect(relay.sent, hasLength(2));
+    expect(relay.acts, hasLength(2));
     relay.outcomes['session_delete'] = const RelayOk({
       'ok': false,
       'refused': true,
@@ -174,7 +174,7 @@ void main() {
     });
     await tester.longPress(find.byKey(const Key('session-delete')));
     await tester.pumpAndSettle();
-    expect(relay.sent.last.$1, 'session_delete');
+    expect(relay.acts.last.$1, 'session_delete');
     expect(find.byIcon(Icons.lock_outline), findsWidgets);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
@@ -200,12 +200,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     relay.gate!.complete();
     await tester.pumpAndSettle();
-    expect(relay.sent.first.$2, {
+    expect(relay.acts.first.$2, {
       'args': {'id': _m, 'mark': null},
     });
     await tester.tap(find.byKey(const Key('session-resume')));
     await tester.pumpAndSettle();
-    expect(relay.sent.last.$1, 'session_resume');
-    expect(relay.sent.where((s) => s.$1 == 'snapshot_refresh'), hasLength(1));
+    expect(relay.acts.last.$1, 'session_resume');
+    expect(relay.acts.where((s) => s.$1 == 'snapshot_refresh'), hasLength(1));
   });
 }

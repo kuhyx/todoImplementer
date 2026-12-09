@@ -1,11 +1,17 @@
 /// Answering a spec card's open questions: the questions come from
 /// `task_detail` (Claude's content), each field starts on the recommended
-/// answer, and the send button posts `task_spec_answers`.
+/// answer, and the send button posts `task_spec_answers`. With every field
+/// empty the button is disabled and a tap says why: RTDB drops an empty
+/// `answers` map, so the PC would read no answers at all.
 library;
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/ui/board/glyphs.dart';
+
+/// Why the send button is disabled with every field empty.
+const kAnswerOne = 'answer at least one question';
 
 /// One open spec question.
 class SpecQuestion {
@@ -57,9 +63,14 @@ class SpecAnswers extends StatefulWidget {
 class _SpecAnswersState extends State<SpecAnswers> {
   late final Map<String, TextEditingController> _fields = {
     for (final q in widget.questions)
-      q.id: TextEditingController(text: q.recommendation),
+      q.id: TextEditingController(text: q.recommendation)
+        ..addListener(_changed),
   };
   bool _busy = false;
+
+  void _changed() => setState(() {});
+
+  bool get _empty => _fields.values.every((c) => c.text.trim().isEmpty);
 
   @override
   void dispose() {
@@ -82,6 +93,20 @@ class _SpecAnswersState extends State<SpecAnswers> {
     }
   }
 
+  Widget _button() => IconButton.filled(
+    key: const Key('answers-send'),
+    onPressed: _busy || _empty ? null : _send,
+    icon: _busy
+        ? const SizedBox.square(
+            dimension: AppSpacing.md,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(
+            Icons.send,
+            semanticLabel: _empty ? kAnswerOne : 'Send answers',
+          ),
+  );
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -100,16 +125,7 @@ class _SpecAnswersState extends State<SpecAnswers> {
       ],
       Align(
         alignment: Alignment.centerRight,
-        child: IconButton.filled(
-          key: const Key('answers-send'),
-          onPressed: _busy ? null : _send,
-          icon: _busy
-              ? const SizedBox.square(
-                  dimension: AppSpacing.md,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.send, semanticLabel: 'Send answers'),
-        ),
+        child: _empty ? tapTip(kAnswerOne, _button()) : _button(),
       ),
     ],
   );

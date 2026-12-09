@@ -25,7 +25,7 @@ def schema_kinds() -> set[str]:
 
 def test_the_allowlist_is_the_contracts() -> None:
     assert set(kinds.ALL) == schema_kinds()
-    assert len(kinds.ALL) == len(set(kinds.ALL)) == 40
+    assert len(kinds.ALL) == len(set(kinds.ALL)) == 44
 
 
 def test_lanes() -> None:
@@ -65,6 +65,9 @@ VALID_ARGS: dict[str, dict[str, Any]] = {
     "session_mark": {"args": {"id": SID, "mark": "done"}},
     "session_delete": {"args": {"ids": [SID]}},
     "session_handoff": {"args": {"ids": [SID], "repos": {SID: "kuhyx/demo"}}},
+    "session_send": {"args": {"id": SID, "text": "now say ping", "images": [{"upload": "a" * 32}]}},
+    "session_new": {"args": {"repo": "kuhyx/demo", "model": "claude-opus-5-5", "text": "pong"}},
+    "session_stop": {"args": {"id": SID}},
 }
 SKIP = {"new_task", "session_resume"}  # their args need more than this test builds; the route checks them
 GOOD = [req(k, VALID_ARGS.get(k, b)) for k, b in bodies(CARD).items() if k not in SKIP]
@@ -85,6 +88,14 @@ BAD = [
     req("umbrella_log", {"card": CARD, "log": "a/b"}),
     req("live_watch", {"card": 7}),
     req("notify_test", {"x": 1}),
+    req("session_transcript", {"id": SID, "before": 1, "after": 2}),
+    req("session_transcript", {"id": "x"}),
+    req("session_transcript", {"id": SID, "before": -1}),
+    req("session_transcript", {"id": SID, "from": 1}),
+]
+GOOD += [
+    req("session_transcript", {"id": SID, "before": 120}),
+    req("session_transcript", {"id": SID, "after": 0}),
 ]
 
 

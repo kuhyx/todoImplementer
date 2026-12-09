@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
 
 /// Glyph of a status tag.
 IconData statusIcon(SessionStatus s) => switch (s) {
@@ -41,6 +42,9 @@ String statusName(SessionStatus s) => switch (s) {
   SessionStatus.continuing => 'continuing in a new session',
   SessionStatus.abandoned => 'abandoned: closed before its work ended',
 };
+
+/// The continue glyph: a `cont-auto-<id>` session continues another.
+const IconData kContinueIcon = Icons.subdirectory_arrow_right;
 
 /// Glyph of a mark (null: the "all marks" filter).
 IconData markIcon(SessionMark? m) => switch (m) {
@@ -81,6 +85,27 @@ const spoken = <String, String>{
   'idle': 'idle for more than this many days',
   'wait': 'waiting for the PC',
   'errors': 'copy the errors',
+  'new': 'new session',
+  'send': 'send to the session',
+  'stop': 'stop the turn',
+  'model': 'model of the last reply',
+  'continued': 'went on in',
+  'continues': 'continues an earlier session',
+  'turn-running': 'a turn from the phone or the page runs',
+  'waiting': 'waiting for you',
+  'failed': 'the last turn failed',
+  'unsent': 'unsent: goes out on the next sync',
+  'older': 'loading older entries',
+  'cut': 'cut at 4,000 characters',
+};
+
+/// Short name of a model id (as the board's picker names it), else the id.
+String modelLabel(String id) => switch (id) {
+  'claude-fable-5-2' => 'Fable 5.2',
+  'claude-opus-5-5' => 'Opus 5.5',
+  'claude-sonnet-5-5' => 'Sonnet 5.5',
+  'claude-haiku-5-5' => 'Haiku 5.5',
+  _ => id,
 };
 
 /// One-word tooltip for each session button.
@@ -92,6 +117,8 @@ String sessionTooltip(String id) => switch (id) {
   'mark' => 'done',
   'unmark' => 'undo',
   'delete' => 'delete',
+  'stop' => 'stop',
+  'send' => 'send',
   _ => id,
 };
 
@@ -108,13 +135,25 @@ IconData sortIcon(SessionSort s) => switch (s) {
 IconData outcomeIcon(OutcomeKind k) => switch (k) {
   OutcomeKind.ok => Icons.check,
   OutcomeKind.refused => Icons.lock_outline,
+  OutcomeKind.queued => Icons.cloud_upload_outlined,
   OutcomeKind.failed => Icons.error_outline,
 };
 
-/// The answer as a glyph; its own words are the semantics label only.
-Widget outcomeGlyph(SessionOutcome o, {Key? key}) => Icon(
-  outcomeIcon(o.kind),
-  key: key,
-  color: o.kind == OutcomeKind.ok ? AppPalette.success : AppPalette.danger,
-  semanticLabel: o.summary.isEmpty ? o.kind.name : o.summary,
-);
+/// The answer as a glyph; its own words are the semantics label, and a
+/// tap shows them in a tooltip.
+Widget outcomeGlyph(SessionOutcome o, {Key? key}) {
+  final words = o.summary.isEmpty ? o.kind.name : o.summary;
+  return tapTip(
+    words,
+    Icon(
+      outcomeIcon(o.kind),
+      key: key,
+      color: switch (o.kind) {
+        OutcomeKind.ok => AppPalette.success,
+        OutcomeKind.queued => AppPalette.mutedOnDark,
+        _ => AppPalette.danger,
+      },
+      semanticLabel: words,
+    ),
+  );
+}

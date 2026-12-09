@@ -1,4 +1,4 @@
-"""GET routes that live in their own modules: the umbrella track, note images (T2535), the OmniRoute panel."""
+"""GET routes that live in their own modules: the umbrella track, note images (T2535), the OmniRoute panel, a session's transcript."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from todoimpl.newtask import imagelinks, images
 
 from . import gateway, umbrella
+from . import sessions as sessions_http
 from .reply import Reply, error_reply
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ def route(path: str, backend: Backend, query: str = "") -> Callable[[], Reply] |
         return lambda: gateway.landing(query)
     if match := IMAGE_PATH.fullmatch(path):
         return lambda: image(match.group(1))
+    if found := sessions_http.TRANSCRIPT_PATH.fullmatch(path):
+        return lambda: sessions_http.transcript_page(found.group(1), query)
     return umbrella.route(path, backend)
 
 

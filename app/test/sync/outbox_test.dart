@@ -120,4 +120,54 @@ void main() {
     ]);
     await sub.cancel();
   });
+
+  test('[C18] a session prompt sent offline is kept, listed as unsent and '
+      'delivered once with the id of its first try', () async {
+    const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+    final body = {
+      'args': {
+        'id': id,
+        'text': 'now say ping',
+        'images': [
+          {'data_b64': 'AAA'},
+        ],
+      },
+    };
+    final offline = FakeRelay()
+      ..outcomes['session_send'] = _offline
+      ..outcomes['session_new'] = _offline;
+    final first = restart(offline);
+    final out = await first.send('session_send', body);
+    expect((out as RelayOk).data['queued'], isTrue);
+    await first.send('session_new', {
+      'args': {
+        'repo': 'kuhyx/demo',
+        'model': 'claude-sonnet-5-5',
+        'text': 'go',
+      },
+    });
+    expect(first.queued().map((q) => q['kind']), [
+      'session_send',
+      'session_new',
+    ]);
+    final rid = offline.rids.first;
+    expect(rid, isNotNull);
+    final back = FakeRelay();
+    final relay = restart(back);
+    final sub = relay.boards().listen((_) {});
+    back.push(boardJson(const []));
+    await pumpEventQueue();
+    back.push(boardJson(const []));
+    await pumpEventQueue();
+    await sub.cancel();
+    final sends = [
+      for (final (i, s) in back.sent.indexed)
+        if (s.$1 == 'session_send') (s.$2, back.rids[i]),
+    ];
+    expect(sends, hasLength(1));
+    expect(sends.single.$1, body);
+    expect(sends.single.$2, rid);
+    expect(back.sent.where((s) => s.$1 == 'session_new'), hasLength(1));
+    expect(relay.queued(), isEmpty);
+  });
 }

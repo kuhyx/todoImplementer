@@ -1,6 +1,7 @@
 /// The buttons a card offers, exactly as the server lists them: enabled ones
-/// run, disabled ones are drawn dimmed with a block badge and keep their
-/// reason as screen-reader text (textgate). `confirm` actions fire on a long
+/// run, disabled ones are drawn dimmed with a block badge, keep their
+/// reason as screen-reader text (textgate) and show it in a tooltip on a
+/// tap. `confirm` actions fire on a long
 /// press only (hold-to-confirm instead of a "sure?" dialog).
 library;
 
@@ -81,7 +82,8 @@ class _ActionButton extends StatelessWidget {
         : Icon(actionIcon(a.id));
     final button = IconButton.filledTonal(
       key: ValueKey('action-${a.id}'),
-      tooltip: actionTooltip(a.id),
+      // A disabled one's tooltip is its reason, shown on a tap (below).
+      tooltip: a.enabled ? actionTooltip(a.id) : null,
       onPressed: live ? (a.confirm ? HapticFeedback.heavyImpact : onRun) : null,
       onLongPress: live && a.confirm ? onRun : null,
       icon: icon,
@@ -93,10 +95,14 @@ class _ActionButton extends StatelessWidget {
       excludeSemantics: true,
       child: a.enabled
           ? button
-          : Badge(
-              backgroundColor: AppPalette.danger,
-              label: const Icon(Icons.block, size: AppSpacing.sm + 2),
-              child: button,
+          : tapTip(
+              a.reason ?? actionTooltip(a.id),
+              key: ValueKey('action-reason-${a.id}'),
+              Badge(
+                backgroundColor: AppPalette.danger,
+                label: const Icon(Icons.block, size: AppSpacing.sm + 2),
+                child: button,
+              ),
             ),
     );
   }

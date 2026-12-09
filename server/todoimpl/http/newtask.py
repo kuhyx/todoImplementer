@@ -28,8 +28,10 @@ MB = 1024 * 1024
 MAX_BODY = 40 * MB  # 8 inline images of up to 6 MB each, base64 (4/3), plus the text
 MAX_IMAGES = noteimages.MAX_IMAGES
 MAX_IMAGE = noteimages.MAX_INLINE
-BIG_KINDS = frozenset({"new_task", "task_send", "image_upload"})  # relay kinds that may carry image bytes
+# relay kinds that may carry image bytes
+BIG_KINDS = frozenset({"new_task", "task_send", "image_upload", "session_send", "session_new"})
 SEND_PATH = re.compile(r"/api/task/[^/]+/send")
+SESSION_TURN_PATHS = frozenset({"/api/sessions/send", "/api/sessions/new"})  # contracts/sessions.schema.json
 MAX_TITLE = 200
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 KEYS = frozenset({"repo", "title", "body", "images", "files"})
@@ -76,7 +78,7 @@ def _attachments(body: dict[str, Any]) -> tuple[tuple[noteimages.Ref, ...], tupl
 
 def big(path: str) -> bool:
     """Tell whether a POST to `path` may carry inline images, so it gets the 40 MB cap (T2322)."""
-    return path == PATH or SEND_PATH.fullmatch(path) is not None
+    return path == PATH or SEND_PATH.fullmatch(path) is not None or path in SESSION_TURN_PATHS
 
 
 def _title(title: object) -> str | None:

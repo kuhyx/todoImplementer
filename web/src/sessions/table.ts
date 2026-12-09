@@ -7,10 +7,10 @@ import { icon } from "@/components/icons";
 import { h } from "@/lib/dom";
 import { renderMarkdown } from "@/lib/markdown";
 import { type Perform, rowActions } from "@/sessions/actions";
-import { COLUMN_ICON, COLUMN_LABEL, label, STATUS_LABEL } from "@/sessions/labels";
+import { COLUMN_ICON, COLUMN_LABEL, label, STATUS_LABEL, talk } from "@/sessions/labels";
 import { ageLabel, groupRuns, SORT_KEYS } from "@/sessions/model";
-import { markGlyph, statusPill } from "@/sessions/parts";
-import { type StateMap, stateCell, stateDetails } from "@/sessions/state";
+import { continueGlyph, markGlyph, statusPill, turnGlyphs } from "@/sessions/parts";
+import { stateCell, stateDetails, type StateMap } from "@/sessions/state";
 
 export type SortName = (typeof SORT_KEYS)[number];
 export const COLUMN_COUNT = 8;
@@ -28,6 +28,8 @@ export interface TableContext {
   onToggle: (id: string) => void;
   open: ReadonlySet<string>;
   outcomes: ReadonlyMap<string, Outcome>;
+  /** The row's talk panel (transcript and prompt box): one element per session that lives across redraws. */
+  panel: (item: Item) => HTMLElement;
   perform: Perform;
   query: Query;
   selected: ReadonlySet<string>;
@@ -71,16 +73,18 @@ function head(context: TableContext): HTMLElement {
 }
 
 function details(item: Item, context: TableContext): HTMLElement {
-  const line = (glyph: "folder" | "link" | "log" | "person", body: HTMLElement): HTMLElement =>
+  const line = (glyph: "folder" | "link" | "log" | "person" | "tag", body: HTMLElement): HTMLElement =>
     h("div", { class: "detail-line" }, icon(glyph), body);
   return h(
     "td",
     { attrs: { colspan: COLUMN_COUNT }, class: "detail" },
     line("folder", h("code", { text: item.cwd })),
     line("link", h("code", { text: item.id })),
+    item.name !== "" && line("tag", h("code", { attrs: { "data-name": true, title: talk.name }, text: item.name })),
     line("person", h("p", { class: "prompt", text: item.last_user })),
     line("log", renderMarkdown(item.last_assistant)),
     ...stateDetails(context.state.get(item.id)),
+    context.panel(item),
   );
 }
 
@@ -94,14 +98,14 @@ function row(item: Item, context: TableContext): HTMLTableRowElement[] {
   const title = h("button", { attrs: { "aria-expanded": isOpen, "aria-label": item.title === "" ? item.id : item.title, type: "button" }, class: "title-btn", text: item.title === "" ? item.id.slice(0, 8) : item.title });
   const main = h(
     "tr",
-    { attrs: { "data-id": item.id, "data-status": item.status }, class: item.done ? "dim" : "", on: { click: (event) => {
+    { attrs: { "data-id": item.id, "data-status": item.status, "data-waiting": item.waiting ? true : null }, class: item.done ? "dim" : "", on: { click: (event) => {
       if ((event.target as Element).closest("input, .row-actions") === null) context.onToggle(item.id);
     } } },
     h("td", { class: "select-cell" }, box),
     h("td", {}, statusPill(item.status)),
     h("td", { attrs: { title: item.last_ts ?? "" }, class: "num" }, ageLabel(item, context.nowMs)),
     h("td", { class: "col-project" }, item.project),
-    h("td", {}, title),
+    h("td", { class: "col-title" }, continueGlyph(item), title, ...turnGlyphs(item)),
     h("td", { class: "col-mark" }, markGlyph(item.mark)),
     stateCell(context.state.get(item.id)),
     h("td", { class: "col-actions" }, rowActions(item, context.perform, context.outcomes.get(item.id), context.isBusy)),

@@ -13,6 +13,7 @@ from todoimpl.newtask import noteimages
 
 QUESTION_ID = re.compile(r"Q[0-9]+")
 MAX_TEXT = 20000
+NO_ANSWERS = "answer at least one question"
 ACTIONS = (
     "start",
     "spec-answers",
@@ -45,11 +46,13 @@ def _only(body: dict[str, Any], key: str) -> str | None:
 
 
 def _answers(body: dict[str, Any]) -> str | None:
+    answers = body.get("answers", {})
+    if set(body) <= {"answers"} and isinstance(answers, dict) and not any(answers.values()):
+        return NO_ANSWERS  # RTDB prunes an empty map, so the phone's empty send arrives as {}
     if (bad := _only(body, "answers")) is not None:
         return bad
-    answers = body["answers"]
-    if not isinstance(answers, dict) or not answers:
-        return "answers must be a non-empty object"
+    if not isinstance(answers, dict):
+        return "answers must be an object"
     ok = all(QUESTION_ID.fullmatch(k) and isinstance(v, str) and v for k, v in answers.items())
     return None if ok else "answers must map Q<n> to non-empty text"
 

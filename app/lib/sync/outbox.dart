@@ -1,7 +1,9 @@
-/// Writes made with no network (T2604): a `new_task` or `task_send` whose
-/// relay PUT never reached the RTDB is kept on disk, shown on the board as
-/// a card with the unsent glyph (new tasks), and sent in order on the next
-/// board sync. A `timeout` is never queued: its request did land and the
+/// Writes made with no network (T2604): a `new_task`, `task_send`,
+/// `session_send` or `session_new` whose relay PUT never reached the RTDB
+/// is kept on disk, shown as unsent (a Backlog card with the unsent glyph
+/// for new tasks, an unsent prompt in the session sheet), and sent in order
+/// on the next board sync with the request id of its first try, so it is
+/// delivered once. A `timeout` is never queued: its request did land and the
 /// worker serves it later, so a resend would make it twice.
 library;
 
@@ -10,7 +12,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 
 /// The request kinds that carry kuhy's own text and are kept offline.
-const kOutboxKinds = {'new_task', 'task_send'};
+const kOutboxKinds = {'new_task', 'task_send', 'session_send', 'session_new'};
 
 /// The queue of unsent writes in [local].
 class Outbox {

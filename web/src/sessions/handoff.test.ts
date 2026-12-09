@@ -34,7 +34,7 @@ describe("one session", () => {
   });
 
   it("shows a refusal as a lock with the server's words", async () => {
-    const harness = await mount("", { reply: { argv: [], ok: false, refused: true, stderr: "", stdout: "", summary: "Nothing moved: already open." } });
+    const harness = await mount("", { reply: { argv: [], ok: false, refused: true, session: null, stderr: "", stdout: "", summary: "Nothing moved: already open." } });
     await click(q(harness.app, board(row(5))));
     expect(q(harness.app, `${row(5)} .outcome`).dataset.kind).toBe("refused");
     expect(q(harness.app, `${row(5)} .outcome`).title).toBe("Nothing moved: already open.");

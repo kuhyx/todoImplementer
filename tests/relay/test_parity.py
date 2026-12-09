@@ -46,6 +46,10 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "session_mark": {"args": {}},
         "session_delete": {"args": {}},
         "session_handoff": {"args": {}},
+        "session_send": {"args": {}},  # a bad body: 400 on both sides
+        "session_new": {"args": {}},
+        "session_stop": {"args": {}},
+        "session_transcript": {"id": "11111111-2222-4333-8444-555555555555"},  # unknown: 404 on both sides
         "task_detail": {"card": card},
         "task_issues": {"card": card},
         "task_shot": {"card": card, "name": "shots/a.png"},

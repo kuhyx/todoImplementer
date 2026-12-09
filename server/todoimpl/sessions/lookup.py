@@ -77,7 +77,7 @@ def known_sessions(body: object) -> list[Session] | MutationResult:
     raw = body["ids"]
     if "id" in body or not isinstance(raw, list) or not raw:
         return MutationResult.failure("Expected either 'id' or a non-empty list 'ids', not both.")
-    found = api.SCANNER.scan(api.projects_dir())[0]
+    found = api.scan_all()
     sessions: dict[str, Session] = {}
     bad: list[str] = []
     for item in raw:

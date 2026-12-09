@@ -1,11 +1,14 @@
-/// One session in the grid: its title and project (kuhy's own content),
-/// the status and mark glyphs and the idle time. Tap opens the sheet,
-/// long press selects it for the bulk bar.
+/// One session in the grid: its title (a continuation's root title, with
+/// the continue glyph) and project (kuhy's own content), the status and
+/// mark glyphs, a phone or page turn running, "waiting for you", the
+/// failure glyph of the last such turn (a tap shows its reason) and the
+/// idle time. Tap opens the sheet, long press selects it for the bulk bar.
 library;
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 
 /// The grid cell of one session.
@@ -47,6 +50,11 @@ class SessionTile extends StatelessWidget {
         session.project,
         statusName(session.status),
         markName(session.mark),
+        if (session.continues != null) ?spoken['continues'],
+        if (session.turnRuns) ?spoken['turn-running'],
+        if (session.waiting) ?spoken['waiting'],
+        if (session.turnFailed)
+          '${spoken['failed']}: ${session.turn?.reason ?? ''}',
       ].join('. '),
       excludeSemantics: true,
       child: Material(
@@ -68,16 +76,30 @@ class SessionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    session.shownTitle,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: muted
-                          ? AppPalette.mutedOnDark
-                          : AppPalette.textOnDark,
-                      fontSize: AppTextSize.label,
-                    ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (session.continues != null)
+                        const Icon(
+                          kContinueIcon,
+                          key: Key('tile-continues'),
+                          size: AppTextSize.body,
+                          color: AppPalette.mutedOnDark,
+                        ),
+                      Expanded(
+                        child: Text(
+                          session.shownTitle,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: muted
+                                ? AppPalette.mutedOnDark
+                                : AppPalette.textOnDark,
+                            fontSize: AppTextSize.label,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Text(
@@ -103,6 +125,7 @@ class SessionTile extends StatelessWidget {
                       size: AppTextSize.body,
                       color: AppPalette.mutedOnDark,
                     ),
+                    ..._turn(),
                     const Spacer(),
                     if (selected)
                       const Icon(
@@ -127,4 +150,34 @@ class SessionTile extends StatelessWidget {
       ),
     );
   }
+
+  /// The phone or page turn: running, waiting for kuhy, or failed (a tap
+  /// on the glyph shows the server's reason).
+  List<Widget> _turn() => [
+    if (session.turnRuns && session.status != SessionStatus.running)
+      const Icon(
+        Icons.autorenew,
+        key: Key('tile-running'),
+        size: AppTextSize.body,
+        color: AppPalette.info,
+      ),
+    if (session.waiting)
+      const Icon(
+        Icons.notifications_active_outlined,
+        key: Key('tile-waiting'),
+        size: AppTextSize.body,
+        color: AppPalette.warning,
+      ),
+    if (session.turnFailed)
+      tapTip(
+        session.turn?.reason ?? '',
+        key: const Key('tile-failure-tip'),
+        const Icon(
+          Icons.error_outline,
+          key: Key('tile-failure'),
+          size: AppTextSize.body,
+          color: AppPalette.danger,
+        ),
+      ),
+  ];
 }

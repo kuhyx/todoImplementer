@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 type Lane = Literal["act", "read"]
 ASK_VERBS: Final = ("answer", "take-recommended", "run", "undo", "approve", "reject")
-SESSION_VERBS: Final = ("resume", "mark", "delete", "handoff")
+SESSION_VERBS: Final = ("resume", "mark", "delete", "handoff", "send", "new", "stop")
 LOCAL: Final = ("live_watch", "snapshot_refresh", "notify_test", "image_upload")  # answered by the worker
 
 
@@ -71,6 +71,12 @@ def _args(path: str) -> Kind:
     return Kind("act", lambda b: Call("POST", path, _json(b["args"])))
 
 
+def _transcript(body: dict[str, Any]) -> Call:
+    """GET /api/sessions/<id>/transcript[?before=|?after=]: one page of a session's transcript."""
+    query = next((f"?{k}={int(body[k])}" for k in ("before", "after") if k in body), "")
+    return Call("GET", f"{sessions_http.GET_PATH}/{_seg(body['id'])}/transcript{query}")
+
+
 def _tokens(body: dict[str, Any]) -> Call:
     query = f"?{body['query']}" if body["query"] else ""
     return Call("GET", f"{tokens_api.PREFIX}{body['path']}{query}")
@@ -85,6 +91,7 @@ READS: Final[dict[str, Kind]] = {
         "read", lambda b: Call("GET", f"/api/umbrella/{_seg(b['card'])}/log/{_seg(b['log'])}")
     ),
     "tokens": Kind("read", _tokens),
+    "session_transcript": Kind("read", _transcript),
     "image_get": Kind(
         "read", lambda b: Call("GET", f"/api/image/{_seg(b['folder'])}/{_seg(b['file'])}")
     ),  # T2535

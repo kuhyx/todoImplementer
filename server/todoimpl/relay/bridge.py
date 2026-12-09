@@ -14,6 +14,7 @@ from rtdb_relay.server import RequestError
 
 from todoimpl.http.reply import STATUS
 from todoimpl.http.routes import SseReply
+from todoimpl.sessions.phonestore import VIA
 
 if TYPE_CHECKING:
     from todoimpl.http.reply import Reply
@@ -35,7 +36,11 @@ def send(router: Router, call: Call) -> Reply:
             raise RequestError(code="internal", message=msg)
         return reply
     raw = call.raw
-    return router.post(call.target, router.origins[-1], router.token, str(len(raw)), lambda n: raw[:n])
+    token = VIA.set("phone")  # a session turn started from here is the phone's (sessions/phonestore.py)
+    try:
+        return router.post(call.target, router.origins[-1], router.token, str(len(raw)), lambda n: raw[:n])
+    finally:
+        VIA.reset(token)
 
 
 def refusal(reply: Reply) -> RequestError:

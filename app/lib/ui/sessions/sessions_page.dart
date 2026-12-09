@@ -2,7 +2,8 @@
 /// node as a grid that never scrolls vertically (overflow pages sideways,
 /// R7), the toolbar, and the bulk bar while sessions are selected. Every
 /// request goes through the relay's session kinds; a success asks the
-/// worker to republish so the change shows at once.
+/// worker to republish so the change shows at once. "New session" opens
+/// the new-session page; a tile opens the session's sheet.
 library;
 
 import 'dart:async';
@@ -10,11 +11,13 @@ import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
+import 'package:todo_implementer/ui/sessions/new_session_sheet.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 import 'package:todo_implementer/ui/sessions/session_tile.dart';
@@ -27,8 +30,13 @@ class SessionsPage extends StatefulWidget {
     required this.feed,
     required this.relay,
     this.clock = DateTime.now,
+    this.queued,
     super.key,
   });
+
+  /// The outbox as it is now (unsent prompts and new sessions); null when
+  /// the relay keeps none.
+  final List<Json> Function()? queued;
 
   /// The `snap/sessions` stream.
   final SessionsFeed feed;
@@ -44,12 +52,43 @@ class SessionsPage extends StatefulWidget {
 }
 
 class _SessionsPageState extends State<SessionsPage> {
-  late final Stream<SessionList> _lists = widget.feed();
+  /// The newest list; the open sheet follows its row through it.
+  final _list = ValueNotifier<SessionList?>(null);
+  StreamSubscription<SessionList>? _sub;
   SessionQuery _query = const SessionQuery();
   Set<String> _selected = {};
   bool _busy = false;
   SessionOutcome? _bulk;
   final List<SessionOutcome> _errors = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.feed().listen((l) => _list.value = l);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sub?.cancel());
+    _list.dispose();
+    super.dispose();
+  }
+
+  /// Sends a session write kind (send, new, stop); a refusal goes to the
+  /// copy-errors list, a success republishes the list.
+  Future<SessionOutcome> _call(String kind, Json body) async {
+    final out = sessionOutcome(await widget.relay.send(kind, body));
+    if (!mounted) return out;
+    setState(() {
+      if (out.kind case OutcomeKind.refused || OutcomeKind.failed) {
+        _errors.add(out);
+      }
+    });
+    if (out.kind == OutcomeKind.ok) {
+      unawaited(widget.relay.send('snapshot_refresh', const {}));
+    }
+    return out;
+  }
 
   Future<SessionOutcome> _perform(
     SessionVerb verb,
@@ -102,14 +141,34 @@ class _SessionsPageState extends State<SessionsPage> {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => SessionSheet(session: s, perform: _perform),
+    builder: (sheet) => SessionSheet(
+      key: ValueKey('sheet-${s.id}'),
+      session: s,
+      lists: _list,
+      perform: _perform,
+      call: _call,
+      read: widget.relay.send,
+      queued: widget.queued,
+      onOpen: (id) {
+        final next = _list.value?.sessions.where((x) => x.id == id);
+        if (next == null || next.isEmpty) return;
+        Navigator.of(sheet).pop();
+        _open(next.first);
+      },
+    ),
+  );
+
+  Future<void> _new() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => NewSessionSheet(relay: widget.relay, call: _call),
+    ),
   );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<SessionList>(
-    stream: _lists,
-    builder: (context, snap) {
-      final list = snap.data;
+  Widget build(BuildContext context) => ValueListenableBuilder<SessionList?>(
+    valueListenable: _list,
+    builder: (context, list, _) {
       if (list == null) {
         return Center(
           child: CircularProgressIndicator(semanticsLabel: spoken['wait']),
@@ -132,8 +191,9 @@ class _SessionsPageState extends State<SessionsPage> {
               query: _query,
               shown: items.length,
               onChanged: (q) => setState(() => _query = q),
+              onNew: () => unawaited(_new()),
             ),
-            if (_errors.isNotEmpty) _errorRow(),
+            if (_errors.isNotEmpty || _unsentNew() > 0) _errorRow(),
             if (showBulk)
               BulkBar(
                 ids: ids,
@@ -195,12 +255,30 @@ class _SessionsPageState extends State<SessionsPage> {
     return null;
   }
 
+  /// New sessions still waiting in the outbox.
+  int _unsentNew() => [
+    for (final q in widget.queued?.call() ?? const <Json>[])
+      if (q['kind'] == kSessionNew) q,
+  ].length;
+
   Widget _errorRow() {
-    final last = _errors.last;
+    final last = _errors.lastOrNull;
+    final unsent = _unsentNew();
     return Row(
       children: [
-        outcomeGlyph(last, key: const Key('sessions-failure')),
-        Semantics(
+        if (unsent > 0)
+          Badge.count(
+            key: const Key('sessions-unsent'),
+            count: unsent,
+            child: Icon(
+              Icons.cloud_upload_outlined,
+              color: AppPalette.mutedOnDark,
+              semanticLabel: spoken['unsent'],
+            ),
+          ),
+        if (last != null) ...[
+          outcomeGlyph(last, key: const Key('sessions-failure')),
+          Semantics(
           label: spoken['errors'],
           button: true,
           excludeSemantics: true,
@@ -215,7 +293,8 @@ class _SessionsPageState extends State<SessionsPage> {
               child: const Icon(Icons.copy_all),
             ),
           ),
-        ),
+          ),
+        ],
       ],
     );
   }

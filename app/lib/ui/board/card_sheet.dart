@@ -251,12 +251,7 @@ class _CardSheetState extends State<CardSheet> {
             if (failure != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: Icon(
-                  codeIcon(failure.code),
-                  key: const Key('sheet-failure'),
-                  color: AppPalette.danger,
-                  semanticLabel: failure.error,
-                ),
+                child: failureGlyph(failure, key: const Key('sheet-failure')),
               ),
           ],
         ),

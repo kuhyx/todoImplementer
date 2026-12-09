@@ -4,7 +4,9 @@ The cache key is ``(mtime_ns, size)`` per path, so a warm scan costs one
 ``stat`` per file and nothing else. The live scanner keeps its cache in a file
 across restarts (``scanstore.py``). Only top-level ``*.jsonl`` files count:
 the ``<uuid>/`` subdirectories beside them hold subagent transcripts, which
-are not sessions anyone resumes.
+are not sessions anyone resumes. A headless transcript is read only when its id is
+one a phone or page turn started (`keep`, from `phonestore.py`); that parse is
+cached in memory beside the main cache.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ class Scanner:
     def __init__(self, store: Callable[[], Path] | None = None) -> None:
         """Start empty; `store` names the file the cache is kept in across restarts (`scanstore.py`)."""
         self._cache: dict[str, tuple[_CacheKey, parse.Session | None]] = {}
+        self._kept: dict[str, tuple[_CacheKey, parse.Session | None]] = {}  # headless reads of `keep` ids
         # The HTTP server is threaded, and a resume mutation can race a GET.
         self._lock = threading.Lock()
         self._store = store
@@ -66,6 +69,18 @@ class Scanner:
         self._dirty = True
         return session
 
+    def _read_kept(self, path: str, key: _CacheKey) -> parse.Session | None:
+        """Return the parse of a kept id's transcript, headless or not (memory cache only)."""
+        cached = self._kept.get(path)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        try:
+            session = parse.read_session(Path(path), headless=True)
+        except OSError, ValueError:
+            session = None
+        self._kept[path] = (key, session)
+        return session
+
     def cached(self) -> list[str]:
         """Return the transcript paths this cache currently holds a parse for."""
         with self._lock:
@@ -80,9 +95,11 @@ class Scanner:
         with self._lock:
             for path in [p for p in self._cache if Path(p).stem in session_ids]:
                 del self._cache[path]
+            for path in [p for p in self._kept if Path(p).stem in session_ids]:
+                del self._kept[path]
 
-    def scan(self, projects: Path) -> tuple[dict[str, parse.Session], int]:
-        """Return interactive sessions by id, and how many files were examined.
+    def scan(self, projects: Path, keep: frozenset[str] = frozenset()) -> tuple[dict[str, parse.Session], int]:
+        """Return interactive sessions by id (and the `keep` ids, headless too), and how many files were examined.
 
         A session id that appears in two project directories (a moved repo)
         keeps the most recently written transcript.
@@ -93,7 +110,8 @@ class Scanner:
             seen: set[str] = set()
             for path, key in _transcripts(projects):
                 seen.add(path)
-                session = self._read(path, key)
+                kept = keep and Path(path).stem in keep
+                session = self._read_kept(path, key) if kept else self._read(path, key)
                 if session is None:
                     continue
                 previous = found.get(session.id)
@@ -102,6 +120,8 @@ class Scanner:
             for gone in self._cache.keys() - seen:
                 del self._cache[gone]
                 self._dirty = True
+            for gone in self._kept.keys() - seen:
+                del self._kept[gone]
             self._save()
             return found, len(seen)
 

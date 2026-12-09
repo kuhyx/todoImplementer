@@ -1,11 +1,17 @@
 /// The sessions page's link to the PC: the `snap/sessions` node, re-read
-/// each time `rev/sessions` moves, and the four session request kinds
-/// (DOCS-native-app-relay.md, "Publishing" and "Kinds").
+/// each time `rev/sessions` moves, the session request kinds
+/// (DOCS-native-app-relay.md, "Publishing" and "Kinds"), and a session's
+/// transcript: the newest page, older pages on scroll-up, and a poll of
+/// what came after while a turn runs and the sheet is open.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
@@ -86,6 +92,9 @@ enum OutcomeKind {
   /// The guard refused it; nothing changed.
   refused,
 
+  /// No network: kept in the outbox and sent once on the next sync.
+  queued,
+
   /// It could not be attempted (or the relay failed).
   failed,
 }
@@ -96,6 +105,11 @@ typedef SessionOutcome = ({OutcomeKind kind, String summary});
 
 /// Maps a relay outcome of a session kind (data = the HTTP `result` body).
 SessionOutcome sessionOutcome(RelayOutcome out) => switch (out) {
+  // OfflineRelay's answer for a write it kept in the outbox.
+  RelayOk(:final data) when flag(data, 'queued') => (
+    kind: OutcomeKind.queued,
+    summary: 'unsent',
+  ),
   RelayOk(:final data) when flag(data, 'ok') => (
     kind: OutcomeKind.ok,
     summary: str(data, 'summary'),
@@ -124,4 +138,195 @@ Json sessionBody(SessionVerb verb, List<String> ids, {bool unmark = false}) {
       if (verb == SessionVerb.mark) 'mark': unmark ? null : 'done',
     },
   };
+}
+
+/// Send a prompt into a session (`sessions.schema.json#/$defs/send_body`).
+const kSessionSend = 'session_send';
+
+/// Start a new session (`$defs/new_body`).
+const kSessionNew = 'session_new';
+
+/// Stop the phone turn running in a session (`$defs/stop_body`).
+const kSessionStop = 'session_stop';
+
+/// Read one transcript page (`$defs/transcript`).
+const kSessionTranscript = 'session_transcript';
+
+/// The `session_send` body: [images] are `{data_b64}` items, image N being
+/// `[Image #N]` in [text].
+Json sendBody(String id, String text, [List<Json> images = const []]) => {
+  'args': {'id': id, 'text': text, if (images.isNotEmpty) 'images': images},
+};
+
+/// The `session_new` body.
+Json newBody(
+  String repo,
+  String model,
+  String text, [
+  List<Json> images = const [],
+]) => {
+  'args': {
+    'repo': repo,
+    'model': model,
+    'text': text,
+    if (images.isNotEmpty) 'images': images,
+  },
+};
+
+/// The `session_stop` body.
+Json stopBody(String id) => {
+  'args': {'id': id},
+};
+
+/// The prompts queued offline for session [id] in [outbox] (the outbox's
+/// items), oldest first: the sheet shows them as unsent.
+List<String> unsentPrompts(List<Json> outbox, String id) => [
+  for (final q in outbox)
+    if (q['kind'] == kSessionSend)
+      if (objOr(objOr(q, 'body') ?? const {}, 'args') case final a?)
+        if (a['id'] == id) str(a, 'text'),
+];
+
+/// Sends one relay request (the board relay's `send`).
+typedef RelaySend =
+    Future<RelayOutcome> Function(
+      String kind,
+      Json body, {
+      Duration? timeout,
+      String? rid,
+    });
+
+/// How often an open sheet asks for new lines while a turn runs.
+const kTranscriptPoll = Duration(seconds: 3);
+
+/// How long one transcript read waits for the PC worker.
+const kTranscriptPatience = Duration(seconds: 15);
+
+/// Session [id]'s transcript as the sheet shows it. [open] reads the newest
+/// page, [older] the page before it, and while a turn runs a poll every
+/// [every] reads what came after; [close] (the sheet closing) and a page
+/// saying the turn ended stop it.
+class TranscriptFeed extends ChangeNotifier {
+  /// Creates the feed; nothing is read before [open].
+  new(this.id, this.send, {this.every = kTranscriptPoll});
+
+  /// The session.
+  final String id;
+
+  /// Where the reads go.
+  final RelaySend send;
+
+  /// The poll interval.
+  final Duration every;
+
+  /// The entries loaded so far, oldest first.
+  List<TranscriptEntry> entries = const [];
+
+  /// The last refusal of a read; cleared by the next answer.
+  RelayFailed? failure;
+
+  /// The first page has come.
+  bool loaded = false;
+
+  /// Older entries exist.
+  bool more = false;
+
+  /// A turn runs: the poll goes on.
+  bool running = false;
+
+  /// An older page is being read.
+  bool loadingOlder = false;
+
+  int _start = 0;
+  int _end = 0;
+  bool _closed = false;
+  Timer? _timer;
+
+  /// The poll is armed.
+  bool get polling => _timer != null;
+
+  Future<TranscriptPage?> _read(Json extra) async {
+    final out = await send(kSessionTranscript, {
+      'id': id,
+      ...extra,
+    }, timeout: kTranscriptPatience);
+    if (_closed) return null;
+    switch (out) {
+      case RelayOk(:final data):
+        failure = null;
+        return TranscriptPage.fromJson(data);
+      case final RelayFailed f:
+        failure = f;
+        notifyListeners();
+        return null;
+    }
+  }
+
+  /// Reads the newest page and polls while its turn runs.
+  Future<void> open() async {
+    final page = await _read(const {});
+    if (page == null) return;
+    entries = foldEntries(const [], page.entries);
+    _start = page.start;
+    _end = page.end;
+    more = page.more;
+    running = page.running;
+    loaded = true;
+    _arm();
+    notifyListeners();
+  }
+
+  /// Reads the page before the oldest one loaded (scrolling up).
+  Future<void> older() async {
+    if (!loaded || !more || loadingOlder || _closed) return;
+    loadingOlder = true;
+    notifyListeners();
+    final page = await _read({'before': _start});
+    loadingOlder = false;
+    if (page == null) return;
+    entries = foldEntries(page.entries, entries);
+    _start = page.start;
+    more = page.more;
+    notifyListeners();
+  }
+
+  /// A turn was sent, stopped or seen running: poll until a page says it
+  /// ended (a stop gets one more read, which shows where it ended).
+  void follow() {
+    if (_closed) return;
+    running = true;
+    if (!loaded) return;
+    _arm();
+  }
+
+  void _arm() {
+    if (_closed || !running || _timer != null) return;
+    _timer = Timer(every, () async {
+      await _poll();
+      _timer = null;
+      _arm();
+    });
+  }
+
+  Future<void> _poll() async {
+    final page = await _read({'after': _end});
+    if (page == null) return; // offline or refused: try again next tick
+    entries = foldEntries(entries, page.entries);
+    _end = page.end;
+    running = page.running;
+    notifyListeners();
+  }
+
+  /// The sheet closed: no more reads.
+  void close() {
+    _closed = true;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    close();
+    super.dispose();
+  }
 }
