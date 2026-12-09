@@ -142,7 +142,8 @@ the same routes, so the two stay in step.
   links to the continuation), "a turn is already running", "3 phone turns already running", and then the allowance
   gate a high-priority card meets (`usage/hold`, the plan limit), with its own reason. The night refusal stays in the
   relay worker, so it applies to the phone only. A send the phone queued offline keeps its phone-made id, so it is
-  delivered once, and the guard is asked again on delivery.
+  delivered once, and the guard is asked again on delivery. A refused send (unless a turn runs) becomes the
+  session's failed turn, already seen, so its tile's failure glyph names the reason even when no sheet was open.
 - **Listing** (`sessions/phonestore.py`, `<run root>/sessions-phone.json`). The ids a phone or page turn started or
   sent to are always listed, whatever their entrypoint (a headless `sdk-cli` session would be skipped otherwise).
   Board card runs stay hidden. A running turn shows `running`. A finished one shows "waiting for you" until kuhy

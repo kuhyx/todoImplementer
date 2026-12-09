@@ -182,3 +182,28 @@ def test_a_stopped_turn_is_not_running_while_its_transcript_is_fresh() -> None:
     assert api._with_turns({fx.SID: resumed}, stopped, {})[fx.SID].status == "running"
     assert api._with_turns({fx.SID: cut}, stopped, {fx.SID: "busy"})[fx.SID].status == "running"
     assert api._with_turns({fx.SID: cut}, {fx.SID: _row()}, {})[fx.SID].status == "running"
+
+
+def test_a_refused_send_is_the_tiles_failed_turn_unless_one_runs(
+    sysroot: Path, launches: _Launches, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A send queued offline and refused on delivery shows its reason on the tile (C18)."""
+    (sysroot / fx.CWD.lstrip("/")).mkdir(parents=True)
+    fx.write(fx.projects_dir(sysroot), fx.session("DONE: ok"))
+    monkeypatch.setattr(live, "running", lambda *_a: {fx.SID: "idle"})
+    refused = phoneturn.send(fx.SID, "queued while offline")
+    assert (refused.refused, refused.summary) == (True, sendguard.TERMINAL)
+    assert not launches.calls
+    row = phonestore.load()[fx.SID]
+    assert phonestore.turn(row) == {
+        "state": phonestore.FAILED,
+        "reason": sendguard.TERMINAL,
+        "origin": "web",
+        "started": row["started"],
+        "ended": row["started"],
+    }
+    assert not phonestore.waiting(row)
+    monkeypatch.setattr(live, "running", lambda *_a: {})
+    assert phoneturn.send(fx.SID, "now from the phone").ok
+    assert phoneturn.send(fx.SID, "a second one").summary == sendguard.RUNNING
+    assert phonestore.load()[fx.SID]["state"] == phonestore.RUNNING
