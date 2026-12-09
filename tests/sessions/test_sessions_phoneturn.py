@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import TYPE_CHECKING, Any
 
@@ -166,3 +167,18 @@ def test_the_gate_gives_the_allowance_and_plan_limit_reasons(tmp_path: Path, mon
     assert real_gate(tmp_path, 1.0) == "the plan limit holds turns until it lifts"
     monkeypatch.setattr(route, "choose", lambda *_a: route.Choice("plan"))
     assert real_gate(tmp_path, 1.0) is None
+
+
+def test_a_stopped_turn_is_not_running_while_its_transcript_is_fresh() -> None:
+    """Stop kills claude mid tool call; a fresh transcript alone no longer reads busy (c519e970-2, C16)."""
+    from todoimpl.sessions import api  # noqa: PLC0415 - the listing's overlay, by itself
+
+    cut = Session(fx.SID, fx.CWD, "t", "running", None, "", "", int(100e9), "", ended=False)
+    stopped = {fx.SID: _row(phonestore.STOPPED, ended=99.0, seen=True)}
+    assert api._with_turns({fx.SID: cut}, stopped, {})[fx.SID].status == live.ABANDONED
+    waiting = {fx.SID: _row(phonestore.ENDED, ended=99.0)}
+    assert api._with_turns({fx.SID: cut}, waiting, {})[fx.SID].status == "untagged"
+    resumed = dataclasses.replace(cut, mtime_ns=int(200e9))  # written to again since: a claude has it
+    assert api._with_turns({fx.SID: resumed}, stopped, {})[fx.SID].status == "running"
+    assert api._with_turns({fx.SID: cut}, stopped, {fx.SID: "busy"})[fx.SID].status == "running"
+    assert api._with_turns({fx.SID: cut}, {fx.SID: _row()}, {})[fx.SID].status == "running"

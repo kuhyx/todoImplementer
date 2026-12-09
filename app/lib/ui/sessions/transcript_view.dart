@@ -12,7 +12,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
-import 'package:todo_implementer/ui/board/glyphs.dart' show codeIcon;
+import 'package:todo_implementer/ui/board/glyphs.dart' show failureGlyph;
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 
 /// The scrolling transcript of [feed], with [unsent] prompts at its end.
@@ -43,26 +43,32 @@ class _TranscriptViewState extends State<TranscriptView> {
     listenable: widget.feed,
     builder: (context, _) {
       final feed = widget.feed;
+      final unsent = widget.unsent;
       if (!feed.loaded) {
-        if (feed.failure case final f?) {
-          return Center(
-            child: Icon(
-              codeIcon(f.code),
-              key: const Key('transcript-failure'),
-              color: AppPalette.danger,
-              semanticLabel: f.error,
-            ),
-          );
-        }
-        return Center(
-          child: CircularProgressIndicator(
+        final head = switch (feed.failure) {
+          final f? => failureGlyph(f, key: const Key('transcript-failure')),
+          null => CircularProgressIndicator(
             key: const Key('transcript-wait'),
             semanticsLabel: spoken['wait'],
           ),
+        };
+        if (unsent.isEmpty) return Center(child: head);
+        // Offline, the transcript cannot be read, but the prompts kept for
+        // the next sync still show: the sheet says they are unsent.
+        return ListView(
+          key: const Key('transcript'),
+          reverse: true,
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          children: [
+            for (var n = unsent.length - 1; n >= 0; n--) _unsent(n, unsent),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Center(child: head),
+            ),
+          ],
         );
       }
       final entries = feed.entries;
-      final unsent = widget.unsent;
       final older = feed.more ? 1 : 0;
       final count = unsent.length + entries.length + older;
       // Reversed: index 0 is the newest, so the list opens at the bottom

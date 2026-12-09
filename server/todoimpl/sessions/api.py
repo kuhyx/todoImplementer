@@ -120,7 +120,7 @@ def _view() -> _View:
     sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows))
     running = live.running()
     settled = live.settle(sessions, running)
-    return _View(_with_turns(settled, rows), scanned, running, rows)
+    return _View(_with_turns(settled, rows, running), scanned, running, rows)
 
 
 def _scan() -> tuple[dict[str, Session], int]:
@@ -153,8 +153,19 @@ def _placeholder(session_id: str, row: dict[str, Any]) -> Session | None:
     )
 
 
-def _with_turns(sessions: dict[str, Session], rows: dict[str, dict[str, Any]]) -> dict[str, Session]:
-    """A running phone or page turn shows `running`; one that ended unseen is open (`untagged`)."""
+# A stopped turn's claude can still flush a line after the turn host saw it end.
+_AFTER_END_SECONDS = 5
+
+
+def _with_turns(
+    sessions: dict[str, Session], rows: dict[str, dict[str, Any]], live_ids: dict[str, str]
+) -> dict[str, Session]:
+    """A running phone or page turn shows `running`; one that ended unseen is open (`untagged`).
+
+    A turn that ended is not `running` because its transcript is fresh: `live.settle` reads a fresh one that
+    stops on a tool call as busy, which is what a stopped turn leaves behind. Its claude is known gone, so
+    unless one writes to it again (or a terminal holds it), it settles as a dead session would.
+    """
     out = dict(sessions)
     for sid, row in rows.items():
         session = out.get(sid) or _placeholder(sid, row)
@@ -162,10 +173,22 @@ def _with_turns(sessions: dict[str, Session], rows: dict[str, dict[str, Any]]) -
             continue
         if row["state"] == phonestore.RUNNING:
             session = dataclasses.replace(session, status="running")
-        elif phonestore.waiting(row) and session.status in {"done", live.ABANDONED}:
+            out[sid] = session
+            continue
+        if session.status == "running" and sid not in live_ids and _quiet_since(session, row):
+            session = dataclasses.replace(session, status=live.status(session, None, gone_on=False))
+        if phonestore.waiting(row) and session.status in {"done", live.ABANDONED}:
             session = dataclasses.replace(session, status="untagged")
         out[sid] = session
     return out
+
+
+def _quiet_since(session: Session, row: dict[str, Any]) -> bool:
+    """Say whether nothing wrote to the transcript after the row's turn ended."""
+    ended = row.get("ended")
+    if not isinstance(ended, (int, float)):
+        return False
+    return session.mtime_ns / 1e9 <= ended + _AFTER_END_SECONDS
 
 
 def _quote(text: str) -> str:
