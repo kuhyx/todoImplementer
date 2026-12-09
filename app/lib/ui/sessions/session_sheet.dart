@@ -1,16 +1,28 @@
-/// A session's sheet: its details (cwd, id, last prompt, end of the last
-/// reply) and its actions. Resume opens a terminal on the PC, so only a
-/// wide (desktop) window offers it, as the web page hides it on a phone.
-/// Delete fires on a long press only (hold-to-confirm, as the board's
-/// confirm actions).
+/// A session's sheet: its details (name, cwd, id, the continuation link),
+/// its transcript (polled while a turn runs, never after the sheet closes),
+/// the prompt box with send or stop, and its actions. Resume opens a
+/// terminal on the PC, so only a wide (desktop) window offers it, as the
+/// web page hides it on a phone. Delete fires on a long press only
+/// (hold-to-confirm, as the board's confirm actions).
 library;
 
+import 'dart:async';
+
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/board/image_attach.dart';
+import 'package:todo_implementer/ui/sessions/session_buttons.dart';
+import 'package:todo_implementer/ui/sessions/session_compose.dart';
+import 'package:todo_implementer/ui/sessions/session_details.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/sessions/transcript_view.dart';
+
+export 'package:todo_implementer/ui/sessions/session_buttons.dart';
 
 /// Runs a verb over ids and returns the answer (the page sends it).
 typedef SessionPerform = Future<SessionOutcome> Function(
@@ -19,65 +31,45 @@ typedef SessionPerform = Future<SessionOutcome> Function(
   bool unmark,
 });
 
-/// Windows at least this wide are a desktop: resume is offered.
-const desktopWidth = 600.0;
-
-/// An icon button whose name is screen-reader text only (textgate).
-Widget sessionButton(
-  String id,
-  IconData icon,
-  VoidCallback? onPressed, {
-  VoidCallback? onLongPress,
-  Color? color,
-  String? label,
-}) => Semantics(
-  label: label ?? spoken[id],
-  button: true,
-  excludeSemantics: true,
-  child: IconButton.filledTonal(
-    key: Key('session-$id'),
-    color: color,
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    tooltip: sessionTooltip(id),
-    icon: Icon(icon),
-  ),
-);
-
-/// Move to the board: live only when the server said it can succeed; a
-/// blocked one is disabled and its label is the server's reason.
-Widget handoffButton({
-  required bool live,
-  required String? blocked,
-  required VoidCallback onRun,
-  String id = 'handoff',
-}) => sessionButton(
-  id,
-  Icons.smart_toy_outlined,
-  live && blocked == null ? onRun : null,
-  label: (blocked?.isEmpty ?? true) ? null : blocked,
-);
-
-/// The hold-to-confirm delete button.
-Widget deleteButton({required bool live, required VoidCallback onConfirm}) =>
-    sessionButton(
-      'delete',
-      Icons.delete_outline,
-      live ? HapticFeedback.heavyImpact : null,
-      onLongPress: live ? onConfirm : null,
-      color: AppPalette.danger,
-    );
+/// Sends one session write kind (send, new, stop) and returns the answer
+/// (the page sends it, records a refusal and republishes on success).
+typedef SessionCall = Future<SessionOutcome> Function(String kind, Json body);
 
 /// The bottom sheet of one session.
 class SessionSheet extends StatefulWidget {
   /// Creates the sheet.
-  const new({required this.session, required this.perform, super.key});
+  const new({
+    required this.session,
+    required this.perform,
+    required this.call,
+    required this.read,
+    this.lists,
+    this.queued,
+    this.onOpen,
+    super.key,
+  });
 
-  /// The session.
+  /// The session as it was when the sheet opened.
   final Session session;
+
+  /// The page's list as it is now: the row's send and stop state follow it.
+  final ValueListenable<SessionList?>? lists;
 
   /// Sends a request.
   final SessionPerform perform;
+
+  /// Sends a session write kind.
+  final SessionCall call;
+
+  /// Reads transcript pages.
+  final RelaySend read;
+
+  /// The outbox as it is now (the unsent prompts); null keeps them in the
+  /// sheet only.
+  final List<Json> Function()? queued;
+
+  /// Opens another session's sheet (the continuation link).
+  final void Function(String id)? onOpen;
 
   @override
   State<SessionSheet> createState() => _SessionSheetState();
@@ -86,7 +78,64 @@ class SessionSheet extends StatefulWidget {
 class _SessionSheetState extends State<SessionSheet> {
   bool _busy = false;
   bool _copied = false;
+  bool _talking = false;
+  bool _sent = false;
   SessionOutcome? _outcome;
+  final _text = TextEditingController();
+  late final _images = ImageAttach(_text);
+  late final _feed = TranscriptFeed(widget.session.id, widget.read);
+  final List<String> _kept = [];
+  Timer? _unsentTick;
+
+  Session get _s {
+    final id = widget.session.id;
+    final list = widget.lists?.value?.sessions ?? const <Session>[];
+    return list.where((s) => s.id == id).firstOrNull ?? widget.session;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.lists?.addListener(_moved);
+    unawaited(_feed.open());
+    if (widget.session.turnRuns) _feed.follow();
+    _watchUnsent();
+  }
+
+  @override
+  void dispose() {
+    widget.lists?.removeListener(_moved);
+    _unsentTick?.cancel();
+    _feed.dispose(); // stops the poll: nothing is read after the close
+    _images.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _moved() {
+    if (_s.turnRuns) _feed.follow();
+    setState(() => _sent = false);
+  }
+
+  List<String> _unsent() => switch (widget.queued) {
+    final q? => unsentPrompts(q(), widget.session.id),
+    null => _kept,
+  };
+
+  /// While prompts wait in the outbox, look again every poll interval;
+  /// once they went out, read the turn they started.
+  void _watchUnsent() {
+    if (_unsentTick != null || _unsent().isEmpty) return;
+    _unsentTick = Timer.periodic(_feed.every, (t) {
+      if (!mounted) return t.cancel();
+      if (_unsent().isEmpty) {
+        t.cancel();
+        _unsentTick = null;
+        _feed.follow();
+      }
+      setState(() {});
+    });
+  }
 
   Future<void> _run(SessionVerb verb, {bool unmark = false}) async {
     setState(() {
@@ -101,124 +150,131 @@ class _SessionSheetState extends State<SessionSheet> {
     });
   }
 
+  Future<void> _talk(String kind, Json body, {String? prompt}) async {
+    setState(() {
+      _talking = true;
+      _outcome = null;
+    });
+    final out = await widget.call(kind, body);
+    if (!mounted) return;
+    setState(() {
+      _talking = false;
+      _outcome = out;
+      if (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued) {
+        _text.clear();
+        _images.clear();
+      }
+      if (out.kind == OutcomeKind.ok) {
+        _sent = kind == kSessionSend;
+        _feed.follow();
+      }
+      if (out.kind == OutcomeKind.queued && widget.queued == null) {
+        _kept.add(prompt ?? '');
+      }
+    });
+    if (out.kind == OutcomeKind.queued) _watchUnsent();
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty) return await HapticFeedback.heavyImpact();
+    final body = sendBody(widget.session.id, text, _images.inline());
+    await _talk(kSessionSend, body, prompt: text);
+  }
+
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.session.resumeCommand));
+    await Clipboard.setData(ClipboardData(text: _s.resumeCommand));
     setState(() => _copied = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.session;
-    final wide = MediaQuery.sizeOf(context).width >= desktopWidth;
+    final s = _s;
+    final size = MediaQuery.sizeOf(context);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final wide = size.width >= desktopWidth;
     final live = !_busy;
     final outcome = _outcome;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  statusIcon(s.status),
-                  color: statusTone(s.status),
-                  semanticLabel: statusName(s.status),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md + inset,
+        ),
+        child: SizedBox(
+          height: (size.height - inset) * 0.85,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SessionDetails(session: s, onOpen: widget.onOpen),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(
+                child: TranscriptView(feed: _feed, unsent: _unsent()),
+              ),
+              SessionCompose(
+                session: s,
+                text: _text,
+                images: _images,
+                busy: _talking,
+                sent: _sent,
+                onSend: () => unawaited(_send()),
+                onStop: () => unawaited(
+                  _talk(kSessionStop, stopBody(widget.session.id)),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    s.shownTitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: AppTextSize.subtitle),
-                  ),
-                ),
-              ],
-            ),
-            _line(Icons.folder_outlined, s.cwd, mono: true),
-            _line(Icons.link, s.id, mono: true),
-            if (s.lastUser.isNotEmpty) _line(Icons.person_outline, s.lastUser),
-            if (s.lastAssistant.isNotEmpty)
-              _line(Icons.notes, s.lastAssistant, lines: 6),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (wide)
-                  sessionButton(
-                    'resume',
-                    Icons.terminal,
-                    live ? () => _run(SessionVerb.resume) : null,
-                  ),
-                sessionButton(
-                  'copy',
-                  _copied ? Icons.check : Icons.content_copy,
-                  _copy,
-                ),
-                handoffButton(
-                  live: live,
-                  blocked: s.movable ? null : s.moveReason,
-                  onRun: () => _run(SessionVerb.handoff),
-                ),
-                if (s.mark == SessionMark.manual)
-                  sessionButton(
-                    'unmark',
-                    Icons.replay,
-                    live ? () => _run(SessionVerb.mark, unmark: true) : null,
-                  )
-                else if (!s.done)
-                  sessionButton(
-                    'mark',
-                    Icons.task_alt,
-                    live ? () => _run(SessionVerb.mark) : null,
-                  ),
-                deleteButton(
-                  live: live,
-                  onConfirm: () => _run(SessionVerb.delete),
-                ),
-                if (_busy)
-                  SizedBox.square(
-                    dimension: AppSpacing.lg,
-                    child: CircularProgressIndicator(
-                      semanticsLabel: spoken['wait'],
+              ),
+              Wrap(
+                spacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (wide)
+                    sessionButton(
+                      'resume',
+                      Icons.terminal,
+                      live ? () => _run(SessionVerb.resume) : null,
                     ),
+                  sessionButton(
+                    'copy',
+                    _copied ? Icons.check : Icons.content_copy,
+                    _copy,
                   ),
-                if (outcome != null)
-                  outcomeGlyph(outcome, key: const Key('session-outcome')),
-              ],
-            ),
-          ],
+                  handoffButton(
+                    live: live,
+                    blocked: s.movable ? null : s.moveReason,
+                    onRun: () => _run(SessionVerb.handoff),
+                  ),
+                  if (s.mark == SessionMark.manual)
+                    sessionButton(
+                      'unmark',
+                      Icons.replay,
+                      live ? () => _run(SessionVerb.mark, unmark: true) : null,
+                    )
+                  else if (!s.done)
+                    sessionButton(
+                      'mark',
+                      Icons.task_alt,
+                      live ? () => _run(SessionVerb.mark) : null,
+                    ),
+                  deleteButton(
+                    live: live,
+                    onConfirm: () => _run(SessionVerb.delete),
+                  ),
+                  if (_busy)
+                    SizedBox.square(
+                      dimension: AppSpacing.lg,
+                      child: CircularProgressIndicator(
+                        semanticsLabel: spoken['wait'],
+                      ),
+                    ),
+                  if (outcome != null)
+                    outcomeGlyph(outcome, key: const Key('session-outcome')),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  Widget _line(
-    IconData icon,
-    String text, {
-    bool mono = false,
-    int lines = 3,
-  }) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.sm),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: AppTextSize.body, color: AppPalette.mutedOnDark),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: SelectableText(
-            text,
-            maxLines: lines,
-            style: TextStyle(
-              fontSize: AppTextSize.caption,
-              fontFamily: mono ? 'monospace' : null,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

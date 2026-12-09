@@ -144,18 +144,18 @@ def test_disabled_action_is_409_with_its_reason(live: Live) -> None:
     assert live.backend.calls == []
 
 
-def test_action_missing_from_card_is_409(live: Live) -> None:
+def test_action_missing_from_card_is_409_naming_the_state(live: Live) -> None:
     live.backend.task_data["card"]["actions"] = []
     r = post(live, "ship")
     assert r.status == 409
-    assert r.json()["error"]["code"] == "disabled"
+    assert r.json()["error"] == {"code": "disabled", "message": "ship isn't offered: the card is working"}
 
 
 def test_disabled_action_without_reason_still_answers(live: Live) -> None:
     live.backend.task_data["card"]["actions"] = [
         {"id": "ship", "label": "s", "enabled": False, "reason": None}
     ]
-    assert post(live, "ship").json()["error"]["message"]
+    assert post(live, "ship").json()["error"]["message"] == "ship is disabled: the card is working"
 
 
 def test_backend_error_on_post_keeps_its_code(live: Live) -> None:
@@ -209,5 +209,7 @@ def test_start_that_lost_the_race_to_an_auto_start_returns_the_card_without_erro
 def test_start_not_offered_without_an_auto_start_is_still_refused(live: Live) -> None:
     card = live.backend.task_data["card"]
     card["actions"] = [a for a in card["actions"] if a["id"] != "start"]
+    card["status"] = "shipping"
     r = post(live, "start", {})
     assert r.status == 409
+    assert r.json()["error"] == {"code": "disabled", "message": "start isn't offered: the card is shipping"}

@@ -75,12 +75,12 @@ describe("one session", () => {
   });
 
   it("shows a refusal as a lock and a failed attempt as a warning, with the server's words in the title", async () => {
-    const refused = await mount("", { reply: { argv: [], ok: false, refused: true, stderr: "kept", stdout: "", summary: "Nothing moved." } });
+    const refused = await mount("", { reply: { argv: [], ok: false, refused: true, session: null, stderr: "kept", stdout: "", summary: "Nothing moved." } });
     await click(q(refused.app, `${row(1)} button[aria-label="resume in a terminal"]`));
     expect(glyph(refused.app).dataset.kind).toBe("refused");
     expect(glyph(refused.app).title).toBe("Nothing moved.\nkept");
     document.body.replaceChildren();
-    const failed = await mount("", { reply: { argv: [], ok: false, refused: false, stderr: "", stdout: "", summary: "Could not." } });
+    const failed = await mount("", { reply: { argv: [], ok: false, refused: false, session: null, stderr: "", stdout: "", summary: "Could not." } });
     await click(q(failed.app, `${row(1)} button[aria-label="resume in a terminal"]`));
     expect(glyph(failed.app).dataset.kind).toBe("failed");
   });
@@ -150,7 +150,7 @@ describe("a selection", () => {
   });
 
   it("keeps the selection when the server refuses", async () => {
-    const harness = await mount("", { reply: { argv: [], ok: false, refused: true, stderr: "", stdout: "", summary: "Nothing moved." } });
+    const harness = await mount("", { reply: { argv: [], ok: false, refused: true, session: null, stderr: "", stdout: "", summary: "Nothing moved." } });
     await pick(harness.app, 1);
     await click(q(harness.app, '.bulk-bar button[aria-label="move to the trash"]'));
     await click(q(harness.app, '.bulk-bar button[data-armed]'));
@@ -179,7 +179,7 @@ describe("a selection", () => {
   });
 
   it("keeps an answer waiting with nothing selected until it is dismissed", async () => {
-    const harness = await mount("", { reply: { argv: [], ok: false, refused: false, stderr: "", stdout: "", summary: "Could not." } });
+    const harness = await mount("", { reply: { argv: [], ok: false, refused: false, session: null, stderr: "", stdout: "", summary: "Could not." } });
     await pick(harness.app, 1);
     await click(q(harness.app, '.bulk-bar button[aria-label="resume in a terminal"]'));
     await pick(harness.app, 1);

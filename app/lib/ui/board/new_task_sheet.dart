@@ -155,12 +155,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     mainAxisSize: MainAxisSize.min,
     children: [
       if (_failure case final failure?)
-        Icon(
-          codeIcon(failure.code),
-          key: const Key('nt-failure'),
-          color: AppPalette.danger,
-          semanticLabel: failure.error,
-        ),
+        failureGlyph(failure, key: const Key('nt-failure')),
       IconButton.filled(
         key: const Key('nt-send'),
         onPressed: ok ? _submit : null,

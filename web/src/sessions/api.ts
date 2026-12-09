@@ -2,12 +2,28 @@
 import { z } from "zod";
 
 import { ApiError, getJson, readJson, send, shapeMessage } from "@/lib/http";
+import { routes } from "@/lib/routes";
 import { apiError } from "@/lib/schemas-common";
-import { type MutationResult, mutationResult, type SessionList, sessionList } from "@/sessions/schemas";
+import { type MutationResult, mutationResult, type SessionList, sessionList, type Transcript, transcript } from "@/sessions/schemas";
 
-export type Action = "delete" | "handoff" | "mark" | "resume";
+export type Action = "delete" | "handoff" | "mark" | "new" | "resume" | "send" | "stop";
 export const LIST_URL = "/api/sessions";
 export const actionUrl = (action: Action): string => `${LIST_URL}/${action}`;
+
+/** No page: the newest entries; `before`: the page before an earlier `start` (scrolling up); `after`: what was written after an earlier `end` (the poll). */
+export type Page = null | { after: number } | { before: number };
+
+export function transcriptUrl(id: string, page: Page = null): string {
+  const base = `${LIST_URL}/${encodeURIComponent(id)}/transcript`;
+  if (page === null) return base;
+  return "after" in page ? `${base}?after=${String(page.after)}` : `${base}?before=${String(page.before)}`;
+}
+
+export const loadTranscript = (id: string, page: Page = null): Promise<Transcript> => getJson(transcriptUrl(id, page), transcript);
+
+/** The board's repos, the add-task page's chooser list (only `repos` of GET /api/board is read). */
+const boardRepos = z.object({ repos: z.array(z.string().min(1)) });
+export const loadRepos = async (): Promise<string[]> => (await getJson(routes.board, boardRepos)).repos;
 
 const failure = z.strictObject({ error: apiError, ok: z.literal(false) });
 

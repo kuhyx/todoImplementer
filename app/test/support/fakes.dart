@@ -91,11 +91,20 @@ class FakeRelay implements BoardRelay {
   /// Requests sent, in order.
   final List<(String, Json)> sent = [];
 
+  /// [sent] without the transcript reads an open session sheet makes.
+  List<(String, Json)> get acts => [
+    for (final s in sent)
+      if (s.$1 != 'session_transcript') s,
+  ];
+
   /// The request id each send carried, in step with [sent].
   final List<String?> rids = [];
 
   /// Outcome per kind (default ok with empty data).
   final Map<String, RelayOutcome> outcomes = {};
+
+  /// Outcomes per kind used once each, in order, before [outcomes].
+  final Map<String, List<RelayOutcome>> scripts = {};
 
   /// When set, sends wait for it.
   Completer<void>? gate;
@@ -128,6 +137,9 @@ class FakeRelay implements BoardRelay {
       return RelayOk({
         'upload': {'id': 'up-${body['data_b64']}'},
       });
+    }
+    if (scripts[kind] case final next? when next.isNotEmpty) {
+      return next.removeAt(0);
     }
     return outcomes[kind] ?? const RelayOk({});
   }

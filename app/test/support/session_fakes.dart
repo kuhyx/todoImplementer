@@ -27,6 +27,15 @@ Json sessionJson({
   String lastAssistant = 'A: do the thing',
   bool movable = false,
   String? moveReason = 'waits for your action',
+  String name = '',
+  Json? continues,
+  Json? continuedBy,
+  String? model = 'claude-opus-5-5',
+  bool sendOk = true,
+  String? sendReason,
+  bool stopOk = false,
+  Json? turn,
+  bool waiting = false,
 }) {
   final sid =
       id ?? '0000000${_n++ % 10}-0000-4000-8000-${'$_n'.padLeft(12, '0')}';
@@ -49,6 +58,15 @@ Json sessionJson({
     'movable': movable,
     // RTDB keeps no null: a movable row arrives without the key.
     if (moveReason != null && !movable) 'move_reason': moveReason,
+    'name': name,
+    'continues': ?continues,
+    'continued_by': ?continuedBy,
+    'model': ?model,
+    'send_ok': sendOk,
+    'send_reason': ?sendReason,
+    'stop_ok': stopOk,
+    'turn': ?turn,
+    'waiting': waiting,
   };
 }
 
@@ -87,3 +105,44 @@ ValueNotifier<String?> mockClipboard(WidgetTester tester) {
   );
   return copied;
 }
+
+/// One transcript entry JSON (`$defs/transcript_entry`).
+Json entryJson(
+  String kind, {
+  String text = '',
+  String? id,
+  String? name,
+  bool agent = false,
+  String? input,
+  String? output,
+  bool cut = false,
+  bool error = false,
+}) => {
+  'kind': kind,
+  'id': ?id,
+  'ts': '2026-12-08T10:00:00Z',
+  'text': text,
+  'name': ?name,
+  'agent': agent,
+  'input': ?input,
+  'output': ?output,
+  'cut': cut,
+  'error': error,
+};
+
+/// One transcript page JSON (`$defs/transcript`).
+Json pageJson(
+  String id,
+  List<Json> entries, {
+  int start = 0,
+  int end = 100,
+  bool more = false,
+  bool running = false,
+}) => {
+  'id': id,
+  'entries': entries,
+  'start': start,
+  'end': end,
+  'more': more,
+  'running': running,
+};

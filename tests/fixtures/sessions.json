@@ -15,7 +15,16 @@
       "last_assistant": "A: run `! sudo systemctl restart x`",
       "resume_command": "cd '/home/tester/src/demo' && claude --resume 11111111-2222-4333-8444-555555555555",
       "movable": false,
-      "move_reason": "waits for your action (A:): answer it in its terminal"
+      "move_reason": "waits for your action (A:): answer it in its terminal",
+      "name": "Fix the flaky test",
+      "continues": null,
+      "continued_by": null,
+      "model": "claude-opus-5-5",
+      "send_ok": false,
+      "send_reason": "open in a terminal on the PC",
+      "stop_ok": false,
+      "turn": null,
+      "waiting": false
     },
     {
       "id": "99999999-8888-4777-8666-555555555555",
@@ -32,7 +41,25 @@
       "last_assistant": "",
       "resume_command": "cd '/home/tester' && claude --resume 99999999-8888-4777-8666-555555555555",
       "movable": false,
-      "move_reason": "already done"
+      "move_reason": "already done",
+      "name": "cont-auto-11111111-2222-4333-8444-555555555555",
+      "continues": {
+        "id": "11111111-2222-4333-8444-555555555555",
+        "title": "Fix the flaky test"
+      },
+      "continued_by": null,
+      "model": null,
+      "send_ok": true,
+      "send_reason": null,
+      "stop_ok": false,
+      "turn": {
+        "state": "failed",
+        "reason": "Prompt is too long",
+        "origin": "web",
+        "started": 1796714464.0,
+        "ended": 1796714469.0
+      },
+      "waiting": true
     }
   ],
   "scanned": 2,

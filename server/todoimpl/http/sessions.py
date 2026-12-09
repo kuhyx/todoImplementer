@@ -1,4 +1,7 @@
-"""GET /api/sessions and POST /api/sessions/<resume|mark|delete|handoff> (contracts/sessions.schema.json).
+"""GET /api/sessions[/state|/<id>/transcript] and POST /api/sessions/<verb> (contracts/sessions.schema.json).
+
+Verbs: resume, mark, delete, handoff, and send, new, stop (a phone or page turn in a session, sessions/phoneturn.py;
+their bodies are checked against `send_body`, `new_body` and `stop_body` exactly, a bad one is a 400).
 
 The POSTs run after the same Origin + CSRF check as Ship (`Router.post`): this server is reachable through
 Caddy and Google sign-in, and a resume opens a terminal on the desktop. Mutation outcomes, refusals
@@ -12,10 +15,15 @@ import json
 import logging
 import re
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from urllib.parse import parse_qs
 
-from todoimpl.sessions import api, router
+from todoimpl import modelpick
+from todoimpl.newtask import noteimages
+from todoimpl.sessions import api, phonestore, phoneturn, router, transcript
 from todoimpl.sessions.handoff import NOT_STARTED, STARTED, WAITS
+from todoimpl.sessions.result import to_payload
 
 from .reply import Reply, error_reply, json_reply
 
@@ -28,7 +36,14 @@ if TYPE_CHECKING:
 
 GET_PATH = "/api/sessions"
 STATE_PATH = "/api/sessions/state"
-POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff)")
+POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff|send|new|stop)")
+TRANSCRIPT_PATH = re.compile(r"/api/sessions/([^/]+)/transcript")
+TURN_VERBS = frozenset({"send", "new", "stop"})
+MAX_TEXT = 100_000
+MAX_IMAGES = 20
+REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+MODELS = tuple(m.id for m in modelpick.MODELS)
+OFFSET = re.compile(r"[0-9]{1,15}")
 log = logging.getLogger("todoimpl.http")
 
 
@@ -125,13 +140,89 @@ def state(host: Host) -> Reply:
     return json_reply(api.state_listing(host.sessions_runner))
 
 
+def _text(body: dict[str, Any]) -> str | None:
+    text = body.get("text")
+    ok = isinstance(text, str) and 1 <= len(text) <= MAX_TEXT
+    return None if ok else f"text must be 1..{MAX_TEXT} characters"
+
+
+def _images(body: dict[str, Any]) -> tuple[noteimages.Ref, ...] | str:
+    raw = body.get("images", [])
+    if not isinstance(raw, list) or len(raw) > MAX_IMAGES:
+        return f"images must be a list of at most {MAX_IMAGES}"
+    try:
+        return noteimages.parse(raw)
+    except noteimages.ImageError as exc:
+        return str(exc)
+
+
+def _keys(body: dict[str, Any], required: set[str], optional: set[str]) -> str | None:
+    if required <= set(body) <= required | optional:
+        return None
+    shown = ", ".join([*sorted(required), *(f"{k}?" for k in sorted(optional))])
+    return f"body must be exactly {{{shown}}}"
+
+
+def _turn(verb: str, body: object) -> dict[str, Any] | str:
+    """Run send, new or stop on a checked body; return the result payload, or why the body is bad (a 400)."""
+    if not isinstance(body, dict):
+        return "body must be a JSON object"
+    if verb == "stop":
+        if (bad := _keys(body, {"id"}, set())) is not None:
+            return bad
+        sid = api.canonical_id(body["id"])
+        return "id must be a session id" if sid is None else to_payload(phoneturn.stop(sid))
+    required = {"id", "text"} if verb == "send" else {"repo", "model", "text"}
+    if (bad := _keys(body, required, {"images"}) or _text(body)) is not None:
+        return bad
+    images = _images(body)
+    if isinstance(images, str):
+        return images
+    if verb == "send":
+        sid = api.canonical_id(body["id"])
+        return "id must be a session id" if sid is None else to_payload(phoneturn.send(sid, body["text"], images))
+    if not isinstance(body["repo"], str) or not REPO.fullmatch(body["repo"]):
+        return "repo must be owner/name"
+    if body["model"] not in MODELS:
+        return f"model must be one of {', '.join(MODELS)}"
+    return to_payload(phoneturn.new(body["repo"], body["model"], body["text"], images))
+
+
+def transcript_page(session_id: str, query: str) -> Reply:
+    """Serve one page of a session's transcript; opening it clears the session's `waiting`."""
+    if api.canonical_id(session_id) is None:
+        return error_reply("bad_request", "id must be a lowercase hyphenated UUID")
+    params = parse_qs(query, keep_blank_values=True)
+    if not set(params) <= {"before", "after"} or len(params) > 1 or any(len(v) != 1 for v in params.values()):
+        return error_reply("bad_request", "at most one of ?before=<start> or ?after=<end>")
+    offsets = {k: v[0] for k, v in params.items()}
+    if any(not OFFSET.fullmatch(v) for v in offsets.values()):
+        return error_reply("bad_request", "an offset is a byte count")
+    session = api.find(session_id)
+    if session is None:
+        return error_reply("not_found", "no such session")
+    before, after = (int(offsets[k]) if k in offsets else None for k in ("before", "after"))
+    try:
+        found = transcript.page(Path(session.path) if session.path else None, before, after)
+    except transcript.OffsetError as exc:
+        return error_reply("bad_request", str(exc))
+    rows = phonestore.settle()
+    phonestore.mark_seen((session_id,))
+    row = rows.get(session_id)
+    running = (row is not None and row["state"] == phonestore.RUNNING) or api.live_state(session_id) == "busy"
+    return json_reply({"id": session_id, **found, "running": running})
+
+
 def handle_post(host: Host, found: re.Match[str], raw: bytes) -> Reply:
     """Run the mutation the path names on the JSON body (an empty body is `{}`)."""
     try:
         body = json.loads(raw) if raw else {}
     except ValueError:
         return error_reply("bad_request", "body is not valid JSON")
+    if found.group(1) in TURN_VERBS:
+        answer = _turn(found.group(1), body)
+        return error_reply("bad_request", answer) if isinstance(answer, str) else json_reply(answer)
     board = _board(host) if found.group(1) == "handoff" else None
     payload = router.mutate(host.sessions_runner, found.group(1), body, board)
-    assert payload is not None  # noqa: S101 - POST_PATH only matches the four known names
+    assert payload is not None  # noqa: S101 - POST_PATH only matches known names
     return json_reply(payload)

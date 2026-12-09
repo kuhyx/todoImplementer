@@ -215,12 +215,7 @@ class _DetailPageState extends State<DetailPage> {
         appBar: AppBar(
           actions: [
             if (failure != null)
-              Icon(
-                codeIcon(failure.code),
-                key: const Key('detail-failure'),
-                color: AppPalette.danger,
-                semanticLabel: failure.error,
-              ),
+              failureGlyph(failure, key: const Key('detail-failure')),
             IconButton(
               key: const Key('detail-reload'),
               tooltip: 'reload',

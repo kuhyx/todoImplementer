@@ -147,6 +147,7 @@ bool _shown(Session s, SessionQuery q, DateTime now) {
 String _searchText(Session s) => [
   s.project,
   s.title,
+  s.name,
   s.cwd,
   s.id,
   s.status.wire.replaceAll('_', ' '),

@@ -189,6 +189,10 @@ class OfflineRelay implements BoardRelay {
   @override
   Json? cachedDetail(String card) => local.detail(card);
 
+  /// The writes still waiting in the outbox, in send order (the session
+  /// sheet's unsent prompts).
+  List<Json> queued() => local.outbox();
+
   @override
   Future<RelayOutcome> send(
     String kind,

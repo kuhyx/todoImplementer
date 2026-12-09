@@ -1,0 +1,361 @@
+/* Talking to a session: the transcript, the prompt box, the new-session dialog and the row's turn glyphs. Tokens only. */
+
+.col-title {
+  overflow-wrap: anywhere;
+}
+
+.turn-glyph {
+  display: inline-grid;
+  vertical-align: middle;
+  margin: 0 var(--space-1);
+  color: var(--text-muted);
+}
+
+.turn-glyph svg,
+.tx-who svg,
+.tx-cut svg,
+.tx-error svg,
+.tx-tool-head svg,
+.continuation svg,
+.ns-bar > svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn-glyph[data-turn="running"] {
+  color: var(--info);
+}
+
+.turn-glyph[data-turn="waiting"] {
+  color: var(--warning);
+}
+
+.turn-glyph[data-turn="failed"] {
+  color: var(--danger);
+}
+
+tbody tr[data-waiting] {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+/* The talk panel under a row's details ------------------------------------------ */
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  max-width: 80rem;
+}
+
+.transcript[hidden],
+.ns-panel[hidden] {
+  display: none;
+}
+
+.tx-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.tx-top {
+  display: flex;
+  justify-content: center;
+}
+
+.tx-older svg {
+  transform: rotate(180deg);
+}
+
+.tx-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-prompt,
+.tx-reply {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tx-prompt .tx-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tx-prompt {
+  padding: var(--space-2);
+  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+}
+
+.tx-who {
+  display: inline-grid;
+  color: var(--text-muted);
+}
+
+.tx-reply > .md {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tx-tool-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tx-tool-head[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.tx-tool-name {
+  flex: none;
+}
+
+.tx-tool-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.tx-tool[data-error="true"] .tx-tool-head,
+.tx-error {
+  color: var(--danger);
+}
+
+.tx-cut {
+  display: inline-grid;
+  color: var(--warning);
+}
+
+.tx-tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) 0 0 var(--space-4);
+}
+
+.tx-tool-body pre {
+  margin: 0;
+  max-height: 30rem;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tx-output {
+  border-left: 3px solid var(--border);
+}
+
+/* Loader naming what it waits on (the 1 s rule), as on the board page */
+.loader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.loader .spinner {
+  width: 1rem;
+  height: 1rem;
+  border-width: 2px;
+}
+
+/* Prompt box ---------------------------------------------------------------- */
+
+.compose,
+.ns-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.compose textarea,
+.ns-panel textarea {
+  width: 100%;
+  min-height: 4rem;
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.compose-head,
+.send-row,
+.compose-slot,
+.ns-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.compose-slot:empty,
+.compose-link:empty,
+.send-images:empty {
+  display: none;
+}
+
+.model-chip {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.model-chip[hidden],
+.icon-btn[hidden] {
+  display: none;
+}
+
+.continuation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.nt-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nt-thumbs li {
+  position: relative;
+}
+
+.nt-thumbs img {
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.nt-thumbs .icon-btn {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+.chip-n {
+  position: absolute;
+  bottom: var(--space-1);
+  left: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-fill);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* New session dialog: over the page, the repo chooser, the model picker, the first prompt */
+
+.ns-panel {
+  position: fixed;
+  top: 10vh;
+  left: 50%;
+  z-index: 20;
+  width: min(40rem, calc(100vw - 2 * var(--space-3)));
+  max-height: 80vh;
+  overflow: auto;
+  padding: var(--space-3);
+  transform: translateX(-50%);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+}
+
+.ns-bar {
+  justify-content: space-between;
+}
+
+.model-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.model-picker .btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+}
+
+.model-picker .choice-note {
+  margin-left: var(--space-1);
+  font-size: var(--text-caption);
+  opacity: 0.8;
+}
+
+.toasts {
+  position: fixed;
+  right: max(var(--space-3), env(safe-area-inset-right));
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  max-width: min(36rem, 100%);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  pointer-events: auto;
+  cursor: pointer;
+}

@@ -11,9 +11,11 @@ import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 
+import '../support/fakes.dart';
 import '../support/session_fakes.dart';
 
 void main() {
+  _transcriptTests();
   test('the feed reads snap/sessions now and on every rev move', () async {
     final tree = <String, Object?>{};
     final moves = StreamController<int>.broadcast();
@@ -138,6 +140,153 @@ void main() {
       kind: OutcomeKind.failed,
       summary: 'offline: net',
     ));
+  });
+}
+
+void _transcriptTests() {
+  const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  RelayOk page(
+    List<Json> entries, {
+    int start = 0,
+    int end = 0,
+    bool more = false,
+    bool running = false,
+  }) => RelayOk(
+    pageJson(id, entries, start: start, end: end, more: more, running: running),
+  );
+
+  test('bodies of send, new and stop; queued prompts per session', () {
+    expect(sendBody(id, 'hi'), {
+      'args': {'id': id, 'text': 'hi'},
+    });
+    expect(
+      sendBody(id, 'see [Image #1]', [
+        {'data_b64': 'AAA'},
+      ]),
+      {
+        'args': {
+          'id': id,
+          'text': 'see [Image #1]',
+          'images': [
+            {'data_b64': 'AAA'},
+          ],
+        },
+      },
+    );
+    expect(newBody('kuhyx/demo', 'claude-sonnet-5-5', 'go'), {
+      'args': {
+        'repo': 'kuhyx/demo',
+        'model': 'claude-sonnet-5-5',
+        'text': 'go',
+      },
+    });
+    expect(stopBody(id), {
+      'args': {'id': id},
+    });
+    expect(
+      unsentPrompts([
+        {'kind': kSessionSend, 'body': sendBody(id, 'one'), 'id': 'r1'},
+        {'kind': kSessionSend, 'body': sendBody('other', 'x'), 'id': 'r2'},
+        {'kind': 'new_task', 'body': const {}, 'id': 'r3'},
+        {'kind': kSessionSend, 'body': sendBody(id, 'two'), 'id': 'r4'},
+      ], id),
+      ['one', 'two'],
+    );
+    expect(
+      sessionOutcome(const RelayOk({'queued': true})).kind,
+      OutcomeKind.queued,
+    );
+  });
+
+  test('newest page, older on scroll-up, then a poll of after=end while '
+      'running that stops when the turn ends', () async {
+    final relay = FakeRelay();
+    relay.scripts['session_transcript'] = [
+      page(
+        [
+          entryJson('prompt', text: 'p2'),
+          entryJson('tool', id: 't1', name: 'Bash', text: 'ls'),
+        ],
+        start: 50,
+        end: 90,
+        more: true,
+        running: true,
+      ),
+      page([entryJson('prompt', text: 'p1')], start: 0, end: 50),
+      page(
+        [
+          entryJson('result', id: 't1', output: 'out'),
+          entryJson('reply', text: 'r2'),
+        ],
+        start: 90,
+        end: 120,
+        running: true,
+      ),
+      page(const [], start: 120, end: 120),
+    ];
+    final feed = TranscriptFeed(
+      id,
+      relay.send,
+      every: const Duration(milliseconds: 5),
+    );
+    await feed.open();
+    expect(feed.entries.map((e) => e.text), ['p2', 'ls']);
+    expect(feed.polling, isTrue);
+    await feed.older();
+    expect(feed.entries.map((e) => e.text), ['p1', 'p2', 'ls']);
+    expect(feed.more, isFalse);
+    await feed.older(); // nothing more: no read
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final reads = [for (final s in relay.sent) s.$2];
+    expect(reads, [
+      {'id': id},
+      {'id': id, 'before': 50},
+      {'id': id, 'after': 90},
+      {'id': id, 'after': 120},
+    ]);
+    expect(feed.entries.map((e) => e.text), ['p1', 'p2', 'ls', 'r2']);
+    expect(feed.entries[2].output, 'out');
+    expect(feed.running, isFalse);
+    expect(feed.polling, isFalse);
+    feed.dispose();
+  });
+
+  test('follow polls a turn that was sent; close stops every read', () async {
+    final relay = FakeRelay()
+      ..outcomes['session_transcript'] = page(const [], end: 10, running: true);
+    relay.scripts['session_transcript'] = [page(const [], end: 10)];
+    final feed = TranscriptFeed(
+      id,
+      relay.send,
+      every: const Duration(milliseconds: 5),
+    );
+    await feed.open();
+    expect(feed.polling, isFalse);
+    feed.follow();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final polled = relay.sent.length;
+    expect(polled, greaterThan(1));
+    feed.close();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(relay.sent.length, lessThanOrEqualTo(polled + 1));
+    final after = relay.sent.length;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(relay.sent.length, after);
+    expect(feed.polling, isFalse);
+    feed.dispose();
+  });
+
+  test('a refused read keeps what is loaded and names the refusal', () async {
+    final relay = FakeRelay()
+      ..outcomes['session_transcript'] = const RelayFailed(
+        code: 'offline',
+        error: 'net',
+      );
+    final feed = TranscriptFeed(id, relay.send);
+    await feed.open();
+    expect(feed.loaded, isFalse);
+    expect(feed.failure?.code, 'offline');
+    feed.dispose();
   });
 }
 

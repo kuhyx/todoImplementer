@@ -33,8 +33,12 @@ class RepoChooser extends StatefulWidget {
     required this.onToggle,
     required this.onFold,
     required this.onOpen,
+    this.single = false,
     super.key,
   });
+
+  /// One repo only (a new session): no none or all chips.
+  final bool single;
 
   /// The board's repos.
   final List<String> repos;
@@ -167,8 +171,14 @@ class _RepoChooserState extends State<RepoChooser> {
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: [
-                      _scopeChip(RepoScope.none, Icons.block, 'No repo'),
-                      _scopeChip(RepoScope.all, Icons.select_all, 'All repos'),
+                      if (!w.single) ...[
+                        _scopeChip(RepoScope.none, Icons.block, 'No repo'),
+                        _scopeChip(
+                          RepoScope.all,
+                          Icons.select_all,
+                          'All repos',
+                        ),
+                      ],
                       for (final r in shown)
                         FilterChip(
                           key: Key('nt-repo-$r'),

@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.sessions import api, markstore
+from todoimpl.sessions import api, markstore, phonestore
 from todoimpl.sessions.lookup import is_bulk, known_sessions, plural
 from todoimpl.sessions.result import MutationResult
 
@@ -69,6 +69,7 @@ def apply(runner: CommandRunner, body: object) -> MutationResult:
         write_marks(path, marks)
     except OSError as exc:
         return MutationResult.failure(f"Could not write {path}.", stderr=str(exc))
+    phonestore.mark_seen(tuple(s.id for s in sessions))  # a marked row no longer waits for kuhy
     if is_bulk(body):
         count = plural(len(sessions))
         return MutationResult.success(f"Marked {count} {mark}." if mark else f"Unmarked {count}.")

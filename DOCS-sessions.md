@@ -114,6 +114,50 @@ with counts, project, idle days, mark and show-done filters, fuzzy search (`usag
 (mark, unmark, copy commands, resume up to 5, delete), an expandable row (cwd, id, last prompt, last reply). The outcome of an action is a
 check, lock (refused) or warning glyph whose `title` is the server's summary; delete is two clicks (the first arms it, red, with the count).
 
+## Talk to a session from the phone or the page
+
+Read, continue and start sessions from the app's Sessions tab and the web Sessions page (part c519e970-2). Both use
+the same routes, so the two stay in step.
+
+- **Transcript.** `GET /api/sessions/<id>/transcript?before=<offset>` gives one page read back from the newest entry,
+  and `?after=<offset>` gives what was written since (relay kind `session_transcript`; `sessions/transcript.py`).
+  Entries are prompts and replies in full, and tool rows. A tool row shows its input in full and its output cut at
+  4,000 characters with `cut: true`. A sub-agent call is one row holding only its prompt and final result. Thinking
+  blocks and hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
+  the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
+- **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
+  <id>` in the session's own cwd. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind
+  `session_new`) runs `--session-id <fresh uuid>` in the repo's own checkout `~/src/<name>`, never a board worktree.
+  **Stop** (`POST /api/sessions/stop`, `{id}`, kind `session_stop`) stops the turn's unit, and the transcript keeps
+  what was written. Every POST passes `check_post`. Contract: `contracts/sessions.schema.json`.
+- **How a turn runs** (`sessions/phoneturn.py`). It uses kuhy's normal claude setup, as a hand session does, with
+  none of the board's lean flags. Only the typed text goes to Claude, followed by the attached images' file paths
+  (copied to `<run dir>/inbox/` as a card's attachments are). Still applied from the board: the session's last model
+  (a new session gets the picked one, and continuing shows it as a read-only chip), `claude.turn_env` (shims, build
+  queue), the board's permission mode, and a transient unit in the capped board slice. Its files go to
+  `<run root>/sess-<id8>/`, so the usage page counts its cost like a board turn's. These turns run outside the
+  board's slot count.
+- **Guard** (`sessions/sendguard.py`). The list's `send_ok`/`send_reason` and the route ask the same guard, in order:
+  "open in a terminal on the PC", "its folder <path> no longer exists", "it went on in <continuation title>" (the row
+  links to the continuation), "a turn is already running", "3 phone turns already running", and then the allowance
+  gate a high-priority card meets (`usage/hold`, the plan limit), with its own reason. The night refusal stays in the
+  relay worker, so it applies to the phone only. A send the phone queued offline keeps its phone-made id, so it is
+  delivered once, and the guard is asked again on delivery.
+- **Listing** (`sessions/phonestore.py`, `<run root>/sessions-phone.json`). The ids a phone or page turn started or
+  sent to are always listed, whatever their entrypoint (a headless `sdk-cli` session would be skipped otherwise).
+  Board card runs stay hidden. A running turn shows `running`. A finished one shows "waiting for you" until kuhy
+  sends again, marks it or opens its transcript once. A failed one (for example "Prompt is too long") shows the
+  failure glyph with the reason, and no new session is started. A `cont-auto-<id>` row shows the title of the
+  session it continues with a continue glyph, and its details keep the `cont-auto-<id>` name.
+
+## Why an action is unavailable
+
+A card action the server refuses always names why. A Start on a card that already started (since the phone's or
+page's copy was drawn) answers ok with the fresh card instead of a refusal. An action the card does not offer is
+refused with the card's state, for example "start isn't offered: the card is shipping". Spec answers with every
+field empty are refused with "answer at least one question" (RTDB prunes an empty map, so it arrives as `{}`). In
+the app, tapping a disabled action or a failure icon shows the server's reason in a tooltip.
+
 ## Defaults chosen (not in the brief)
 
 - `mark` (manual, tag, open) is sent by the server next to `group`, so the page derives nothing about status.

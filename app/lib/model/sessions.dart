@@ -79,6 +79,15 @@ class Session {
     this.lastTs,
     this.lastUser = '',
     this.lastAssistant = '',
+    this.name = '',
+    this.continues,
+    this.continuedBy,
+    this.model,
+    this.sendOk = false,
+    this.sendReason = '',
+    this.stopOk = false,
+    this.turn,
+    this.waiting = false,
   });
 
   /// Parses a session.
@@ -97,7 +106,22 @@ class Session {
     lastTs: DateTime.tryParse(str(j, 'last_ts')),
     lastUser: str(j, 'last_user'),
     lastAssistant: str(j, 'last_assistant'),
+    name: str(j, 'name'),
+    continues: _ref(objOr(j, 'continues')),
+    continuedBy: _ref(objOr(j, 'continued_by')),
+    model: strOr(j, 'model'),
+    sendOk: flag(j, 'send_ok'),
+    sendReason: str(j, 'send_reason'),
+    stopOk: flag(j, 'stop_ok'),
+    turn: switch (objOr(j, 'turn')) {
+      final t? => SessionTurn.fromJson(t),
+      null => null,
+    },
+    waiting: flag(j, 'waiting'),
   );
+
+  static SessionRef? _ref(Json? j) =>
+      j == null ? null : (id: str(j, 'id'), title: str(j, 'title'));
 
   /// Canonical session uuid.
   final String id;
@@ -141,8 +165,87 @@ class Session {
   /// The end of the last reply (its last 600 characters).
   final String lastAssistant;
 
+  /// Claude Code's own title (`cont-auto-<id>` for a continuation): the
+  /// details line.
+  final String name;
+
+  /// The session a `cont-auto-<id>` one continues (its shown title).
+  final SessionRef? continues;
+
+  /// The session that went on from this `continuing` one: the sheet's link.
+  final SessionRef? continuedBy;
+
+  /// The model of the last reply: the read-only chip (a send runs on it).
+  final String? model;
+
+  /// The server says a send would start a turn now (never computed here).
+  final bool sendOk;
+
+  /// Why send is refused ('' when it is not): the disabled button's tooltip.
+  final String sendReason;
+
+  /// A phone or page turn runs in it now: stop is offered instead of send.
+  final bool stopOk;
+
+  /// The last turn a phone or the page sent to it; null for the others.
+  final SessionTurn? turn;
+
+  /// A phone or page turn ended and kuhy has not looked yet.
+  final bool waiting;
+
+  /// A phone or page turn runs in it.
+  bool get turnRuns => stopOk || turn?.state == TurnState.running;
+
+  /// Its last phone or page turn failed (the reason is [SessionTurn.reason]).
+  bool get turnFailed => turn?.state == TurnState.failed;
+
   /// The title, or the id's first block for an untitled session.
   String get shownTitle => title.isEmpty ? id.split('-').first : title;
+}
+
+/// Another session named by id and shown title (`$defs/session_ref`).
+typedef SessionRef = ({String id, String title});
+
+/// How the last phone or page turn stands (`$defs/turn` `state`).
+enum TurnState {
+  /// Its unit runs.
+  running,
+
+  /// It finished well.
+  ended,
+
+  /// It ended in an error.
+  failed,
+
+  /// Kuhy pressed stop.
+  stopped;
+
+  /// Parses [s]; an unknown state reads as [ended].
+  static TurnState of(String s) =>
+      values.firstWhere((v) => v.name == s, orElse: () => ended);
+}
+
+/// The last turn a phone or the page sent (`$defs/turn`).
+@immutable
+class SessionTurn {
+  /// Creates the turn.
+  const new({required this.state, this.reason = '', this.origin = 'phone'});
+
+  /// Parses it.
+  factory fromJson(Json j) => SessionTurn(
+    state: TurnState.of(str(j, 'state')),
+    reason: str(j, 'reason'),
+    origin: str(j, 'origin', 'phone'),
+  );
+
+  /// How it stands.
+  final TurnState state;
+
+  /// Why it failed ('' otherwise): the failure glyph's tooltip.
+  final String reason;
+
+  /// `phone` or `web`.
+  final String origin;
 }
 
 /// The whole node (`$defs/list`).

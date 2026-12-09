@@ -35,6 +35,41 @@ SHOT_PATH = re.compile(r"/api/task/([^/]+)/shot/(.+)")
 ACTION_PATH = re.compile(r"/api/task/([^/]+)/([a-z-]+)")
 MAX_BODY = 256 * 1024
 SNAPSHOT_KEYS = ("stage", "status", "column", "current", "needs", "actions")
+STARTED = frozenset({"queued", "working", "paused_limit"})  # a Start already ran: a stale one gets the card
+STATE_WORDS = {  # what kuhy reads on the card (web STATUS_LABEL), as "the card ..."
+    "backlog": "is in Backlog",
+    "yours": "is Yours",
+    "cancelled": "is abandoned",
+    "queued": "is queued",
+    "working": "is working",
+    "paused_limit": "is paused on the plan limit",
+    "shipping": "is shipping",
+    "waiting_phone_update": "is waiting for the phone",
+    "needs_you": "needs you",
+    "done": "is done",
+    "done_manually": "is done manually",
+}
+
+
+def not_offered(action: str, status: str, *, listed: bool = False) -> str:
+    """Return why a card refuses an action it does not list (or lists disabled with no reason)."""
+    state = STATE_WORDS.get(status, f"is {status}")
+    return f"{action} {'is disabled' if listed else "isn't offered"}: the card {state}"
+
+
+def _gate(action: str, card: dict[str, Any], body: dict[str, Any]) -> Reply | None:
+    """Return the reply that ends a click before it runs: a refusal, or the card a stale Start already got."""
+    offered = next((a for a in card["actions"] if a["id"] == action), None)
+    started = card["auto_start"] is not None or card["status"] in STARTED
+    if offered is None and action == "start" and started:  # lost to the auto-start or an earlier Start
+        return json_reply({"ok": True, "task": card})
+    if offered is None:
+        return error_reply("disabled", not_offered(action, card["status"]))
+    if not offered["enabled"]:
+        return error_reply("disabled", offered["reason"] or not_offered(action, card["status"], listed=True))
+    if body.get("auto_ship") is True and not (option := offered.get("option") or {}).get("enabled"):
+        return error_reply("disabled", option.get("reason") or "Auto-ship is not offered here")
+    return None
 
 
 @dataclass(frozen=True)
@@ -227,15 +262,8 @@ class Router:
         detail = self.backend.task(id8)
         if detail is None:
             return error_reply("not_found", "unknown task")
-        card = detail["card"]
-        offered = next((a for a in card["actions"] if a["id"] == action), None)
-        if action == "start" and offered is None and card["auto_start"] is not None:
-            return json_reply({"ok": True, "task": card})  # the click lost the race to the auto-start
-        if offered is None or not offered["enabled"]:
-            reason = offered["reason"] if offered else None
-            return error_reply("disabled", reason or "action not available")
-        if body.get("auto_ship") is True and not (option := offered.get("option") or {}).get("enabled"):
-            return error_reply("disabled", option.get("reason") or "Auto-ship is not offered here")
+        if (gate := _gate(action, detail["card"], body)) is not None:
+            return gate
         self._invoke(action, id8, body)
         fresh = self.backend.task(id8) or detail
         return json_reply({"ok": True, "task": fresh["card"]})

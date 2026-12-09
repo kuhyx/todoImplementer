@@ -142,12 +142,7 @@ class _BoardPageState extends State<BoardPage> {
             ),
             BackupBanner(backup: widget.backup ?? sdcardBackup),
             if (last != null)
-              Icon(
-                codeIcon(last.code),
-                key: const Key('board-failure'),
-                color: AppPalette.danger,
-                semanticLabel: last.error,
-              ),
+              failureGlyph(last, key: const Key('board-failure')),
             MergeStrip(relay: widget.relay, onError: _record),
             Toolbar(
               board: board,

@@ -1,6 +1,6 @@
 /// The sessions toolbar (web `sessions/toolbar.ts`): search, the sort
-/// picker, the filter sheet, reset and the shown count on one row, then the
-/// status chips with their counts.
+/// picker, the filter sheet, reset, the shown count and "new session" on one
+/// row, then the status chips with their counts.
 library;
 
 import 'package:design_system/design_system.dart';
@@ -18,8 +18,12 @@ class SessionsToolbar extends StatelessWidget {
     required this.query,
     required this.shown,
     required this.onChanged,
+    this.onNew,
     super.key,
   });
+
+  /// Opens the new-session page (null: no button).
+  final VoidCallback? onNew;
 
   /// Every session (counts and projects come from all of them).
   final List<Session> all;
@@ -116,6 +120,8 @@ class SessionsToolbar extends StatelessWidget {
                 fontSize: AppTextSize.caption,
               ),
             ),
+            if (onNew case final open?)
+              _bare('new', const Icon(Icons.add_comment_outlined), open),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),

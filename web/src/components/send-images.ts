@@ -74,6 +74,11 @@ export class SendImages {
     this.#paint();
   }
 
+  /** How many images are attached (the `[Image #N]` count). */
+  get count(): number {
+    return this.#items.length;
+  }
+
   /** Uploads what is not uploaded yet; answers the refs in chip order. */
   async upload(csrf: string): Promise<{ upload: string }[]> {
     for (const item of this.#items) item.id ??= await uploadFile(item.file, csrf);

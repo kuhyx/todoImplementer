@@ -1,6 +1,6 @@
 """The shape every mutation answers with.
 
-One type for the three session mutations. What the guard said when it
+One type for every session mutation. What the guard said when it
 refused is relayed verbatim, never reworded: the page never decides whether a
 change is allowed.
 """
@@ -28,6 +28,8 @@ class MutationResult:
     stdout: str = ""
     stderr: str = ""
     argv: tuple[str, ...] = ()
+    # send, new and stop: the session the turn runs in (new: its fresh id); None for the other mutations.
+    session: str | None = None
 
     @classmethod
     def refusal(cls, summary: str, stderr: str, argv: tuple[str, ...] = ()) -> MutationResult:

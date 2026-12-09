@@ -63,11 +63,11 @@ void main() {
     expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(relay.sent.first.$1, 'session_handoff');
-    expect(relay.sent.first.$2, {
+    expect(relay.acts.first.$1, 'session_handoff');
+    expect(relay.acts.first.$2, {
       'args': {'id': _id(0)},
     });
-    expect(relay.sent[1].$1, 'snapshot_refresh');
+    expect(relay.acts[1].$1, 'snapshot_refresh');
     expect(find.byKey(const Key('session-outcome')), findsOneWidget);
   });
 
@@ -82,7 +82,7 @@ void main() {
     expect(tester.widget<IconButton>(button).onPressed, isNull);
     expect(find.bySemanticsLabel('waits for your action'), findsOneWidget);
     await tester.tap(button, warnIfMissed: false);
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
     handle.dispose();
   });
 
@@ -97,8 +97,8 @@ void main() {
     }
     await tester.tap(_bulk('handoff'));
     await tester.pumpAndSettle();
-    expect(relay.sent.first.$1, 'session_handoff');
-    expect(relay.sent.first.$2, {
+    expect(relay.acts.first.$1, 'session_handoff');
+    expect(relay.acts.first.$2, {
       'args': {
         'ids': [_id(0), _id(1)],
       },

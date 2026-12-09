@@ -18,6 +18,7 @@ DEV: Final = re.compile(r"[0-9a-f-]{36}")
 GROUP: Final = re.compile(r"[0-9a-f]{12}")
 SHOT: Final = re.compile(r"[A-Za-z0-9_./-]+\.png")
 LOG: Final = re.compile(r"[^/]{1,64}")
+SESSION_ID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 IMAGE_FOLDER: Final = re.compile(r"[A-Za-z0-9_-]+")  # images.schema.json#/$defs/note_image (T2535)
 IMAGE_FILE: Final = re.compile(r"[A-Za-z0-9_-]+\.[a-z0-9]{1,10}")
 TOKENS_PATH: Final = re.compile(r"(|/(panel|session|items|ab|context-file|schema)(/[^?#]{0,200})?)")
@@ -57,6 +58,7 @@ def _shape(kind: str) -> tuple[frozenset[str], dict[str, Any]]:
         "snapshot_refresh": (frozenset(), {}),
         "notify_test": (frozenset(), {}),
         "image_upload": (frozenset({"data_b64"}), {"data_b64": lambda v: isinstance(v, str) and len(v) > 0}),
+        "session_transcript": (frozenset({"id"}), {}),  # before/after optional: `_transcript_problem`
     }
     shapes["merge_dismiss"] = shapes["merge_merge"]
     return shapes.get(kind, (frozenset({"args"}), {}))  # new_task, credits_fallback, session_*
@@ -98,9 +100,20 @@ def problem(req: dict[str, Any]) -> str | None:
     return _body_problem(str(req["kind"]), req["body"])
 
 
+def _transcript_problem(body: dict[str, Any]) -> str | None:
+    """session_transcript: {id} with at most one of before or after (byte offsets)."""
+    if "id" not in body or not set(body) <= {"id", "before", "after"} or {"before", "after"} <= set(body):
+        return "body must be exactly {id} with at most one of before, after"
+    if not _text(body["id"], SESSION_ID):
+        return "id is not valid"
+    return None if all(_count(body[k]) for k in ("before", "after") if k in body) else "offset is not valid"
+
+
 def _body_problem(kind: str, body: object) -> str | None:
     if not isinstance(body, dict):
         return "body must be an object"
+    if kind == "session_transcript":
+        return _transcript_problem(body)
     keys, checks = _shape(kind)
     if set(body) != keys:
         return f"body must be exactly {sorted(keys)}"

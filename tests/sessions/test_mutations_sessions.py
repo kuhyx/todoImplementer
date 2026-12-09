@@ -150,7 +150,8 @@ def test_mark_done_then_clear(transcript: Path) -> None:
 def test_router_dispatches_session_mutations(name: str) -> None:
     payload = router.mutate(FakeRunner({}), name, {"id": "x"})
     assert payload is not None
-    assert set(payload) == {"ok", "refused", "summary", "stdout", "stderr", "argv"}
+    assert set(payload) == {"ok", "refused", "summary", "stdout", "stderr", "argv", "session"}
+    assert payload["session"] is None
     assert payload["ok"] is False
 
 

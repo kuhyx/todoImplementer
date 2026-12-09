@@ -134,6 +134,13 @@ class ImageAttach extends ChangeNotifier {
     );
   }
 
+  /// The images as inline `{data_b64}` items, in order: a session send or
+  /// new session carries its bytes in the request itself, so an offline one
+  /// waits whole in the outbox.
+  List<Json> inline() => [
+    for (final b in _images) {'data_b64': base64Encode(b)},
+  ];
+
   /// Accepts images a keyboard pastes into the box (Gboard's clipboard).
   ContentInsertionConfiguration get paste => ContentInsertionConfiguration(
     allowedMimeTypes: kImageMimes,

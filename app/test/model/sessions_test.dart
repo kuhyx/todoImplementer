@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
+import 'package:todo_implementer/model/transcript.dart';
 
 import '../support/session_fakes.dart';
 
@@ -139,5 +140,88 @@ void main() {
       [for (final s in all) ageLabel(s, sessionsNow)],
       ['5m', '3h', '12d', ''],
     );
+  });
+
+  test('the talk fields: continuation, send gate, turn, waiting', () {
+    final s = Session.fromJson(
+      sessionJson(
+        title: 'root title',
+        name: 'cont-auto-65613891',
+        continues: {'id': 'r', 'title': 'root title'},
+        continuedBy: {'id': 'n', 'title': 'next'},
+        sendOk: false,
+        sendReason: 'open in a terminal on the PC',
+        turn: {
+          'state': 'failed',
+          'reason': 'Prompt is too long',
+          'origin': 'phone',
+          'started': 1,
+          'ended': 2,
+        },
+        waiting: true,
+      ),
+    );
+    expect(s.shownTitle, 'root title');
+    expect(s.name, 'cont-auto-65613891');
+    expect(s.continues, (id: 'r', title: 'root title'));
+    expect(s.continuedBy?.id, 'n');
+    expect(s.model, 'claude-opus-5-5');
+    expect(s.sendOk, isFalse);
+    expect(s.sendReason, 'open in a terminal on the PC');
+    expect(s.turnFailed, isTrue);
+    expect(s.turn?.reason, 'Prompt is too long');
+    expect(s.turnRuns, isFalse);
+    expect(s.waiting, isTrue);
+    // RTDB drops nulls: a plain hand session has none of them.
+    final plain = Session.fromJson(const {'id': 'x'});
+    expect(plain.continues, isNull);
+    expect(plain.turn, isNull);
+    expect(plain.sendOk, isFalse);
+    expect(plain.sendReason, '');
+    expect(
+      Session.fromJson(sessionJson(stopOk: true, turn: null)).turnRuns,
+      isTrue,
+    );
+    expect(TurnState.of('odd'), TurnState.ended);
+    // The cont-auto name is searchable.
+    final all = _parse([sessionJson(title: 'a', name: 'cont-auto-77')]);
+    expect(
+      visibleSessions(all, const SessionQuery(q: 'cont-auto'), sessionsNow),
+      hasLength(1),
+    );
+  });
+
+  test('a transcript page parses; a result fills its tool row', () {
+    final page = TranscriptPage.fromJson(
+      pageJson(
+        'x',
+        [
+          entryJson('prompt', text: 'hi'),
+          entryJson('tool', id: 't1', name: 'Bash', text: 'ls', input: '{}'),
+          entryJson('reply', text: 'done'),
+        ],
+        more: true,
+        running: true,
+      ),
+    );
+    expect(page.entries.map((e) => e.kind), [
+      EntryKind.prompt,
+      EntryKind.tool,
+      EntryKind.reply,
+    ]);
+    expect(page.more && page.running, isTrue);
+    expect(TranscriptPage.fromJson(const {}).entries, isEmpty);
+    final result = TranscriptEntry.fromJson(
+      entryJson('result', id: 't1', output: 'a.txt', cut: true),
+    );
+    final orphan = TranscriptEntry.fromJson(
+      entryJson('result', id: 'gone', output: 'x'),
+    );
+    final folded = foldEntries(page.entries, [result, orphan]);
+    expect(folded, hasLength(3));
+    expect(folded[1].output, 'a.txt');
+    expect(folded[1].cut, isTrue);
+    expect(folded[1].input, '{}');
+    expect(EntryKind.of('weird'), EntryKind.reply);
   });
 }

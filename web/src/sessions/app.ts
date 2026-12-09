@@ -2,7 +2,7 @@
 import type { Action } from "@/sessions/api";
 import type { Item, Query } from "@/sessions/model";
 import type { Outcome } from "@/sessions/parts";
-import type { MutationResult, SessionList } from "@/sessions/schemas";
+import type { MutationResult, Session, SessionList } from "@/sessions/schemas";
 
 import { icon, iconButton } from "@/components/icons";
 import { csrfToken } from "@/lib/boot";
@@ -12,16 +12,26 @@ import { poll } from "@/lib/poller";
 import { createPhoneTools, type PhoneTools } from "@/phone/phone-tools";
 import { bulkBar, type Perform } from "@/sessions/actions";
 import { loadSessions, postSessions } from "@/sessions/api";
-import { label } from "@/sessions/labels";
+import { Compose, NewSession } from "@/sessions/compose";
+import { label, talk } from "@/sessions/labels";
 import { EMPTY_QUERY, readQuery, selectedIds, visibleItems, writeQuery } from "@/sessions/model";
 import { DISARM } from "@/sessions/parts";
 import { loadState, type StateMap, toMap } from "@/sessions/state";
 import { renderTable, type SortName } from "@/sessions/table";
 import { renderToolbar } from "@/sessions/toolbar";
+import { Transcript } from "@/sessions/transcript";
 import { cycleSort } from "@/usage/table-model";
 
 export const POLL_MS = 10_000;
 const BULK = "bulk";
+
+/** One session's talk panel: the transcript (opened by its button) and the prompt box; it outlives the table's redraws. */
+interface Talk {
+  compose: Compose;
+  element: HTMLElement;
+  toggle: HTMLButtonElement;
+  transcript: Transcript;
+}
 
 function outcomeKind(result: MutationResult): Outcome["kind"] {
   if (result.ok) return "ok";
@@ -45,6 +55,8 @@ export class SessionsApp extends HTMLElement {
   /** What each session left outside itself; read once per page load, never on the poll. */
   #state: StateMap = new Map();
   #stop: (() => void) | undefined;
+  readonly #talks = new Map<string, Talk>();
+  readonly #newSession = new NewSession({ onCreated: (id) => { void this.#created(id); } });
   readonly #toolbar = renderToolbar((next) => { this.#setQuery(next); });
 
   readonly #onHash = (): void => {
@@ -60,6 +72,8 @@ export class SessionsApp extends HTMLElement {
       if (signature === this.#signature && this.#error === null) return;
       this.#signature = signature;
       this.#data = list;
+      // Send and stop follow the server at once, even while a held redraw keeps the rows as they are.
+      for (const session of list.sessions) this.#talks.get(session.id)?.compose.update(session);
       this.#error = null;
     } catch (error) {
       this.#error = errorText(error);
@@ -136,8 +150,59 @@ export class SessionsApp extends HTMLElement {
   }
 
   #toggle(id: string): void {
-    if (!this.#open.delete(id)) this.#open.add(id);
+    if (this.#open.delete(id)) this.#talks.get(id)?.transcript.close();
+    else this.#open.add(id);
     this.#render();
+  }
+
+  #panel(item: Session): HTMLElement {
+    let found = this.#talks.get(item.id);
+    if (found === undefined) {
+      const transcript = new Transcript(item.id, { onIdle: () => { void this.#reload(); } });
+      const compose = new Compose(item, { onOpen: (id) => { this.#reveal(id); }, onTurn: (id, action) => { void this.#turned(id, action); } });
+      const toggle = iconButton("log", talk.transcript, { "aria-expanded": false, "data-transcript-toggle": item.id }, () => {
+        if (transcript.isOpen) transcript.close();
+        else transcript.open();
+        toggle.setAttribute("aria-expanded", String(transcript.isOpen));
+      });
+      found = { compose, element: h("div", { class: "talk" }, toggle, transcript.element, compose.element), toggle, transcript };
+      this.#talks.set(item.id, found);
+    }
+    found.compose.update(item);
+    return found.element;
+  }
+
+  async #reload(): Promise<void> {
+    this.#signature = "";
+    await this.#refresh();
+  }
+
+  /** A send or stop went through: the row changes (running, send disabled), and the transcript follows the turn. */
+  async #turned(id: string, action: "send" | "stop"): Promise<void> {
+    const found = this.#talks.get(id);
+    if (action === "send" || found?.transcript.isOpen === true) {
+      found?.transcript.kick();
+      found?.toggle.setAttribute("aria-expanded", "true");
+    }
+    await this.#reload();
+  }
+
+  /** Expands a session's row (the continuation link, a new session); a filter that hides it gives way to a search for its id. */
+  #reveal(id: string): HTMLElement | undefined {
+    this.#open.add(id);
+    this.#render();
+    if (this.#items.every((item) => item.id !== id)) this.#setQuery({ ...EMPTY_QUERY, q: id, showDone: true });
+    const row = this.#host.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"]`) ?? undefined;
+    row?.scrollIntoView?.({ block: "nearest" });
+    return row;
+  }
+
+  async #created(id: string): Promise<void> {
+    await this.#reload();
+    this.#reveal(id);
+    const found = this.#talks.get(id);
+    found?.transcript.kick();
+    found?.toggle.setAttribute("aria-expanded", "true");
   }
 
   #sort(key: SortName, isExtend: boolean): void {
@@ -160,7 +225,14 @@ export class SessionsApp extends HTMLElement {
     }
     const nowMs = Date.now();
     this.#items = visibleItems(data.sessions, this.#query, nowMs);
-    this.#selected = this.#selected.intersection(new Set(data.sessions.map((session) => session.id)));
+    const listed = new Set(data.sessions.map((session) => session.id));
+    this.#selected = this.#selected.intersection(listed);
+    for (const [id, gone] of this.#talks) {
+      if (listed.has(id)) continue;
+      gone.transcript.close();
+      this.#talks.delete(id);
+    }
+    const scrolls = [...this.#talks.values()].map((kept) => kept.transcript.keepScroll());
     this.#toolbar.sync(data.sessions, this.#query, this.#items.length);
     const ids = selectedIds(this.#selected, this.#items);
     const isBulk = ids.length > 0 || this.#outcomes.has(BULK);
@@ -181,6 +253,7 @@ export class SessionsApp extends HTMLElement {
           onToggle: (id) => { this.#toggle(id); },
           open: this.#open,
           outcomes: this.#outcomes,
+          panel: (item) => this.#panel(item),
           perform: this.#perform,
           query: this.#query,
           selected: this.#selected,
@@ -189,6 +262,7 @@ export class SessionsApp extends HTMLElement {
       ].filter((part) => part !== false),
     );
     this.#host.scrollTop = top;
+    for (const restore of scrolls) restore();
   }
 
   #clearSelection(): void {
@@ -207,7 +281,7 @@ export class SessionsApp extends HTMLElement {
     const back = h("a", { attrs: { "aria-label": "todoImplementer", href: "/", title: "todoImplementer" }, class: "icon-btn btn back" });
     back.append(icon("back"));
     this.#phone = createPhoneTools();
-    this.replaceChildren(h("header", { class: "head" }, back, this.#phone.el), this.#toolbar.el, this.#host);
+    this.replaceChildren(h("header", { class: "head" }, back, this.#newSession.opener, this.#phone.el, this.#newSession.panel), this.#toolbar.el, this.#host);
     globalThis.addEventListener("hashchange", this.#onHash);
     this.#host.addEventListener("focusout", () => { setTimeout(this.#applyHeld, 0); });
     this.#host.addEventListener(DISARM, this.#applyHeld);
@@ -220,6 +294,7 @@ export class SessionsApp extends HTMLElement {
     globalThis.removeEventListener("hashchange", this.#onHash);
     this.#stop?.();
     this.#phone?.dispose();
+    for (const kept of this.#talks.values()) kept.transcript.close();
   }
 }
 

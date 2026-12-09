@@ -20,7 +20,7 @@
       "properties": {
         "answers": {
           "type": "object",
-          "description": "Question id (Q1..) to answer text; may be partial.",
+          "description": "Question id (Q1..) to answer text; may be partial. RTDB prunes an empty map, so a body without answers (`{}` or `{answers: {}}`) is refused with \"answer at least one question\".",
           "patternProperties": {"^Q[0-9]+$": {"type": "string", "minLength": 1}},
           "additionalProperties": false,
           "minProperties": 1

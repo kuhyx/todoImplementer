@@ -27,6 +27,15 @@ KEYS = {
     "last_user",
     "last_assistant",
     "resume_command",
+    "name",
+    "continues",
+    "continued_by",
+    "model",
+    "send_ok",
+    "send_reason",
+    "stop_ok",
+    "turn",
+    "waiting",
 }
 
 

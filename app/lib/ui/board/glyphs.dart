@@ -5,6 +5,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board_view.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
 
 /// Glyph of a card action id.
 IconData actionIcon(String id) => switch (id) {
@@ -99,6 +100,29 @@ IconData codeIcon(String code) => switch (code) {
   'conflict' => Icons.sync_problem,
   _ => Icons.error_outline,
 };
+
+/// [child] whose [message] (a server reason or error text) shows in a
+/// tooltip on a tap, not only on a long press. The message stays out of the
+/// semantics tree: [child] carries it already.
+Widget tapTip(String message, Widget child, {Key? key}) => Tooltip(
+  key: key,
+  message: message,
+  triggerMode: TooltipTriggerMode.tap,
+  excludeFromSemantics: true,
+  showDuration: const Duration(seconds: 8),
+  child: child,
+);
+
+/// A refusal's code glyph in red; a tap shows the server's error text.
+Widget failureGlyph(RelayFailed f, {required Key key}) => tapTip(
+  f.error,
+  Icon(
+    codeIcon(f.code),
+    key: key,
+    color: AppPalette.danger,
+    semanticLabel: f.error,
+  ),
+);
 
 /// The colour a status is drawn in.
 Color statusColor(String status) => switch (status) {

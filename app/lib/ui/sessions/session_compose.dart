@@ -1,0 +1,126 @@
+/// The prompt box under a session's transcript: the notes' image strip
+/// around the text field, the session's last model as a read-only chip,
+/// and send, or stop while a phone or page turn runs. Send is live only
+/// when the server says so (`send_ok`); a tap on the disabled one shows the
+/// server's reason (`send_reason`) in a tooltip.
+library;
+
+import 'package:design_system/design_system.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
+import 'package:todo_implementer/ui/board/image_attach.dart';
+import 'package:todo_implementer/ui/board/image_strip.dart';
+import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+
+/// The read-only chip of [model] (no picker: a send runs on it).
+Widget modelChip(String model) => Semantics(
+  label: '${spoken['model']}: ${modelLabel(model)}',
+  excludeSemantics: true,
+  child: Chip(
+    key: const Key('session-model'),
+    visualDensity: VisualDensity.compact,
+    avatar: const Icon(Icons.psychology_outlined, size: AppTextSize.body),
+    label: Text(
+      modelLabel(model),
+      style: const TextStyle(fontSize: AppTextSize.caption),
+    ),
+  ),
+);
+
+/// Prompt box, image strip and send or stop for [session].
+class SessionCompose extends StatelessWidget {
+  /// Creates the box.
+  const new({
+    required this.session,
+    required this.text,
+    required this.images,
+    required this.busy,
+    required this.onSend,
+    required this.onStop,
+    this.sent = false,
+    super.key,
+  });
+
+  /// The session as the server lists it now.
+  final Session session;
+
+  /// The prompt.
+  final TextEditingController text;
+
+  /// Its images.
+  final ImageAttach images;
+
+  /// A send or stop is on its way.
+  final bool busy;
+
+  /// A send went out and the list has not caught up yet: send stays off.
+  final bool sent;
+
+  /// Sends the prompt.
+  final VoidCallback onSend;
+
+  /// Stops the running turn.
+  final VoidCallback onStop;
+
+  Widget _spinner() => const SizedBox.square(
+    dimension: AppSpacing.md,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
+
+  Widget _trailing() {
+    final s = session;
+    if (s.stopOk) {
+      return Semantics(
+        label: spoken['stop'],
+        button: true,
+        excludeSemantics: true,
+        child: IconButton.filledTonal(
+          key: const Key('session-stop'),
+          tooltip: sessionTooltip('stop'),
+          color: AppPalette.danger,
+          onPressed: busy ? null : onStop,
+          icon: busy ? _spinner() : const Icon(Icons.stop),
+        ),
+      );
+    }
+    final live = s.sendOk && !busy && !sent;
+    final button = IconButton.filled(
+      key: const Key('session-send'),
+      tooltip: live ? sessionTooltip('send') : null,
+      onPressed: live ? onSend : null,
+      icon: busy ? _spinner() : const Icon(Icons.send),
+    );
+    final reason = s.sendOk ? '' : s.sendReason;
+    return Semantics(
+      label: reason.isEmpty ? spoken['send'] : '${spoken['send']}: $reason',
+      button: true,
+      enabled: live,
+      excludeSemantics: true,
+      child: reason.isEmpty
+          ? button
+          : tapTip(reason, key: const Key('session-send-reason'), button),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (session.model case final model?) modelChip(model),
+      ImageStrip(
+        attach: images,
+        prefix: 'session',
+        field: TextField(
+          key: const Key('session-text'),
+          controller: text,
+          contentInsertionConfiguration: images.paste,
+          minLines: 1,
+          maxLines: 5,
+        ),
+        trailing: _trailing(),
+      ),
+    ],
+  );
+}
