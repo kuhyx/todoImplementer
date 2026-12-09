@@ -119,16 +119,24 @@ def test_running_reads_only_live_interactive_claudes(tmp_path: Path) -> None:
     _proc(proc, 10, "555")
     _proc(proc, 11, "777")
     _proc(proc, 12, "888")
+    _proc(proc, 15, "999")
+    (proc / "15/cmdline").write_bytes(b"claude\0-p\0hi\0--resume\0e\0")
+    _proc(proc, 16, "444")
+    (proc / "16/cmdline").write_bytes(b"claude\0--resume\0f\0")
     files: dict[str, object] = {
         "10": {"pid": 10, "sessionId": "a", "kind": "interactive", "status": "busy", "procStart": "555"},
         "11": {"pid": 11, "sessionId": "b", "kind": "interactive", "status": "idle", "procStart": "1"},  # pid reused
         "12": {"pid": 12, "sessionId": "c", "kind": "sdk", "status": "busy", "procStart": "888"},
         "13": {"pid": 13, "sessionId": "d", "kind": "interactive", "status": "idle", "procStart": "9"},  # pid gone
+        # a `claude -p` turn (board or phone) writes kind interactive too: not a terminal (c519e970-2)
+        "15": {"pid": 15, "sessionId": "e", "kind": "interactive", "entrypoint": "sdk-cli", "procStart": "999"},
+        # a terminal claude whose env says sdk-cli (opened from a board turn's env) is still one
+        "16": {"pid": 16, "sessionId": "f", "kind": "interactive", "entrypoint": "sdk-cli", "procStart": "444"},
     }
     for name, data in files.items():
         (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
     (folder / "14.json").write_text("{not json", encoding="utf-8")
-    assert real_running(folder, proc) == {"a": "busy"}
+    assert real_running(folder, proc) == {"a": "busy", "f": "idle"}
 
 
 def test_listing_settles_closed_sessions(sysroot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,6 +151,7 @@ def test_listing_settles_closed_sessions(sysroot: Path, monkeypatch: pytest.Monk
 
 def test_listing_keeps_a_live_claude_open(sysroot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(live, "running", real_running)
+    monkeypatch.setattr(live, "_headless", lambda *_a: False)  # this pid is pytest's: its argv may hold `-p`
     _old(fx.write(fx.projects_dir(sysroot), _exchange("tool_use")))
     stat = Path("/proc/self/stat").read_text(encoding="utf-8")
     start = stat[stat.rfind(")") + 2 :].split()[19]
