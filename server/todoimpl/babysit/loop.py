@@ -232,7 +232,7 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         timeout=60,
-        check=False,  # noqa: S607
+        check=False,
     )
 
 
