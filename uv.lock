@@ -988,7 +988,7 @@ wheels = [
 [[package]]
 name = "rtdb-relay"
 version = "0.2.3"
-source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.3#783934a376823f5d48571827043232cbb88bb1ea" }
+source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.4#e3ef35a05088d33f5e0a0a09fa1c23674faf4f2c" }
 dependencies = [
     { name = "crdt-sync" },
     { name = "httpx" },
@@ -1075,7 +1075,7 @@ requires-dist = [
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "msgspec", specifier = "==0.23.0" },
-    { name = "rtdb-relay", git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.3" },
+    { name = "rtdb-relay", git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.4" },
 ]
 
 [package.metadata.requires-dev]

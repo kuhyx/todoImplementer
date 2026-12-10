@@ -13,7 +13,7 @@ dependencies = [
     "cryptography==51.0.1",
     "httpx==0.29.0",
     "msgspec==0.23.0",
-    "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.2.3#subdirectory=rtdb_relay",
+    "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.2.4#subdirectory=rtdb_relay",
 ]
 
 [dependency-groups]
