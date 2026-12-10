@@ -202,3 +202,53 @@ def test_an_offset_off_a_line_start_is_refused(sysroot: Path, offset: dict[str, 
 
 def test_no_transcript_yet_is_an_empty_page() -> None:
     assert transcript.page(None) == {"entries": [], "start": 0, "end": 0, "more": False}
+
+
+def _handback(agent_id: str, report: str) -> dict[str, Any]:
+    text = (
+        f'Another Claude session sent a message:\n<agent-message from="{agent_id}">\n'
+        "[Subagent hand-back] The text below is the final report of a subagent. The report follows:\n"
+        + "\n".join(f"  {line}" for line in report.splitlines())
+        + "\n</agent-message>"
+    )
+    return fx.user(text, "2026-12-08T08:00:04.000Z", isMeta=True)
+
+
+def _queued(agent_id: str) -> dict[str, Any]:
+    text = f'<agent-message from="{agent_id}">\n[Subagent hand-back] copy\n  not this\n</agent-message>'
+    return {"type": "queue-operation", "operation": "enqueue", "sessionId": fx.SID, "content": text}
+
+
+def test_a_background_sub_agent_handed_back_by_agent_message_shows_that_report(sysroot: Path) -> None:
+    records = [
+        _prompt("go"),
+        _say(_use("a1", "Agent", {"description": "Find it", "prompt": "look", "run_in_background": True})),
+        _result("a1", LAUNCHED),
+        _queued("a1b2"),
+        _handback("zz99", "someone else"),
+        _handback("a1b2", "DONE: found it\n- in x.py"),
+        _say(_text("It found it.")),
+    ]
+    path = _write(sysroot, records)
+    entries = _page(path)["entries"]
+    assert [e["kind"] for e in entries] == ["prompt", "tool", "reply"]
+    assert (entries[1]["output"], entries[1]["error"]) == ("DONE: found it\n- in x.py", False)
+
+
+def test_a_hand_back_past_the_page_or_after_it_fills_the_row(sysroot: Path) -> None:
+    call = [
+        _prompt("go"),
+        _say(_use("a1", "Agent", {"description": "d", "prompt": "p"})),
+        _result("a1", LAUNCHED),
+    ]
+    path = _write(sysroot, [*call, *[_prompt(f"p{n}") for n in range(transcript.PAGE)], _handback("a1b2", "late")])
+    newest = _page(path)
+    assert all(e["kind"] == "prompt" and "agent-message" not in e["text"] for e in newest["entries"])
+    assert _page(path, before=newest["start"])["entries"][1]["output"] == "late"
+    fresh = _write(sysroot, call)
+    first = _page(fresh)
+    with fresh.open("a", encoding="utf-8") as out:
+        for record in (_queued("a1b2"), _handback("a1b2", "done\n  indented")):
+            out.write(json.dumps(record, separators=(",", ":")) + "\n")
+    late = _page(fresh, after=first["end"])
+    assert [(e["kind"], e["id"], e["output"]) for e in late["entries"]] == [("result", "a1", "done\n  indented")]

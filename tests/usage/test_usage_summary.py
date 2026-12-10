@@ -50,6 +50,19 @@ def test_costs_per_task_today_and_total(
     }
 
 
+def test_a_session_s_phone_turns_list_by_their_run_dir_and_validate(
+    tmp_path: Path,
+    write_stream: Callable[..., Path],
+    usage_validator: Any,
+    result: Callable[..., dict[str, Any]],
+) -> None:
+    write_stream(tmp_path / "sess-b0479a83", "turn", [result(0.02, "s-p")], NOW)
+    write_stream(tmp_path / "aaaaaaaa-0", "plan", [result(1.0, "s-a")], NOW)
+    out = usage_summary(tmp_path, now=NOW)
+    usage_validator.validate(out)
+    assert [t["id"] for t in out["cost"]["per_task"]] == ["aaaaaaaa-0", "sess-b0479a83"]
+
+
 def test_rate_limits_come_from_the_latest_events(
     tmp_path: Path,
     write_stream: Callable[..., Path],

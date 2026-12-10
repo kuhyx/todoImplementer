@@ -102,6 +102,12 @@ void main() {
     final locked = tester.widget<IconButton>(_key('part-edit-aaaa1111-1'));
     expect(locked.onPressed, isNull);
     expect(find.bySemanticsLabel('Edit Built: $reason'), findsOneWidget);
+    await tester.tap(_key('part-edit-reason-aaaa1111-1'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(reason), findsOneWidget); // a tap shows why (C20)
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.text(reason), findsNothing);
     expect(relay.sent, isEmpty);
   });
 

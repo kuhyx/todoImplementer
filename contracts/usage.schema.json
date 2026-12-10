@@ -79,7 +79,9 @@
             "type": "object",
             "properties": {
               "id": {
-                "$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/item_id"
+                "type": "string",
+                "pattern": "^([A-Za-z0-9]{8}-[0-9]+|sess-[A-Za-z0-9]{8})$",
+                "description": "The run dir's name: a card's item_id, or sess-<session id8> for the turns sent into a session from the phone or the page (sessions/phoneturn.py)."
               },
               "title": {
                 "type": "string"

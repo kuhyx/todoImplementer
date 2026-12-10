@@ -11,8 +11,9 @@ Entries are what kuhy typed (`prompt`), Claude's text (`reply`) and one row per 
 in full as JSON text, its output cut at `CUT` characters (`cut`). A sub-agent call (Agent or Task) is one row
 holding its prompt and its final result. Thinking blocks, hook, meta and system records and a sub-agent's own
 records (`isSidechain`) are never sent. A sub-agent run in the background answers its call at once with a
-launch notice; its final result comes later as a `<task-notification>` naming the call's id, which fills the
-row like a late tool result (the newest one wins). A tool result fills its call's row; when the call was
+launch notice; its final result comes later and fills the row like a late tool result (the newest one wins):
+either a `<task-notification>` naming the call's id, or a meta user record holding an `<agent-message
+from="<agentId>">` hand-back, matched to the call through the `agentId:` line of its launch notice. A tool result fills its call's row; when the call was
 served on an earlier page, an `after` page sends it as a `result` entry with the call's id. A call whose
 result lies past a page's end (an older page) is filled by looking ahead for its `tool_use_id`.
 """
@@ -22,6 +23,7 @@ from __future__ import annotations
 import json
 import mmap
 import re
+import textwrap
 from typing import TYPE_CHECKING, Any, Final
 
 from . import tags
@@ -51,6 +53,13 @@ _NOTICE: Final = re.compile(
     re.DOTALL,
 )
 
+_HANDBACK: Final = re.compile(
+    r'<agent-message from="([^"<>]+)">\n(?:\[Subagent hand-back\][^\n]*\n)?(.*?)\n?</agent-message>', re.DOTALL
+)
+_AGENT_ID: Final = re.compile(r"^agentId: ([\w-]+)", re.MULTILINE)
+_LAUNCHED: Final = "Async agent launched"
+_HANDED: Final = "agent:"  # a hand-back's result key: _HANDED + agentId
+
 type Entry = dict[str, Any]
 type Result = tuple[str, str | None, str | None, bool]  # tool_use id, ts, output, is_error
 
@@ -69,7 +78,34 @@ def _record(line: bytes) -> dict[str, Any] | None:
         return None
     if not isinstance(record, dict) or record.get("type") not in {"user", "assistant"}:
         return None
-    return None if any(record.get(flag) for flag in _SKIP_FLAGS) else record
+    flags = [flag for flag in _SKIP_FLAGS if record.get(flag)]
+    if flags == ["isMeta"] and _handback(record) is not None:
+        return record
+    return None if flags else record
+
+
+def _text_of(content: object) -> str:
+    """Return a message's text: the string itself or its text blocks joined."""
+    if isinstance(content, str):
+        return content
+    blocks = content if isinstance(content, list) else ()
+    return "\n".join(str(b.get("text")) for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+
+
+def _handback(record: dict[str, Any]) -> tuple[str, str] | None:
+    """Return (agentId, final report) of a background sub-agent's hand-back record."""
+    message = record.get("message")
+    if record.get("type") != "user" or not isinstance(message, dict):
+        return None
+    found = _HANDBACK.search(_text_of(message.get("content")))
+    return (found.group(1), textwrap.dedent(found.group(2)).strip()) if found else None
+
+
+def _launched(content: object) -> str | None:
+    """Return the agentId a background sub-agent's launch notice names."""
+    text = _text_of(content)
+    found = _AGENT_ID.search(text) if _LAUNCHED in text else None
+    return found.group(1) if found else None
 
 
 def _entry(kind: str, ts: str | None, text: str = "", **extra: Any) -> Entry:  # noqa: ANN401 - entry fields
@@ -160,6 +196,9 @@ def _parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, object,
         return entries, results
     if (notice := _notice(content)) is not None:
         return entries, [notice]
+    if record.get("isMeta"):
+        handed = _handback(record)
+        return entries, [(_HANDED + handed[0], handed[1], False)] if handed else []
     for block in content if isinstance(content, list) else ():
         if isinstance(block, dict) and block.get("type") == "tool_result":
             results.append(
@@ -207,26 +246,50 @@ def _line_at(mm: mmap.mmap, hit: int) -> bytes:
     return mm[start : stop if stop >= 0 else len(mm)]
 
 
-def _look_ahead(mm: mmap.mmap, end: int, wanted: dict[str, Entry]) -> None:
-    """Fill the calls whose results come after the page from the lines that carry their ids.
+def _found(mm: mmap.mmap, hit: int, key: str) -> tuple[object, bool] | None:
+    """Return the newest result `key` of the record on the line holding `hit`."""
+    record = _record(_line_at(mm, hit)) if hit >= 0 else None
+    found = [(content, error) for got, content, error in _parts(record)[1] if got == key] if record else []
+    return found[-1] if found else None
 
-    A background sub-agent's last task notification beats the launch notice its call got first.
+
+def _result_after(mm: mmap.mmap, end: int, tool_id: str) -> tuple[object, bool] | None:
+    """Return a call's result written after `end`: its last task notification, else its tool result."""
+    key = tool_id.encode()
+    for hit in (
+        mm.rfind(b"<tool-use-id>" + key + b"</tool-use-id>", end),
+        mm.find(b'"tool_use_id":"' + key + b'"', end),
+    ):
+        if (found := _found(mm, hit, tool_id)) is not None:
+            return found
+    return None
+
+
+def _handback_after(mm: mmap.mmap, end: int, agent_id: str) -> tuple[object, bool] | None:
+    """Return the last hand-back of sub-agent `agent_id` written after `end` (copies in other records skipped)."""
+    pattern, stop = b'<agent-message from=\\"' + agent_id.encode() + b'\\"', len(mm)
+    while (hit := mm.rfind(pattern, end, stop)) >= 0:
+        if (found := _found(mm, hit, _HANDED + agent_id)) is not None:
+            return found
+        stop = hit
+    return None
+
+
+def _settle(mm: mmap.mmap, end: int, entry: Entry, results: dict[str, tuple[object, bool]]) -> None:
+    """Fill a call's row from the page's results or, past the page, the file after `end`.
+
+    A background sub-agent's later result (task notification or hand-back) beats its launch notice.
     """
-    for tool_id, entry in wanted.items():
-        key = tool_id.encode()
-        for hit in (
-            mm.rfind(b"<tool-use-id>" + key + b"</tool-use-id>", end),
-            mm.find(b'"tool_use_id":"' + key + b'"', end),
-        ):
-            record = _record(_line_at(mm, hit)) if hit >= 0 else None
-            found = (
-                [(content, error) for got, content, error in _parts(record)[1] if got == tool_id]
-                if record
-                else []
-            )
-            if found:
-                _fill(entry, found[-1][0], error=found[-1][1])
-                break
+    got = results.get(entry["id"])
+    if got is None or entry["agent"]:
+        got = _result_after(mm, end, entry["id"]) or got
+    if got is None:
+        return
+    _fill(entry, got[0], error=got[1])
+    if entry["agent"] and (agent_id := _launched(got[0])) is not None:
+        handed = results.get(_HANDED + agent_id) or _handback_after(mm, end, agent_id)
+        if handed is not None:
+            _fill(entry, handed[0], error=handed[1])
 
 
 def _older(mm: mmap.mmap, end: int) -> tuple[list[Entry], int]:
@@ -249,22 +312,32 @@ def _older(mm: mmap.mmap, end: int) -> tuple[list[Entry], int]:
     else:
         start = 0
     page = [entry for chunk in reversed(chunks) for entry in chunk]
-    open_calls: dict[str, Entry] = {}
     for entry in page:
         if entry["kind"] == "tool":
-            if entry["id"] in results:
-                content, error = results[entry["id"]]
-                _fill(entry, content, error=error)
-            if entry["id"] not in results or entry["agent"]:  # a background sub-agent's notice may come later
-                open_calls[entry["id"]] = entry
-    _look_ahead(mm, end, open_calls)
+            _settle(mm, end, entry, results)
     return page, start
+
+
+def _call_of(mm: mmap.mmap, start: int, key: str, agents: dict[str, str]) -> str | None:
+    """Return the call id a result key answers; a hand-back's call is found through its launch notice."""
+    if not key.startswith(_HANDED):
+        return key
+    agent_id = key.removeprefix(_HANDED)
+    if agent_id in agents:
+        return agents[agent_id]
+    hit = mm.rfind(b"agentId: " + agent_id.encode(), 0, start)
+    record = _record(_line_at(mm, hit)) if hit >= 0 else None
+    for tool_id, content, _ in _parts(record)[1] if record else ():
+        if _launched(content) == agent_id:
+            return tool_id
+    return None
 
 
 def _newer(mm: mmap.mmap, start: int, end: int) -> list[Entry]:
     """Return every entry in [start, end); results of calls served earlier come as `result` entries."""
     page: list[Entry] = []
     calls: dict[str, Entry] = {}
+    agents: dict[str, str] = {}  # agentId -> its call's id, from launch notices on this page
     for line in _lines_forward(mm, start, end):
         record = _record(line)
         if record is None:
@@ -275,7 +348,11 @@ def _newer(mm: mmap.mmap, start: int, end: int) -> list[Entry]:
             if entry["kind"] == "tool":
                 calls[entry["id"]] = entry
         ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
-        for tool_id, content, error in found:
+        for got, content, error in found:
+            if (tool_id := _call_of(mm, start, got, agents)) is None:
+                continue
+            if (agent_id := _launched(content)) is not None:
+                agents[agent_id] = tool_id
             if tool_id in calls:
                 _fill(calls[tool_id], content, error=error)
             else:
