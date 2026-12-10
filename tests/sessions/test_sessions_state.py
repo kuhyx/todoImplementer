@@ -48,7 +48,11 @@ def test_a_job_a_push_and_three_errors_show_with_their_states(sysroot: Path) -> 
     (ci,) = entry["ci"]
     assert (ci["sha"], ci["repo"], ci["state"]) == (sf.FULL, sf.REPO, "success")
     assert ci["runs"][0]["conclusion"] == "success"
-    assert [(e["kind"], e["tool"]) for e in entry["errors"]] == [("billing", "Bash"), ("permission", "Bash"), ("archived", "Bash")]
+    assert [(e["kind"], e["tool"]) for e in entry["errors"]] == [
+        ("billing", "Bash"),
+        ("permission", "Bash"),
+        ("archived", "Bash"),
+    ]
     assert "Credit balance is too low" in entry["errors"][0]["text"]
     assert (entry["running"], entry["ci_state"], entry["error_count"]) == (1, "success", 3)
 
@@ -61,7 +65,9 @@ def test_a_failed_run_is_failure_and_a_pending_one_is_asked_again(sysroot: Path)
     assert _entry(box)["ci_state"] == "failure"
 
 
-def test_a_job_with_a_notification_is_done_and_a_held_output_file_is_running(sysroot: Path, fresh_state: StateCache) -> None:
+def test_a_job_with_a_notification_is_done_and_a_held_output_file_is_running(
+    sysroot: Path, fresh_state: StateCache
+) -> None:
     fx.write(fx.projects_dir(sysroot), sf.records(notified=True))
     assert _entry(_box(sf.show(), sf.runs()))["jobs"][0]["state"] == "done"
     fx.write(fx.projects_dir(sysroot), sf.records())

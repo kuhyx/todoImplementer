@@ -40,7 +40,11 @@ def _free_world(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 REDS = tuple(
-    (name, key, child_text(f"Fix {name}", check="true", extra=f"Error-Signature: {name}:nolimit-0a1b2c3d4{n}"))
+    (
+        name,
+        key,
+        child_text(f"Fix {name}", check="true", extra=f"Error-Signature: {name}:nolimit-0a1b2c3d4{n}"),
+    )
     for n, (name, key, _) in enumerate(KIDS)
 )
 

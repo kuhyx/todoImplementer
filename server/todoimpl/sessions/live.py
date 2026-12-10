@@ -115,7 +115,9 @@ def status(session: Session, live: str | None, gone_on: bool) -> str:
     return "done" if session.ended else ABANDONED
 
 
-def settle(sessions: dict[str, Session], live: dict[str, str] | None = None, now: float | None = None) -> dict[str, Session]:
+def settle(
+    sessions: dict[str, Session], live: dict[str, str] | None = None, now: float | None = None
+) -> dict[str, Session]:
     """Return the sessions with their settled status (copies; the scanner's cache stays as parsed)."""
     live = running() if live is None else live
     now = time.time() if now is None else now

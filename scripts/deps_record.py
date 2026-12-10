@@ -76,7 +76,7 @@ def _ancestors() -> list[int]:
         try:
             with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:
                 pid = int(stat.read().rsplit(")", 1)[1].split()[1])
-        except (OSError, ValueError, IndexError):
+        except OSError, ValueError, IndexError:
             break
     return pids
 
@@ -90,13 +90,17 @@ def boot() -> None:
         try:
             with open(os.path.join(markers, f"current-{pid}"), encoding="utf-8") as marker:
                 run_dir, test = marker.read().split("\n", 1)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         break
     else:
         return
     try:
-        fd = os.open(os.path.join(run_dir, f"sub-{os.getpid()}-{time.time_ns()}"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        fd = os.open(
+            os.path.join(run_dir, f"sub-{os.getpid()}-{time.time_ns()}"),
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+            0o644,
+        )
     except OSError:
         return
     os.write(fd, f"{test.strip()}\n".encode())

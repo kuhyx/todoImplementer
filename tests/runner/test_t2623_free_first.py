@@ -56,7 +56,9 @@ def test_t2623_an_app_error_never_goes_free_even_marked(tmp_path: Path) -> None:
     assert chain.choose(tmp_path, 0.0, st).route == "plan"
 
 
-def test_t2687_a_down_gateway_never_holds_a_ticket_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2687_a_down_gateway_never_holds_a_ticket_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(freeok, "gateway_up", lambda: False)  # T2632 waited for the free models; T2687: no
     choice = chain.choose(tmp_path, 0.0, _child(**{freeroute.FREE_FIRST: True}))
     assert choice.route == "plan"

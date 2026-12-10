@@ -29,8 +29,8 @@ def _node() -> str:
     return node
 
 
-def _call(fn: str, *args: object) -> Any:  # noqa: ANN401 - the JS function's JSON answer
-    done = subprocess.run(  # noqa: S603 - node on the repo's own module
+def _call(fn: str, *args: object) -> Any:
+    done = subprocess.run(
         [_node(), "--input-type=module", "-e", RUN, str(FIT)], input=json.dumps([fn, list(args)]),
         capture_output=True, text=True, timeout=30, check=True,
     )  # fmt: skip
@@ -42,7 +42,9 @@ def _turn(results: int, chars: int) -> list[dict[str, Any]]:
     for i in range(results):
         call = {"type": "toolCall", "id": f"t{i}", "name": "bash", "arguments": {"command": "cat f"}}
         messages.append({"role": "assistant", "content": [{"type": "text", "text": "y" * 2000}, call]})
-        messages.append({"role": "toolResult", "toolCallId": f"t{i}", "content": [{"type": "text", "text": "x" * chars}]})
+        messages.append(
+            {"role": "toolResult", "toolCallId": f"t{i}", "content": [{"type": "text", "text": "x" * chars}]}
+        )
     return messages
 
 

@@ -47,7 +47,12 @@ def test_t2687_a_working_kuhy_run_holds_every_automatic_child_back(tmp_path: Pat
 
 def test_t2687_a_kuhy_task_in_needs_you_blocks_nothing(tmp_path: Path) -> None:
     mine = _card("aaaa0001", "Add a dark mode.")
-    for stage, kw in (("failed", {}), ("spec_wait", {}), ("implement", {"error": "boom"}), ("plan", {"last_tag": "Q"})):
+    for stage, kw in (
+        ("failed", {}),
+        ("spec_wait", {}),
+        ("implement", {"error": "boom"}),
+        ("plan", {"last_tag": "Q"}),
+    ):
         _run(tmp_path, mine, stage, **kw)
         got = userfirst.state(tmp_path, [mine])
         assert (got["busy"], got["repos"]) == (False, []), stage

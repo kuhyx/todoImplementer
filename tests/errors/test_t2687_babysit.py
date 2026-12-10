@@ -44,7 +44,14 @@ def test_t2687_watched_and_why() -> None:
     auto, kuhys = _card(AUTO), _card(KUHYS)
     assert loop.watched(auto) and loop.watched(kuhys)
     assert not loop.watched(_card("Add a dark mode."))
-    assert [loop.backoff(n) for n in (0, 1, 2, 3, 4, 9)] == [1200.0, 1200.0, 3600.0, 10800.0, 21600.0, 21600.0]
+    assert [loop.backoff(n) for n in (0, 1, 2, 3, 4, 9)] == [
+        1200.0,
+        1200.0,
+        3600.0,
+        10800.0,
+        21600.0,
+        21600.0,
+    ]
 
 
 def test_t2687_why_names_what_is_stuck(tmp_path: Path) -> None:
@@ -63,7 +70,9 @@ def test_t2687_why_names_what_is_stuck(tmp_path: Path) -> None:
     assert loop.why(tmp_path, auto, gate_open=True) is not None
 
 
-def _sitter(tmp_path: Path, cards: list[CardTask], now: list[float]) -> tuple[loop.Babysitter, list[str], Starter]:
+def _sitter(
+    tmp_path: Path, cards: list[CardTask], now: list[float]
+) -> tuple[loop.Babysitter, list[str], Starter]:
     launched: list[str] = []
 
     def launcher(_folder: Path, card: str, brief: str) -> str | None:
@@ -145,7 +154,12 @@ def test_t2687_last_line_reads_the_verdict(tmp_path: Path) -> None:
 
 
 def test_t2687_the_host_records_how_the_session_ended(tmp_path: Path) -> None:
-    spec = {"argv": ["sh", "-c", "echo hi"], "cwd": str(tmp_path), "env": {"PATH": "/usr/bin:/bin"}, "timeout": 30}
+    spec = {
+        "argv": ["sh", "-c", "echo hi"],
+        "cwd": str(tmp_path),
+        "env": {"PATH": "/usr/bin:/bin"},
+        "timeout": 30,
+    }
     (tmp_path / host.INVOKE).write_text(json.dumps(spec))
     assert host.main(tmp_path) == 0
     assert not (tmp_path / host.INVOKE).exists()  # the invocation (its env) is gone once read

@@ -59,7 +59,9 @@ def test_t2687_nested_app_gets_signing_and_firebase_local(world: Env) -> None:
     (repo / "app" / "android").mkdir(parents=True)
     (repo / "app" / "lib" / "config").mkdir(parents=True)
     (repo / "app" / ".gitignore").write_text("/lib/config/firebase_local.dart\n/build/\n", encoding="utf-8")
-    (repo / "app" / "android" / ".gitignore").write_text("key.properties\nlocal.properties\n", encoding="utf-8")
+    (repo / "app" / "android" / ".gitignore").write_text(
+        "key.properties\nlocal.properties\n", encoding="utf-8"
+    )
     sh(repo, "git", "add", "-A")
     sh(repo, "git", "commit", "-q", "-m", "app")
     sh(repo, "git", "push", "-q", "origin", "main")

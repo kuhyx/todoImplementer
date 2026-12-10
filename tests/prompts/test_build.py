@@ -94,8 +94,15 @@ def test_unknown_stage_raises(ctx: PromptContext) -> None:
 
 WORK_STAGES = ["implement", "fix", "live_check", "resume_after_kill", "fresh_after_idle", "live_proof"]
 GONE = (
-    "standing permission", "capped.sh", "build lock", "ends within 60 s", "kuhy sleeps", "Done means deployed",
-    "no `rm` on a bare variable", "Never wait, sleep or poll", "release APK",
+    "standing permission",
+    "capped.sh",
+    "build lock",
+    "ends within 60 s",
+    "kuhy sleeps",
+    "Done means deployed",
+    "no `rm` on a bare variable",
+    "Never wait, sleep or poll",
+    "release APK",
 )
 
 

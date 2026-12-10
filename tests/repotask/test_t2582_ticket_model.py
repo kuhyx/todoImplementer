@@ -82,7 +82,9 @@ def test_t2687_a_private_repo_s_tickets_run_on_sonnet(tmp_path: Path) -> None:
 
 
 def test_t2687_a_public_repo_s_free_work_runs_on_sonnet_too(tmp_path: Path) -> None:
-    assert ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL == ticketmodel.SONNET
+    assert (
+        ticketmodel.for_item(_ticket("demo:02b0d43d9f"), tmp_path) == ticketmodel.MODEL == ticketmodel.SONNET
+    )
     for key in ("demo:nolimit-0a1b2c3d4e", "demo:slow-gate-test-s3", "demo:heavy-flutter-build"):
         assert ticketmodel.for_item(_ticket(key), tmp_path) == ticketmodel.SONNET, key
 

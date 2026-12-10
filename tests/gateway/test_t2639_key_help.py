@@ -46,7 +46,9 @@ class Kilo:
 def kilo(gateway: Gateway, monkeypatch: pytest.MonkeyPatch) -> Kilo:
     """An expired API-key kilo-gateway, an OAuth row, a scripted Kilo, no health unit and no sign-in left over."""
     conns = gateway.answers["/api/providers"]["connections"]
-    conns.append(connection("kilo-gateway", authType="apikey", testStatus="expired", lastError="sign in again"))
+    conns.append(
+        connection("kilo-gateway", authType="apikey", testStatus="expired", lastError="sign in again")
+    )
     conns.append(connection("claude-oauth", authType="oauth"))
     monkeypatch.setattr(connect.subprocess, "run", lambda *_a, **_kw: None)
     fake = Kilo()
@@ -132,7 +134,7 @@ def test_t2639_a_sign_in_that_cannot_start_is_a_connect_error(
         kilo.start = answer
     with pytest.raises(connect.ConnectError, match=why):
         signin.start(Client(), conn_id, NOW)
-    assert signin._pending == {}  # noqa: SLF001
+    assert signin._pending == {}
 
 
 def test_t2639_the_http_verbs_answer_the_sign_in(gateway: Gateway, kilo: Kilo) -> None:
@@ -143,7 +145,12 @@ def test_t2639_the_http_verbs_answer_the_sign_in(gateway: Gateway, kilo: Kilo) -
         return reply.status, json.loads(reply.body)
 
     status, body = post("signin")
-    assert (status, body["ok"], body["signin"]["state"], body["signin"]["url"]) == (200, True, "waiting", APPROVE)
+    assert (status, body["ok"], body["signin"]["state"], body["signin"]["url"]) == (
+        200,
+        True,
+        "waiting",
+        APPROVE,
+    )
     validate("gateway", body, "signin_result")
     kilo.polls.append((200, {"status": "approved", "token": GOOD_KEY}))
     status, body = post("check")

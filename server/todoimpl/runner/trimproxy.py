@@ -32,7 +32,9 @@ BASH_TEXT = (
     "through `run_job`. Shell state does not persist between calls."
 )
 BASH_PARAMS = {"command": "The command", "description": "What it does, in 5-10 words"}
-HOP = frozenset({"connection", "keep-alive", "transfer-encoding", "content-length", "host", "proxy-connection"})
+HOP = frozenset(
+    {"connection", "keep-alive", "transfer-encoding", "content-length", "host", "proxy-connection"}
+)
 
 type Block = dict[str, Any]
 
@@ -40,7 +42,7 @@ type Block = dict[str, Any]
 class _Cache:
     """Carry a dropped block's cache marker to the last block kept before it (prompt order)."""
 
-    def __init__(self) -> None:  # noqa: D107
+    def __init__(self) -> None:
         self.last: Block | None = None
 
     def keep(self, block: Block) -> Block:
@@ -109,14 +111,16 @@ def trim(req: Block) -> Block:
             _bash(tool)
         cache.keep(tool)
     for block in out.get("system", []) if isinstance(out.get("system"), list) else []:
-        cache.keep(block)  # the identity line stays: without it the plan login answers 429 (probed 2026-11-28)
+        cache.keep(
+            block
+        )  # the identity line stays: without it the plan login answers 429 (probed 2026-11-28)
     out["messages"] = [m for m in (_message(msg, cache) for msg in out.get("messages", [])) if m is not None]
     return out
 
 
 def _body(path: str, raw: bytes, encoding: str | None) -> bytes:
     """Return the body to send on: trimmed for a messages call, as sent for anything else."""
-    if encoding or not path.split("?")[0].startswith("/v1/messages"):
+    if encoding or not path.split("?", maxsplit=1)[0].startswith("/v1/messages"):
         return raw
     try:
         req = json.loads(raw)

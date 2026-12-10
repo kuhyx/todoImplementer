@@ -21,7 +21,9 @@ from todoimpl.umbrella import store as ustore
 from todoimpl.umbrella.run import Umbrella
 
 NOW = 1_800_000_000.0
-REPORT = "- [ ] C1: PARTLY FIXED: the queued file lost its read grant; copy it into app storage at queue time."
+REPORT = (
+    "- [ ] C1: PARTLY FIXED: the queued file lost its read grant; copy it into app storage at queue time."
+)
 DAEMON = (
     "starting warm gradle daemon gradle-warm-9_9_3-313d4ee3-s1\n"
     "Failed to start transient service unit: Unit gradle-warm-9_9_3-313d4ee3-s1.service was already loaded\n"
@@ -32,13 +34,15 @@ DAEMON = (
 
 def test_t2687_the_plan_judges_this_repos_part_only() -> None:
     kid = SimpleNamespace(text="Logins survive; then roll the lib into the apps", done_check="")
-    plan = rounds._plan(kid)  # type: ignore[arg-type]  # noqa: SLF001
+    plan = rounds._plan(kid)  # type: ignore[arg-type]
     assert scope.CRITERION in plan
     assert scope.OLD not in plan
 
 
 def test_t2687_rescope_rewrites_an_older_plan_once(tmp_path: Path) -> None:
-    (tmp_path / "plan.md").write_text(f"## Acceptance criteria\n{scope.OLD}\nC2. I run `make` and it passes.\n")
+    (tmp_path / "plan.md").write_text(
+        f"## Acceptance criteria\n{scope.OLD}\nC2. I run `make` and it passes.\n"
+    )
     assert scope.rescope(tmp_path) is True
     text = (tmp_path / "plan.md").read_text()
     assert text == f"## Acceptance criteria\n{scope.CRITERION}\nC2. I run `make` and it passes.\n"
@@ -48,7 +52,9 @@ def test_t2687_rescope_rewrites_an_older_plan_once(tmp_path: Path) -> None:
 
 def _open_child(tmp_path: Path, **extra: object) -> store.RunState:
     (tmp_path / "plan.md").write_text(f"## Acceptance criteria\n{scope.OLD}\n")
-    st = store.RunState(task_id="60efce36-10", stage="failed", repo="kuhyx/dufs-cloud", error=f"{live.STILL_OPEN}: C1")
+    st = store.RunState(
+        task_id="60efce36-10", stage="failed", repo="kuhyx/dufs-cloud", error=f"{live.STILL_OPEN}: C1"
+    )
     st.live_check = {"report_md": REPORT}
     st.extra.update(failed_stage="live_check", live_fixes=1, zero_done_retry=1, **extra)
     return st
@@ -98,6 +104,6 @@ def test_t2687_settle_drops_a_failed_child_whose_repo_was_retired(tmp_path: Path
         store.save(ustore.child_dir(tmp_path, cid), store.RunState(task_id=cid, stage=stage))
     asked: list[str] = []
     fake = SimpleNamespace(kids=kids, run_dir=tmp_path)
-    fake._archived = lambda cid: asked.append(cid) or cid == "u-1"  # noqa: SLF001
-    Umbrella._drop_retired(fake)  # type: ignore[arg-type]  # noqa: SLF001
+    fake._archived = lambda cid: asked.append(cid) or cid == "u-1"
+    Umbrella._drop_retired(fake)  # type: ignore[arg-type]
     assert asked == ["u-1", "u-2"]  # a running child is never asked

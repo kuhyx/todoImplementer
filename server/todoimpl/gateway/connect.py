@@ -33,7 +33,9 @@ DASHBOARD = "/dashboard/providers"
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 MAX_KEY = 4096
 ERROR_CHARS = 200
-CHECKING = "OmniRoute's test passed; the gateway now tries one real request through it: reload in a few seconds"
+CHECKING = (
+    "OmniRoute's test passed; the gateway now tries one real request through it: reload in a few seconds"
+)
 
 
 class ConnectError(Exception):

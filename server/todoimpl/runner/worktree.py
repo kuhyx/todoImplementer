@@ -154,7 +154,9 @@ def _machine_local(repo: Path) -> list[str]:
     `--directory` lists a wholly ignored dir (.venv, build, .claude/worktrees) as one entry, so the walk
     stays cheap and never picks a file out of another worktree or a build tree.
     """
-    proc = git(repo, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", check=False)
+    proc = git(
+        repo, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", check=False
+    )
     return [rel for rel in proc.stdout.split("\0") if rel and Path(rel).name in MACHINE_LOCAL]
 
 

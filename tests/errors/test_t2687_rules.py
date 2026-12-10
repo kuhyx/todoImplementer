@@ -27,7 +27,9 @@ def test_t2687_every_automatic_ticket_is_the_lowest_priority() -> None:
     assert lane.priority("high", "Add a dark mode.") == "high"  # kuhy's keeps his
 
 
-def test_t2687_every_ticket_routes_to_the_automatic_note_but_an_archived_repo(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2687_every_ticket_routes_to_the_automatic_note_but_an_archived_repo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(archive, "archived", lambda repo, **_kw: repo == "kuhyx/old")
     for repo in ("kuhyx/alpha", "kuhyx/private", "Sepci0/cleanup-plate"):
         assert route.of_text(repo, APP) == route.AUTO

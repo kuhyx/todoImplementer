@@ -41,21 +41,33 @@ def _episode(sig: str, since: float, card: str = "aaaaaaaa-0", idle: int = 65) -
 
 
 def test_episodes_skip_the_end_lines(tmp_path: Path) -> None:
-    log = _log(tmp_path, [_episode("stall-model", T0), {"at": T0 + 90, "card": "aaaaaaaa-0", "ended": T0 + 90, "since": T0}])
+    log = _log(
+        tmp_path,
+        [_episode("stall-model", T0), {"at": T0 + 90, "card": "aaaaaaaa-0", "ended": T0 + 90, "since": T0}],
+    )
     assert [e.signature for e in tally.episodes(log)] == ["stall-model"]
     assert tally.episodes(tmp_path / "none.jsonl") == []
 
 
 def test_a_job_signature_counts_the_episodes_after_each_guard(tmp_path: Path) -> None:
     wait_shims = next(at for name, at, _ in tally.GUARDS if name == "wait-shims")
-    rows = tally.episodes(_log(tmp_path, [_episode("stall-job-tail", wait_shims - 600), _episode("stall-job-tail", wait_shims + 600)]))
+    rows = tally.episodes(
+        _log(
+            tmp_path,
+            [_episode("stall-job-tail", wait_shims - 600), _episode("stall-job-tail", wait_shims + 600)],
+        )
+    )
     [(sig, count, per)] = tally.table(rows)
     assert (sig, count, per["wait-shims"]) == ("stall-job-tail", 2, 1)
     assert "stall-clock-fixes" not in per  # a guard only counts for the signatures it closes
 
 
 def test_a_model_wait_is_matched_to_the_stream_gap_that_made_it(tmp_path: Path) -> None:
-    _stream(tmp_path, "aaaaaaaa-0", [("user", T0), ("assistant", T0 + 5), ("user", T0 + 300), ("assistant", T0 + 301)])
+    _stream(
+        tmp_path,
+        "aaaaaaaa-0",
+        [("user", T0), ("assistant", T0 + 5), ("user", T0 + 300), ("assistant", T0 + 301)],
+    )
     log = _log(tmp_path, [_episode("stall-model", T0 + 5, idle=70)])
     [ep] = tally.episodes(log)
     assert tally.stream_gap(tmp_path / "aaaaaaaa-0", ep) == pytest.approx(295, abs=1)
@@ -68,11 +80,18 @@ def test_the_report_script_prints_the_table_and_a_cards_longest_gap(tmp_path: Pa
     _stream(tmp_path, "aaaaaaaa-0", [("user", T0), ("assistant", T0 + 42)])
     _log(tmp_path, [_episode("stall-model", T0, idle=60), _episode("stall-job-sed", T0)])
     script = str(REPO / "scripts" / "stall_report.py")
-    out = subprocess.run([sys.executable, script, "--root", str(tmp_path)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        [sys.executable, script, "--root", str(tmp_path)], capture_output=True, text=True, check=True
+    ).stdout
     assert "stall-model" in out
     assert "stall-job-sed" in out
     assert "gap 42 s" in out
-    one = subprocess.run([sys.executable, script, "--root", str(tmp_path), "--longest", "aaaaaaaa-0"], capture_output=True, text=True, check=True)
+    one = subprocess.run(
+        [sys.executable, script, "--root", str(tmp_path), "--longest", "aaaaaaaa-0"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     assert float(one.stdout) == pytest.approx(42, abs=1)
 
 

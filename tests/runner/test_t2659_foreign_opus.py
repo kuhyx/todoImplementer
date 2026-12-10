@@ -10,7 +10,6 @@ own should still be in the same category but they should run on opus".
 from __future__ import annotations
 
 import pytest
-
 from todoimpl.board import state as store
 from todoimpl.repotask import ticketmodel
 from todoimpl.runner import chain, foreign, freeok, freeroute, haikurescue
@@ -21,8 +20,15 @@ TICKET = "## Fix it\nError-Signature: cleanup-plate:heavy-uv-playwright\n"
 
 @pytest.mark.parametrize(
     ("repo", "theirs"),
-    [(FOREIGN, True), ("someone/x", True), ("kuhyx/kartka", False), ("Kuhyx/kartka", False), ("kartka", False),
-     (None, False), ("", False)],
+    [
+        (FOREIGN, True),
+        ("someone/x", True),
+        ("kuhyx/kartka", False),
+        ("Kuhyx/kartka", False),
+        ("kartka", False),
+        (None, False),
+        ("", False),
+    ],
 )
 def test_t2659_only_another_owner_is_foreign(repo: str | None, *, theirs: bool) -> None:
     assert foreign.foreign(repo) is theirs

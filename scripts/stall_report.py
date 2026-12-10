@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print the stall log as a table: episodes per signature before/after each shipped guard, and every
 `stall-model` episode with the stream gap behind it. Read-only. `--longest CARD` prints a card's longest stream
-gap in seconds (the live criterion for a model wait). Usage: stall_report.py [--root DIR] [--longest CARD [--since EPOCH]]."""
+gap in seconds (the live criterion for a model wait). Usage: stall_report.py [--root DIR] [--longest CARD [--since EPOCH]].
+"""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
 
-from todoimpl.stall import tally  # noqa: E402
+from todoimpl.stall import tally
 
 
 def main(argv: list[str] | None = None) -> int:

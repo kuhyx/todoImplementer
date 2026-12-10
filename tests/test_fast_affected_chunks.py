@@ -15,10 +15,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import deps_record  # noqa: E402
-import fast_affected as fa  # noqa: E402
+import deps_record
+import fast_affected as fa
 
-FAKE = """#!/usr/bin/env python3
+FAKE = (
+    """#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
 listing = Path(os.environ["TODOIMPL_TEST_ONLY"]).read_text().split()
@@ -27,7 +28,9 @@ out = Path(os.environ["%s"])
 out.mkdir(parents=True, exist_ok=True)
 (out / "worker-1.json").write_text(json.dumps({t: ["unit:" + t] for t in listing}))
 sys.exit(int(os.environ.get("FAKE_RC", "0")))
-""" % deps_record.DIR_VAR
+"""
+    % deps_record.DIR_VAR
+)
 
 
 @pytest.fixture
@@ -60,17 +63,23 @@ def test_t2659_dir_chunks_hold_every_file_once_and_never_pass_the_size_bound(rep
     assert len(chunks) > 1
     limit = fa.CHUNK_BYTES * 10 * 4000
     assert all(sum((repo / f).stat().st_size for f in c) <= max(limit, 4000) for c in chunks)
-    assert chunks == fa.dir_chunks(repo, ["tests/b", "tests/a"])  # the same split in every call, whatever the order named
+    assert chunks == fa.dir_chunks(
+        repo, ["tests/b", "tests/a"]
+    )  # the same split in every call, whatever the order named
 
 
-def test_t2659_a_dir_chunk_runs_only_its_own_files(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_t2659_a_dir_chunk_runs_only_its_own_files(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     chunks = fa.dir_chunks(repo, ["tests/a"])
     assert fa.run_dir_chunk(repo, 2, ["tests/a"], [str(tmp_path / "fakepytest")]) == 0
     assert _ran(tmp_path) == [chunks[1]]
     assert f"2 of {len(chunks)} green" in capsys.readouterr().out
 
 
-def test_t2659_a_dir_chunk_out_of_range_or_red_fails(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2659_a_dir_chunk_out_of_range_or_red_fails(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     prefix = [str(tmp_path / "fakepytest")]
     assert fa.run_dir_chunk(repo, 99, ["tests/a"], prefix) == 2
     assert fa.run_dir_chunk(repo, 0, ["tests/a"], prefix) == 2
@@ -132,7 +141,9 @@ def test_t2659_a_whole_suite_pick_names_the_shards(
     assert _ran(tmp_path) == []
 
 
-def test_t2659_a_pick_with_no_test_has_zero_chunks(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_t2659_a_pick_with_no_test_has_zero_chunks(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.setattr(fa, "select", lambda _repo, _tree: ([], {}))
     kept: list[object] = []
     monkeypatch.setattr(fa, "_keep", lambda *a: kept.append(a))
@@ -142,7 +153,9 @@ def test_t2659_a_pick_with_no_test_has_zero_chunks(repo: Path, monkeypatch: pyte
     assert len(kept) == 1
 
 
-def test_t2659_the_commands_reach_the_steps(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_t2659_the_commands_reach_the_steps(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.chdir(repo)
     assert fa.main(["dirs", "count", "tests/a", "tests/b"]) == 0
     assert int(capsys.readouterr().out) == len(fa.dir_chunks(repo, ["tests/a", "tests/b"]))

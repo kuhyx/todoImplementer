@@ -73,7 +73,9 @@ def _one(fake: FakeTodoMcp, tmp_path: Path) -> tuple[TodoClient, str, Card]:
     return client, one, Card(f"{one[:8]}-0", "todo", body, None, ItemRef(one[:8]))
 
 
-def test_t2687_a_resting_private_child_stays_an_archived_one_leaves(fake: FakeTodoMcp, tmp_path: Path) -> None:
+def test_t2687_a_resting_private_child_stays_an_archived_one_leaves(
+    fake: FakeTodoMcp, tmp_path: Path
+) -> None:
     client, one, card = _one(fake, tmp_path)
     assert _held(card.body, RED) and _held(card.body, RED2)
     assert offfree.evict(tmp_path, [as_card(card)], client) == 1

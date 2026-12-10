@@ -43,9 +43,16 @@ def _old(path: Path) -> Path:
 
 @pytest.mark.parametrize(
     ("stop", "prompt_after", "ended"),
-    [("end_turn", False, True), ("tool_use", False, False), ("end_turn", True, False), ("max_tokens", False, False)],
+    [
+        ("end_turn", False, True),
+        ("tool_use", False, False),
+        ("end_turn", True, False),
+        ("max_tokens", False, False),
+    ],
 )
-def test_ended_means_the_last_turn_finished(sysroot: Path, stop: str, prompt_after: bool, ended: bool) -> None:
+def test_ended_means_the_last_turn_finished(
+    sysroot: Path, stop: str, prompt_after: bool, ended: bool
+) -> None:
     path = fx.write(fx.projects_dir(sysroot), _exchange(stop, prompt_after=prompt_after))
     session = read_session(path)
     assert session is not None
@@ -68,13 +75,17 @@ def test_ended_means_the_last_turn_finished(sysroot: Path, stop: str, prompt_aft
         ("untagged", None, True, False, "continuing"),
     ],
 )
-def test_status_table(sysroot: Path, tag: str, state: str | None, gone_on: bool, ended: bool, expected: str) -> None:
+def test_status_table(
+    sysroot: Path, tag: str, state: str | None, gone_on: bool, ended: bool, expected: str
+) -> None:
     del sysroot
     session = _session(tag, ended=ended)
     assert live.status(session, state, gone_on) == expected
 
 
-def _session(tag: str, *, ended: bool, title: str = "t", sid: str = fx.SID, mtime_ns: int = OLD * 10**9) -> Session:
+def _session(
+    tag: str, *, ended: bool, title: str = "t", sid: str = fx.SID, mtime_ns: int = OLD * 10**9
+) -> Session:
     return Session(
         id=sid,
         cwd=fx.CWD,
@@ -125,13 +136,37 @@ def test_running_reads_only_live_interactive_claudes(tmp_path: Path) -> None:
     (proc / "16/cmdline").write_bytes(b"claude\0--resume\0f\0")
     files: dict[str, object] = {
         "10": {"pid": 10, "sessionId": "a", "kind": "interactive", "status": "busy", "procStart": "555"},
-        "11": {"pid": 11, "sessionId": "b", "kind": "interactive", "status": "idle", "procStart": "1"},  # pid reused
+        "11": {
+            "pid": 11,
+            "sessionId": "b",
+            "kind": "interactive",
+            "status": "idle",
+            "procStart": "1",
+        },  # pid reused
         "12": {"pid": 12, "sessionId": "c", "kind": "sdk", "status": "busy", "procStart": "888"},
-        "13": {"pid": 13, "sessionId": "d", "kind": "interactive", "status": "idle", "procStart": "9"},  # pid gone
+        "13": {
+            "pid": 13,
+            "sessionId": "d",
+            "kind": "interactive",
+            "status": "idle",
+            "procStart": "9",
+        },  # pid gone
         # a `claude -p` turn (board or phone) writes kind interactive too: not a terminal (c519e970-2)
-        "15": {"pid": 15, "sessionId": "e", "kind": "interactive", "entrypoint": "sdk-cli", "procStart": "999"},
+        "15": {
+            "pid": 15,
+            "sessionId": "e",
+            "kind": "interactive",
+            "entrypoint": "sdk-cli",
+            "procStart": "999",
+        },
         # a terminal claude whose env says sdk-cli (opened from a board turn's env) is still one
-        "16": {"pid": 16, "sessionId": "f", "kind": "interactive", "entrypoint": "sdk-cli", "procStart": "444"},
+        "16": {
+            "pid": 16,
+            "sessionId": "f",
+            "kind": "interactive",
+            "entrypoint": "sdk-cli",
+            "procStart": "444",
+        },
     }
     for name, data in files.items():
         (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
@@ -146,7 +181,11 @@ def test_listing_settles_closed_sessions(sysroot: Path, monkeypatch: pytest.Monk
     _old(fx.write(projects, _exchange("tool_use"), sid=fx.OTHER_SID))
     rows = {r["id"]: r for r in api.listing(FakeRunner({}))["sessions"]}
     assert (rows[fx.SID]["status"], rows[fx.SID]["done"]) == ("done", True)
-    assert (rows[fx.OTHER_SID]["status"], rows[fx.OTHER_SID]["done"], rows[fx.OTHER_SID]["group"]) == ("abandoned", True, 4)
+    assert (rows[fx.OTHER_SID]["status"], rows[fx.OTHER_SID]["done"], rows[fx.OTHER_SID]["group"]) == (
+        "abandoned",
+        True,
+        4,
+    )
 
 
 def test_listing_keeps_a_live_claude_open(sysroot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -157,7 +196,13 @@ def test_listing_keeps_a_live_claude_open(sysroot: Path, monkeypatch: pytest.Mon
     start = stat[stat.rfind(")") + 2 :].split()[19]
     folder = sysroot / fx.HOME.lstrip("/") / ".claude/sessions"
     folder.mkdir(parents=True)
-    record = {"pid": os.getpid(), "sessionId": fx.SID, "kind": "interactive", "status": "busy", "procStart": start}
+    record = {
+        "pid": os.getpid(),
+        "sessionId": fx.SID,
+        "kind": "interactive",
+        "status": "busy",
+        "procStart": start,
+    }
     (folder / f"{os.getpid()}.json").write_text(json.dumps(record), encoding="utf-8")
     (row,) = api.listing(FakeRunner({}))["sessions"]
     assert (row["status"], row["done"]) == ("running", False)

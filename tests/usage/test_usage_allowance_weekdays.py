@@ -9,7 +9,6 @@ import time
 from typing import TYPE_CHECKING
 
 import pytest
-
 from todoimpl.usage import hold
 
 if TYPE_CHECKING:

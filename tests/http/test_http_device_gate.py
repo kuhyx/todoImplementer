@@ -7,7 +7,15 @@ from todoimpl.http.device_gate import device_tokens, is_local
 
 PORT = 8786
 PAGES = ["/", "/usage", "/sessions", "/_astro/app.js"]
-APIS = ["/api/board", "/version", "/api/usage", "/api/sessions", "/api/gateway/connections", "/api/nope", "/nothing"]
+APIS = [
+    "/api/board",
+    "/version",
+    "/api/usage",
+    "/api/sessions",
+    "/api/gateway/connections",
+    "/api/nope",
+    "/nothing",
+]
 
 
 @pytest.mark.parametrize(

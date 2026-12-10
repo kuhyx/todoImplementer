@@ -130,9 +130,11 @@ class StateCache:
         ask = sorted(names - out.keys())
         if not ask:
             return out
-        result = self._run(runner, ("systemctl", "--user", "show", *ask, "-p", "Id,LoadState,ActiveState,SubState,Result"))
+        result = self._run(
+            runner, ("systemctl", "--user", "show", *ask, "-p", "Id,LoadState,ActiveState,SubState,Result")
+        )
         if not result.ok:
-            return out | {n: "unknown" for n in ask}
+            return out | dict.fromkeys(ask, "unknown")
         shown = _parse_show(result.stdout)
         for name in ask:
             block = shown.get(name) or shown.get(name if "." in name else f"{name}.service")
@@ -166,7 +168,13 @@ class StateCache:
 
     def _ci(self, runner: CommandRunner, push: activity.Push) -> dict[str, Any]:
         """Return one CI row for a push: its (full) sha, the runs of that sha, their state."""
-        row: dict[str, Any] = {"sha": push.sha, "branch": push.branch, "repo": push.repo or "", "state": "unknown", "runs": []}
+        row: dict[str, Any] = {
+            "sha": push.sha,
+            "branch": push.branch,
+            "repo": push.repo or "",
+            "state": "unknown",
+            "runs": [],
+        }
         try:
             repo = push.repo or origin.CACHE.repo(runner, push.cwd)
             full = self._full_sha(runner, push, repo)
@@ -176,7 +184,19 @@ class StateCache:
             with self._lock:
                 runs = self._runs.get((repo, full))
             if runs is None:
-                argv = ("gh", "run", "list", "--commit", full, "--repo", repo, "--json", "databaseId,name,status,conclusion,url", "--limit", "20")
+                argv = (
+                    "gh",
+                    "run",
+                    "list",
+                    "--commit",
+                    full,
+                    "--repo",
+                    repo,
+                    "--json",
+                    "databaseId,name,status,conclusion,url",
+                    "--limit",
+                    "20",
+                )
                 result = self._run(runner, argv)
                 if not result.ok:
                     return row
@@ -229,7 +249,12 @@ def _runs(stdout: str) -> list[dict[str, Any]]:
     except ValueError:
         return []
     return [
-        {"name": str(r.get("name", "")), "status": str(r.get("status", "")), "conclusion": str(r.get("conclusion") or ""), "url": str(r.get("url", ""))}
+        {
+            "name": str(r.get("name", "")),
+            "status": str(r.get("status", "")),
+            "conclusion": str(r.get("conclusion") or ""),
+            "url": str(r.get("url", "")),
+        }
         for r in data
         if isinstance(r, dict)
     ]
@@ -242,12 +267,27 @@ def _unique(pushes: list[activity.Push]) -> list[activity.Push]:
     return list(seen.values())
 
 
-def _entry(facts: activity.Facts, jobs: list[tuple[activity.Job, str]], units: dict[str, str], ci: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _entry(
+    facts: activity.Facts,
+    jobs: list[tuple[activity.Job, str]],
+    units: dict[str, str],
+    ci: list[dict[str, Any]],
+) -> dict[str, Any] | None:
     unit_rows = [{"name": n, "state": units.get(n, "unknown")} for n in list(facts.units)[-_UNITS_KEPT:]]
     job_rows = [{"id": j.id, "command": j.command, "state": s, "ts": j.ts} for j, s in jobs]
-    errors = [{"kind": e.kind, "text": e.text, "tool": e.tool, "ts": e.ts} for e in facts.errors if not e.fixed]
+    errors = [
+        {"kind": e.kind, "text": e.text, "tool": e.tool, "ts": e.ts} for e in facts.errors if not e.fixed
+    ]
     if not (unit_rows or job_rows or ci or errors):
         return None
     running = sum(r["state"] == "running" for r in unit_rows + job_rows)
     ci_state = ci[-1]["state"] if ci else "none"
-    return {"jobs": job_rows, "units": unit_rows, "ci": ci, "errors": errors, "running": running, "ci_state": ci_state, "error_count": len(errors)}
+    return {
+        "jobs": job_rows,
+        "units": unit_rows,
+        "ci": ci,
+        "errors": errors,
+        "running": running,
+        "ci_state": ci_state,
+        "error_count": len(errors),
+    }

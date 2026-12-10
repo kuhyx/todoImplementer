@@ -73,7 +73,7 @@ def claude_md(path: Path) -> str:
     """Return the checkout's CLAUDE.md text; empty when it is missing or unreadable."""
     try:
         return (path / "CLAUDE.md").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return ""
 
 

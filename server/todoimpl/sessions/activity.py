@@ -35,10 +35,20 @@ _NOTIFY = re.compile(rb"<task-id>(\w+)</task-id>.*?<status>(\w+)</status>", re.D
 _UNIT = re.compile(r"Running as unit:\s*([A-Za-z0-9_.@:\\-]+?)(?:;|\s|$)")
 _UPDATE = re.compile(r"^[ +]*[0-9a-f]{7,40}\.\.\.?([0-9a-f]{7,40})\s+\S+\s+->\s+(\S+)", re.MULTILINE)
 _NEW = re.compile(r"^\s*\*\s+\[new (?:branch|tag)\]\s+\S+\s+->\s+(\S+)", re.MULTILINE)
-_REMOTE = re.compile(r"^To\s+(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|(?:git@)?github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?\s*$", re.MULTILINE)
-_BILLING = re.compile(r"credit balance|billing|quota|insufficient (?:funds|credit)|payment required", re.IGNORECASE)
-_DENIED = re.compile(r"^Permission (?:to use|for this) .*(?:has been )?denied|^The user doesn't want to proceed", re.IGNORECASE | re.DOTALL)
-_ARCHIVED = re.compile(r"repository (?:was|is) archived|archived so it is read-only|is archived and read-only", re.IGNORECASE)
+_REMOTE = re.compile(
+    r"^To\s+(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|(?:git@)?github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?\s*$",
+    re.MULTILINE,
+)
+_BILLING = re.compile(
+    r"credit balance|billing|quota|insufficient (?:funds|credit)|payment required", re.IGNORECASE
+)
+_DENIED = re.compile(
+    r"^Permission (?:to use|for this) .*(?:has been )?denied|^The user doesn't want to proceed",
+    re.IGNORECASE | re.DOTALL,
+)
+_ARCHIVED = re.compile(
+    r"repository (?:was|is) archived|archived so it is read-only|is archived and read-only", re.IGNORECASE
+)
 _TOOL_USE_ID = re.compile(rb'"id":"(toolu_\w+)"')
 _JOBS_KEPT = 30
 _ERRORS_KEPT = 30
@@ -265,12 +275,23 @@ def _line(mm: mmap.mmap, facts: Facts, line: bytes, at: int) -> None:
 
 
 def _api_error(facts: Facts, record: dict[str, Any], ts: str, at: int) -> None:
-    kind = "billing" if str(record.get("error", "")) == "billing_error" else classify_error(_text((record.get("message") or {}).get("content")))
+    kind = (
+        "billing"
+        if str(record.get("error", "")) == "billing_error"
+        else classify_error(_text((record.get("message") or {}).get("content")))
+    )
     if kind is not None:
-        _add_error(facts, UnfixedError(kind, _text((record.get("message") or {}).get("content"))[:TEXT_CHARS], "api", ts, at=at))
+        _add_error(
+            facts,
+            UnfixedError(
+                kind, _text((record.get("message") or {}).get("content"))[:TEXT_CHARS], "api", ts, at=at
+            ),
+        )
 
 
-def _result(mm: mmap.mmap, facts: Facts, block: dict[str, Any], text: str, extra: tuple[Any, bool], ts: str, at: int) -> None:
+def _result(
+    mm: mmap.mmap, facts: Facts, block: dict[str, Any], text: str, extra: tuple[Any, bool], ts: str, at: int
+) -> None:
     detail, denied = extra
     ident = str(block.get("tool_use_id", ""))
     if isinstance(detail, dict) and detail.get("backgroundTaskId"):

@@ -28,8 +28,8 @@ def _fake(tmp_path: Path, retired: set[str], started: list[str]) -> SimpleNamesp
         d=SimpleNamespace(ctx=SimpleNamespace(now=lambda: 0.0, root=tmp_path)),
         pool=SimpleNamespace(start=lambda cid, _st: started.append(cid)),
     )
-    fake._archived = lambda cid: kids[cid].repo in retired  # noqa: SLF001 - the method under test calls it
-    fake._reset = lambda st: Umbrella._reset(fake, st)  # type: ignore[arg-type]  # noqa: SLF001
+    fake._archived = lambda cid: kids[cid].repo in retired
+    fake._reset = lambda st: Umbrella._reset(fake, st)  # type: ignore[arg-type]
     for cid in kids:
         st = store.RunState(task_id=cid, stage="failed", error="boom", extra={"failed_stage": "implement"})
         store.save(ustore.child_dir(tmp_path, cid), st)
@@ -50,7 +50,7 @@ def test_t2688_without_retry_a_failed_child_is_not_asked_about(tmp_path: Path) -
     started: list[str] = []
     fake = _fake(tmp_path, set(), started)
     asked: list[str] = []
-    fake._archived = lambda cid: asked.append(cid) or False  # noqa: SLF001
+    fake._archived = lambda cid: asked.append(cid) or False
     Umbrella.resume(fake, retry_failed=False)  # type: ignore[arg-type]
     assert asked == []
     assert started == []

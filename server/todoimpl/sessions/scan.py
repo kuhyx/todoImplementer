@@ -98,7 +98,9 @@ class Scanner:
             for path in [p for p in self._kept if Path(p).stem in session_ids]:
                 del self._kept[path]
 
-    def scan(self, projects: Path, keep: frozenset[str] = frozenset()) -> tuple[dict[str, parse.Session], int]:
+    def scan(
+        self, projects: Path, keep: frozenset[str] = frozenset()
+    ) -> tuple[dict[str, parse.Session], int]:
         """Return interactive sessions by id (and the `keep` ids, headless too), and how many files were examined.
 
         A session id that appears in two project directories (a moved repo)

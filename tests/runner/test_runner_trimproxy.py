@@ -42,7 +42,10 @@ def request() -> dict[str, Any]:
             {"name": "mcp__peer__run_job", "description": "Run a job.", "input_schema": {"type": "object"}},
         ],
         "messages": [
-            {"role": "user", "content": [{"type": "text", "text": EMAIL}, {"type": "text", "text": "Say hi."}]},
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": EMAIL}, {"type": "text", "text": "Say hi."}],
+            },
             {"role": "system", "content": [{"type": "text", "text": ENV, "cache_control": MARK}]},
         ],
     }
@@ -135,7 +138,9 @@ def upstream(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
-    monkeypatch.setattr(trimproxy, "connect", lambda: http.client.HTTPConnection("127.0.0.1", port, timeout=5))
+    monkeypatch.setattr(
+        trimproxy, "connect", lambda: http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    )
     Upstream.seen.clear()
     yield
     srv.shutdown()

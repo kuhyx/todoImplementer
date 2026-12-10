@@ -7,11 +7,10 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import sessfix as fx
 from todoimpl.runner import launch, orphans
 from todoimpl.sessions import live, phonestore, phoneturn, sendguard
 from todoimpl.sessions.parse import Session
-
-import sessfix as fx
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -62,7 +61,9 @@ def _exit(run_dir: Path, stem: str, code: int, result: dict[str, Any] | None) ->
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / f"{stem}.exit.json").write_text(json.dumps({"code": code, "ended": 50.0}), encoding="utf-8")
     if result is not None:
-        (run_dir / f"{stem}.stream.jsonl").write_text(json.dumps({"type": "result", **result}) + "\n", "utf-8")
+        (run_dir / f"{stem}.stream.jsonl").write_text(
+            json.dumps({"type": "result", **result}) + "\n", "utf-8"
+        )
 
 
 def test_settle_tells_ended_from_failed_and_waits_until_seen(home: Path) -> None:
@@ -147,7 +148,9 @@ def test_stop_refuses_a_session_with_no_turn() -> None:
     assert (result.ok, result.refused) == (False, True)
 
 
-def test_the_gate_gives_the_allowance_and_plan_limit_reasons(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_gate_gives_the_allowance_and_plan_limit_reasons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from todoimpl.credits import route  # noqa: PLC0415
     from todoimpl.usage import hold, limits  # noqa: PLC0415
 

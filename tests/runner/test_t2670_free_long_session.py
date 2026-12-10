@@ -27,12 +27,12 @@ console.log(JSON.stringify(f[fn](...args)));
 """
 
 
-def _call(fn: str, *args: object) -> Any:  # noqa: ANN401 - the JS function's JSON answer
+def _call(fn: str, *args: object) -> Any:
     found = piturn.find_pi()
     node = found[0] if found else shutil.which("node")
     if node is None:
         pytest.skip("no node")
-    done = subprocess.run(  # noqa: S603 - node on the repo's own module
+    done = subprocess.run(
         [node, "--input-type=module", "-e", RUN, str(FIT)], input=json.dumps([fn, list(args)]),
         capture_output=True, text=True, timeout=30, check=True,
     )  # fmt: skip
@@ -47,10 +47,16 @@ def _session(steps: int) -> list[dict[str, Any]]:
     messages: list[dict[str, Any]] = [{"role": "user", "content": "the task", "timestamp": 0}]
     for i in range(steps):
         call = {"type": "toolCall", "id": f"t{i}", "name": "bash", "arguments": {"command": "x" * 300}}
-        messages.append({"role": "assistant", "content": [{"type": "text", "text": "y" * 390}, call], "timestamp": i})
-        messages.append({"role": "toolResult", "toolCallId": f"t{i}", "content": [{"type": "text", "text": "z" * 900}]})
+        messages.append(
+            {"role": "assistant", "content": [{"type": "text", "text": "y" * 390}, call], "timestamp": i}
+        )
+        messages.append(
+            {"role": "toolResult", "toolCallId": f"t{i}", "content": [{"type": "text", "text": "z" * 900}]}
+        )
         if i % 20 == 19:
-            messages.append({"role": "user", "content": [{"type": "text", "text": "resume " * 300}], "timestamp": i})
+            messages.append(
+                {"role": "user", "content": [{"type": "text", "text": "resume " * 300}], "timestamp": i}
+            )
     return messages
 
 
@@ -63,7 +69,9 @@ def test_t2670_a_long_resumed_session_is_cut_to_the_budget_by_dropping_its_oldes
     assert out[0] == messages[0]  # the task stays
     assert out[-4:] == messages[-4:]  # the newest messages stay whole
     assert "earlier messages of this session were dropped" in out[1]["content"][0]["text"]
-    calls = {b["id"] for m in out if m["role"] == "assistant" for b in m["content"] if b["type"] == "toolCall"}
+    calls = {
+        b["id"] for m in out if m["role"] == "assistant" for b in m["content"] if b["type"] == "toolCall"
+    }
     assert all(m["toolCallId"] in calls for m in out if m["role"] == "toolResult")  # no result loses its call
     assert out[2]["role"] != "toolResult"
 
@@ -81,4 +89,6 @@ def test_t2670_a_gateway_member_rested_for_minutes_waits_like_a_busy_one() -> No
     )
     assert retry.is_transient(gone)
     assert retry.API_SIDE.search(gone)
-    assert not retry.is_transient("free model error: 400 nvidia/x: model - Input exceeds context window, limit 32768")
+    assert not retry.is_transient(
+        "free model error: 400 nvidia/x: model - Input exceeds context window, limit 32768"
+    )

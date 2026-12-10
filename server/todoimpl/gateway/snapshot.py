@@ -24,10 +24,12 @@ DEAD_WHY = "logged out: a real request answered 401, so it stays out of the free
 
 def dead_logins() -> frozenset[str]:
     """Return the providers the gateway keeps out as logged out; empty when it has no record."""
-    base = os.environ.get("TODOIMPL_OMNIROUTE_STATE") or Path.home() / ".local/state/omniroute-gateway/omniroute"
+    base = (
+        os.environ.get("TODOIMPL_OMNIROUTE_STATE") or Path.home() / ".local/state/omniroute-gateway/omniroute"
+    )
     try:
         data = json.loads((Path(base) / DEAD_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return frozenset()
     return frozenset(map(str, data)) if isinstance(data, dict) else frozenset()
 
