@@ -13,7 +13,7 @@ holding its prompt and its final result. Thinking blocks, hook, meta and system 
 records (`isSidechain`) are never sent. A sub-agent run in the background answers its call at once with a
 launch notice; its final result comes later and fills the row: the last one in the file wins, either a
 `<task-notification>` naming the call's id or an `<agent-message from="<agentId>">` hand-back, matched to the
-call through the `agentId:` line of its launch notice. A notice that only points to the hand-back counts for
+call through the `agentId:` line of its launch notice. Until one comes, the row says `NO_REPORT`. A notice that only points to the hand-back counts for
 nothing, and a killed agent's notice (no `<result>`) gives its summary. Either message is a user record or,
 when the session took it in mid-turn or never got to it, only a `queued_command` attachment or a
 `queue-operation` enqueue, read as the same record. A tool result fills its call's row; when the call was
@@ -67,6 +67,7 @@ _AGENT_MESSAGE: Final = b"<agent-message from="
 _TASK_NOTICE: Final = b"<task-notification>"
 _AGENT_ID: Final = re.compile(r"^agentId: ([\w-]+)", re.MULTILINE)
 _LAUNCHED: Final = "Async agent launched"
+NO_REPORT: Final = "Running in the background: no report from this agent yet."
 _POINTER: Final = "This agent's report was delivered to you as a message from"
 _HANDED: Final = "agent:"  # a hand-back's result key: _HANDED + agentId
 
@@ -193,7 +194,13 @@ def _tool(block: dict[str, Any], ts: str | None) -> Entry:
 
 
 def _output(content: object, *, agent: bool) -> str:
-    """Return a tool result's text; a sub-agent's final result without the bookkeeping block after it."""
+    """Return a tool result's text; a sub-agent's final result without the bookkeeping block after it.
+
+    A background sub-agent's launch notice says only that it started, so its row says no report came yet:
+    the agent still runs, or it was killed before it answered.
+    """
+    if agent and _LAUNCHED in _text_of(content):
+        return NO_REPORT  # the launch notice is internal bookkeeping: never shown as the agent's result
     if isinstance(content, str):
         return content
     if not isinstance(content, list):
