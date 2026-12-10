@@ -61,6 +61,10 @@ class _SessionsPageState extends State<SessionsPage> {
   SessionOutcome? _bulk;
   final List<SessionOutcome> _errors = [];
 
+  /// Whether the newest write was refused or failed: its glyph shows until
+  /// a later one goes through (the copy button keeps every error).
+  bool _failing = false;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +87,7 @@ class _SessionsPageState extends State<SessionsPage> {
       if (out.kind case OutcomeKind.refused || OutcomeKind.failed) {
         _errors.add(out);
       }
+      if (out.kind != OutcomeKind.queued) _failing = out.kind != OutcomeKind.ok;
     });
     if (out.kind == OutcomeKind.ok) {
       unawaited(widget.relay.send('snapshot_refresh', const {}));
@@ -104,6 +109,7 @@ class _SessionsPageState extends State<SessionsPage> {
     if (!mounted) return out;
     setState(() {
       if (out.kind != OutcomeKind.ok) _errors.add(out);
+      if (out.kind != OutcomeKind.queued) _failing = out.kind != OutcomeKind.ok;
     });
     if (out.kind == OutcomeKind.ok && verb != SessionVerb.resume) {
       unawaited(widget.relay.send('snapshot_refresh', const {}));
@@ -262,7 +268,7 @@ class _SessionsPageState extends State<SessionsPage> {
   ].length;
 
   Widget _errorRow() {
-    final last = _errors.lastOrNull;
+    final last = _failing ? _errors.lastOrNull : null;
     final unsent = _unsentNew();
     return Row(
       children: [
@@ -276,25 +282,25 @@ class _SessionsPageState extends State<SessionsPage> {
               semanticLabel: spoken['unsent'],
             ),
           ),
-        if (last != null) ...[
+        if (last != null)
           outcomeGlyph(last, key: const Key('sessions-failure')),
+        if (_errors.isNotEmpty)
           Semantics(
-          label: spoken['errors'],
-          button: true,
-          excludeSemantics: true,
-          child: IconButton(
-            key: const Key('sessions-copy-errors'),
-            tooltip: 'errors',
-            onPressed: () => Clipboard.setData(
-              ClipboardData(text: _errors.map((e) => e.summary).join('\n')),
-            ),
-            icon: Badge.count(
-              count: _errors.length,
-              child: const Icon(Icons.copy_all),
+            label: spoken['errors'],
+            button: true,
+            excludeSemantics: true,
+            child: IconButton(
+              key: const Key('sessions-copy-errors'),
+              tooltip: 'errors',
+              onPressed: () => Clipboard.setData(
+                ClipboardData(text: _errors.map((e) => e.summary).join('\n')),
+              ),
+              icon: Badge.count(
+                count: _errors.length,
+                child: const Icon(Icons.copy_all),
+              ),
             ),
           ),
-          ),
-        ],
       ],
     );
   }

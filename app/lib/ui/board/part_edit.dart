@@ -145,7 +145,8 @@ class PartEditsState extends State<PartEdits> {
     }
     final button = IconButton(
       key: ValueKey('part-edit-${p.id}'),
-      tooltip: 'edit',
+      // A locked one's tooltip is its reason, shown on a tap (below).
+      tooltip: p.editable ? 'edit' : null,
       icon: const Icon(Icons.edit_outlined),
       onPressed: p.editable && _busy == null ? () => _edit(p) : null,
     );
@@ -156,10 +157,14 @@ class PartEditsState extends State<PartEdits> {
       excludeSemantics: true,
       child: p.editable
           ? button
-          : Badge(
-              backgroundColor: AppPalette.danger,
-              label: const Icon(Icons.block, size: AppSpacing.sm + 2),
-              child: button,
+          : tapTip(
+              p.reason ?? 'edit',
+              key: ValueKey('part-edit-reason-${p.id}'),
+              Badge(
+                backgroundColor: AppPalette.danger,
+                label: const Icon(Icons.block, size: AppSpacing.sm + 2),
+                child: button,
+              ),
             ),
     );
   }

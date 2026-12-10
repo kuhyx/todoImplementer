@@ -4,7 +4,7 @@ import { z } from "zod";
 import { askItem } from "@/lib/schemas-asks";
 import { autonomy } from "@/lib/schemas-autonomy";
 import {
-  actions, apiError, checks, column, credits, epoch, itemId, lesson, limit, liveCheck, needs, question, selfCheck, stage, status,
+  actions, apiError, checks, column, credits, epoch, lesson, limit, liveCheck, needs, question, selfCheck, stage, status,
   taskCard, usd,
 } from "@/lib/schemas-common";
 import { free } from "@/lib/schemas-free";
@@ -12,6 +12,8 @@ import { nolimit } from "@/lib/schemas-nolimit";
 import { peerMessage, peerThread } from "@/lib/schemas-peer";
 import { umbrellaDetail } from "@/lib/schemas-umbrella";
 
+/** A usage row's run dir: a card's id, or `sess-<id8>` for a session's phone and page turns. */
+const runId = z.string().regex(/^(?:[A-Za-z0-9]{8}-\d+|sess-[A-Za-z0-9]{8})$/);
 const keyState = z.enum(["ok", "expiring", "expired", "invalid", "missing", "check_failed"]);
 
 export const board = z.strictObject({
@@ -76,7 +78,7 @@ export const usage = z.strictObject({
   autonomy,
   cost: z.strictObject({
     oneshot_usd: usd.optional(),
-    per_task: z.array(z.strictObject({ cost_usd: usd, id: itemId, title: z.string() })),
+    per_task: z.array(z.strictObject({ cost_usd: usd, id: runId, title: z.string() })),
     today_usd: usd,
     total_usd: usd,
   }),

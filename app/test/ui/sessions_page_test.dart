@@ -181,6 +181,14 @@ void main() {
     expect(find.byKey(const Key('sessions-failure')), findsOneWidget);
     await tester.tap(find.byKey(const Key('sessions-copy-errors')));
     expect(copied.value, 'written in the last 10 minutes');
+    // A later write that goes through clears the glyph; the errors stay.
+    await _openSheet(tester, _a);
+    await tester.tap(find.byKey(const Key('session-mark')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sessions-failure')), findsNothing);
+    expect(find.byKey(const Key('sessions-copy-errors')), findsOneWidget);
   });
 
   testWidgets('sheet: unmark a hand mark, resume on a desktop', (tester) async {
