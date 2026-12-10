@@ -68,6 +68,10 @@ _TASK_NOTICE: Final = b"<task-notification>"
 _AGENT_ID: Final = re.compile(r"^agentId: ([\w-]+)", re.MULTILINE)
 _LAUNCHED: Final = "Async agent launched"
 NO_REPORT: Final = "Running in the background: no report from this agent yet."
+# The bookkeeping a finished sub-agent's result ends with, in the same text block as its report.
+_TRAILER: Final = re.compile(
+    r"\s*^agentId: [\w-]+ \(use SendMessage[^\n]*\)\s*(?:<usage>.*?</usage>\s*)?\Z", re.MULTILINE | re.DOTALL
+)
 _POINTER: Final = "This agent's report was delivered to you as a message from"
 _HANDED: Final = "agent:"  # a hand-back's result key: _HANDED + agentId
 
@@ -202,7 +206,7 @@ def _output(content: object, *, agent: bool) -> str:
     if agent and _LAUNCHED in _text_of(content):
         return NO_REPORT  # the launch notice is internal bookkeeping: never shown as the agent's result
     if isinstance(content, str):
-        return content
+        return _TRAILER.sub("", content) if agent else content
     if not isinstance(content, list):
         return ""
     parts: list[str] = []
@@ -213,7 +217,7 @@ def _output(content: object, *, agent: bool) -> str:
             text: str = block["text"]
             if agent and text.lstrip().startswith("agentId:"):
                 continue
-            parts.append(text)
+            parts.append(_TRAILER.sub("", text) if agent else text)
         elif block.get("type") == "image":
             parts.append("[image]")
     return "\n".join(parts)

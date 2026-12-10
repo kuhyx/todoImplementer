@@ -104,6 +104,22 @@ def test_a_sub_agent_is_one_row_with_its_prompt_and_final_result(sysroot: Path) 
     )
 
 
+@pytest.mark.parametrize("as_str", [False, True])
+def test_a_sub_agent_s_result_drops_the_trailer_in_its_own_text_block(sysroot: Path, as_str: bool) -> None:
+    report = "Found it in x.py.\nagentId: is named in the report"
+    trailer = (
+        "\nagentId: a1eeb4ffdb35220d5 (use SendMessage with to: 'a1eeb4ffdb35220d5', summary: 'recap'"
+        " to continue this agent)\n<usage>subagent_tokens: 9121\ntool_uses: 3\nduration_ms: 18743</usage>"
+    )
+    content: object = report + trailer if as_str else [_text(report + trailer)]
+    records = [
+        _prompt("go"),
+        _say(_use("a1", "Agent", {"description": "Find it", "prompt": "look"})),
+        _result("a1", content),
+    ]
+    assert _page(_write(sysroot, records))["entries"][1]["output"] == report
+
+
 def _notice(tool_id: str, result: str, status: str = "completed") -> dict[str, Any]:
     text = (
         f"<task-notification>\n<task-id>a1b2</task-id>\n<tool-use-id>{tool_id}</tool-use-id>\n"
