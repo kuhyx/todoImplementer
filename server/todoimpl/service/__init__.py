@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, cast
 from todoimpl.babysit.loop import Babysitter
 from todoimpl.board.state import run_dir, run_root
 from todoimpl.credits import ledger
+from todoimpl.credits.revive import CreditRevive
 from todoimpl.errors.loop import ErrorLoop
 from todoimpl.errors.onenote import Ports, SchedulerRetire
 from todoimpl.http.main import REPO, git_build_id
@@ -153,7 +154,8 @@ def build_backend(
         NoteDoneWatcher(cache, client, scheduler, root).start()  # a note done in the todo app (T2065)
         # Each first check runs on its own thread: a slow network never delays startup; a dead gateway
         # only makes its reading `down`.
-        for watcher in (monitor, probe, gateway):
+        # CreditRevive: credits off for the balance go back on once it pays (DOCS-credits-revive.md).
+        for watcher in (monitor, probe, gateway, CreditRevive()):
             watcher.start()
         Ceiling(scheduler).start()  # an idle build-lock holder gives the lock on after 2 min (T2166)
         # Auto close: polls trusted done_checks every 5 min (first tick now); off until settings.json says so.

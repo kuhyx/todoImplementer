@@ -18,7 +18,7 @@ def exhausted(text: str) -> bool:
     return EXHAUSTED.search(text) is not None
 
 
-# The balance is gone: the board switches the credits off (setting.turn_off); only kuhy turns them on.
+# The balance is gone: the board switches the credits off (setting.turn_off); revive.py turns them on.
 BALANCE_LOW = re.compile(
     r"credit balance is too low|insufficient (?:credit|fund|balance)|out of (?:api )?credits|billing_error",
     re.IGNORECASE,
