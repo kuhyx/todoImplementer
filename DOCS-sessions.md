@@ -123,11 +123,15 @@ the same routes, so the two stay in step.
   and `?after=<offset>` gives what was written since (relay kind `session_transcript`; `sessions/transcript.py`).
   Entries are prompts and replies in full, and tool rows. A tool row shows its input in full and its output cut at
   4,000 characters with `cut: true`. A sub-agent call is one row holding only its prompt and final result. A
-  sub-agent run in the background first answers with a launch notice. Its final result comes later in one of
-  two forms, and it replaces the notice in the row. One is a `<task-notification>` that names the call. The other
-  is a meta user record holding `<agent-message from="<agentId>">`, which is matched to the call by the
-  `agentId:` line in the notice. Thinking blocks and
-  hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
+  sub-agent run in the background first answers with a launch notice. Its final result comes later, and the
+  last one in the file replaces the notice in the row. It is a `<task-notification>` or an `<agent-message
+  from="<agentId>">` hand-back. A notice names the call, or only its `<task-id>`: a resumed agent's notice names
+  the SendMessage call, and one "didn't finish" notice can name several agents. A task-id or hand-back is matched
+  to the call by the `agentId:` line of the launch notice. A killed or stopped agent's notice has no result and
+  shows its summary. A notice that only points to the hand-back counts for nothing. The session may hold such a
+  message only in a `queued_command` attachment or a `queue-operation` enqueue, and these count the same. An
+  agent cut off before any of these keeps its launch notice. Thinking blocks and hook, meta and system records
+  are dropped. The app and the page poll `after` every 3 s, and only while
   the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
 - **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
   <id>` in the session's own cwd. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind

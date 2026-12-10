@@ -11,9 +11,12 @@ Entries are what kuhy typed (`prompt`), Claude's text (`reply`) and one row per 
 in full as JSON text, its output cut at `CUT` characters (`cut`). A sub-agent call (Agent or Task) is one row
 holding its prompt and its final result. Thinking blocks, hook, meta and system records and a sub-agent's own
 records (`isSidechain`) are never sent. A sub-agent run in the background answers its call at once with a
-launch notice; its final result comes later and fills the row like a late tool result (the newest one wins):
-either a `<task-notification>` naming the call's id, or a meta user record holding an `<agent-message
-from="<agentId>">` hand-back, matched to the call through the `agentId:` line of its launch notice. A tool result fills its call's row; when the call was
+launch notice; its final result comes later and fills the row: the last one in the file wins, either a
+`<task-notification>` naming the call's id or an `<agent-message from="<agentId>">` hand-back, matched to the
+call through the `agentId:` line of its launch notice. A notice that only points to the hand-back counts for
+nothing, and a killed agent's notice (no `<result>`) gives its summary. Either message is a user record or,
+when the session took it in mid-turn or never got to it, only a `queued_command` attachment or a
+`queue-operation` enqueue, read as the same record. A tool result fills its call's row; when the call was
 served on an earlier page, an `after` page sends it as a `result` entry with the call's id. A call whose
 result lies past a page's end (an older page) is filled by looking ahead for its `tool_use_id`.
 """
@@ -49,15 +52,22 @@ _SUMMARY_KEYS: Final = (
 _SKIP_FLAGS: Final = ("isSidechain", "isMeta", "isCompactSummary", "isVisibleInTranscriptOnly")
 _TURN_MARKERS: Final = (b'"type":"user"', b'"type":"assistant"')
 _NOTICE: Final = re.compile(
-    r"\A\s*<task-notification>.*?<tool-use-id>([^<]+)</tool-use-id>.*?<status>([^<]*)</status>.*?<result>(.*)</result>",
+    r"\A\s*<task-notification>(.*?)<status>([^<]*)</status>"
+    r"(?:.*?<summary>(.*?)</summary>)?(?:.*?<result>(.*)</result>)?",
     re.DOTALL,
 )
+_TASK_ID: Final = re.compile(r"<task-id>([^<]+)</task-id>")
+_CALL_ID: Final = re.compile(r"<tool-use-id>([^<]+)</tool-use-id>")
 
 _HANDBACK: Final = re.compile(
-    r'<agent-message from="([^"<>]+)">\n(?:\[Subagent hand-back\][^\n]*\n)?(.*?)\n?</agent-message>', re.DOTALL
+    r'<agent-message from="([^"<>]+)">\n(?:\[Subagent hand-back\][^\n]*\n)?(.*?)\n?</agent-message>',
+    re.DOTALL,
 )
+_AGENT_MESSAGE: Final = b"<agent-message from="
+_TASK_NOTICE: Final = b"<task-notification>"
 _AGENT_ID: Final = re.compile(r"^agentId: ([\w-]+)", re.MULTILINE)
 _LAUNCHED: Final = "Async agent launched"
+_POINTER: Final = "This agent's report was delivered to you as a message from"
 _HANDED: Final = "agent:"  # a hand-back's result key: _HANDED + agentId
 
 type Entry = dict[str, Any]
@@ -68,8 +78,39 @@ class OffsetError(ValueError):
     """An offset that is no line boundary of this transcript (the client's page is from another file)."""
 
 
+def _absorbed(line: bytes) -> dict[str, Any] | None:
+    """Return a hand-back or task notification held by a queued_command attachment or a queue enqueue.
+
+    It comes back as the meta user record the session writes when it takes such a message in between turns.
+    """
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(record, dict) or record.get("isSidechain"):
+        return None
+    attachment = record.get("attachment")
+    if record.get("type") == "attachment" and isinstance(attachment, dict):
+        text = attachment.get("prompt") if attachment.get("type") == "queued_command" else None
+    elif record.get("type") == "queue-operation" and record.get("operation") == "enqueue":
+        text = record.get("content")
+    else:
+        return None
+    meta = {
+        "type": "user",
+        "isMeta": True,
+        "timestamp": record.get("timestamp"),
+        "message": {"content": text},
+    }
+    if not isinstance(text, str) or (not _notice(text) and _handback(meta) is None):
+        return None
+    return meta
+
+
 def _record(line: bytes) -> dict[str, Any] | None:
     """Parse a line only when it can be a conversation record of the main thread."""
+    if (_AGENT_MESSAGE in line or _TASK_NOTICE in line) and (absorbed := _absorbed(line)) is not None:
+        return absorbed
     if line.startswith(b'{"type":"') or not any(m in line for m in _TURN_MARKERS):
         return None
     try:
@@ -171,11 +212,22 @@ def _output(content: object, *, agent: bool) -> str:
     return "\n".join(parts)
 
 
-def _notice(content: object) -> tuple[str, object, bool] | None:
-    """Return a background sub-agent's final result (call id, text, failed) from its task notification."""
+def _notice(content: object) -> list[tuple[str, object, bool]] | None:
+    """Return a task notification's results (key, text, failed), or None for no notification.
+
+    It answers its call's id and, as a hand-back does, _HANDED + the agentId of each task it names: a resumed
+    agent's notice names the SendMessage call, not the Agent call, and one notice may name every agent that
+    didn't finish before its session ended. A notice with no result (a killed or stopped agent) gives its
+    summary, or else its status. A notice that only points to the agent's hand-back answers nothing.
+    """
     if not isinstance(content, str) or not (found := _NOTICE.match(content)):
         return None
-    return found.group(1), found.group(3).strip(), found.group(2) not in {"completed", ""}
+    head, status, summary, result = found.groups()
+    text = (result if result is not None else summary or status).strip()
+    if _POINTER in text:
+        return []
+    keys = [*_CALL_ID.findall(head), *(_HANDED + task for task in _TASK_ID.findall(head))]
+    return [(key, text, status not in {"completed", ""}) for key in keys]
 
 
 def _parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, object, bool]]]:
@@ -195,7 +247,7 @@ def _parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, object,
                 entries.append(_tool(block, ts))
         return entries, results
     if (notice := _notice(content)) is not None:
-        return entries, [notice]
+        return entries, notice
     if record.get("isMeta"):
         handed = _handback(record)
         return entries, [(_HANDED + handed[0], handed[1], False)] if handed else []
@@ -254,42 +306,59 @@ def _found(mm: mmap.mmap, hit: int, key: str) -> tuple[object, bool] | None:
 
 
 def _result_after(mm: mmap.mmap, end: int, tool_id: str) -> tuple[object, bool] | None:
-    """Return a call's result written after `end`: its last task notification, else its tool result."""
-    key = tool_id.encode()
-    for hit in (
-        mm.rfind(b"<tool-use-id>" + key + b"</tool-use-id>", end),
-        mm.find(b'"tool_use_id":"' + key + b'"', end),
-    ):
-        if (found := _found(mm, hit, tool_id)) is not None:
-            return found
-    return None
+    """Return a call's tool result written after `end`."""
+    return _found(mm, mm.find(b'"tool_use_id":"' + tool_id.encode() + b'"', end), tool_id)
 
 
-def _handback_after(mm: mmap.mmap, end: int, agent_id: str) -> tuple[object, bool] | None:
-    """Return the last hand-back of sub-agent `agent_id` written after `end` (copies in other records skipped)."""
-    pattern, stop = b'<agent-message from=\\"' + agent_id.encode() + b'\\"', len(mm)
-    while (hit := mm.rfind(pattern, end, stop)) >= 0:
-        if (found := _found(mm, hit, _HANDED + agent_id)) is not None:
-            return found
+def _newest(mm: mmap.mmap, pattern: bytes, key: str) -> tuple[int, tuple[object, bool]] | None:
+    """Return (offset, result) of the last record in the file holding `pattern` and answering `key`.
+
+    Copies of the text inside other records (request blobs, quotes) and pointer notices are passed over.
+    """
+    stop = len(mm)
+    while (hit := mm.rfind(pattern, 0, stop)) >= 0:
+        if (found := _found(mm, hit, key)) is not None:
+            return hit, found
         stop = hit
     return None
+
+
+def _agent_result(mm: mmap.mmap, tool_id: str) -> tuple[object, bool] | None:
+    """Return a sub-agent call's final result.
+
+    That is the latest of its last task notification (by call id or by agentId) and its agent's last
+    hand-back, else its tool result (a background agent's launch notice).
+    """
+    key = tool_id.encode()
+    start, launch = 0, None
+    while launch is None and (hit := mm.find(b'"tool_use_id":"' + key + b'"', start)) >= 0:
+        launch, start = _found(mm, hit, tool_id), hit + 1
+    agent_id = _launched(launch[0]) if launch is not None else None
+    later = [
+        found
+        for found in (
+            _newest(mm, b"<tool-use-id>" + key + b"</tool-use-id>", tool_id),
+            *(
+                _newest(mm, pattern + agent_id.encode() + close, _HANDED + agent_id)
+                for pattern, close in ((b'<agent-message from=\\"', b'\\"'), (b"<task-id>", b"</task-id>"))
+                if agent_id
+            ),
+        )
+        if found is not None
+    ]
+    return max(later, key=lambda found: found[0])[1] if later else launch
 
 
 def _settle(mm: mmap.mmap, end: int, entry: Entry, results: dict[str, tuple[object, bool]]) -> None:
     """Fill a call's row from the page's results or, past the page, the file after `end`.
 
-    A background sub-agent's later result (task notification or hand-back) beats its launch notice.
+    A sub-agent's row is settled from the whole file, so its newest result wins wherever it lies.
     """
-    got = results.get(entry["id"])
-    if got is None or entry["agent"]:
-        got = _result_after(mm, end, entry["id"]) or got
-    if got is None:
-        return
-    _fill(entry, got[0], error=got[1])
-    if entry["agent"] and (agent_id := _launched(got[0])) is not None:
-        handed = results.get(_HANDED + agent_id) or _handback_after(mm, end, agent_id)
-        if handed is not None:
-            _fill(entry, handed[0], error=handed[1])
+    got = _agent_result(mm, entry["id"]) if entry["agent"] else results.get(entry["id"])
+    if got is None and not entry["agent"]:
+        got = _result_after(mm, end, entry["id"])
+    if got is not None:
+        _fill(entry, got[0], error=got[1])
 
 
 def _older(mm: mmap.mmap, end: int) -> tuple[list[Entry], int]:
@@ -353,12 +422,10 @@ def _newer(mm: mmap.mmap, start: int, end: int) -> list[Entry]:
                 continue
             if (agent_id := _launched(content)) is not None:
                 agents[agent_id] = tool_id
-            if tool_id in calls:
-                _fill(calls[tool_id], content, error=error)
-            else:
-                late = _entry("result", ts, id=tool_id)
-                _fill(late, content, error=error)
-                page.append(late)
+            if tool_id not in calls:  # one late result per call; a newer copy of a hand-back refills it
+                calls[tool_id] = _entry("result", ts, id=tool_id)
+                page.append(calls[tool_id])
+            _fill(calls[tool_id], content, error=error)
     return page
 
 
