@@ -30,7 +30,7 @@ def pause_after(st: RunState, root: Path, res: TurnResult, now: float) -> float 
     if st.extra.get("route") == "free":  # the gateway's errors are no plan limit (T2531)
         return None
     if st.extra.get("route") == "credits":
-        if res.is_error and errors.balance_low(res.text):  # kuhy, 2026-11-28: off until he turns it on
+        if res.is_error and errors.balance_low(res.text):  # kuhy, 2026-11-28: off until it pays (revive.py)
             setting.turn_off(errors.BALANCE_REASON, now)
             return limits.active_until(root, now) or now  # no failure: the card goes on at the plan
         if not (res.is_error and errors.exhausted(res.text)):

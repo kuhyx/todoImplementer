@@ -9,7 +9,17 @@ terms:
   gateway:
     forms: [gateway]
     means: The gateway is the local OmniRoute app that sends free calls to a model.
+  credits:
+    forms: [credit, credits, Credit, Credits]
+    means: The credits are the free API money that comes with kuhy's plan each month.
+  balance:
+    forms: [balance]
+    means: The balance is the sum of credits left in the Console org.
+  limit:
+    forms: [limit, limits]
+    means: A limit caps how much the plan may spend in a time window.
 names:
+  Haiku: Haiku is the small, cheap Claude model.
   kuhy: kuhy owns this repo.
   OmniRoute: OmniRoute is the gateway app that runs in a box on this PC.
   nemotron: nemotron is a free model from nvidia.

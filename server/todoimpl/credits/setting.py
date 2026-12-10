@@ -59,11 +59,22 @@ def set_enabled(*, value: bool) -> None:
 
 
 def turn_off(reason: str, at: float) -> None:
-    """Switch the credits off by the board's own call and keep why and when; only `set_enabled` undoes it."""
+    """Switch the credits off by the board's call, keep why and when; `set_enabled` or `revive` undo it."""
     atomic.write_text(
         settings_path(),
         json.dumps({**_read(), KEY: False, OFF_KEY: {"reason": reason, "at": at}}, indent=2) + "\n",
     )
+
+
+def revive(reason: str, at: float) -> bool:
+    """Undo the board's own switch-off `(reason, at)` once a probe saw the balance pay; True when undone.
+
+    Only that exact record is undone: a later switch-off, kuhy's own toggle or another reason stays as it is.
+    """
+    if off() != (reason, at):
+        return False
+    set_enabled(value=True)
+    return True
 
 
 MONTHLY_KEY = "credits_monthly_usd"
