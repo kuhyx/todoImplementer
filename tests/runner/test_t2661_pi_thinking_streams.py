@@ -41,7 +41,10 @@ def test_t2661_every_pi_delta_is_a_stream_event(
 ) -> None:
     turn, out = _turn(tmp_path)
     turn.on_event(
-        {"type": "message_update", "assistantMessageEvent": {"type": pi_type, "contentIndex": 2, "delta": "abc"}}
+        {
+            "type": "message_update",
+            "assistantMessageEvent": {"type": pi_type, "contentIndex": 2, "delta": "abc"},
+        }
     )
     (line,) = _lines(out)
     assert line["type"] == "stream_event"
@@ -75,6 +78,6 @@ def test_t2661_the_stall_watch_counts_a_thinking_delta_as_the_model_writing(tmp_
         {"type": "message_update", "assistantMessageEvent": {"type": "thinking_delta", "delta": "hmm"}}
     )
     parser = StreamParser()
-    parser._waited = 5.0  # noqa: SLF001 - back-off announced; the model answering clears it
+    parser._waited = 5.0
     parser.feed(out.getvalue().strip())
-    assert parser._waited == 0.0  # noqa: SLF001
+    assert parser._waited == 0.0

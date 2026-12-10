@@ -69,7 +69,11 @@ def data_of(reply: Reply) -> dict[str, Any]:
         body = json.loads(reply.body)
         # `ok: true` is the envelope's own word; an `ok: false` in a 200 body is data (a session mutation's
         # refusal or failure, sessions/result.py), so the phone can tell it from a success (c519e970-2).
-        data = {k: v for k, v in body.items() if (k, v) != ("ok", True)} if isinstance(body, dict) else {"data": body}
+        data = (
+            {k: v for k, v in body.items() if (k, v) != ("ok", True)}
+            if isinstance(body, dict)
+            else {"data": body}
+        )
     else:
         data = {"text": reply.body.decode("utf-8", "replace")}
     if len(json.dumps(data, separators=(",", ":"))) > MAX_RESULT:

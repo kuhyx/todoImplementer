@@ -125,7 +125,10 @@ def _drop_scratch(plan: ShipPlan, base: str) -> None:
     """
     wt, named = plan.worktree, f"{plan.item.title}\n{plan.item.body}"
     for name in SCRATCH:
-        if name in named or git(wt, "diff", "--cached", "--quiet", base, "--", name, check=False).returncode == 0:
+        if (
+            name in named
+            or git(wt, "diff", "--cached", "--quiet", base, "--", name, check=False).returncode == 0
+        ):
             continue
         if git(wt, "cat-file", "-e", f"{base}:{name}", check=False).returncode == 0:
             git(wt, "checkout", base, "--", name)

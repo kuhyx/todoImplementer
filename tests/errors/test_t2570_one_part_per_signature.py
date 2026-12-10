@@ -91,7 +91,9 @@ def make_twin(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     assert open_parts(world) == 2
 
 
-def test_t2570_the_board_folds_twins_already_made_into_one_part(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2570_the_board_folds_twins_already_made_into_one_part(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     make_twin(world, monkeypatch)
     world.entries(kartka_entry(count=7))
     world.tick()
@@ -114,7 +116,9 @@ def test_t2570_the_repair_is_idempotent(world: World, monkeypatch: pytest.Monkey
     assert open_parts(world) == 1
 
 
-def test_t2570_a_card_at_work_keeps_its_twins_until_it_rests(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2570_a_card_at_work_keeps_its_twins_until_it_rests(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     make_twin(world, monkeypatch)
     world.run("implement")
     world.tick()

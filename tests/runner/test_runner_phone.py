@@ -123,7 +123,9 @@ def test_t2679_a_plain_a_saying_the_pixel_is_away_waits_for_the_phone(world: Env
     fake_adb(world)  # no Pixel in `adb devices`
     run, res = st(), TurnResult(text=KARTKA, tag="A")
     phone.after_turn(run, world.tmp, res)
-    assert run.extra["waiting_phone"] == {"note": "The other twelve stay open because the Pixel isn't connected"}
+    assert run.extra["waiting_phone"] == {
+        "note": "The other twelve stay open because the Pixel isn't connected"
+    }
     assert run.last_tag == "A"
 
 
@@ -147,7 +149,9 @@ def test_t2679_gone_line_reads_the_away_phrasings(world: Env, text: str) -> None
     assert phone.gone_line(text)
 
 
-@pytest.mark.parametrize("text", ["A: please tap Save on the phone", "A: the server is not connected", "D: done"])
+@pytest.mark.parametrize(
+    "text", ["A: please tap Save on the phone", "A: the server is not connected", "D: done"]
+)
 def test_t2679_gone_line_ignores_other_asks(world: Env, text: str) -> None:
     fake_adb(world)
     assert phone.gone_line(text) is None

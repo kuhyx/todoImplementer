@@ -180,7 +180,11 @@ def _turn(verb: str, body: object) -> dict[str, Any] | str:
         return images
     if verb == "send":
         sid = api.canonical_id(body["id"])
-        return "id must be a session id" if sid is None else to_payload(phoneturn.send(sid, body["text"], images))
+        return (
+            "id must be a session id"
+            if sid is None
+            else to_payload(phoneturn.send(sid, body["text"], images))
+        )
     if not isinstance(body["repo"], str) or not REPO.fullmatch(body["repo"]):
         return "repo must be owner/name"
     if body["model"] not in MODELS:

@@ -50,7 +50,10 @@ class Chains:
         parent = self._parent.get(session_id)
         if parent is None:
             return None
-        return {"id": parent, "title": self.title(parent) if parent in self._sessions else self.title(session_id)}
+        return {
+            "id": parent,
+            "title": self.title(parent) if parent in self._sessions else self.title(session_id),
+        }
 
     def continued_by(self, session_id: str) -> dict[str, str] | None:
         """Return the newest session that went on from this one ({id, title}), else None."""

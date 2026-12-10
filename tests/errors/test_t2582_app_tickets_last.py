@@ -17,6 +17,7 @@ from todoimpl.repotask import lane
 from todoimpl.stall import report
 from todoimpl.umbrella import note
 
+
 def _busy(world: World, card: str, stage: str, error: str | None = None, last_tag: str | None = None) -> None:
     run = RunState(task_id=card, stage=stage, error=error, last_tag=last_tag)
     save(run_dir(world.rig.root, card), run)

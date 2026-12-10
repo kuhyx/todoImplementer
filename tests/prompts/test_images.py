@@ -46,9 +46,7 @@ def test_a_prompt_names_local_image_paths_and_tells_the_session_to_read_them(
     text = build("implement", replace(ctx, body=body))
     assert URL not in text
     assert "![](/imgs/f-1/1.jpg)" in text
-    assert (
-        "Files attached to this item: /imgs/f-1/1.jpg, /imgs/f-1/2.jpg" in text
-    )
+    assert "Files attached to this item: /imgs/f-1/1.jpg, /imgs/f-1/2.jpg" in text
 
 
 def test_a_prompt_without_images_has_no_image_line(ctx: PromptContext) -> None:

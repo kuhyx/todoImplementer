@@ -32,7 +32,9 @@ from todoimpl.runner.turnhost import ERR_SUFFIX
 FILE: Final = "sessions-phone.json"
 RUNNING, ENDED, FAILED, STOPPED = "running", "ended", "failed", "stopped"
 STATES: Final = (RUNNING, ENDED, FAILED, STOPPED)
-START_GRACE: Final = 30.0  # seconds a just-launched turn counts as running before its host has recorded itself
+START_GRACE: Final = (
+    30.0  # seconds a just-launched turn counts as running before its host has recorded itself
+)
 TAIL: Final = 256 * 1024  # how much of a stream's end is read for its result event
 REASON_CHARS: Final = 300
 LOCK = threading.RLock()
@@ -57,7 +59,9 @@ def load() -> dict[str, dict[str, Any]]:
     return {
         str(sid): row
         for sid, row in rows.items()
-        if isinstance(row, dict) and row.get("state") in STATES and isinstance(row.get("started"), int | float)
+        if isinstance(row, dict)
+        and row.get("state") in STATES
+        and isinstance(row.get("started"), int | float)
     }
 
 

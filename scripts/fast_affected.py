@@ -155,7 +155,9 @@ def skip(repo: Path, step: str, tree: str) -> bool:
     if found is None or pats is None:
         return False
     return not any(
-        fnmatch.fnmatchcase(p, pat) or fnmatch.fnmatchcase(PurePosixPath(p).name, pat) for p in found[1] for pat in pats
+        fnmatch.fnmatchcase(p, pat) or fnmatch.fnmatchcase(PurePosixPath(p).name, pat)
+        for p in found[1]
+        for pat in pats
     )
 
 
@@ -195,7 +197,8 @@ def _units(tree: ast.Module) -> tuple[dict[str, str], str]:
                         fields[key] = walk(fields[key], prefix)
                 if isinstance(node, ast.Try):
                     fields["handlers"] = [
-                        ast.ExceptHandler(**{**h.__dict__, "body": walk(h.body, prefix)}) for h in node.handlers
+                        ast.ExceptHandler(**{**h.__dict__, "body": walk(h.body, prefix)})
+                        for h in node.handlers
                     ]
                 out.append(type(node)(**fields))
             else:
@@ -238,7 +241,9 @@ def _scan_py(text: str) -> dict:
         elif isinstance(node, ast.Call):
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-            if name in ("import_module", "__import__") and not (node.args and isinstance(node.args[0], ast.Constant)):
+            if name in ("import_module", "__import__") and not (
+                node.args and isinstance(node.args[0], ast.Constant)
+            ):
                 dynamic = True
     units, rest = _units(tree)
     return {
@@ -293,7 +298,7 @@ def _scans(repo: Path, blobs: dict[str, str]) -> dict[str, dict]:
     cache_path = _common(repo) / CACHE
     try:
         cache: dict[str, dict] = json.loads(cache_path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         cache = {}
     keyed = {p: f"{SCAN_VERSION}:{sha}:{_kind(p)}" for p, sha in blobs.items()}
     missing = sorted({(keyed[p], p) for p in blobs if keyed[p] not in cache})
@@ -389,7 +394,8 @@ class Graph:
 
     def string(self, text: str) -> frozenset[str]:
         """Return the files a string literal names: the whole string as a path, dotted modules and path tokens
-        (with a slash or a dot) inside it (memoized)."""
+        (with a slash or a dot) inside it (memoized).
+        """
         if (hit := self._strings.get(text)) is not None:
             return hit
         found = set(self.token(text)) if "\n" not in text and len(text) < 300 else set()
@@ -458,7 +464,7 @@ def load(repo: Path, tree: str) -> dict[str, set[str]] | None:
     """Return {test file: units} recorded for green `tree`, or None."""
     try:
         data = json.loads((_deps_dir(repo) / f"{tree}.json").read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     names = data["units"]
     return {test: {names[i] for i in ids} for test, ids in data["tests"].items()}

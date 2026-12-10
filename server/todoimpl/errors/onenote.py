@@ -212,7 +212,9 @@ def grow(body: str, entries: Sequence[Entry]) -> str:
 def _open(task: Task, kind: Kind) -> bool:
     if task.status in CLOSED or not is_one(task.body, kind):
         return False
-    return kind.single or not is_full(task.body)  # the automatic note is never split: full or not, it is THE one
+    return kind.single or not is_full(
+        task.body
+    )  # the automatic note is never split: full or not, it is THE one
 
 
 def find(tasks: Tasks, root: Path, kind: Kind = AUTO) -> Task | None:
@@ -312,7 +314,9 @@ def _file_single(
     if take := _fitting(found.title, found.body, rest):
         tasks.edit_body(found.id, lambda body: grow(body, rest[:take]))
     if len(rest) > take:
-        log.info("automatic note %s is at the 15 KB cap: %d tickets wait for room", found.id, len(rest) - take)
+        log.info(
+            "automatic note %s is at the 15 KB cap: %d tickets wait for room", found.id, len(rest) - take
+        )
     return [found.id]
 
 

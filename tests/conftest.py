@@ -289,7 +289,7 @@ def _kept(config: pytest.Config) -> set[str] | None:
     the files listed in it, one per line (`make fast` runs only the tests a change can reach,
     scripts/fast_affected.py). Both set: the files in both.
     """
-    cached: set[str] | None | bool = getattr(config, "_todoimpl_kept", False)
+    cached: set[str] | bool | None = getattr(config, "_todoimpl_kept", False)
     if cached is not False:
         return cached  # type: ignore[return-value]
     keep: set[str] | None = None
@@ -297,9 +297,11 @@ def _kept(config: pytest.Config) -> set[str] | None:
         k, n = (int(part) for part in shard.split("/"))
         keep = set(test_shard.files(Path(config.rootpath), k, n))
     if only := os.environ.get(ONLY_VAR):
-        listed = {line.strip() for line in Path(only).read_text(encoding="utf-8").splitlines() if line.strip()}
+        listed = {
+            line.strip() for line in Path(only).read_text(encoding="utf-8").splitlines() if line.strip()
+        }
         keep = listed if keep is None else keep & listed
-    config._todoimpl_kept = keep  # type: ignore[attr-defined]  # noqa: SLF001 - per-run memo
+    config._todoimpl_kept = keep  # type: ignore[attr-defined]
     return keep
 
 

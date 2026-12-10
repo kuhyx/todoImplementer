@@ -48,7 +48,9 @@ def run_dir_of(session_id: str) -> Path:
     return run_root() / f"sess-{session_id[:8]}"
 
 
-def _prompt(text: str, images: tuple[noteimages.Ref, ...], folder: Path) -> tuple[str, list[noteimages.Picture]]:
+def _prompt(
+    text: str, images: tuple[noteimages.Ref, ...], folder: Path
+) -> tuple[str, list[noteimages.Picture]]:
     """Return kuhy's text with the attached images' paths after it; raise ImageError on a bad image."""
     pictures = list(noteimages.resolve(images, uploads.root()))
     paths = noteimages.write(pictures, folder / "inbox", f"{time.time_ns() // 1_000_000}-")
@@ -140,7 +142,9 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
         if reason is not None:
             _note_refused(session_id, reason, ctx.rows.get(session_id))
             return _refused(reason, session_id)
-        return _run(session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False)
+        return _run(
+            session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False
+        )
 
 
 def _note_refused(session_id: str, reason: str, row: dict[str, Any] | None) -> None:

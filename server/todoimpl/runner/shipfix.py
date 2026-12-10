@@ -27,7 +27,9 @@ if TYPE_CHECKING:
 MAX_DEPLOY_WAITS = 12  # 1, 2, 5, 10 minutes, then 30 each: about 4 h, as long as a 5xx is retried
 BUSY_EXIT = 52  # a deploy's "busy, rerun later" (tunedeck while it plays): the ladder reruns it (T2409)
 LEASE_EXIT = 40  # phone_deploy: the app's phone lease is held elsewhere, or the lease tool failed
-LEASE_HELD = "is held by another session"  # phone_deploy's line for the held lease: a wait, not a fault (T2688)
+LEASE_HELD = (
+    "is held by another session"  # phone_deploy's line for the held lease: a wait, not a fault (T2688)
+)
 # phone_deploy exit 34: systemd would not start the warm gradle daemon's unit ("already loaded", T2687): the
 # machine's, not the repo's; a fix turn cannot change it, a rerun after phone_deploy's own fix does
 DAEMON_DOWN = "warm gradle daemon failed to start"
@@ -63,7 +65,9 @@ def heal(st: RunState, err: GateRedError | NoDeployLineError | DeployFailedError
     if busy_deploy(err):  # nothing to fix: the target is busy (music playing, lease held); rerun later
         if int(st.extra.get("retries", 0)) >= MAX_DEPLOY_WAITS:
             raise err
-        busy = f"deploy busy (exit {err.exit_code}): it runs again later"  # T2686: a late CI run or held lease
+        busy = (
+            f"deploy busy (exit {err.exit_code}): it runs again later"  # T2686: a late CI run or held lease
+        )
         raise retry.later(st, now, err.text if err.text.startswith(INSTALL_PREFIX) else busy)
     appfix.phone_wait(st, err, now)  # pushed, not deployed: maybe only because the phone is away
     if err.exit_code is not None and err.exit_code < 0 and _count(st, "deploy_kills", MAX_KILL_RERUNS):

@@ -151,7 +151,10 @@ def lean(prompt: str, cwd: Path) -> tuple[str, bool]:
     if sum(sizes) <= CONTEXT_CHARS:
         return text, True
     named = ", ".join(f"{f} ({n} chars)" for f, n in zip(files, sizes, strict=True))
-    return f"{text}\n\nRepo rules, not loaded to fit the free model's 32K window: {named}. Grep or read the parts you need.", False
+    return (
+        f"{text}\n\nRepo rules, not loaded to fit the free model's 32K window: {named}. Grep or read the parts you need.",
+        False,
+    )
 
 
 def _size(path: Path) -> int:

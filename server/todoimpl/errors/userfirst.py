@@ -56,7 +56,7 @@ def _busy(root: Path, card: str) -> bool:
         kids = run_dir / "children"
         if run is not None and kids.is_dir():
             return run.stage in BUSY and any(_working(store.load(d)) for d in kids.iterdir() if d.is_dir())
-    except (StateError, OSError):
+    except StateError, OSError:
         return False
     return _working(run)
 

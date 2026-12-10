@@ -17,7 +17,9 @@ def test_t2677_done_line_forbids_waiting_for_a_scheduled_run() -> None:
 
 
 def test_t2677_regoal_rewrites_the_old_done_line() -> None:
-    note = "\n".join(["### Part x-1: Fix app", "Bring this wait under 1 s.", ticket.OLD_DONE, "Error: perf.slow: w"])
+    note = "\n".join(
+        ["### Part x-1: Fix app", "Bring this wait under 1 s.", ticket.OLD_DONE, "Error: perf.slow: w"]
+    )
     out = ticket.regoal(note)
     assert out is not None
     assert ticket.OLD_DONE not in out.split("\n")

@@ -29,7 +29,9 @@ def _signatures() -> list[object]:
     return [r["signature"] for r in rows if r.get("open", True)]
 
 
-def _repo(world: Env, monkeypatch: pytest.MonkeyPatch, lister: str, files: dict[str, str] | None = None) -> repos.Repo:
+def _repo(
+    world: Env, monkeypatch: pytest.MonkeyPatch, lister: str, files: dict[str, str] | None = None
+) -> repos.Repo:
     monkeypatch.setattr(fixes, "autofix", lambda _wt: [])
     monkeypatch.setattr(fixes, "setup", lambda _wt: [])
     kuhy_repo(world, files=files, gate="false", gate_steps=lister)
@@ -52,7 +54,9 @@ def test_t2676_each_listed_command_runs_as_its_own_step_instead_of_the_gate(
     assert _signatures() == []
 
 
-def test_t2676_a_red_step_ends_the_gate_and_files_its_failure(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_t2676_a_red_step_ends_the_gate_and_files_its_failure(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
     log = world.tmp / "steps.log"
     repo = _repo(world, monkeypatch, _lister(log, "true", "false", "true"))
     assert run.visit(repo, NOW) == status.RED

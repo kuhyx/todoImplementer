@@ -49,7 +49,9 @@ def test_t2647_a_full_one_note_drains_and_a_new_one_takes_the_rest(fake: FakeTod
     assert onenote.mark_full(old) == old
 
 
-def test_t2687_the_automatic_note_is_never_split_what_does_not_fit_waits(fake: FakeTodoMcp, tmp_path: Path) -> None:
+def test_t2687_the_automatic_note_is_never_split_what_does_not_fit_waits(
+    fake: FakeTodoMcp, tmp_path: Path
+) -> None:
     client, made = TodoClient(fake.url, fake.token), []
 
     def create(text: str) -> str:

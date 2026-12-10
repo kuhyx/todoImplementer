@@ -22,7 +22,9 @@ def use(ident: str, command: str, ts: str, **extra: object) -> fx.Record:
     return record
 
 
-def result(ident: str, text: str, ts: str, *, error: bool = False, detail: object = None, **extra: object) -> fx.Record:
+def result(
+    ident: str, text: str, ts: str, *, error: bool = False, detail: object = None, **extra: object
+) -> fx.Record:
     """A user record carrying one tool_result (and the `toolUseResult` detail Claude Code adds)."""
     block = {"type": "tool_result", "tool_use_id": ident, "content": text, "is_error": error}
     record = fx.user([block], ts, **extra)
@@ -36,24 +38,52 @@ def records(*, notified: bool = False, retried: bool = False) -> list[fx.Record]
     out = [
         fx.user("run the checks", "2026-12-01T08:00:00.000Z"),
         use("toolu_job", "make test > /tmp/out.log", "2026-12-01T08:00:01.000Z", run_in_background=True),
-        result("toolu_job", "started", "2026-12-01T08:00:02.000Z", detail={"backgroundTaskId": "bjob1", "backgroundOutputPath": "/tmp/jobs/bjob1.output"}),
+        result(
+            "toolu_job",
+            "started",
+            "2026-12-01T08:00:02.000Z",
+            detail={"backgroundTaskId": "bjob1", "backgroundOutputPath": "/tmp/jobs/bjob1.output"},
+        ),
         use("toolu_unit", "systemd-run --user --unit=claude-job-1 sleep 900", "2026-12-01T08:00:03.000Z"),
         result("toolu_unit", f"Running as unit: {UNIT}; invocation ID: 1234", "2026-12-01T08:00:04.000Z"),
         use("toolu_push", "git push origin main", "2026-12-01T08:00:05.000Z"),
         result("toolu_push", PUSH_OUT, "2026-12-01T08:00:06.000Z"),
         use("toolu_bill", "claude -p hi", "2026-12-01T08:00:07.000Z"),
-        result("toolu_bill", "Exit code 1\nCredit balance is too low", "2026-12-01T08:00:08.000Z", error=True),
+        result(
+            "toolu_bill", "Exit code 1\nCredit balance is too low", "2026-12-01T08:00:08.000Z", error=True
+        ),
         use("toolu_deny", "rm -rf /tmp/x", "2026-12-01T08:00:09.000Z"),
-        result("toolu_deny", "Permission to use Bash with command rm -rf /tmp/x has been denied.", "2026-12-01T08:00:10.000Z", error=True, toolDenialKind="permission-rule"),
+        result(
+            "toolu_deny",
+            "Permission to use Bash with command rm -rf /tmp/x has been denied.",
+            "2026-12-01T08:00:10.000Z",
+            error=True,
+            toolDenialKind="permission-rule",
+        ),
         use("toolu_arch", "git push origin side", "2026-12-01T08:00:11.000Z"),
-        result("toolu_arch", "remote: This repository was archived so it is read-only.\nfatal: unable", "2026-12-01T08:00:12.000Z", error=True),
+        result(
+            "toolu_arch",
+            "remote: This repository was archived so it is read-only.\nfatal: unable",
+            "2026-12-01T08:00:12.000Z",
+            error=True,
+        ),
         use("toolu_other", "false", "2026-12-01T08:00:13.000Z"),
         result("toolu_other", "Exit code 1", "2026-12-01T08:00:14.000Z", error=True),
     ]
     if retried:  # the archived push is tried again and goes through: that error is fixed
-        out += [use("toolu_arch2", "git push origin side", "2026-12-01T08:00:15.000Z"), result("toolu_arch2", "Everything up-to-date", "2026-12-01T08:00:16.000Z")]
+        out += [
+            use("toolu_arch2", "git push origin side", "2026-12-01T08:00:15.000Z"),
+            result("toolu_arch2", "Everything up-to-date", "2026-12-01T08:00:16.000Z"),
+        ]
     if notified:
-        out.append({"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-12-01T08:05:00.000Z", "content": "<task-notification>\n<task-id>bjob1</task-id>\n<status>completed</status>\n</task-notification>"})
+        out.append(
+            {
+                "type": "queue-operation",
+                "operation": "enqueue",
+                "timestamp": "2026-12-01T08:05:00.000Z",
+                "content": "<task-notification>\n<task-id>bjob1</task-id>\n<status>completed</status>\n</task-notification>",
+            }
+        )
     return [*out, fx.assistant("R: waiting on CI", "2026-12-01T08:06:00.000Z"), *fx.trailer()]
 
 
@@ -63,7 +93,19 @@ def show(state: str = "active", sub: str = "running", result_word: str = "succes
 
 
 SHOW_ARGV = ("systemctl", "--user", "show", UNIT, "-p", "Id,LoadState,ActiveState,SubState,Result")
-RUN_ARGV = ("gh", "run", "list", "--commit", FULL, "--repo", REPO, "--json", "databaseId,name,status,conclusion,url", "--limit", "20")
+RUN_ARGV = (
+    "gh",
+    "run",
+    "list",
+    "--commit",
+    FULL,
+    "--repo",
+    REPO,
+    "--json",
+    "databaseId,name,status,conclusion,url",
+    "--limit",
+    "20",
+)
 REV_ARGV_SUFFIX = f"{SHORT}^{{commit}}"
 
 

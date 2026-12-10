@@ -82,7 +82,9 @@ def why(root: Path, card: CardTask, gate_open: bool) -> str | None:
     auto = onenote.kind_of(card.body) is not None
     if run is None:
         open_ = any(not k.done for k in note.children(card.body))
-        return "the automatic note has open children but never started" if auto and open_ and gate_open else None
+        return (
+            "the automatic note has open children but never started" if auto and open_ and gate_open else None
+        )
     if run.stage in DONE or run.stage in RESTS:
         return None
     if run.stage == "cancelled":
@@ -226,7 +228,11 @@ def last_line(stream: Path) -> str:
 
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603 - fixed argv
-        ["git", "-C", str(REPO), *args], capture_output=True, text=True, timeout=60, check=False  # noqa: S607
+        ["git", "-C", str(REPO), *args],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,  # noqa: S607
     )
 
 

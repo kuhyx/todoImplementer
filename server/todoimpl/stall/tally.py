@@ -125,5 +125,7 @@ def render(rows: list[Episode], root: Path | None = None) -> str:
     for ep in sorted((r for r in rows if r.signature == "stall-model"), key=lambda r: r.since):
         gap = stream_gap(root / ep.card, ep) if root is not None else None
         when = datetime.fromtimestamp(ep.since, UTC).strftime("%m-%d %H:%M:%S")
-        lines.append(f"  {when} {ep.card:12} idle {ep.idle:>3} s  gap {'n/a' if gap is None else f'{gap:.0f} s'}")
+        lines.append(
+            f"  {when} {ep.card:12} idle {ep.idle:>3} s  gap {'n/a' if gap is None else f'{gap:.0f} s'}"
+        )
     return "\n".join(lines) + "\n"

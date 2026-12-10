@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import pytest
 from todoimpl.board.state import RunState
 from todoimpl.credits import route
-from todoimpl.runner import chain, freeok, freeroute, retry
+from todoimpl.runner import chain, freeok, freeroute
 from todoimpl.runner.pipeline import LimitHitError
 from todoimpl.umbrella import rest
 

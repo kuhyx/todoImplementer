@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
-
 from errfakes import RunningScheduler, shim, write_kartka
 from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.errors import ledger, onenote, route
@@ -88,7 +87,9 @@ class World:
         """The whole text of every child the automatic notes got, open or done (`onenote.full_text`)."""
         texts = []
         for made in self.made:
-            body = self.fake.store.notes[made].text.partition("\n\n")[2] if made in self.fake.store.notes else ""
+            body = (
+                self.fake.store.notes[made].text.partition("\n\n")[2] if made in self.fake.store.notes else ""
+            )
             for kid in note.children(body):
                 keys = signatures(kid.text)
                 label = onenote.Entry(kid.repo, tuple(keys), "").label if keys else kid.key

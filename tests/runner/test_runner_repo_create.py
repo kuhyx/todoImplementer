@@ -135,7 +135,10 @@ def test_a_repo_no_archive_holds_is_still_created(world: Env, gh: Path) -> None:
     archive(gh, "archive", "someone-else")
     worktree.repo_dir("kuhyx/fresh-idea", clone=True)
     looked = [c[1] for c in calls(gh) if c[0] == "api"]
-    assert looked == ["repos/kuhyx/archive/contents/fresh-idea", "repos/kuhyx/archive-private/contents/fresh-idea"]
+    assert looked == [
+        "repos/kuhyx/archive/contents/fresh-idea",
+        "repos/kuhyx/archive-private/contents/fresh-idea",
+    ]
     assert any(c[:3] == ["repo", "create", "kuhyx/fresh-idea"] for c in calls(gh))
 
 

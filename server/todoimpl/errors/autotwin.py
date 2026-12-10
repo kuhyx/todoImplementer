@@ -53,7 +53,9 @@ def join(tasks: Tasks, root: Path, record: AppError, body: str) -> str | None:
         whole = onenote.full_text(root, _label(kid), kid.text)
         if wanted not in twin.issues(whole):
             continue
-        tasks.edit_body(found.id, lambda text, at=kid.index: note.append_to_child(text, at, [SIGNATURE + record.key]))
+        tasks.edit_body(
+            found.id, lambda text, at=kid.index: note.append_to_child(text, at, [SIGNATURE + record.key])
+        )
         onenote.save_text(root, _label(kid), "\n".join([whole.rstrip(), *twin.block(body)]))
         return kid.title
     return None

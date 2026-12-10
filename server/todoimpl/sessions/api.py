@@ -135,7 +135,9 @@ def _iso(epoch: float) -> str:
 
 def _placeholder(session_id: str, row: dict[str, Any]) -> Session | None:
     """Return the row of a new session Claude has not written a transcript for yet, while it matters."""
-    if not isinstance(row.get("cwd"), str) or not (row["state"] == phonestore.RUNNING or phonestore.waiting(row)):
+    if not isinstance(row.get("cwd"), str) or not (
+        row["state"] == phonestore.RUNNING or phonestore.waiting(row)
+    ):
         return None
     prompt = str(row.get("prompt") or "")
     first = prompt.strip().splitlines()[0] if prompt.strip() else session_id
@@ -204,7 +206,7 @@ def _project(cwd: str) -> str:
     return PurePosixPath(cwd.rstrip("/")).name
 
 
-def _row(  # noqa: PLR0913, PLR0917 - one row from the scan, its mark, links and the send guard
+def _row(
     runner: CommandRunner,
     session: Session,
     mark: dict[str, Any] | None,

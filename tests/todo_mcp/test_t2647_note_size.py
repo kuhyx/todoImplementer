@@ -33,7 +33,9 @@ def test_t2647_closed_sections_are_emptied_in_place() -> None:
 def test_t2647_closed_children_keep_place_title_and_signature() -> None:
     body = (
         "Umbrella: per-repo\n- [x] kuhyx/a (aaaa1111)\n- [ ] kuhyx/b (bbbb2222)\n"
-        "## kuhyx/a (aaaa1111)\nFix a\n" + "d" * 900 + "\nError-Signature: a:nolimit-x\n## kuhyx/b (bbbb2222)\nFix b\nbody"
+        "## kuhyx/a (aaaa1111)\nFix a\n"
+        + "d" * 900
+        + "\nError-Signature: a:nolimit-x\n## kuhyx/b (bbbb2222)\nFix b\nbody"
     )
     out = compact(body)
     before, after = note.children(body), note.children(out)
@@ -42,9 +44,17 @@ def test_t2647_closed_children_keep_place_title_and_signature() -> None:
 
 
 def test_t2647_a_ticket_is_trimmed_but_keeps_its_identity() -> None:
-    text = "Fix x\n\nError: " + "e" * 5000 + "\n" + "Detail: y\n" * 400 + "done: fixed\nError-Signature: x:nolimit-1"
+    text = (
+        "Fix x\n\nError: "
+        + "e" * 5000
+        + "\n"
+        + "Detail: y\n" * 400
+        + "done: fixed\nError-Signature: x:nolimit-1"
+    )
     out = trim_ticket(text)
-    assert len(out.encode()) <= 1200 and out.startswith("Fix x") and out.endswith("Error-Signature: x:nolimit-1")
+    assert (
+        len(out.encode()) <= 1200 and out.startswith("Fix x") and out.endswith("Error-Signature: x:nolimit-1")
+    )
 
 
 def test_t2647_a_follow_up_keeps_the_ticket_signature() -> None:
@@ -55,4 +65,8 @@ def test_t2647_a_follow_up_keeps_the_ticket_signature() -> None:
 def test_t2647_a_follow_up_caps_its_live_check_notes() -> None:
     found = Verdict(done=["C1"], open=[("C2", "o" * 5000)], deferred=[], seen={"C1": "d" * 5000})
     body = followup_body(found, ["one", "two"], "abcd1234-0", "Demo")
-    assert "d" * DONE_NOTE not in body and "o" * OPEN_NOTE not in body and len(body) < DONE_NOTE + OPEN_NOTE + 300
+    assert (
+        "d" * DONE_NOTE not in body
+        and "o" * OPEN_NOTE not in body
+        and len(body) < DONE_NOTE + OPEN_NOTE + 300
+    )

@@ -232,7 +232,7 @@ def test_t2641_an_idle_card_of_only_private_tickets_gives_them_all_up(
 def test_t2687_an_idle_card_with_a_kuhy_part_gives_up_its_ticket_and_keeps_kuhys(
     fake: FakeTodoMcp, tmp_path: Path
 ) -> None:
-    """kuhy's own task stays a note of its own; the automatic ticket leaves for the automatic note (T2687)."""
+    """Kuhy's own task stays a note of its own; the automatic ticket leaves for the automatic note (T2687)."""
     client, retire = TodoClient(fake.url, fake.token), Retire()
     rows = [("kuhy's own", "do a thing"), ("Fix herosi", ticket("herosi:02b0d43d9f", PRIVATE))]
     repo_note, card = _private_card(fake, tmp_path, rows)

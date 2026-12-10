@@ -31,7 +31,9 @@ DONE_LINE = re.compile(
     r"|[-*][ \t]\[[ xX]\][ \t]+\S)",
     re.IGNORECASE | re.MULTILINE,
 )
-DONE_HEADING = re.compile(r"^#{1,3}[ \t]+(?:done|verify)[ \t]*:?[ \t]*$", re.IGNORECASE | re.MULTILINE)  # a prompt's
+DONE_HEADING = re.compile(
+    r"^#{1,3}[ \t]+(?:done|verify)[ \t]*:?[ \t]*$", re.IGNORECASE | re.MULTILINE
+)  # a prompt's
 NO_DONE = "note has no done line (Done:, Success:, Verify: or - [ ])"
 
 

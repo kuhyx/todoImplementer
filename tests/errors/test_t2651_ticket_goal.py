@@ -9,7 +9,6 @@ Sonnet fallback (tests/umbrella/test_t2651_sonnet_rescue.py).
 from __future__ import annotations
 
 import pytest
-
 from errfakes import kartka_entry, rec
 from loopfakes import World, old_tick
 from todoimpl.errors import ticket
