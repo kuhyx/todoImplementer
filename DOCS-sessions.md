@@ -129,9 +129,10 @@ the same routes, so the two stay in step.
   the SendMessage call, and one "didn't finish" notice can name several agents. A task-id or hand-back is matched
   to the call by the `agentId:` line of the launch notice. A killed or stopped agent's notice has no result and
   shows its summary. A notice that only points to the hand-back counts for nothing. The session may hold such a
-  message only in a `queued_command` attachment or a `queue-operation` enqueue, and these count the same. An
-  agent cut off before any of these keeps its launch notice. Thinking blocks and hook, meta and system records
-  are dropped. The app and the page poll `after` every 3 s, and only while
+  message only in a `queued_command` attachment or a `queue-operation` enqueue, and these count the same. The
+  launch notice itself is never shown: until a result comes (the agent still runs, or was killed before it
+  answered), the row reads "Running in the background: no report from this agent yet." Thinking blocks and
+  hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
   the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
 - **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
   <id>` in the session's own cwd. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind

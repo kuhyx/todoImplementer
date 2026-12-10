@@ -146,7 +146,7 @@ def test_a_background_sub_agent_on_an_older_page_and_a_late_notice(sysroot: Path
     assert not any(e["kind"] == "prompt" and "task-notification" in e["text"] for e in newest["entries"])
     fresh = _write(sysroot, call)
     first = _page(fresh)
-    assert first["entries"][1]["output"].startswith("Async agent launched")
+    assert first["entries"][1]["output"] == transcript.NO_REPORT
     with fresh.open("a", encoding="utf-8") as out:
         out.write(json.dumps(_notice("a1", "done"), separators=(",", ":")) + "\n")
     late = _page(fresh, after=first["end"])
@@ -311,7 +311,7 @@ def test_queue_records_that_are_no_hand_back_stay_out(sysroot: Path) -> None:
     ]
     entries = _page(_write(sysroot, records))["entries"]
     assert [e["kind"] for e in entries] == ["prompt", "tool", "reply"]
-    assert entries[1]["output"].startswith("Async agent launched")
+    assert entries[1]["output"] == transcript.NO_REPORT
     assert entries[2]["text"] == quoted
 
 
