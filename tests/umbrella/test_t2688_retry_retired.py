@@ -29,7 +29,6 @@ def _fake(tmp_path: Path, retired: set[str], started: list[str]) -> SimpleNamesp
         pool=SimpleNamespace(start=lambda cid, _st: started.append(cid)),
     )
     fake._archived = lambda cid: kids[cid].repo in retired
-    fake._reset = lambda st: Umbrella._reset(fake, st)  # type: ignore[arg-type]
     for cid in kids:
         st = store.RunState(task_id=cid, stage="failed", error="boom", extra={"failed_stage": "implement"})
         store.save(ustore.child_dir(tmp_path, cid), st)

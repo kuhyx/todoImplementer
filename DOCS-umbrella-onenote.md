@@ -39,6 +39,14 @@ picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the o
   cause, `make fast`, push and deploy. At most 2 at once. When it ends the board retries the card (Start), unless
   its last line is `BABYSIT: needs kuhy: ...`; each try waits longer (20 min, 1 h, 3 h, then 6 h); a card seen
   running or done again starts from zero. kuhy's cancelled umbrella and a run paused for the limit are left alone.
+- Phone waits are not stuck (live 3443110d-0, 2026-12-11: 18 of 38 children waited for the Pixel, and each
+  retry ran the kartka children's turns again). When every open child waits only for the Pixel
+  (`revive.phone_only`: a deploy or release install the phone was away for, reships left, or an `A:` with an
+  untried phone wait), the umbrella rests `failed` with `extra.phone_children`: status `waiting_phone_update`
+  (column Running), no babysitter session. The phone watcher restarts it when the Pixel attaches
+  (`phone_owing`: the deploys ship again, the `A:` children get their phone-attached live check). A Retry while
+  the Pixel is away runs no turn for an `A:` phone wait. A child whose turn unit systemd could not start (no
+  threads for a moment) goes back to its stage, `MAX_UNIT_REVIVES` (3) times (`revive.unit_again`).
 
 ## `Tier: free`: the one no-limit note (T2623)
 

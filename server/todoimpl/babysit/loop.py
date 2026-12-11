@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CLOSED
-from todoimpl.errors import onenote
+from todoimpl.errors import marks, onenote
 from todoimpl.errors.gate import Gate
 from todoimpl.runner import claude, foreign, launch
 from todoimpl.runner.files import read_json, write_json
@@ -85,8 +85,8 @@ def why(root: Path, card: CardTask, gate_open: bool) -> str | None:
         return (
             "the automatic note has open children but never started" if auto and open_ and gate_open else None
         )
-    if run.stage in DONE or run.stage in RESTS:
-        return None
+    if run.stage in DONE or run.stage in RESTS or marks.PHONE_KIDS in run.extra:
+        return None  # an umbrella whose children wait only for the Pixel waits; no session fixes a phone
     if run.stage == "cancelled":
         return "the automatic note was cancelled" if auto else None  # kuhy stopped his own umbrella
     if run.stage in NEEDS or run.error is not None or run.last_tag in ("Q", "A"):
