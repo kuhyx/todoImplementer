@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 
 KEY = "app_error"  # state.extra: set by the loop when it starts a card ({reason, keys, at})
 PHONE = "phone_update"  # state.extra: {since, tries} while the pushed fix waits for the phone
+# state.extra of an umbrella whose every open child waits only for the Pixel (T2687): it rests as "waiting for the
+# phone" (column Running), not Needs you; the phone watcher restarts it when the Pixel attaches
+PHONE_KIDS = "phone_children"
 PHONE_TRIES = "phone_tries"  # state.extra: how many times the phone wait began (survives each restart)
 SIGNATURE = re.compile(r"^[ \t]*Error-Signature:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 TOKENOPT = "tokenopt"  # state.extra: set when the reset watch starts its card ({key, at}; DOCS-credits.md)

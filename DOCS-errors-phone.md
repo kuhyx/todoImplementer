@@ -20,10 +20,12 @@ The repo card is `failed` meanwhile, so the loop starts no other card of that re
 
 ### No Pixel: the emulator (`emudeploy.py`, `phoneowed.py`, T2635)
 
-Before that wait, a deploy that exited 30 runs once more on an emulator. This happens only when
+Before that wait, a deploy that exited 30 runs once more on an emulator. So does a red deploy whose tail says the
+phone is away ("not connected", "unreachable", `emudeploy.PHONE_AWAY`) while the Pixel is not in adb: kartka,
+dufs-cloud and todo-app exit 1 for it (T2687). This happens only when
 `~/.claude/scripts/emulator_run.sh` exists (`$TODOIMPL_EMULATOR` overrides the path). `runner/emudeploy.sh`
 boots an emulator for the deploy unit, waiting in the emulator queue for up to 600 s. It runs the same command
-with `ADB_SERIAL=emulator-<port>`, `TODOIMPL_DEPLOY_TARGET=emulator` and both APK ABIs, then stops the
+with `ADB_SERIAL` and `ANDROID_SERIAL` set to `emulator-<port>`, `TODOIMPL_DEPLOY_TARGET=emulator` and both APK ABIs, then stops the
 emulator. If no emulator comes up, the script exits 31.
 
 - Green: the run counts as deployed and closes. This includes an umbrella child, which no longer fails because

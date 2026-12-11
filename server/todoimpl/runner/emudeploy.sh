@@ -1,8 +1,9 @@
 #!/bin/bash
 # Run a repo's deploy on an emulator because the Pixel is unreachable (T2635, DOCS-errors-phone.md, "No Pixel: the
 # emulator"). Usage: emudeploy.sh <deploy command>. This boots an emulator of its own (EMULATOR_HOLDER, waiting
-# in emulator_run.sh's queue), runs the command with ADB_SERIAL set to that emulator and TODOIMPL_DEPLOY_TARGET
-# set to emulator, then stops the emulator. The command's own exit code is passed on. 31 means no emulator came up.
+# in emulator_run.sh's queue), runs the command with ADB_SERIAL and adb's own ANDROID_SERIAL set to that emulator
+# and TODOIMPL_DEPLOY_TARGET set to emulator, then stops the emulator. The command's own exit code is passed on.
+# 31 means no emulator came up.
 set -uo pipefail
 
 readonly EMU="${TODOIMPL_EMULATOR:-$HOME/.claude/scripts/emulator_run.sh}"
@@ -33,7 +34,7 @@ done
 trap '"$EMU" stop >/dev/null 2>&1' EXIT
 serial="$("$EMU" serial)" || { echo "emudeploy: emulator has no serial" >&2; exit "$NO_EMULATOR"; }
 echo "emudeploy: the Pixel is unreachable, deploying to $serial"
-ADB_SERIAL="$serial" PHONE_DEPLOY_ABI="${PHONE_DEPLOY_ABI:-android-arm64,android-x64}" \
+ADB_SERIAL="$serial" ANDROID_SERIAL="$serial" PHONE_DEPLOY_ABI="${PHONE_DEPLOY_ABI:-android-arm64,android-x64}" \
 	TODOIMPL_DEPLOY_TARGET=emulator bash -c "$1"
 rc=$?
 ((rc == 0)) && echo "emudeploy: deployed to $serial"

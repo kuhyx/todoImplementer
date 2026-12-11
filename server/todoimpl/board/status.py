@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from todoimpl.errors.marks import PHONE
+from todoimpl.errors.marks import PHONE, PHONE_KIDS
 
 from .norepo import is_yours
 from .parts import is_repo_task, kuhys
@@ -117,7 +117,8 @@ def _resting(run: RunState, live: bool) -> Status | None:
     """Return NEEDS_YOU when the run waits on kuhy, or WAITING_PHONE_UPDATE when only the phone is missing."""
     if not _needs_you(run, live):
         return None
-    pushed = run.stage == "failed" and PHONE in run.extra  # pushed, only the phone update is left
+    phone = PHONE in run.extra or PHONE_KIDS in run.extra  # a pushed fix, or an umbrella's children (T2687)
+    pushed = run.stage == "failed" and phone  # pushed, only the phone update is left
     return Status.WAITING_PHONE_UPDATE if pushed else Status.NEEDS_YOU
 
 

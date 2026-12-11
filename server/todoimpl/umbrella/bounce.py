@@ -14,7 +14,8 @@ from typing import TYPE_CHECKING
 
 from todoimpl.errors.marks import unattended
 from todoimpl.runner.deployheal import is_step
-from todoimpl.runner.deployline import PREFIX
+from todoimpl.runner.deployline import INSTALL_PREFIX, PREFIX
+from todoimpl.runner.emudeploy import says_away
 
 if TYPE_CHECKING:
     from todoimpl.board.state import RunState
@@ -33,7 +34,6 @@ OWN_RED = (
     "the pins to the newest stable; format; fix the tests). Do not report it as someone else's."
 )
 _TAGGED = re.compile(r"^\s*[QA]:\s*(.*)$")
-_PHONE = re.compile(r"\bphone\b.*\b(?:absent|unreachable|away)\b|device absent|\(exit 30\)", re.IGNORECASE)
 
 
 def is_child(st: RunState) -> bool:
@@ -77,8 +77,8 @@ def short(text: str) -> str:
 
 
 def undeployed(st: RunState | None) -> bool:
-    """Return True for a child whose code is on origin but whose deploy is missing or failed (T1967)."""
-    return st is not None and (st.error or "").startswith(PREFIX)
+    """Return True for a child whose code is on origin but whose deploy (or release install) is missing (T1967)."""
+    return st is not None and (st.error or "").startswith((PREFIX, INSTALL_PREFIX))
 
 
 def needs(st: RunState | None, symptom: str = "") -> str:
@@ -90,13 +90,13 @@ def needs(st: RunState | None, symptom: str = "") -> str:
         for i in range(len(lines) - 1, -1, -1):
             if found := _TAGGED.match(lines[i]):
                 return short(" ".join([found.group(1), *lines[i + 1 :]]))
-    why = (st.error or symptom).removeprefix(f"{PREFIX}: ")
+    why = (st.error or symptom).removeprefix(f"{PREFIX}: ").removeprefix(f"{INSTALL_PREFIX}: ")
     return why if is_step(why) else short(why)  # kuhy's one exact step is never cut (T2509)
 
 
 def phone_away(why: str) -> bool:
     """Say whether a child's failure is only the phone being away (absent, unreachable, exit 30)."""
-    return _PHONE.search(why) is not None
+    return says_away(why)
 
 
 def action(why: str) -> str:
@@ -123,3 +123,11 @@ def summary(total: int, need: list[tuple[str, str]], held: list[tuple[str, str]]
         )
         parts.append(f"{lead}: {_listed(held)}")
     return ". ".join(parts)
+
+
+def phone_summary(total: int, waiting: list[tuple[str, str]]) -> str:
+    """Say that every open child waits only for the Pixel: the card rests until it attaches (T2687)."""
+    return (
+        f"{len(waiting)} of {total} children wait for the Pixel to attach (the board deploys them then, nothing"
+        f" else is open): {_listed(waiting)}"
+    )

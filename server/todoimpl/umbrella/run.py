@@ -13,17 +13,18 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from todoimpl.board import state as store
-from todoimpl.runner import adopt
+from todoimpl.errors import marks
+from todoimpl.runner import adopt, phone
 from todoimpl.runner.files import NeedsYouError
 from todoimpl.runner.pipeline import WORK_STAGES, CancelledError
-from todoimpl.runner.restart import INTERRUPTED, resume_ship
+from todoimpl.runner.restart import resume_ship
 from todoimpl.todo_mcp.model import TodoError
 
 from . import archived, bounce, issues, note, rest, revive, sched, scope
 from . import store as ustore
 from .cap import Cap
 from .children import REVIVE, Pool, Ticker
-from .revive import COUNTERS
+from .revive import COUNTERS  # noqa: F401 - a child's bounds, read here by tests
 from .rounds import run_round
 from .view import child_state, rows
 
@@ -69,20 +70,6 @@ class Umbrella:
         self.rec["tier"] = note.tier(self.d.item.body)
         self.d.save()
 
-    def _reset(self, st: store.RunState) -> None:
-        """Retry a child that needed kuhy: back to the stage it stopped in."""
-        stopped = str(st.extra.pop("failed_stage", ""))
-        cut = str(st.error).startswith(INTERRUPTED)  # a cut Ship goes on (T1988)
-        if stopped in ("shipping", "gate"):
-            st.stage = "shipping" if cut else "gate"
-        elif stopped in WORK_STAGES:
-            st.stage = stopped
-        if st.stage in ("failed", "cancelled"):
-            st.stage = "implement"
-        st.error, st.last_tag, st.assignee = None, None, "claude"
-        for key in COUNTERS:
-            st.extra.pop(key, None)
-
     def resume(self, *, retry_failed: bool) -> None:
         """Restart the drive of every unfinished child; gate children ship, Retry restarts the failed ones."""
         current = self.rec.get("current")
@@ -97,9 +84,13 @@ class Umbrella:
             stuck = st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")
             if retry_failed and stuck and self._archived(cid):  # retired since its round took it (T2688)
                 continue
+            if (
+                retry_failed and revive.phone_asks(st) and not phone.pixel_here()
+            ):  # T2687: no turn for nothing
+                continue
             if retry_failed and stuck:
                 scope.rescope(ustore.child_dir(self.run_dir, cid))  # T2687
-                self._reset(st)
+                revive.retried(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below
             elif revive.gateway_again(st, now):  # the free models' gateway failed it, not the task (T2637)
                 store.save(ustore.child_dir(self.run_dir, cid), st)
@@ -187,6 +178,7 @@ class Umbrella:
     def go(self) -> str | None:
         """Run the whole umbrella drive; return the next stage."""
         d = self.d
+        d.state.extra.pop(marks.PHONE_KIDS, None)  # a drive works: it no longer rests on the Pixel (T2687)
         shipping = d.state.stage == "shipping"
         retry_failed = bool(d.state.extra.pop("retry_children", False))
         if notes := d.ctx.inbox():  # every drive empties the inbox, or the Scheduler requeues it (T2397)
@@ -240,6 +232,8 @@ class Umbrella:
             what += [(r, "checks not green") for r in unverified]
             held = [(r["repo"], why) for r, why in what if bounce.undeployed(states[r["id"]])]  # T1967
             need = [(r["repo"], why) for r, why in what if not bounce.undeployed(states[r["id"]])]
+            if not unverified and revive.phone_rest(d.state, [states[r["id"]] for r in needy], d.ctx.now()):
+                raise NeedsYouError(bounce.phone_summary(len(found), [*need, *held]), "run_failed")  # T2687
             raise NeedsYouError(bounce.summary(len(found), need, held), "run_failed")
         return self._close(states)
 

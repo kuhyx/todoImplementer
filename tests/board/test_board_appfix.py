@@ -48,3 +48,19 @@ def test_t2024_a_card_counts_the_error_parts_in_its_text() -> None:
     card = build_card(Note(body=text), None, ctx())
     assert card["app_error"] == 2
     validate("board", {**board.build_board([Note()], {}, ctx(), "b"), "tasks": [card]})
+
+
+def test_t2687_an_umbrella_whose_children_wait_only_for_the_phone_waits_and_is_not_babysat(tmp_path) -> None:
+    from todoimpl.babysit import loop  # noqa: PLC0415
+    from todoimpl.board.state import RunState, run_dir, save  # noqa: PLC0415
+    from todoimpl.service.cards import card_tasks  # noqa: PLC0415
+    from todoimpl.todo_mcp.model import Task  # noqa: PLC0415
+
+    kids = {"phone_children": {"since": 5.0, "children": 3}}
+    assert compute(Note(), run(stage="failed", extra=kids), False, None) == Status.WAITING_PHONE_UPDATE
+    body = "Umbrella: per-repo\n- [ ] kuhyx/a (aaaa1111)\n## kuhyx/a (aaaa1111)\nAdd a dark mode."
+    (card,) = card_tasks(Task("abcd1234", "a note", body, None, "todo", "low", None))
+    save(run_dir(tmp_path, card.id), RunState(task_id=card.id, stage="failed", error="3 wait", extra=kids))
+    assert loop.why(tmp_path, card, gate_open=True) is None  # no session can plug in a phone
+    save(run_dir(tmp_path, card.id), RunState(task_id=card.id, stage="failed", error="3 wait"))
+    assert loop.why(tmp_path, card, gate_open=True) is not None

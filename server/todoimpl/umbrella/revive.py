@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
-from todoimpl.errors import marks
-from todoimpl.runner import chain, deployheal, freeroute, haikurescue, live, phone, retry, shipfix
+from todoimpl.runner import chain, deployheal, freeroute, haikurescue, live, retry, shipfix
 from todoimpl.runner.deploy import DeployFailedError
 from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
@@ -28,7 +27,19 @@ from todoimpl.runner.restart import INTERRUPTED
 from todoimpl.runner.worktree import repo_dir
 
 from . import scope
-from .bounce import phone_away, undeployed
+from .revivephone import (
+    DROPPED,
+    MAX_PHONE_RESHIPS,
+    PHONE_RESHIPS,
+    phone_again,
+    phone_asks,
+    phone_due,
+    phone_only,
+    phone_owing,
+    phone_rest,
+    unit_again,
+)
+from .revivephone import back_to as _back_to
 from .store import children_root
 
 if TYPE_CHECKING:
@@ -39,7 +50,6 @@ if TYPE_CHECKING:
 GATE = re.compile(r"^Pre-push gate step (\S+) is red \((?:exit (-?\d+)|timed out)\):\n?(.*)\Z", re.DOTALL)
 DEPLOY = re.compile(rf"^{PREFIX}: deploy failed \((?:exit (-?\d+)|timed out)\)")
 NO_LINE = re.compile(rf"^{PREFIX}: .* declares no deploy: command in CLAUDE\.md$")
-DROPPED = ("failed_stage", "retry_reason", "ship_resumes")  # a revived Ship starts its resume count afresh
 LEGACY = "stops on uncommitted edits"  # the dirty text before T2507: its Ship now sets strays aside (T2512)
 REFUSALS = "refusal_revives"  # the T2511 server's mark: its refusal kind is spent
 KINDS = "ship_revives"  # the self-heal texts a card already shipped again for, each once: no loop (T2517)
@@ -98,12 +108,6 @@ def _kind(st: RunState, run_dir: Path) -> str | None:
     record = read_json(run_dir / DEPLOY_DIR / EXIT_FILE)
     tail = str(record.get("tail") or "") if isinstance(record, dict) else ""
     return "refused" if (DEPLOY.match(text) and deployheal.blocked(tail)) or LEGACY in text else None
-
-
-def _back_to(st: RunState, stage: str) -> None:
-    st.stage, st.error, st.last_tag, st.assignee = stage, None, None, "claude"
-    for key in DROPPED:
-        st.extra.pop(key, None)
 
 
 def ship_kind(st: RunState, run_dir: Path) -> str | None:
@@ -256,43 +260,6 @@ def live_again(st: RunState, run_dir: Path, now: float) -> bool:
     return True
 
 
-PHONE_RESHIPS = "phone_reships"  # deploys a child shipped again once the phone was back (T2649)
-MAX_PHONE_RESHIPS = 3
-
-
-def phone_due(st: RunState) -> bool:
-    """Say whether a child failed its deploy only for the phone, with reships left (T2649); no adb call."""
-    if st.stage != "failed" or st.extra.get("failed_stage") != "shipping" or not undeployed(st):
-        return False
-    return phone_away(st.error or "") and int(st.extra.get(PHONE_RESHIPS, 0)) < MAX_PHONE_RESHIPS
-
-
-def phone_owing(run_dir: Path) -> bool:
-    """Say whether the umbrella at `run_dir` has a child `phone_due` (the phone watcher asks, T2649)."""
-    for path in sorted(children_root(run_dir).glob("*/state.json")):
-        try:
-            st = store.load(path.parent)
-        except StateError:
-            continue
-        if st is not None and phone_due(st):
-            return True
-    return False
-
-
-def phone_again(st: RunState) -> bool:
-    """Ship a pushed child again whose deploy failed only for the phone, now the phone is back (T2649).
-
-    Live (04ad52f9, 2026-12-04): eight children sat `failed` on "phone unreachable" after the Pixel came back;
-    the phone watcher requeues only top-level cards. Bounded: `MAX_PHONE_RESHIPS` per child, no loop.
-    """
-    if not phone_due(st) or phone.SERIAL not in phone.attached_serials(phone.adb_command()):
-        return False
-    st.extra[PHONE_RESHIPS] = int(st.extra.get(PHONE_RESHIPS, 0)) + 1
-    st.extra.pop(marks.PHONE, None)
-    _back_to(st, "shipping")
-    return True
-
-
 def revive(st: RunState, run_dir: Path, now: float) -> bool:
     """Send a failed child back to work when the board can take it on itself; True when it did."""
     return (
@@ -302,8 +269,24 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or haiku_again(st, run_dir, now)
         or sonnet_again(st, run_dir, now)
         or live_again(st, run_dir, now)
-        or phone_again(st)
+        or phone_again(st, run_dir)
+        or unit_again(st, now)
     )
+
+
+def retried(st: RunState) -> None:
+    """Retry a child that needed kuhy: back to the stage it stopped in, its bounds afresh."""
+    stopped = str(st.extra.pop("failed_stage", ""))
+    cut = str(st.error).startswith(INTERRUPTED)  # a cut Ship goes on (T1988)
+    if stopped in ("shipping", "gate"):
+        st.stage = "shipping" if cut else "gate"
+    elif stopped in WORK_STAGES:
+        st.stage = stopped
+    if st.stage in ("failed", "cancelled"):
+        st.stage = "implement"
+    st.error, st.last_tag, st.assignee = None, None, "claude"
+    for key in COUNTERS:
+        st.extra.pop(key, None)
 
 
 def children(run_dir: Path, now: float) -> int:
@@ -318,3 +301,9 @@ def children(run_dir: Path, now: float) -> int:
             store.save(path.parent, st)
             revived += 1
     return revived
+
+
+__all__ = [  # the phone and unit revives live in `revivephone`; callers and tests know them from here
+    "DROPPED", "MAX_PHONE_RESHIPS", "PHONE_RESHIPS", "phone_again", "phone_asks", "phone_due", "phone_only",
+    "phone_owing", "phone_rest", "unit_again",
+]  # fmt: skip
