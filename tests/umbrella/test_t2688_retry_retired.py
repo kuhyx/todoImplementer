@@ -17,9 +17,9 @@ from todoimpl.umbrella.run import Umbrella
 
 
 def _fake(tmp_path: Path, retired: set[str], started: list[str]) -> SimpleNamespace:
-    kids = {
-        "u-1": SimpleNamespace(repo="kuhyx/logo-review", done=False),
-        "u-2": SimpleNamespace(repo="kuhyx/sufler", done=False),
+    kids = {  # a retried child gets back the plan and task files its round never wrote (T2687)
+        cid: SimpleNamespace(cid=cid, repo=repo, done=False, title=repo, text="Do it", done_check="")
+        for cid, repo in (("u-1", "kuhyx/logo-review"), ("u-2", "kuhyx/sufler"))
     }
     fake = SimpleNamespace(
         rec={"current": None},

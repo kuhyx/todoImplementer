@@ -13,7 +13,7 @@ from todoimpl.umbrella import bounce
 from todoimpl.umbrella.note import is_umbrella
 from todoimpl.umbrella.run import run as run_umbrella
 
-from . import devicework, drift, hold, nowork, partproof, phone, shipgate, tiering
+from . import devicework, drift, hold, nowork, partproof, phone, selfdecide, shipgate, tiering
 from .checks import SENTENCE_NOTE, discover, record, run_all
 from .closing import closing_stage
 from .files import NeedsYouError, write_json
@@ -83,7 +83,7 @@ def _implement(d: Driver) -> str | None:  # noqa: PLR0911 - one return per way o
     d.state.self_check = parse_self_check(res.text)
     if phone.attach_if_present(d.state, d.ctx.run_dir, res.tag):  # the staged ask meets the Pixel at once
         return "live_check"
-    if res.tag in ("Q", "A") and bounce.again(d.state):  # an umbrella child has no one to ask (T1952)
+    if res.tag in ("Q", "A") and (selfdecide.take(d) or bounce.again(d.state)):  # no one to ask (T1952, T2687)
         d.state.extra["nudge"] = bounce.brief(res.text)
         return "implement"
     if devicework.to_claude(d, res):  # phone work is never kuhy's: a fresh live check does it (T2523)
@@ -155,7 +155,7 @@ def _live_turn(d: Driver) -> str | None:
         return "live_check"
     settles = phone.answered(st, run_dir, res.tag, replied=replied) or _ship_wait(d, res, report_file)
     if res.tag == "Q" or (res.tag == "A" and not settles and not devicework.to_claude(d, res)):
-        if not bounce.again(st):
+        if not selfdecide.take(d) and not bounce.again(st):  # nobody answers its reversible asks (T2687)
             return None
         st.extra["failure_tail"] = bounce.brief(res.text)  # a child fixes what its live check found (T1952)
         return "implement"
