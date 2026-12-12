@@ -85,7 +85,13 @@ per the e2e-ground-truth skill) and reports what it saw per criterion; screensho
 **2.4 Cheap checks run on the server, not in a model.** -> Checks stage: done_check, tests, linters, pre-commit via
 `capped.sh`; red goes back to Implement at most twice, then `failed`. A red that is only new dependency releases
 since the last fix (none of the last red's freshness findings are left) does not count, up to 4 such rounds
-(`runner/drift.py`, kuhy 2026-12-12): the freshness gate moves while a card runs. The tails of the live-check report and the
+(`runner/drift.py`, kuhy 2026-12-12): the freshness gate moves while a card runs.
+
+**2.4b A second board is sealed off from kuhy's checkouts.** A server whose run root is not the live one
+refuses to start while repos resolve to the real `~/src` (`http/sandboxguard.py`, kuhy 2026-12-12): a live
+check's hand-made board once left a worktree on a live card's branch in `~/src/tutor`. Use `tests/e2e/sandbox.py`.
+A run whose own `todo/<id>` branch a stray worktree holds removes the stray when clean, else adds its own with
+`--force` (`runner/worktree.py`, `free_branch`). The tails of the live-check report and the
 checks are what `close_task` receives as evidence.
 
 **2.5 A loop needs a cap.** Wherever an automatic retry exists (checks fix attempts, live-check fixes) it is

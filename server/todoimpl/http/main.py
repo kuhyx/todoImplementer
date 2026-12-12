@@ -17,7 +17,7 @@ from todoimpl.relay import worker as relay
 from todoimpl.runner import disktmp
 from todoimpl.sessions import api as sessions_api
 
-from . import buildname
+from . import buildname, sandboxguard
 from .app import DEFAULT_DIST, make_server
 
 if TYPE_CHECKING:
@@ -90,6 +90,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8786)
     args = parser.parse_args(argv)
+    if (why := sandboxguard.refusal()) is not None:
+        print(f"todoimpl: refusing to start: {why}", file=sys.stderr)
+        return 2
     disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
     # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
     threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
