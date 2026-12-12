@@ -166,3 +166,12 @@ def test_t2687_the_host_records_how_the_session_ended(tmp_path: Path) -> None:
     assert json.loads((tmp_path / host.EXIT).read_text())["code"] == 0
     assert (tmp_path / host.STREAM).read_text().strip() == "hi"
     assert host.main(tmp_path) == 2  # no invocation
+
+
+def test_t2687_the_brief_skips_the_issue_log_beside_the_children(tmp_path: Path) -> None:
+    """`children/free-issues.jsonl` is no child: the brief once crashed every babysitter tick on it."""
+    kids = run_dir(tmp_path, "aaaa1111-0") / "children"
+    save(kids / "aaaa1111-1", RunState(task_id="aaaa1111-1", stage="failed", repo="kuhyx/tutor", error="boom"))
+    (kids / "free-issues.jsonl").write_text("{}\n", encoding="utf-8")
+    text = prompt.brief(tmp_path, "aaaa1111-0", "title", "why", tmp_path)
+    assert "aaaa1111-1 kuhyx/tutor: stage failed" in text
