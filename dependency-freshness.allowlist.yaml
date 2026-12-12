@@ -35,3 +35,14 @@ exceptions:
       moves when crdt_sync_flutter releases against 4.7.0 (a change in the
       utils repo, not here).
     blocked_by: "transitive:crdt_sync_flutter@0.10.0"
+  - ecosystem: pub
+    package: http
+    pinned: "1.6.0"
+    latest_known: "1.7.0"
+    reason: >-
+      rtdb_relay 0.2.4 (kuhyx/utils tag rtdb-relay-v0.2.4, itself the latest
+      tag) pins `http: 1.6.0` exactly, so pub cannot resolve 1.7.0 beside it
+      ("every version of rtdb_relay from git depends on http 1.6.0",
+      2026-12-12). The pin moves when rtdb_relay releases against 1.7.0 (a
+      change in the utils repo, not here).
+    blocked_by: "transitive:rtdb_relay@0.2.4"

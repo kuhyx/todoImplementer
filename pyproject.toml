@@ -13,7 +13,7 @@ dependencies = [
     "cryptography==51.0.1",
     "httpx==0.29.0",
     "msgspec==0.23.0",
-    "pillow==12.3.0",
+    "pillow==13.0.0",
     "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.2.4#subdirectory=rtdb_relay",
 ]
 
@@ -25,7 +25,7 @@ dev = [
     "pre-commit==4.7.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "pytest-xdist==3.8.0",
+    "pytest-xdist==3.9.0",
     "ruff==0.17.7",
     "types-jsonschema==4.26.0.20261006",
 ]
