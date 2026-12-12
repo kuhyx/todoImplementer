@@ -55,6 +55,12 @@ LEAN_ENV = {
     "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
     "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
 }
+# Prompt cache writes live 5 minutes, not the plan's default hour (1h writes bill 2x input, 5m ones 1.25x).
+# Token round 2026-12-11: kuhy's own sessions have had it since 2026-12-04 (~/.claude settings.json env),
+# but a board turn reads no user settings and still wrote 1h caches (32M tokens, 12-06..12-12). Replay of
+# the board's turns of 12-05..12-12: $63 saved on writes, $28 lost on the 205 calls that came 5-60 min
+# after the one before; net -$35. Undo: drop the two keys.
+CACHE_ENV = {"CLAUDE_CODE_PROMPT_CACHE_TTL": "5m", "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "5m"}
 
 
 def tools_for(worktree: Path) -> str:  # noqa: ARG001 - every stage: the default set has WebFetch/WebSearch
@@ -126,6 +132,7 @@ def turn_env(worktree: Path) -> dict[str, str]:
         "PATH": f"{symindex.BIN}{os.pathsep}{env.get('PATH', '')}",  # `sym` (scripts/bin)
         "CLAUDE_AUTO_CONTINUE": "0",
         **LEAN_ENV,
+        **CACHE_ENV,
         BG_WAIT_VAR: "0",
         "PHONE_LEASE_OWNER": f"todoimpl:{worktree.parent.name}",
         **buildlock.turn_env(worktree.parent.name),
