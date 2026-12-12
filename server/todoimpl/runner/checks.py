@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, cast
 
-from . import buildlock, checks_guard, checksteps, lanes, stepwatch, venvless
+from . import buildlock, checks_guard, checksteps, lanes, stampheal, stepwatch, venvless
 from .claude import kill_tree
 
 if TYPE_CHECKING:
@@ -181,7 +181,12 @@ def run_check(  # noqa: PLR0913, PLR0917 - one knob (env) more than the lint all
         parts = checksteps.steps(command, cwd, Path(cov))  # a sharded suite: one ticket per step (T2487)
         for n, part in enumerate(parts, 1):
             step, left = lanes.Timing(), max(timeout - timing.run_s, 1.0)
+            start = out.tell()
             code = run_capped(part, cwd, left, out, env_all, guard=run_dir, timing=step)
+            if code not in {0, None} and _stamped(log, start, cwd, out, env_all, run_dir):
+                out.write(f"\n[the stamp is written: running {part} once more]\n")
+                left = max(left - step.run_s, 1.0)
+                code = run_capped(part, cwd, left, out, env_all, guard=run_dir, timing=step)
             done = CheckResult(f"{name} {n}/{len(parts)}", part, code, "", "", *checksteps.add(timing, step))
             if len(parts) > 1:
                 report(done)
@@ -196,6 +201,27 @@ def run_check(  # noqa: PLR0913, PLR0917 - one knob (env) more than the lint all
     )  # fmt: skip
     report(result)
     return result
+
+
+def _stamped(  # noqa: PLR0913, PLR0917 - the step's own log, place, env and guard
+    log: Path, start: int, cwd: Path, out: IO[str], env: Mapping[str, str], run_dir: Path
+) -> bool:
+    """Run the stamp command the step's output asks for (stampheal.py); True when it ended with 0."""
+    out.flush()
+    with log.open("rb") as seen:
+        seen.seek(start)
+        command = stampheal.asked(seen.read().decode("utf-8", errors="replace"))
+    if command is None:
+        return False
+    out.write(f"\n[the hook asks for its stamp: running {command} until done]\n")
+    out.flush()
+
+    def call(cmd: str, limit: float) -> int | None:
+        return run_capped(cmd, cwd, limit, out, env, guard=run_dir)
+
+    code = stampheal.run(command, call)
+    out.write(f"\n[{command} ended with exit {'timeout' if code is None else code}]\n")
+    return code == 0
 
 
 def report(result: CheckResult) -> None:

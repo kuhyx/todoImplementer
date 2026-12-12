@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
+from todoimpl.umbrella import store as ustore
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -15,13 +16,30 @@ NEEDS_KUHY = "needs kuhy"
 CHILD_ERROR = 400  # characters of each child's error in the brief
 
 
+def _recorded(run_dir: Path) -> set[str] | None:
+    """Return the child ids the umbrella record still holds, None when the run has no record to ask.
+
+    A child dropped as archived (60efce36-12, kuhyx/logo-review) keeps its failed run dir; the brief once
+    sent the babysitter after it although the card no longer waited on it.
+    """
+    try:
+        st = store.load(run_dir)
+    except StateError:
+        return None
+    rec = st.extra.get(ustore.RECORD) if st is not None else None
+    kids = rec.get("kids") if isinstance(rec, dict) else None
+    return {k["id"] for k in kids if isinstance(k, dict) and "id" in k} if isinstance(kids, list) else None
+
+
 def _children(run_dir: Path) -> list[str]:
     kids = run_dir / "children"
     if not kids.is_dir():
         return []
-    lines = []
+    held, lines = _recorded(run_dir), []
     for cdir in sorted(kids.iterdir()):
         if not cdir.is_dir():  # children/free-issues.jsonl sits beside the child dirs
+            continue
+        if held is not None and cdir.name not in held:  # dropped (archived): the card does not wait on it
             continue
         try:
             st = store.load(cdir)

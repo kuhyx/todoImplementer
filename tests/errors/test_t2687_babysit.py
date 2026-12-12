@@ -175,3 +175,16 @@ def test_t2687_the_brief_skips_the_issue_log_beside_the_children(tmp_path: Path)
     (kids / "free-issues.jsonl").write_text("{}\n", encoding="utf-8")
     text = prompt.brief(tmp_path, "aaaa1111-0", "title", "why", tmp_path)
     assert "aaaa1111-1 kuhyx/tutor: stage failed" in text
+
+
+def test_t2687_the_brief_skips_a_child_the_record_dropped(tmp_path: Path) -> None:
+    """logo-review was dropped as archived, yet its failed run dir kept it in the babysitter's brief."""
+    folder = run_dir(tmp_path, "aaaa1111-0")
+    kids = folder / "children"
+    save(kids / "aaaa1111-1", RunState(task_id="aaaa1111-1", stage="failed", repo="kuhyx/tutor", error="boom"))
+    save(kids / "aaaa1111-2", RunState(task_id="aaaa1111-2", stage="failed", repo="kuhyx/gone", error="no main"))
+    record = {"kids": [{"id": "aaaa1111-1", "repo": "kuhyx/tutor", "title": "t", "done": False}]}
+    save(folder, RunState(task_id="aaaa1111-0", stage="failed", extra={"umbrella": record}))
+    text = prompt.brief(tmp_path, "aaaa1111-0", "title", "why", tmp_path)
+    assert "aaaa1111-1 kuhyx/tutor" in text
+    assert "kuhyx/gone" not in text
