@@ -134,10 +134,11 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
   report, its counts afresh, twice per child (`revive.live_again`, T2687: dufs-cloud's third check read "PARTLY
   FIXED" with the next step named). A Retry or a revive also rescopes an older plan's C1 to the child's repo.
 - A failed child whose repo was retired is dropped (`[-]`) before the card would ask kuhy (`_drop_retired`).
-- Nobody sees a child's asks, so the board takes the recommended option of its reversible choices itself, once
-  (`runner/selfdecide.py`, T2687, 4447348f-0: the tutor child asked "accept typing the passphrase by hand?" on
-  every live check and failed); a risky choice still rests on kuhy. Retry writes the `plan.md` and `task.md` of
-  a child whose round failed before writing them (`rounds.files_back`).
+- No one sees the asks of a child. So the board picks the starred pick of a safe ask, once.
+  `runner/selfdecide.py` holds the code.
+  kuhy still makes the call on an ask with risk.
+- A round can fail a child before the child gets its `plan.md` and `task.md`.
+  Then a new start puts both files in place (`rounds.files_back`).
 - Red checks get 5 fix turns (T1954) and the brief says old red (stale pins, format) is the child's to fix.
 - The card text names what each child waits for: its `A:`/`Q:` line, else its error, else its last issue (T1953).
 - A child never ships on unpassed checks (T1955): `_shipping` sends it to Checks first, and the umbrella does not
