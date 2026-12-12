@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from todoimpl.errors.marks import signatures
 from todoimpl.todo_mcp.model import TodoError
 
-from . import approval, nowork, retry
+from . import approval, nowork, retry, selfdecide
 from .files import NeedsYouError
 from .parsing import parse_criteria, parse_live
 
@@ -140,6 +140,10 @@ def settle(d: Driver, report: str) -> str | None:
     criteria = parse_criteria(d.plan_md())
     found = verdict(rows, criteria)
     if (back := approval.owed(d, criteria)) is not None:  # kuhy's own criteria gate the rest (T2362)
+        return back
+    if found.open and (back := selfdecide.take(d)) is not None:  # nobody answers its asks (T2687)
+        extra["failure_tail"] = report
+        nowork.bounce(d)
         return back
     if found.open:
         return _unfinished(d, report, found, criteria)

@@ -25,7 +25,7 @@ from . import store as ustore
 from .cap import Cap
 from .children import REVIVE, Pool, Ticker
 from .revive import COUNTERS  # noqa: F401 - a child's bounds, read here by tests
-from .rounds import run_round
+from .rounds import files_back, run_round
 from .view import child_state, rows
 
 if TYPE_CHECKING:
@@ -89,6 +89,7 @@ class Umbrella:
             ):  # T2687: no turn for nothing
                 continue
             if retry_failed and stuck:
+                files_back(self, kid)  # its round failed before writing plan.md and task.md (T2687)
                 scope.rescope(ustore.child_dir(self.run_dir, cid))  # T2687
                 revive.retried(st)
                 store.save(ustore.child_dir(self.run_dir, cid), st)  # a gate child is not restarted below

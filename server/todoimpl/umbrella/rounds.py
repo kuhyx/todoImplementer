@@ -123,6 +123,25 @@ def _write_task(cdir: Path, kid: Child) -> None:
     )
 
 
+def files_back(u: Umbrella, kid: Child) -> bool:
+    """Write the plan and task file of a child that has none; True when one was written (T2687).
+
+    Live (4447348f-0, 2026-12-12): round 2 failed the tutor child on `git worktree` before `_prepare` wrote its
+    files, and Retry restarted it at implement with no `plan.md`: no criteria, so the live check's every row
+    was open, and three revives each ended "The live check still saw criteria not done: C2".
+    """
+    cdir = child_dir(u.run_dir, kid.cid)
+    plan, task = cdir / "plan.md", cdir / "task.md"
+    if plan.is_file() and task.is_file():
+        return False
+    whole = _whole(u.d.ctx.root, kid)
+    if not plan.is_file():
+        atomic.write_text(plan, _plan(whole))
+    if not task.is_file():
+        _write_task(cdir, whole)
+    return True
+
+
 def _ensure_rules(cdir: Path, kid: Child) -> None:
     """Put the textgate rules on top of a task file written before they existed; a coached file stays."""
     path = cdir / "task.md"
