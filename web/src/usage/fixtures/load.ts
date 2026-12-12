@@ -10,7 +10,11 @@ import items from "./items.json";
 import levers from "./levers.json";
 import overview from "./overview.json";
 import session from "./session.json";
-import sessions from "./sessions.json";
+import sessionsMore from "./sessions-more.json";
+import sessionsHead from "./sessions.json";
+
+// One payload split across two files so each stays under the 15 KB file cap.
+const sessions = { ...sessionsHead, sessions: [...sessionsHead.sessions, ...sessionsMore] };
 
 export const fixtures = { ab, anomalies, context, contextFile, efficiency, hooks, index, items, levers, overview, session, sessions };
 

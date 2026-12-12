@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 # Card 7808ee0a-0: both children first failed with the phone away (exit 30), then for these reasons.
-DIRTY = "deploy: FAILED -- /home/kuhy/src/daily-limits has local changes"
+DIRTY = "deploy: FAILED -- /home/kuhy/src/digital-wellbeing/daily-limits has local changes"
 GRADLE = (
     "FAILURE: Build failed with an exception.\n* What went wrong:\nA problem occurred (registered by plugin "
     "'com.android.internal.application').\nBUILD FAILED in 27s\nphone_deploy: flutter build failed (exit 34)"
