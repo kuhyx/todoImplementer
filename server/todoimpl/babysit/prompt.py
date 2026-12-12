@@ -21,6 +21,8 @@ def _children(run_dir: Path) -> list[str]:
         return []
     lines = []
     for cdir in sorted(kids.iterdir()):
+        if not cdir.is_dir():  # children/free-issues.jsonl sits beside the child dirs
+            continue
         try:
             st = store.load(cdir)
         except StateError:
