@@ -50,6 +50,8 @@ def test_build_has_the_agreed_argv_and_env(world: Env, tmp_path: Path) -> None:
     assert inv.env["CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS"] == "1"
     assert inv.env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"  # no CLAUDE.md in the first call
     assert inv.env["CLAUDE_CODE_ATTRIBUTION_HEADER"] == "0"  # no billing line in the system prompt
+    assert inv.env["CLAUDE_CODE_PROMPT_CACHE_TTL"] == "5m"  # token round 2026-12-11: no 1h cache writes
+    assert inv.env["CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"] == "5m"
     assert inv.cwd == tmp_path
 
 

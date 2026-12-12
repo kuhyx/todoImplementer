@@ -49,7 +49,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
   plus `httpx`, `crdt-sync`, `rtdb_relay` and `cryptography` (FCM token signing) for the relay worker (kuhy,
   2026-11-16; `DOCS-native-app.md`), and `msgspec` (fast run-file JSON reads for `/api/board`, kuhy, 2026-12-04;
-  `server/todoimpl/fastjson.py`). Web: Astro + TypeScript, pnpm only.
+  `server/todoimpl/fastjson.py`), and `pillow` (board turns' screenshots shrink to a 1,280 px long side in the trim
+  proxy, token round 2026-12-11; `server/todoimpl/runner/imgshrink.py`). Web: Astro + TypeScript, pnpm only.
 
 ## Boundaries
 

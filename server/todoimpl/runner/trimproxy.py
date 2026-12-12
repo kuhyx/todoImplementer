@@ -3,11 +3,12 @@
 Claude Code sends parts that no switch removes: the email notice, the environment block (working dir,
 platform, shell, OS, model, date, two security lines) and a long Bash tool text. The identity line stays: a
 plan login answers a request without it with a 429 (probed 2026-11-28). The turn host starts this proxy on
-127.0.0.1 (a free port, one per turn, it dies with the host) and points claude's `ANTHROPIC_BASE_URL` at it. Each `/v1/messages` body is trimmed and sent on to api.anthropic.com; the answer
-streams back byte for byte. A cache marker on a dropped block moves to the block before it, so the prompt
-cache keeps its breakpoints. The proxy holds no credential: claude's own headers go through as sent.
-A turn that already has a base URL (the free gateway) is left alone; `TODOIMPL_TRIM=0` turns the proxy off.
-A body the trim does not understand goes through unchanged.
+127.0.0.1 (a free port, one per turn, it dies with the host) and points claude's `ANTHROPIC_BASE_URL` at it.
+Each `/v1/messages` body is trimmed and sent on to api.anthropic.com; the answer streams back byte for byte.
+Screenshots are scaled down to a 1,280-pixel long side (`imgshrink.py`). A cache marker on a dropped block
+moves to the block before it, so the prompt cache keeps its breakpoints. The proxy holds no credential:
+claude's own headers go through as sent. A turn that already has a base URL (the free gateway) is left
+alone; `TODOIMPL_TRIM=0` turns the proxy off. A body the trim does not understand goes through unchanged.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+from todoimpl.runner import imgshrink
 
 BASE_VAR = "ANTHROPIC_BASE_URL"
 OFF_VAR = "TODOIMPL_TRIM"
@@ -98,6 +101,7 @@ def _message(msg: Block, cache: _Cache) -> Block | None:
                 cache.drop(block)
                 continue
             block["text"] = rest
+        imgshrink.shrink_block(block)
         kept.append(cache.keep(block))
     return {**msg, "content": kept} if kept else None
 
