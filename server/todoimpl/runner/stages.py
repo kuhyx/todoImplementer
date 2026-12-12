@@ -13,7 +13,7 @@ from todoimpl.umbrella import bounce
 from todoimpl.umbrella.note import is_umbrella
 from todoimpl.umbrella.run import run as run_umbrella
 
-from . import devicework, hold, nowork, partproof, phone, shipgate, tiering
+from . import devicework, drift, hold, nowork, partproof, phone, shipgate, tiering
 from .checks import SENTENCE_NOTE, discover, record, run_all
 from .closing import closing_stage
 from .files import NeedsYouError, write_json
@@ -206,7 +206,8 @@ def _checks(d: Driver) -> str | None:
         st.checks["passed"] = False
         return again
     if not red:
-        st.extra.pop("check_fixes", None)
+        for key in ("check_fixes", drift.SEEN, drift.COUNT):
+            st.extra.pop(key, None)
         child = "umbrella_round" in st.extra  # an umbrella child ships itself when green (T1923)
         st.auto_ship = st.auto_ship or child
         ticked = files.ticked(d.ctx.run_dir, d.item) if d.item.parts else []
@@ -217,7 +218,11 @@ def _checks(d: Driver) -> str | None:
         st, "\n\n".join(f"== {r.name}: {r.command} (exit {r.exit_code})\n{r.tail}" for r in red)
     )
     cap = bounce.check_cap(st, MAX_CHECK_FIXES)
+    if drift.refund(st, "check_fixes", (r.tail for r in red)):  # the last fix worked: new releases since
+        d.activity("checks: only new upstream releases are red since the last fix, it does not count")
     why = f"Checks still red after {cap} fix attempts: {', '.join(r.name for r in red)}"
+    if given := int(st.extra.get(drift.COUNT, 0)):
+        why += f" ({given} more round(s) went to dependency releases that came out meanwhile)"
     return _retry(d, "check_fixes", cap, tail, NeedsYouError(why, "checks_failed"))
 
 
