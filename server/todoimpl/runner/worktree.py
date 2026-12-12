@@ -221,6 +221,36 @@ def _sync(wt: Path, ref: str, prev_base: str | None) -> tuple[str, bool]:
     return git(wt, "merge-base", "HEAD", ref).stdout.strip(), stopped
 
 
+def holders(repo: Path, branch: str) -> list[Path]:
+    """Return every worktree of `repo` that has `branch` checked out."""
+    out, path = [], None
+    for line in git(repo, "worktree", "list", "--porcelain", check=False).stdout.splitlines():
+        if line.startswith("worktree "):
+            path = Path(line.removeprefix("worktree "))
+        elif line == f"branch refs/heads/{branch}" and path is not None:
+            out.append(path)
+    return out
+
+
+def free_branch(repo: Path, branch: str, path: Path) -> bool:
+    """Free the run's own branch from a stray worktree elsewhere; False when one must stay (kuhy, 2026-12-12).
+
+    `todo/<run id>` belongs to this run alone, so another worktree holding it is a stray: a sandbox's copy
+    (a live check's board under a fake HOME) or an older run dir. A clean stray is removed: its commits stay
+    on the branch. A stray with uncommitted edits is left as it is and the caller adds with `--force`.
+    """
+    kept = False
+    for other in holders(repo, branch):
+        if other == path or not other.is_dir():  # a gone dir: `worktree prune` already dropped it
+            continue
+        dirty = git(other, "status", "--porcelain", check=False)
+        if dirty.returncode or dirty.stdout.strip():
+            kept = True
+        elif git(repo, "worktree", "remove", str(other), check=False).returncode:
+            kept = True
+    return not kept
+
+
 def add(repo: Path, root: Path, run_id: str, prev_base: str | None = None, *, sync: bool = True) -> Worktree:
     """Create the run's worktree on branch `todo/<item id>` from origin's default branch, or reuse it rebased.
 
@@ -239,7 +269,8 @@ def add(repo: Path, root: Path, run_id: str, prev_base: str | None = None, *, sy
         exists = (
             git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0
         )
-        git(repo, "worktree", "add", *([str(path), branch] if exists else ["-b", branch, str(path), ref]))
+        force = ["--force"] if exists and not free_branch(repo, branch, path) else []
+        git(repo, "worktree", "add", *force, *([str(path), branch] if exists else ["-b", branch, str(path), ref]))
     copy_machine_local(repo, path)
     symindex.start(path)  # ctags index for `sym`, in the background
     if reused and sync:

@@ -83,7 +83,9 @@ Claude starts the live changed app or script, drives it (headless browser, CLI, 
 per the e2e-ground-truth skill) and reports what it saw per criterion; screenshots optional, no video.
 
 **2.4 Cheap checks run on the server, not in a model.** -> Checks stage: done_check, tests, linters, pre-commit via
-`capped.sh`; red goes back to Implement at most twice, then `failed`. The tails of the live-check report and the
+`capped.sh`; red goes back to Implement at most twice, then `failed`. A red that is only new dependency releases
+since the last fix (none of the last red's freshness findings are left) does not count, up to 4 such rounds
+(`runner/drift.py`, kuhy 2026-12-12): the freshness gate moves while a card runs. The tails of the live-check report and the
 checks are what `close_task` receives as evidence.
 
 **2.5 A loop needs a cap.** Wherever an automatic retry exists (checks fix attempts, live-check fixes) it is

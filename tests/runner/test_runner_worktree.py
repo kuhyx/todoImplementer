@@ -86,3 +86,27 @@ def test_git_timeout_becomes_a_needs_you(world: Env, tmp_path: Path) -> None:
     sh(hook, "git", "init", "-q")
     with pytest.raises(worktree.GitError, match="timed out"):
         worktree.git(hook, "-c", "alias.nap=!sleep 5", "nap", timeout=0.3)
+
+
+def test_a_clean_stray_holding_the_run_branch_is_removed(world: Env) -> None:
+    """A sandbox's worktree on `todo/<run id>` (a live check's board under a fake HOME) no longer stops the run."""
+    repo = make_repo(world)
+    stray = world.tmp / "lc" / "home2" / "abcd1234-0" / "wt"
+    stray.parent.mkdir(parents=True)
+    sh(repo, "git", "worktree", "add", "-q", "-b", "todo/abcd1234-0", str(stray), "origin/main")
+    wt = worktree.add(repo, world.root, "abcd1234-0")
+    assert sh(wt.path, "git", "branch", "--show-current").strip() == "todo/abcd1234-0"
+    assert not stray.exists()
+    assert worktree.holders(repo, "todo/abcd1234-0") == [wt.path]
+
+
+def test_a_dirty_stray_holding_the_run_branch_is_kept_and_the_run_still_gets_its_worktree(world: Env) -> None:
+    repo = make_repo(world)
+    stray = world.tmp / "old" / "wt"
+    stray.parent.mkdir(parents=True)
+    sh(repo, "git", "worktree", "add", "-q", "-b", "todo/abcd1234-0", str(stray), "origin/main")
+    (stray / "loose.txt").write_text("not committed\n", encoding="utf-8")
+    wt = worktree.add(repo, world.root, "abcd1234-0")
+    assert sh(wt.path, "git", "branch", "--show-current").strip() == "todo/abcd1234-0"
+    assert (stray / "loose.txt").read_text(encoding="utf-8") == "not committed\n"
+    assert sorted(worktree.holders(repo, "todo/abcd1234-0")) == sorted([wt.path, stray])
