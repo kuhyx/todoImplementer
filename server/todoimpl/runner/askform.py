@@ -5,7 +5,8 @@ option, a step for kuhy a `command` or `screenshot`. A turn that ends on `A:` wi
 resumes the session with a fixed note (no LLM), once per stage and twice per run, like `grant.py`. The note
 also hands every phone, device and E2E check back to Claude; a phone wait the phone stage tracks
 (`waiting_phone`) is left to it. An ask block of phone work and runnable commands only goes back too, with
-the phone note and its own budget (`devicework.py`, T2522).
+the phone note and its own budget (`devicework.py`, T2522), and so does a bare `A:` whose prose hands kuhy
+phone work or a sign-in (`devicework.bare_work`).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import TYPE_CHECKING
 from todoimpl.asks.parse import diagnose, parse_asks
 from todoimpl.errors.marks import unattended
 
-from .devicework import claude_work, send_back
+from .devicework import bare_work, claude_work, send_back
 from .grant import NOT_FOR
 from .phone import asks_for_hands
 
@@ -57,6 +58,8 @@ def needs_form(driver: Driver, res: TurnResult, stage: str) -> bool:
         return not unattended(st) and send_back(driver)
     if not reply.strip() or asks or unattended(st) or asks_for_hands(reply):
         return False  # a tap or plug-in ask has its own nudge (phone.py, T1827)
+    if bare_work(reply):  # phone work or a sign-in in the prose under a bare `A:`: its own budget (2026-12-13)
+        return send_back(driver)
     given: dict[str, int] = st.extra.setdefault("ask_forms", {})
     total = int(st.extra.get(RUN_KEY, 0))
     if given.get(stage, 0) >= MAX_FORMS or total >= MAX_FORMS_RUN:

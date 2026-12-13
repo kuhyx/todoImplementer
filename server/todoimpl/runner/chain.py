@@ -1,5 +1,8 @@
 """The one route chain a turn walks (T2531): the free credits, the plan, the free models, else a wait.
 
+While Claude has usage left a card never runs on the free models (kuhy 2026-12-13): a soft hold keeps a
+free-able run on the plan at Sonnet (`_or_free`).
+
 `credits.route` decides credits or plan (or the plan's wait); a run the plan cannot take goes on `free` when
 `freeroute.eligible` says its repo is public and the gateway answers. Both the engine's queue (`admits`) and
 the pipeline's turn (`choose`, `claim`) ask here, so a card is taken off the queue only when a turn can run.
@@ -81,8 +84,17 @@ def _first(root: Path, st: RunState | None) -> bool:
     return free_child(st) and _free(root, st)
 
 
-def _or_free(root: Path, choice: route.Choice, st: RunState | None) -> route.Choice:
-    if choice.route is not None or not _free(root, st):
+def _or_free(root: Path, now: float, choice: route.Choice, st: RunState | None, card: str | None) -> route.Choice:
+    """Apply the weekly holds to the plan's choice; a run the plan cannot take goes free when it may.
+
+    kuhy (2026-12-13): the free models only while Claude has no usage left. A soft hold (the daily allowance,
+    90 %) on a run that would go free keeps the plan instead, and the turn runs at Sonnet (`hold.capped`,
+    `turn._launch`). 95 % and the plan limit itself still send it free; a run that cannot go free waits.
+    """
+    held = _hold(root, now, choice, card)
+    if held.route is not None or not _free(root, st):
+        return held
+    if choice.route == route.PLAN and card is not None and hold.level(root, now) != hold.ALL:
         return choice
     return route.Choice(freeroute.FREE)
 
@@ -103,7 +115,7 @@ def choose(root: Path, now: float, st: RunState | None, card: str | None = None)
     if free_child(st):  # the free models are out: wait for them, never for (or on) the plan
         return route.Choice(None, now + FREE_WAIT)
     found = st.task_id if st is not None else card
-    return _or_free(root, _hold(root, now, route.choose(root, now), found), st)
+    return _or_free(root, now, route.choose(root, now), st, found)
 
 
 def claim(root: Path, now: float, card: str, st: RunState | None) -> route.Choice:
@@ -112,7 +124,7 @@ def claim(root: Path, now: float, card: str, st: RunState | None) -> route.Choic
         return route.Choice(freeroute.FREE)
     if free_child(st):
         return route.Choice(None, now + FREE_WAIT)
-    return _or_free(root, _hold(root, now, route.claim(root, now, card), card), st)
+    return _or_free(root, now, route.claim(root, now, card), st, card)
 
 
 def admits(root: Path, now: float, card: str) -> bool:

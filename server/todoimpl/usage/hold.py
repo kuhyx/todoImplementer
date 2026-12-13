@@ -34,6 +34,9 @@ DAYS = 7
 WORK_DAYS = frozenset({1, 2, 3})
 HALF = 0.5
 HIGH = "high"
+# kuhy (2026-12-13): while Claude has usage left a card never drops to the free models; under a soft hold
+# (the daily allowance, 90 %) the turn that would have gone free runs on the plan at this model instead.
+CAP = "claude-sonnet-5-5"
 
 
 def _read(root: Path) -> dict[str, Any]:
@@ -121,6 +124,16 @@ def held(root: Path, now: float, priority: str) -> bool:
     """Say whether a card of `priority` may start no plan turn now."""
     found = level(root, now)
     return found in {ALL, ALLOWANCE} or (found == LOW_MEDIUM and priority != HIGH)
+
+
+def soft(root: Path, now: float, priority: str) -> bool:
+    """Say whether only a soft hold (the daily allowance or 90 %) keeps `priority` off the plan: usage is left."""
+    return held(root, now, priority) and level(root, now) != ALL
+
+
+def capped(model: str) -> str:
+    """Return the model a soft-held plan turn runs: Sonnet in place of anything bigger, Haiku stays Haiku."""
+    return model if "haiku" in model.lower() else CAP
 
 
 def from_event(obj: dict[str, Any]) -> tuple[float, float] | None:

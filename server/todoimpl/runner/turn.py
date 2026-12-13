@@ -15,7 +15,9 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.board import state as store
 from todoimpl.board.status import SILENT, WAITS_FOR
 from todoimpl.credits import ledger, live, setting
+from todoimpl.repotask import files as cardfiles
 from todoimpl.repotask import ticketmodel
+from todoimpl.usage import hold
 
 from . import (
     adopt,
@@ -96,6 +98,10 @@ def _launch(  # noqa: PLR0913, PLR0917 - the turn environment plus its route
     # kuhy's pick, else Opus for a repo he does not own (T2659), else the ticket model (T2582, T2641)
     pin = pinned(state) or foreign.model(state.repo) or ticketmodel.of(state)
     model = pin or model
+    soft = hold.soft(files.root_of(env.run_dir), env.now(), cardfiles.priority(env.run_dir))
+    if route == "plan" and soft:  # kuhy 2026-12-13: a soft hold runs Sonnet, never the free models
+        model = hold.capped(model or claude.model_for(role))
+        env.activity("system", f"the weekly hold is on but Claude has usage left: this turn runs on {model}")
     build = {"credits": credit.build, freeroute.FREE: freeroute.build}.get(route, claude.build)
     given = pin if route == "credits" else model  # a credit turn runs `credits_model` unless pinned
     inv = build(role, prompt_for(plan.situation), env.worktree, plan.resume, extra_dirs, allow, given, effort)
