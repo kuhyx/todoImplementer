@@ -32,3 +32,16 @@ def test_t2687_other_install_failures_stay() -> None:
     )
     assert revive.release_again(st) is False
     assert st.stage == "failed"
+
+
+def test_t2687_red_after_the_rebase_ships_again_once_with_fresh_fix_turns() -> None:
+    st = _failed("Checks went red after the rebase on origin/main: pre-commit")
+    st.extra["ship_fixes"] = 2
+    assert revive.rebase_again(st) is True
+    assert (st.stage, st.error, "ship_fixes" in st.extra) == ("shipping", None, False)
+    st.stage, st.error, st.extra["failed_stage"] = (
+        "failed",
+        "Checks went red after the rebase on origin/main: x",
+        "shipping",
+    )
+    assert revive.rebase_again(st) is False

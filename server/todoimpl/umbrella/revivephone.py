@@ -120,6 +120,28 @@ def release_again(st: RunState) -> bool:
     return True
 
 
+RED_REBASE = "Checks went red after the rebase on "
+REBASE_REVIVES = "rebase_revives"  # Ships sent back with fresh fix turns after their red-after-rebase bound
+MAX_REBASE_REVIVES = 1
+
+
+def rebase_again(st: RunState) -> bool:
+    """Ship a child again, its fix turns afresh, whose checks stayed red after the rebase; once (T2687).
+
+    Live (3443110d-36 diet-guard, 60efce36-16 tutor, 2026-12-13): the bound of 2 fix turns ran out on a test
+    over its time cap, before the brief said a timeout is the turn's to fix; the card then waited on kuhy.
+    """
+    if st.stage != "failed" or st.extra.get("failed_stage") != "shipping":
+        return False
+    used = int(st.extra.get(REBASE_REVIVES, 0))
+    if used >= MAX_REBASE_REVIVES or not (st.error or "").startswith(RED_REBASE):
+        return False
+    st.extra[REBASE_REVIVES] = used + 1
+    st.extra.pop("ship_fixes", None)
+    back_to(st, "shipping")
+    return True
+
+
 UNIT_FAIL = re.compile(r"^could not start the (?:turn|gate) unit ")
 UNIT_REVIVES = "unit_revives"  # times a child went back after systemd could not start its turn's unit (T2687)
 MAX_UNIT_REVIVES = 3

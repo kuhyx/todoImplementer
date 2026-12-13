@@ -38,6 +38,7 @@ from .revivephone import (
     phone_only,
     phone_owing,
     phone_rest,
+    rebase_again,
     release_again,
     unit_again,
 )
@@ -273,6 +274,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or live_again(st, run_dir, now)
         or phone_again(st, run_dir)
         or release_again(st)
+        or rebase_again(st)
         or unit_again(st, now)
     )
 
