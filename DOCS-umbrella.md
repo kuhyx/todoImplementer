@@ -133,6 +133,10 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
 - A child whose live check still sees criteria open after its fix round and fresh retry works on from that
   report, its counts afresh, twice per child (`revive.live_again`, T2687: dufs-cloud's third check read "PARTLY
   FIXED" with the next step named). A Retry or a revive also rescopes an older plan's C1 to the child's repo.
+  When both are spent, an automatic ticket's child with work against its base goes to Checks and Ship once, its
+  open criteria in `partial`, on a revive or a Retry (`liveship.live_ship`, T2687, 3443110d-0: two kartka perf
+  tickets sat in Needs you though the ticket says "Never hand it to kuhy"); if the error comes back after the
+  deploy, the errors loop files it again. kuhy's own notes and a child with no change still stop.
 - A failed child whose repo was retired is dropped (`[-]`) before the card would ask kuhy (`_drop_retired`).
 - No one sees the asks of a child. So the board picks the starred pick of a safe ask, once.
   `runner/selfdecide.py` holds the code.

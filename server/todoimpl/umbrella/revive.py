@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
-from todoimpl.runner import chain, deployheal, freeroute, haikurescue, live, retry, shipfix
+from todoimpl.runner import chain, deployheal, freeroute, haikurescue, retry, shipfix
 from todoimpl.runner.deploy import DeployFailedError
 from todoimpl.runner.deployhost import DEPLOY_DIR, EXIT_FILE
 from todoimpl.runner.deployline import PREFIX, NoDeployLineError
@@ -26,8 +26,9 @@ from todoimpl.runner.pipeline import WORK_STAGES
 from todoimpl.runner.restart import INTERRUPTED
 from todoimpl.runner.worktree import repo_dir
 
-from . import scope
+from .liveship import LIVE_REVIVES, LIVE_SHIPPED, MAX_LIVE_REVIVES, live_again, live_ship
 from .revivephone import (
+    COUNTERS,
     DROPPED,
     MAX_PHONE_RESHIPS,
     PHONE_RESHIPS,
@@ -59,12 +60,6 @@ KINDS = "ship_revives"  # the self-heal texts a card already shipped again for, 
 GATEWAY = "gateway_revives"  # a child sent back once after a free model's gateway failed it (T2637)
 FREE_FAIL = re.compile(retry.FREE_BUSY, re.IGNORECASE)
 GATEWAY_WHY = "the free models' gateway failed this turn, not the task: it runs again"
-COUNTERS = (  # a child's bounds: a Retry or a Haiku rerun starts them afresh
-    "bounces", "live_fixes", "check_fixes", "nudges", "nudge", "retries", "crash_retries", "ask_grants",
-    "ask_grant_total", "ask_forms", "ask_form_total", "ship_resumes", "self_resumes", "link_nudges",
-    "ship_fixes", "deploy_fixes", "reship", "gate_kills", "gate_waits", "deploy_kills", "proof_rounds",
-    "gate_job", "zero_done_retry", "implement_nudges", "drift_seen", "drift_fixes", "release_revives",
-)  # fmt: skip
 
 
 def _code(text: str | None) -> int | None:
@@ -232,37 +227,6 @@ def sonnet_again(st: RunState, run_dir: Path, now: float) -> bool:
     return True
 
 
-LIVE_REVIVES = "live_revives"  # times a child went back to implement after its live-check ladder (T2687)
-MAX_LIVE_REVIVES = 2
-LIVE_WHY = "its live check still saw work left after its fix rounds: it works on from the report"
-
-
-def live_again(st: RunState, run_dir: Path, now: float) -> bool:
-    """Send a child back to implement when its live check still saw criteria open after the ladder (T2687).
-
-    Live (60efce36-0, 2026-12-08): the dufs-cloud child's third live check read "PARTLY FIXED": the login and
-    the queue row now survived a reinstall, but the queued file lost its read grant, and the report said what
-    to do next. One fix round and one fresh-session retry were spent, so the child sat in Needs you though the
-    work was plainly the session's. It works on from that report, its counts afresh, `MAX_LIVE_REVIVES` times
-    per child (a Retry does not reset this bound); the plan's criterion is rescoped to its repo first.
-    """
-    failed = st.stage == "failed" and st.extra.get("failed_stage") == "live_check"
-    if not failed or not (st.error or "").startswith(live.STILL_OPEN):
-        return False
-    used = int(st.extra.get(LIVE_REVIVES, 0))
-    report = str((st.live_check or {}).get("report_md", "")).strip()
-    if used >= MAX_LIVE_REVIVES or not report:
-        return False
-    scope.rescope(run_dir)
-    st.extra[LIVE_REVIVES] = used + 1
-    for key in COUNTERS:
-        st.extra.pop(key, None)
-    st.extra["failure_tail"] = report
-    _back_to(st, "implement")
-    retry.pause(st, now, LIVE_WHY)
-    return True
-
-
 def revive(st: RunState, run_dir: Path, now: float) -> bool:
     """Send a failed child back to work when the board can take it on itself; True when it did."""
     return (
@@ -272,6 +236,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or haiku_again(st, run_dir, now)
         or sonnet_again(st, run_dir, now)
         or live_again(st, run_dir, now)
+        or live_ship(st, run_dir)
         or phone_again(st, run_dir)
         or release_again(st)
         or rebase_again(st)
@@ -308,11 +273,17 @@ def children(run_dir: Path, now: float) -> int:
     return revived
 
 
-__all__ = [  # the phone and unit revives live in `revivephone`; callers and tests know them from here
+__all__ = [  # revives in `revivephone` and `liveship`; callers and tests know them from here
+    "COUNTERS",
     "DROPPED",
+    "LIVE_REVIVES",
+    "LIVE_SHIPPED",
+    "MAX_LIVE_REVIVES",
     "MAX_PHONE_RESHIPS",
     "PHONE_RESHIPS",
     "RELEASE_REVIVES",
+    "live_again",
+    "live_ship",
     "phone_again",
     "phone_asks",
     "phone_due",
