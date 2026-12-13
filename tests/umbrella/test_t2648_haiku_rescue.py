@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import pytest
 from runnerfakes import Notes
 from todoimpl.board import state as store
+from todoimpl.errors import marks
 from todoimpl.repotask import ticketmodel
 from todoimpl.runner import chain, freeok, freeroute, haikurescue, phone, recovery, retry
 from todoimpl.runner.phone_sched import PhoneEngine
@@ -159,3 +160,19 @@ def test_t2649_the_phone_watcher_reships_a_failed_umbrellas_phone_children(
     assert kid is not None
     assert (top.stage, kid.stage, kid.extra[revive.PHONE_RESHIPS]) == ("implement", "shipping", 1)
     assert eng.phone_umbrellas() == []  # nothing owed any more: the next tick leaves it be
+
+
+def test_t2687_the_watcher_revives_an_umbrella_that_shows_waiting_for_phone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Live (60efce36-0, 3443110d-0, 2026-12-13): the phone_children rest hid the card from the watcher."""
+    monkeypatch.setattr(phone, "attached_serials", lambda *_a, **_k: {phone.SERIAL})
+    run_dir = tmp_path / CARD
+    um = store.RunState(task_id=CARD, stage="failed", error="1 of 1 children wait for the Pixel to attach")
+    um.extra.update(failed_stage="implement", umbrella={"width": 1, "kids": [], "rounds": []})
+    um.extra[marks.PHONE_KIDS] = {"since": NOW, "children": 1}
+    store.save(run_dir, um)
+    store.save(child_dir(run_dir, "umbr0003-1"), _failed(PHONE, stage="shipping"))
+    eng = _engine(tmp_path)
+    assert eng.phone_umbrella_start(CARD) is True
+    assert list(eng._queue) == [CARD]
