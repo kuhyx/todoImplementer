@@ -97,6 +97,29 @@ def phone_again(st: RunState, run_dir: Path | None = None) -> bool:
     return True
 
 
+NO_RELEASE = re.compile(r"no release of \S+ targets [0-9a-f]+")
+RELEASE_REVIVES = "release_revives"  # Ships sent back to wait for a release that contains the commit
+MAX_RELEASE_REVIVES = 2
+
+
+def release_again(st: RunState) -> bool:
+    """Ship a pushed child again whose install found no release of its exact commit, twice at most.
+
+    Live (3443110d-8, 3443110d-35, kuhyx/tutor, 2026-12-13): the install looked only for a release targeting
+    the pushed commit. A later release on top of it carries the fix too (`apkhost.release` takes it now), so
+    the Ship's install wait can find one: no kuhy needed.
+    """
+    if st.stage != "failed" or st.extra.get("failed_stage") != "shipping" or not undeployed(st):
+        return False
+    used = int(st.extra.get(RELEASE_REVIVES, 0))
+    if used >= MAX_RELEASE_REVIVES or not NO_RELEASE.search(st.error or ""):
+        return False
+    st.extra[RELEASE_REVIVES] = used + 1
+    st.extra.pop(marks.PHONE, None)
+    back_to(st, "shipping")
+    return True
+
+
 UNIT_FAIL = re.compile(r"^could not start the (?:turn|gate) unit ")
 UNIT_REVIVES = "unit_revives"  # times a child went back after systemd could not start its turn's unit (T2687)
 MAX_UNIT_REVIVES = 3
