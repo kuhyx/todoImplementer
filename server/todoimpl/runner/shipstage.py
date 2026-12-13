@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,8 @@ from .shipfix import MAX_SHIP_FIXES
 from .worktree import base_ref, repo_dir
 
 if TYPE_CHECKING:
+    from todoimpl.board.state import RunState
+
     from .pipeline import Driver
 
 
@@ -37,6 +40,28 @@ def live_summary(report: str) -> str:
 
 def _key(row: dict[str, object]) -> str:
     return f" [{row['part']}]" if row["part"] else ""
+
+
+TIMED_OUT = re.compile(r"timed? ?out|timeout", re.IGNORECASE)
+SLOW_RED = (
+    "(runner) A check or test that timed out is red, and the fix is yours. A rerun is no fix, and neither is a "
+    'verdict of "only load": the board already reran it, and machine load is how this PC always runs. A test '
+    "that passes alone but overruns its slot in the check (a chunk cap, a hook's time limit) is too slow for "
+    "where it runs. Make it fit: speed it up, give it its own chunk or slot, or move a test that needs a real "
+    "toolchain out of the fast selection to the place the repo runs slow tests. Then run the check again "
+    "until it passes."
+)
+
+
+def red_brief(st: RunState, output: str) -> str:
+    """Return the fix turn's brief for checks red after the rebase: a child owns old red, a timeout is red.
+
+    Live (60efce36-16, kuhyx/tutor, 2026-12-13): the stamp runner's chunk 3 holds a real Lean test (about 28
+    s alone) and overran its 55 s cap under load. Both fix turns said "load only, changed no code", the rerun
+    timed out again and the card stopped in Needs you.
+    """
+    tail = bounce.red_tail(st, output)
+    return f"{SLOW_RED}\n\n{tail}" if TIMED_OUT.search(output) else tail
 
 
 def _ship_plan(d: Driver, wt: Path, live: str) -> ShipPlan:
@@ -79,11 +104,11 @@ def shipping(d: Driver) -> str | None:
     try:
         st.ship = ship(plan, d.ctx.client, d.ctx.now, allow_empty=st.auto_ship)
     except (CommitRefusedError, RedAfterRebaseError) as refused:  # the session fixes it first (T1226, T2008)
-        fixes = int(st.extra.get("ship_fixes", 0))
-        if fixes >= MAX_SHIP_FIXES:
+        fixes, cap = int(st.extra.get("ship_fixes", 0)), bounce.check_cap(st, MAX_SHIP_FIXES)
+        if fixes >= cap:
             raise
-        d.activity(f"ship refused, the session fixes it ({fixes + 1}/{MAX_SHIP_FIXES}): {refused.text[:100]}")
-        st.extra.update(ship_fixes=fixes + 1, failure_tail=refused.output, reship=True)
+        d.activity(f"ship refused, the session fixes it ({fixes + 1}/{cap}): {refused.text[:100]}")
+        st.extra.update(ship_fixes=fixes + 1, failure_tail=red_brief(st, refused.output), reship=True)
         return "implement"
     except DirtyCheckoutError as blocked:  # kuhy's edits block the deploy's pull: wait, never touch them
         shipfix.wait_for_edits(st, blocked, d.ctx.now())

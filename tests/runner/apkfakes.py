@@ -65,6 +65,10 @@ elif args[:2] == ["release", "download"]:
     (folder / name).write_text(name)
 elif args[:2] == ["run", "view"]:
     print((base / "ci_log").read_text() if (base / "ci_log").exists() else "build\tFAIL: gradle red")
+elif args[0] == "api" and "/compare/" in args[1]:
+    tag = args[1].rpartition("...")[2]
+    ahead = (base / "contains").read_text().split() if (base / "contains").exists() else []
+    print("ahead" if tag in ahead else "diverged")
 elif args[0] == "api":
     print("false")
 """

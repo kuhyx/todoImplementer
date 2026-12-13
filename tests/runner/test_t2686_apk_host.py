@@ -290,3 +290,27 @@ def test_t2686_the_app_may_sit_deep_and_the_workflows_folder_wins(tmp_path: Path
     flow.write_text("defaults:\n  run:\n    working-directory: stronglift_replacement/workout_app\n")
     assert apkworkflow.package(tmp_path, "release-apk.yml") == "com.kuhy.workout_app"
     assert apkworkflow.package(tmp_path) == "com.kuhy.other"  # no workflow: the shallowest
+
+
+def _built(tag: str, target: str) -> dict[str, object]:
+    return {"tag_name": tag, "target_commitish": target, "assets": [{"name": f"demo-{tag[1:]}-build.9.apk"}]}
+
+
+def test_t2686_a_newer_release_that_contains_the_commit_installs(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Live (3443110d-8, 3443110d-35, kuhyx/tutor): 06dfe93 had no release of its own, v1.0.12 on top of it did."""
+    base = fakes(world, monkeypatch)
+    rows = [_built("v1.0.12", "c" * 40), _built("v1.0.11", "main"), _built("v1.0.10", "main")]
+    (base / "releases.json").write_text(json.dumps(rows))
+    (base / "contains").write_text("v1.0.12 v1.0.11", encoding="utf-8")
+    assert apkhost.release("kuhyx/demo", SHA) == ("v1.0.12", "demo-1.0.12-build.9.apk", "1.0.12", 9)
+
+
+def test_t2686_a_release_whose_commit_lacks_the_shipped_one_is_no_match(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = fakes(world, monkeypatch)
+    (base / "releases.json").write_text(json.dumps([_built("v1.0.11", "main")]))
+    with pytest.raises(apkguard.Stop, match="no release of kuhyx/demo targets aaaaaaaaaaaa"):
+        apkhost.release("kuhyx/demo", SHA)

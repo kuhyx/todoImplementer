@@ -48,6 +48,7 @@ EXIT_FILE = "exit.json"
 STEP_FILE = "step.txt"
 GH_TIMEOUT, INSTALL_TIMEOUT = 120.0, 600.0
 LOG_CHARS = 4000  # of a red CI run's failed-step log: the fix turn's brief
+CONTAINS_LOOKS = 5  # newest .apk releases asked whether their commit contains the shipped one
 _VERSION = re.compile(r"(\d+\.\d+\.\d+)-build\.(\d+)")
 _SIGNER = re.compile(r"INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures? do not match|uninstall", re.IGNORECASE)
 
@@ -125,21 +126,44 @@ def failed_log(repo: str, run: dict[str, Any]) -> str:
     return said[-LOG_CHARS:]
 
 
+def _apk(row: dict[str, Any]) -> tuple[str, str, str, int] | None:
+    """Return (tag, asset, versionName, versionCode) of a release row that carries a versioned .apk."""
+    for asset in row.get("assets", []):
+        name = str(asset.get("name", ""))
+        found = _VERSION.search(name) or _VERSION.search(str(row.get("tag_name", "")))
+        if name.endswith(".apk") and found:
+            return str(row["tag_name"]), name, found.group(1), int(found.group(2))
+    return None
+
+
+def contains(repo: str, sha: str, tag: str) -> bool:
+    """Say whether the commit `tag` points at is `sha` or descends from it (GitHub's compare)."""
+    done = _gh("api", f"repos/{repo}/compare/{sha}...{tag}", "--jq", ".status")
+    return done.returncode == 0 and done.stdout.strip() in {"ahead", "identical"}
+
+
 def release(repo: str, sha: str) -> tuple[str, str, str, int]:
-    """Return (tag, asset, versionName, versionCode) of the release of `sha` with an .apk; Stop if none."""
+    """Return (tag, asset, versionName, versionCode) of the release of `sha` with an .apk; Stop if none.
+
+    The release whose target is `sha` wins. Failing that, the newest release with an .apk whose tagged
+    commit contains `sha` (at most `CONTAINS_LOOKS` asked): live (3443110d-8, 3443110d-35, kuhyx/tutor,
+    2026-12-13), a tag run recorded `main` as its target, and three children shipped to tutor at once, so
+    06dfe93 got no release of its own while v1.0.12 (aeb16d8, on top of it) carried its fix. Both waited
+    for ever on "no release targets 06dfe9394f46".
+    """
     done = _gh("api", f"repos/{repo}/releases?per_page=30")
     try:
         rows = json.loads(done.stdout) if done.returncode == 0 else []
     except ValueError:
         rows = []
-    for row in rows if isinstance(rows, list) else []:
-        if row.get("target_commitish") != sha:
-            continue
-        for asset in row.get("assets", []):
-            name = str(asset.get("name", ""))
-            found = _VERSION.search(name) or _VERSION.search(str(row.get("tag_name", "")))
-            if name.endswith(".apk") and found:
-                return str(row["tag_name"]), name, found.group(1), int(found.group(2))
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    for row in rows:
+        if row.get("target_commitish") == sha and (hit := _apk(row)) is not None:
+            return hit
+    built = [hit for row in rows if not row.get("draft") and (hit := _apk(row)) is not None]
+    for hit in built[:CONTAINS_LOOKS]:  # newest first, as GitHub lists them
+        if contains(repo, sha, hit[0]):
+            return hit
     why = done.stderr.strip()[-200:] or "none with an .apk named <app>-<x.y.z>-build.<code>.apk"
     raise Stop(NO_RELEASE, f"the CI run is green but no release of {repo} targets {sha[:12]}: {why}")
 

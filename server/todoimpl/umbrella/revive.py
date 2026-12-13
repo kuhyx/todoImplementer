@@ -31,12 +31,14 @@ from .revivephone import (
     DROPPED,
     MAX_PHONE_RESHIPS,
     PHONE_RESHIPS,
+    RELEASE_REVIVES,
     phone_again,
     phone_asks,
     phone_due,
     phone_only,
     phone_owing,
     phone_rest,
+    release_again,
     unit_again,
 )
 from .revivephone import back_to as _back_to
@@ -60,7 +62,7 @@ COUNTERS = (  # a child's bounds: a Retry or a Haiku rerun starts them afresh
     "bounces", "live_fixes", "check_fixes", "nudges", "nudge", "retries", "crash_retries", "ask_grants",
     "ask_grant_total", "ask_forms", "ask_form_total", "ship_resumes", "self_resumes", "link_nudges",
     "ship_fixes", "deploy_fixes", "reship", "gate_kills", "gate_waits", "deploy_kills", "proof_rounds",
-    "gate_job", "zero_done_retry", "implement_nudges", "drift_seen", "drift_fixes",
+    "gate_job", "zero_done_retry", "implement_nudges", "drift_seen", "drift_fixes", "release_revives",
 )  # fmt: skip
 
 
@@ -270,6 +272,7 @@ def revive(st: RunState, run_dir: Path, now: float) -> bool:
         or sonnet_again(st, run_dir, now)
         or live_again(st, run_dir, now)
         or phone_again(st, run_dir)
+        or release_again(st)
         or unit_again(st, now)
     )
 
@@ -304,6 +307,16 @@ def children(run_dir: Path, now: float) -> int:
 
 
 __all__ = [  # the phone and unit revives live in `revivephone`; callers and tests know them from here
-    "DROPPED", "MAX_PHONE_RESHIPS", "PHONE_RESHIPS", "phone_again", "phone_asks", "phone_due", "phone_only",
-    "phone_owing", "phone_rest", "unit_again",
+    "DROPPED",
+    "MAX_PHONE_RESHIPS",
+    "PHONE_RESHIPS",
+    "RELEASE_REVIVES",
+    "phone_again",
+    "phone_asks",
+    "phone_due",
+    "phone_only",
+    "phone_owing",
+    "phone_rest",
+    "release_again",
+    "unit_again",
 ]  # fmt: skip
