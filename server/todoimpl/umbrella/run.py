@@ -84,11 +84,9 @@ class Umbrella:
             stuck = st.stage in ("failed", "cancelled") or st.last_tag in ("Q", "A")
             if retry_failed and stuck and self._archived(cid):  # retired since its round took it (T2688)
                 continue
-            if (
-                retry_failed and revive.phone_asks(st) and not phone.pixel_here()
-            ):  # T2687: no turn for nothing
+            if retry_failed and revive.phone_asks(st) and not phone.pixel_here():  # T2687: no idle turn
                 continue
-            if retry_failed and stuck:
+            if retry_failed and stuck and not revive.live_ship(st, ustore.child_dir(self.run_dir, cid)):
                 files_back(self, kid)  # its round failed before writing plan.md and task.md (T2687)
                 scope.rescope(ustore.child_dir(self.run_dir, cid))  # T2687
                 revive.retried(st)
