@@ -158,7 +158,7 @@ class PhoneEngine(Engine):
         """With the Pixel attached: ship such children again and requeue their umbrella; False when not."""
         with self._cv:
             st = self._umbrella_owing(card)
-        if st is None or not recovery.parked(self.client, st):  # kuhy closed it: leave it (T2517)
+        if st is None or not recovery.parked(self.client, st, phone=True):  # kuhy closed it: leave it (T2517)
             return False
         with self._cv:
             st = self._umbrella_owing(card)

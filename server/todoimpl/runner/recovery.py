@@ -61,13 +61,19 @@ def interrupted(root: Path, notes: Notes) -> list[str]:
     return queue
 
 
-def parked(notes: Notes, st: RunState) -> bool:
-    """Say whether the board shows the card in Needs you; done, won't do or an unknown note stay (T2517)."""
+def parked(notes: Notes, st: RunState, *, phone: bool = False) -> bool:
+    """Say whether the board shows the card in Needs you; done, won't do or an unknown note stay (T2517).
+
+    `phone`: Waiting for phone counts too. The phone watcher passes it: an umbrella whose open children wait only
+    for the Pixel shows Waiting for phone (T2687), and live (60efce36-0, 3443110d-0, 2026-12-13) the watcher
+    never revived them with the Pixel plugged in.
+    """
     try:
         task = notes.get_task(st.task_id)
     except TodoError:  # the todo app is down or the section is gone: look again next start
         return False
-    return compute(task, st, live=False, limit_until=None) == Status.NEEDS_YOU
+    status = compute(task, st, live=False, limit_until=None)
+    return status == Status.NEEDS_YOU or (phone and status == Status.WAITING_PHONE_UPDATE)
 
 
 def umbrella_again(st: RunState, run_dir: Path, now: float) -> bool:
