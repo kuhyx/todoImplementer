@@ -1,6 +1,7 @@
-"""Closing runs: a passing trusted done_check, one read-only Opus turn, then the close, no click (T2060).
+"""Closing runs (T2060): a passing trusted done_check starts one; the Close click at the gate closes the item.
 
-No plan, no implement, no worktree, no Ship; the repo's main checkout is never edited.
+No plan, no implement, no worktree, no Ship; the repo's main checkout is never edited. The read-only closing
+turn of the old stage pipeline is gone (DOCS-term.md, plan Step 3): the card's drive is its terminal session.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from todoimpl.board.parse import StateError
 from todoimpl.board.state import RunState
 from todoimpl.todo_mcp.model import TodoError
 
-from . import hold, reap
+from . import reap
 from .autocheck import POLL_TIMEOUT, note_red
 from .checks import record, run_check
 from .files import NeedsYouError
@@ -21,45 +22,11 @@ from .worktree import repo_dir
 
 if TYPE_CHECKING:
     from .checks import CheckResult
-    from .pipeline import Driver
     from .scheduler import Scheduler
 
 CLOSE_ONLY = "close_only"  # a restart found the run at the gate: close it, no second turn
 EVIDENCE_LINES = 8
 REPLY_CHARS = 600
-
-
-def _recheck(d: Driver, timeout: float) -> CheckResult:
-    """Run the item's done_check in the repo's main checkout and record it as the run's checks."""
-    result = run_check("done_check", str(d.item.done_check), repo_dir(d.item.repo), d.ctx.run_dir, timeout)
-    d.state.checks = record([result], result.log, d.ctx.now())
-    return result
-
-
-def closing_stage(d: Driver) -> str | None:
-    """Run the closing turn, then the server's own re-run of the check decides: green closes the item."""
-    if not d.item.done_check:
-        msg = "The item no longer has a done_check: a closing run needs one"
-        raise NeedsYouError(msg, "run_failed")
-    if not d.state.extra.pop(CLOSE_ONLY, False):  # a run found at the gate already had its turn
-        d.turn("closing", "closing")
-    result = _recheck(d, d.ctx.check_timeout)
-    d.activity(f"done_check re-run: exit {result.exit_code}")
-    if not result.passed:
-        why = "timed out" if result.exit_code is None else f"exit {result.exit_code}"
-        note_red(d.ctx.root, d.state.task_id, d.ctx.now())
-        msg = f"The done_check is red again ({why}): nothing was closed"
-        raise NeedsYouError(msg, "checks_failed")
-    if hold.held():
-        return "gate"  # the suite's Close click closes it
-    reply = str(d.state.extra.get("last_reply", ""))
-    try:
-        d.ctx.client.close_task(d.state.task_id, evidence(result, reply, d.ctx.now()))
-    except TodoError as exc:
-        msg = f"Closing the item failed: {exc}"
-        raise NeedsYouError(msg, "run_failed") from exc
-    d.state.extra["closed_at"] = d.ctx.now()
-    return "closed"
 
 
 def evidence(result: CheckResult, reply: str, now: float) -> str:

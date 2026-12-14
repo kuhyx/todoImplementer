@@ -9,55 +9,10 @@ the full a0aa663f. Each drive asked gh itself and dropped every child; each card
 
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import Any
-
 import pytest
-from runnerfakes import Env, FakeClient, executable
-from tierfakes import Free
+from runnerfakes import Env, executable
 from todoimpl.errors import archive
-from todoimpl.runner.scheduler import Scheduler
 from todoimpl.umbrella import archived
-from umbrellarig import CARD, NOTE, at_rest, boot
-
-
-def _drop_all(client: FakeClient) -> None:
-    task = client.tasks[NOTE]
-    client.tasks[NOTE] = replace(task, body=task.body.replace("- [ ] kuhyx/", "- [-] kuhyx/"))
-
-
-def _settle(world: Env, sched: Scheduler, stage: str) -> Any:
-    try:
-        sched.start(CARD)
-        return at_rest(world, sched, stage)
-    finally:
-        sched.close()
-
-
-def test_t2664_an_umbrella_whose_every_child_is_archived_closes(
-    world: Env, free: Free, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("FAKE_GH_ARCHIVED", "kuhyx/alpha kuhyx/beta")
-    sched, client = boot(world, 2)
-    st = _settle(world, sched, "shipped")
-    assert st.error is None
-    assert [c for c, _ in client.closed] == [CARD]
-    assert "dropped" in client.closed[0][1]
-    assert client.tasks[NOTE].body.count("- [-] kuhyx/") == 2
-
-
-def test_t2664_an_umbrella_of_only_dropped_boxes_closes(world: Env, free: Free) -> None:
-    sched, client = boot(world, 2)
-    _drop_all(client)
-    st = _settle(world, sched, "shipped")
-    assert [c for c, _ in client.closed] == [CARD]
-    assert st.error is None
-
-
-def test_t2664_a_note_with_no_children_at_all_still_asks(world: Env, free: Free) -> None:
-    sched, _ = boot(world, 1, body="Umbrella: per-repo\nTier: cheap\n")
-    st = _settle(world, sched, "failed")
-    assert "lists no children" in str(st.error)
 
 
 def test_t2664_gh_without_an_answer_is_none_not_false(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 from runnerfakes import SHIMS, Env, executable
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, state, wait_stage
+from schedfakes import CARD, PLAN, boot, state
 from todoimpl.board.badges import tier_badges
 from todoimpl.board.card import current_line
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status
-from todoimpl.runner import freeok, freeworker, limits
+from todoimpl.runner import freeok, limits
 
 
 def free_world(world: Env, monkeypatch: pytest.MonkeyPatch, visibility: str = "PUBLIC") -> None:
@@ -28,23 +28,6 @@ def free_world(world: Env, monkeypatch: pytest.MonkeyPatch, visibility: str = "P
     executable(shim, f'#!/bin/sh\nexec "{sys.executable}" "{SHIMS / "claude"}" "$@"\n')
     monkeypatch.setenv("TODOIMPL_FREE_CLAUDE", str(shim))
     monkeypatch.setattr(freeok, "gateway_up", lambda: True)
-
-
-def test_t2531_a_limited_public_card_runs_free_and_the_board_gate_checks_it(
-    world: Env, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    free_world(world, monkeypatch)
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check="true")
-    try:
-        sched.start(CARD)
-        st = wait_stage(world, sched, "gate", turns=3)
-        calls = world.calls()
-        assert [c["model"] for c in calls] == ["free-best"] * 3  # no Claude verify turn
-        assert freeworker.PREAMBLE in calls[0]["prompt"]
-        assert st.extra["route"] == "free"
-        assert st.cost_usd == 0.0
-    finally:
-        sched.close()
 
 
 def test_t2531_a_private_card_keeps_waiting(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

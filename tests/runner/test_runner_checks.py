@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 from runnerfakes import Env
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, wait_stage
 from todoimpl.runner import checks
 
 
@@ -85,20 +84,6 @@ def test_run_all_writes_one_log_and_evidence(world: Env, tmp_path: Path) -> None
     slow = checks.run_check("slow", "sleep 5", tmp_path, run_dir, 0.2)
     assert checks.record([slow], log, 1.0)["results"][0]["exit"] == -1
     assert not checks.record([slow], log, 1.0)["passed"]
-
-
-def test_t1814_a_sentence_done_check_reaches_the_gate_unrun(world: Env) -> None:
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check=SENTENCE)
-    try:
-        sched.start(CARD)
-        st = wait_stage(world, sched, "gate")
-        assert st.checks is not None
-        assert all(r["name"] != "done_check" for r in st.checks["results"])
-        assert checks.SENTENCE_NOTE in world.calls()[0]["prompt"]
-        feed = (world.root / CARD / "events.jsonl").read_text(encoding="utf-8")
-        assert "done_check not run" in feed
-    finally:
-        sched.close()
 
 
 def test_t1836_checks_and_git_do_not_inherit_the_servers_venv(

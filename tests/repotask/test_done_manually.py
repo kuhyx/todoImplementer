@@ -56,21 +56,6 @@ def test_t2064_the_done_card_survives_a_server_restart(rig: Rig) -> None:
     assert [(c["id"], c["status"]) for c in again["tasks"]] == [(card, "done_manually")]
 
 
-def test_t2064_a_live_turn_is_stopped_and_its_cancel_does_not_overwrite_the_stage(rig: Rig) -> None:
-    repo = rig.repo()
-    note = rig.note(repo, "a note", "x")
-    card = repo_card_id(repo)
-    rig.script(card, ({"_fake": "sleep", "sec": 30},))
-    rig.sched.start(card)
-    rig.until(lambda: card in rig.sched.running())
-    rig.until(lambda: bool(rig.world.calls()))
-    rig.backend.done_manually(card)
-    rig.until(lambda: card not in rig.sched.running())
-    rig.until(lambda: rig.state(card).stage == "done_manually")
-    assert _note(rig, note)[0] == "done"
-    assert len(rig.world.calls()) == 1  # the one turn it had, no resume
-
-
 def test_t2064_a_queued_run_leaves_the_queue(rig: Rig) -> None:
     repo = rig.repo()
     rig.note(repo, "a note", "x")

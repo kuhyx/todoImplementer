@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 import pytest
 from launchfakes import STEM, invoke, rig
 from runnerfakes import Env
-from schedfakes import CARD, PLAN, boot, state, wait
 from todoimpl.runner import claude, files, launch, orphans, turnhost
 
 if TYPE_CHECKING:
@@ -59,18 +58,3 @@ def test_t1893_a_host_without_a_timeout_in_its_file_runs_unbounded(world: Env, t
     invoke(run_dir, inv)  # an invocation file written by the previous server version has no timeout
     turnhost.run(run_dir, STEM, turnhost.Stop())
     assert "timeout" not in files.read_json(run_dir / f"{STEM}.exit.json")
-
-
-def test_t1893_a_turn_that_outlives_the_limit_is_killed_and_the_run_retries(
-    world: Env, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(launch.TIMEOUT_VAR, "0.5")
-    sched, _ = boot(world, ({"_fake": "sleep", "sec": 30},), PLAN, done_check="true")
-    try:
-        sched.start(CARD)
-        wait(lambda: state(world).stage == "paused_retry")
-        st = state(world)
-        assert st.extra["resume_stage"] == "plan"
-        assert "exceeded" in str(st.extra["retry_reason"])
-    finally:
-        sched.close()

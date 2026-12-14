@@ -1,7 +1,7 @@
 """Where a board check or ship step waits, shown on its card and written to events.jsonl (T2185).
 
 `run_check` knows the queue time (before the lock or the light slot is its) and the run time apart, but
-it has no card. The Driver of a run installs a `Watch` in a context variable for its whole drive; `run_check`
+it has no card. A host (gate, deploy) installs a `Watch` in a context variable while it runs; `run_check`
 finds it there. While a check queues, the card's line reads `⏳🔒 <holder> <HH:MM>` (the `waits_for` object
 an idle turn's wait uses; `bgwait.holder` names the holder); when the check ends one event line records
 both times. Umbrella round checks run in pool threads: they take a copy of the context.
@@ -11,19 +11,14 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-import functools
 import threading
 from typing import TYPE_CHECKING, Any
-
-from todoimpl.board.status import WAITS_FOR
 
 from .files import read_json, write_json
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
-
-    from .pipeline import Driver
 
 
 class Watch:
@@ -95,27 +90,3 @@ def relay(path: Path) -> None:
         watch.queued(hash(path), found)
     else:
         watch.started(hash(path))
-
-
-def _show(driver: Driver, found: dict[str, Any] | None) -> None:
-    """Put a check's wait into the card's line (or take it off): save, then announce, as an idle turn does."""
-    if found is None:
-        driver.state.extra.pop(WAITS_FOR, None)
-    else:
-        driver.state.extra[WAITS_FOR] = found
-    driver.save()
-    driver.ctx.publish({"type": "stage", "stage": driver.state.stage})
-
-
-def drive(run: Callable[[Driver], None]) -> Callable[[Driver], None]:
-    """Decorate `Driver.run`: the drive's checks report their queue and run time through a `Watch`."""
-
-    @functools.wraps(run)
-    def wrapper(driver: Driver) -> None:
-        driver.state.extra.pop(WAITS_FOR, None)  # a wait saved before a restart is no longer known
-        watch = Watch(driver.activity, functools.partial(_show, driver))
-        with watching(watch):
-            run(driver)
-        driver.state.extra.pop(WAITS_FOR, None)
-
-    return wrapper

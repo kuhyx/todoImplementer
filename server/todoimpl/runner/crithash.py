@@ -48,7 +48,7 @@ def for_ask(plan: str, ask_id: str) -> str | None:
     """Return the hash of the criterion the ask is about, or None when the plan names none.
 
     Ask `cN` is criterion N. Any other ask is the review of the plan's only `(kuhy)` criterion when there is
-    exactly one (approval.py's sole fallback).
+    exactly one (the sole-approve fallback).
     """
     found = blocks(plan)
     if (match := ASK_ID.match(ask_id)) is not None:

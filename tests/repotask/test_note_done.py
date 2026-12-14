@@ -40,25 +40,6 @@ def test_t2065_a_backlog_card_whose_note_is_done_in_todo_shows_in_done_manually(
     assert rig.world.calls() == []
 
 
-def test_t2065_a_live_session_is_stopped_and_the_card_is_done_manually(rig: Rig) -> None:
-    repo = rig.repo()
-    note = rig.note(repo, "a note", "x")
-    card = repo_card_id(repo)
-    rig.script(card, ({"_fake": "sleep", "sec": 30},))
-    rig.sched.start(card)
-    rig.until(lambda: card in rig.sched.running())
-    rig.until(lambda: bool(rig.world.calls()))
-    watcher = _watcher(rig)
-    watcher.tick()
-    _close_in_todo(rig, note)
-    watcher.tick()
-    rig.until(lambda: card not in rig.sched.running())
-    rig.until(lambda: _stage(rig, card) == "done_manually")
-    assert len(rig.world.calls()) == 1
-    rig.cache.refresh()
-    assert rig.card(repo)["status"] == "done_manually"
-
-
 def test_t2065_a_card_with_parts_moves_to_done_once_every_part_is_done(rig: Rig) -> None:
     repo = rig.repo()
     first = rig.note(repo, "first note", "x")

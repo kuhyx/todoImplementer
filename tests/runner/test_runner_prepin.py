@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from runnerfakes import Env
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, state, wait_stage
+from schedfakes import CARD, boot, state
 from todoimpl import modelpick
 from todoimpl.board import state as store
 from todoimpl.board.state import RunState
@@ -26,46 +26,6 @@ def test_t2478_a_pick_on_a_card_with_no_run_saves_it_and_starts_nothing(world: E
         sched.set_model(CARD, modelpick.DEFAULT)
         assert prepin.read(world.root / CARD) is None
         assert not (world.root / CARD / prepin.FILE).exists()
-    finally:
-        sched.close()
-
-
-def test_t2478_start_runs_every_turn_on_the_saved_pick(world: Env) -> None:
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check="true")
-    try:
-        sched.set_model(CARD, SONNET)
-        sched.start(CARD)
-        st = wait_stage(world, sched, "gate", turns=3)
-        assert [c["model"] for c in world.calls()] == [SONNET, SONNET, SONNET]
-        assert st.extra[modelpick.PIN] == SONNET
-        assert not (world.root / CARD / prepin.FILE).exists()  # the run holds it now
-    finally:
-        sched.close()
-
-
-def test_t2478_with_no_pick_start_runs_on_the_role_model(world: Env) -> None:
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check="true")
-    try:
-        sched.start(CARD)
-        st = wait_stage(world, sched, "gate", turns=3)
-        assert modelpick.PIN not in st.extra
-        assert {c["model"] for c in world.calls()} == {"sonnet"}
-    finally:
-        sched.close()
-
-
-def test_t2478_a_pick_on_a_cancelled_card_waits_for_restart(world: Env) -> None:
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check="true")
-    try:
-        store.save(world.root / CARD, RunState(task_id=CARD, stage="cancelled", extra={"last_model": "opus"}))
-        sched.set_model(CARD, HAIKU)
-        st = state(world)
-        assert (st.stage, st.extra[modelpick.PIN]) == ("cancelled", HAIKU)
-        assert CARD not in sched.running()
-        assert world.calls() == []
-        sched.start(CARD)
-        wait_stage(world, sched, "gate", turns=3)
-        assert {c["model"] for c in world.calls()} == {HAIKU}
     finally:
         sched.close()
 

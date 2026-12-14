@@ -5,14 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from runnerfakes import Env, FakeClient, executable, make_repo, sh, task
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, state, wait_stage
-from todoimpl.board.needs import needs
-from todoimpl.runner import deploy, deployheal, shipfix, worktree
+from runnerfakes import Env, make_repo, sh
+from schedfakes import CARD
+from todoimpl.runner import deploy, deployheal, worktree
 from todoimpl.runner.checks import CheckResult
 from todoimpl.runner.deployheal import DirtyCheckoutError
 from todoimpl.runner.files import NeedsYouError
-from todoimpl.runner.scheduler import Scheduler
 
 TRACKED, FRESH = "lib.txt", "fresh.txt"
 
@@ -127,70 +125,3 @@ def test_t2007_another_failure_is_still_a_plain_needs_you(world: Env) -> None:
         deploy.run(wt, run_dir, CARD, "kuhyx/demo", "echo broken; exit 3")
     assert not isinstance(stop.value, DirtyCheckoutError)
     assert checkout.is_dir()
-
-
-def _boot(world: Env) -> tuple[Scheduler, FakeClient, Path]:
-    checkout = make_repo(world, files={"CLAUDE.md": _pull_md(world), "README.md": "demo\n"})
-    executable(checkout / ".git" / "hooks" / "pre-push", f"#!/bin/sh\necho push >> {world.tmp}/pushes\n")
-    client = FakeClient({"abcd1234": task(done_check="test -f hello.txt")})
-    for turn in (PLAN, IMPL, LIVE_OK):
-        world.script("abcd1234", *turn)
-    return Scheduler(client, world.root, check_timeout=20), client, checkout
-
-
-def _pushes(world: Env) -> int:
-    path = world.tmp / "pushes"
-    return len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0
-
-
-def test_t2007_a_blocked_pull_rests_on_the_ladder_then_deploys_once_the_edit_is_gone(world: Env) -> None:
-    sched, client, checkout = _boot(world)
-    (checkout / "hello.txt").write_text("mine\n", encoding="utf-8")  # kuhy's own file, in the way
-    try:
-        sched.start(CARD, auto_ship=True)
-        st = wait_stage(world, sched, "paused_retry")
-        assert st.extra["retry_reason"].startswith("deploy waits")
-        assert "hello.txt" in st.extra["retry_reason"]
-        assert st.error is None
-        assert client.closed == []
-        (checkout / "hello.txt").unlink()
-        st = wait_stage(world, sched, "shipped")
-    finally:
-        sched.close()
-    assert (checkout / "hello.txt").read_text(encoding="utf-8") == "hi\n"
-    assert (_pushes(world), len(client.closed)) == (1, 1)  # the retry never pushed again
-
-
-def test_t2007_the_same_file_in_the_checkout_is_restored_with_no_wait_at_all(world: Env) -> None:
-    sched, client, checkout = _boot(world)
-    (checkout / "hello.txt").write_text("hi\n", encoding="utf-8")  # what the session wrote there too
-    try:
-        sched.start(CARD, auto_ship=True)
-        st = wait_stage(world, sched, "shipped")
-    finally:
-        sched.close()
-    assert "retry_reason" not in st.extra
-    assert (checkout / "hello.txt").read_text(encoding="utf-8") == "hi\n"
-    assert (_pushes(world), len(client.closed)) == (1, 1)
-
-
-def test_t2007_after_the_ladder_kuhy_gets_the_files_and_retry_deploys(
-    world: Env, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shipfix, "MAX_DEPLOY_WAITS", 1)
-    sched, client, checkout = _boot(world)
-    (checkout / "hello.txt").write_text("mine\n", encoding="utf-8")
-    try:
-        sched.start(CARD, auto_ship=True)
-        st = wait_stage(world, sched, "failed", turns=3)
-        assert (st.error or "").startswith("pushed, not deployed: ")
-        assert "hello.txt" in (st.error or "")
-        assert needs(st).kind == "run_failed"
-        assert st.extra["retries"] == 1  # one wait, then the bound
-        (checkout / "hello.txt").unlink()
-        sched.start(CARD)  # Retry goes straight back to Ship
-        st = wait_stage(world, sched, "shipped")
-        assert state(world).error is None
-    finally:
-        sched.close()
-    assert (_pushes(world), len(client.closed)) == (1, 1)
