@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import faulthandler
 import importlib
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -93,6 +95,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if (why := sandboxguard.refusal()) is not None:
         print(f"todoimpl: refusing to start: {why}", file=sys.stderr)
         return 2
+    # `kill -USR2 <pid>` writes every thread's stack to the journal: a busy thread is found without ptrace,
+    # which kuhy's PC refuses to non-root (yama ptrace_scope=1), so py-spy cannot attach.
+    with contextlib.suppress(OSError, ValueError):  # a closed fd 2 skips it
+        faulthandler.register(signal.SIGUSR2, file=2, all_threads=True)  # fd 2: the journal
     disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
     # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
     threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
