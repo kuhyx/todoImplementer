@@ -26,7 +26,17 @@ import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 /// Board page fed by [relay].
 class BoardPage extends StatefulWidget {
   /// Creates the page.
-  const new({required this.relay, this.usage, this.backup, super.key});
+  const new({
+    required this.relay,
+    this.usage,
+    this.backup,
+    this.onSession,
+    super.key,
+  });
+
+  /// Opens one of his own sessions on the Sessions page (a session card's
+  /// tap); null leaves the tile inert.
+  final ValueChanged<String>? onSession;
 
   /// The link to the PC.
   final BoardRelay relay;
@@ -124,7 +134,8 @@ class _BoardPageState extends State<BoardPage> {
       }
       final view = buildView(board, _state);
       final active = activeColumn(view, _state);
-      final cards = view.firstWhere((v) => v.column.id == active).cards;
+      final shown = view.firstWhere((v) => v.column.id == active);
+      final cards = shown.cards;
       final last = _last;
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -157,7 +168,7 @@ class _BoardPageState extends State<BoardPage> {
                   setState(() => _state = _state.copyWith(column: c)),
             ),
             Expanded(
-              child: cards.isEmpty
+              child: shown.total == 0
                   ? Center(
                       child: Icon(
                         columnIcon(active),
@@ -171,6 +182,8 @@ class _BoardPageState extends State<BoardPage> {
                       groups: columnGroups(active, cards, _state.sort),
                       onOpen: _open,
                       relay: widget.relay,
+                      sessions: shown.sessions,
+                      onSession: widget.onSession,
                     ),
             ),
           ],

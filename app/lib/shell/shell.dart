@@ -1,4 +1,5 @@
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One page of the shell: its navigation icon and its placeholder glyph.
@@ -31,7 +32,11 @@ const shellPages = <ShellPage>[
 /// their page glyph until P4b/P4c.
 class Shell extends StatefulWidget {
   /// Creates the shell; [board] is the board page body (null: its glyph).
-  const new({this.board, this.sessions, this.usage, super.key});
+  const new({this.board, this.sessions, this.usage, this.jump, super.key});
+
+  /// A session id to show (a board session card's tap): the shell turns to
+  /// the Sessions page, which opens it.
+  final ValueListenable<String?>? jump;
 
   /// The board page, once the relay is ready.
   final Widget? board;
@@ -54,6 +59,36 @@ class _ShellState extends State<Shell> {
   /// return listened to the gate's one usage stream twice, and the throw
   /// showed as a grey screen; kept, it also keeps its filters and scroll.
   final Set<int> _opened = {0};
+
+  @override
+  void initState() {
+    super.initState();
+    widget.jump?.addListener(_follow);
+  }
+
+  @override
+  void didUpdateWidget(Shell old) {
+    super.didUpdateWidget(old);
+    if (old.jump != widget.jump) {
+      old.jump?.removeListener(_follow);
+      widget.jump?.addListener(_follow);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.jump?.removeListener(_follow);
+    super.dispose();
+  }
+
+  void _follow() {
+    if (widget.jump?.value == null) return;
+    final i = shellPages.indexWhere((p) => p.key == 'sessions');
+    setState(() {
+      _index = i;
+      _opened.add(i);
+    });
+  }
 
   Widget _body(ShellPage page) =>
       switch (page.key) {

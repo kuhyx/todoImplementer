@@ -142,6 +142,61 @@ class BoardColumn {
   final int count;
 }
 
+/// One of kuhy's own Claude Code sessions as a board card
+/// (`board.schema.json#/$defs/session_card`, DOCS-term.md "His own
+/// sessions"). The server picks its column and kind; tapping it opens the
+/// session on the Sessions page.
+@immutable
+class BoardSession {
+  /// Creates a session card.
+  const new({
+    required this.id,
+    required this.column,
+    required this.kind,
+    required this.title,
+    this.current = '',
+    this.project = '',
+    this.terminal,
+    this.updated,
+  });
+
+  /// Parses one `sessions` entry.
+  factory fromJson(Json j) => BoardSession(
+    id: str(j, 'id'),
+    column: str(j, 'column', 'finished'),
+    kind: str(j, 'kind', 'finished'),
+    title: str(j, 'title'),
+    current: str(j, 'current'),
+    project: str(j, 'project'),
+    terminal: strOr(j, 'terminal'),
+    updated: intOr(j, 'updated'),
+  );
+
+  /// The session id (its transcript's uuid).
+  final String id;
+
+  /// `running`, `needs_you` or `finished`.
+  final String column;
+
+  /// `working`, `needs` or `finished`.
+  final String kind;
+
+  /// Its title (kuhy's own words).
+  final String title;
+
+  /// What it last said.
+  final String current;
+
+  /// The repo or folder it runs in.
+  final String project;
+
+  /// Where its claude runs now ("Terminator", "tmux"); null: not running.
+  final String? terminal;
+
+  /// Epoch seconds of its last write.
+  final int? updated;
+}
+
 /// The whole board snapshot.
 @immutable
 class Board {
@@ -155,6 +210,7 @@ class Board {
     required this.slotsUsed,
     required this.limitActive,
     required this.creditsEnabled,
+    this.sessions = const [],
     this.creditsState = 'off',
     this.credits = const {},
     this.limitUntil,
@@ -178,6 +234,7 @@ class Board {
       ],
       repos: strs(j, 'repos'),
       tasks: objs(j, 'tasks').map(TaskCard.fromJson).toList(),
+      sessions: objs(j, 'sessions').map(BoardSession.fromJson).toList(),
       autoClose: flag(j, 'auto_close'),
       slotsUsed: intOr(objOr(j, 'slots') ?? const {}, 'used') ?? 0,
       limitActive: flag(limit, 'active'),
@@ -207,6 +264,9 @@ class Board {
 
   /// Every card.
   final List<TaskCard> tasks;
+
+  /// His own open Claude Code sessions, as cards (none on an older server).
+  final List<BoardSession> sessions;
 
   /// Auto close setting.
   final bool autoClose;

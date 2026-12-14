@@ -1,0 +1,127 @@
+// His own Claude Code sessions on the phone board (DOCS-term.md, "His own
+// sessions"): each sits in its column before the cards, and a tap opens it
+// on the Sessions page, where Send, New session, Move to board and Delete
+// live.
+import 'package:design_system/design_system.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/board_view.dart';
+import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/shell/shell.dart';
+import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/sessions/sessions_page.dart';
+
+import '../support/fakes.dart';
+import '../support/session_fakes.dart';
+
+const _id = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+Json _session({String column = 'needs_you', String kind = 'needs'}) => {
+  'attach_command': null,
+  'column': column,
+  'current': 'All pushed.',
+  'cwd': '/home/kuhy/src/one',
+  'id': _id,
+  'kind': kind,
+  'model': null,
+  'open_reason': null,
+  'project': 'one',
+  'resume_command': 'claude --resume $_id',
+  'send_reason': null,
+  'terminal': 'Terminator',
+  'title': 'alpha',
+  'updated': 1,
+};
+
+Json _board() => boardJson(
+  [card('r1', column: 'running', status: 'working', repo: 'kuhyx/other')],
+  extra: {
+    'sessions': [_session()],
+  },
+);
+
+Finder _sessionCard() => find.byKey(const ValueKey('session-card-$_id'));
+
+void main() {
+  test('a repo filter hides it (it has no note); search reads its words', () {
+    final board = Board.fromJson(_board());
+    List<BoardSession> needs(ViewState s) => buildView(
+      board,
+      s,
+    ).firstWhere((v) => v.column.id == 'needs_you').sessions;
+    expect(needs(const ViewState()).map((x) => x.id), [_id]);
+    expect(needs(const ViewState(repo: 'kuhyx/other')), isEmpty);
+    expect(needs(const ViewState(query: 'pushed')), hasLength(1));
+    expect(needs(const ViewState(query: 'zzz')), isEmpty);
+    expect(
+      activeColumn(buildView(board, const ViewState()), const ViewState()),
+      'needs_you',
+    );
+  });
+
+  testWidgets('a session card sits in its column; a tap asks to open it', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    final relay = FakeRelay();
+    final opened = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(
+          body: SafeArea(
+            child: BoardPage(relay: relay, onSession: opened.add),
+          ),
+        ),
+      ),
+    );
+    relay.push(_board());
+    await tester.pumpAndSettle();
+    // Needs you has only the session, and still opens first.
+    expect(_sessionCard(), findsOneWidget);
+    expect(find.byKey(const ValueKey('session-kind-needs')), findsOneWidget);
+    expect(find.text('alpha'), findsOneWidget);
+    await tester.tap(_sessionCard());
+    expect(opened, [_id]);
+    await tester.tap(find.byKey(const ValueKey('col-running')));
+    await tester.pumpAndSettle();
+    expect(_sessionCard(), findsNothing);
+    expect(find.byKey(const ValueKey('card-r1')), findsOneWidget);
+  });
+
+  testWidgets('tapping it turns to the Sessions page and opens its sheet', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    final relay = FakeRelay();
+    final feed = FakeSessionsFeed();
+    final jump = ValueNotifier<String?>(null);
+    addTearDown(jump.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Shell(
+          jump: jump,
+          board: BoardPage(relay: relay, onSession: (id) => jump.value = id),
+          sessions: SessionsPage(
+            feed: feed.feed,
+            relay: relay,
+            clock: () => sessionsNow,
+            jump: jump,
+          ),
+        ),
+      ),
+    );
+    relay.push(_board());
+    await tester.pumpAndSettle();
+    await tester.tap(_sessionCard());
+    await tester.pump();
+    // The Sessions page is built now and waits for its list.
+    expect(find.byKey(const ValueKey('sessions')), findsOneWidget);
+    feed.push([sessionJson(id: _id, title: 'alpha', project: 'one')]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sheet-$_id')), findsOneWidget);
+    expect(jump.value, isNull);
+  });
+}
