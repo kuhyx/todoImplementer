@@ -1,11 +1,11 @@
 # todoImplementer
 
 Board that plans, implements, reviews, verifies and ships (by itself once green) todo-app notes with headless Claude Code
-sessions. Spec: `DOCS-spec.md`; kuhy's decisions Q1-Q17: `DOCS-spec-decisions.md`; permission blocks, turns that outlive the server, phone criteria: `DOCS-spec-selfheal.md`. Lessons carried over from the predecessor: `DOCS-lessons.md`. Claude API key lifecycle: `DOCS-apikey.md`. Free API credits, routes, overage guard: `DOCS-credits.md`. Sessions land their own work (grant, backstop, rebase, ship): `DOCS-landing.md`; done means deployed, Ship failures Claude can fix: `DOCS-landing-deploy.md`. Model, effort, live-check role, turn limit, retries: `DOCS-turns.md`; three builds at a time: `DOCS-turns-builds.md`; lean MCP, own python user site, lean first call: `DOCS-turns-lean.md`. Umbrella notes (many per-repo tasks, one card, the exponential ramp): `DOCS-umbrella.md`; the ONE automatic note (every ticket, Sonnet, lowest priority, after kuhy's tasks) and its Opus babysitter (T2687), and the older `Tier: free` / `Tier: haiku` notes: `DOCS-umbrella-onenote.md`; free-worker command, free harness, coaching, issue log: `DOCS-umbrella-free.md`.
+sessions. Spec: `DOCS-spec.md`; kuhy's decisions Q1-Q17: `DOCS-spec-decisions.md`; permission blocks, turns that outlive the server, phone criteria: `DOCS-spec-selfheal.md`. Lessons carried over from the predecessor: `DOCS-lessons.md`. Claude API key lifecycle: `DOCS-apikey.md`. Free API credits, routes, overage guard: `DOCS-credits.md`. Sessions land their own work (grant, rebase, deploy line): `DOCS-landing.md`. Model, effort, live-check role, turn limit, retries: `DOCS-turns.md`; three builds at a time: `DOCS-turns-builds.md`; lean MCP, own python user site, lean first call: `DOCS-turns-lean.md`. Umbrella notes (many per-repo tasks, one card, the exponential ramp): `DOCS-umbrella.md`; the ONE automatic note (every ticket, Sonnet, lowest priority, after kuhy's tasks) and its Opus babysitter (T2687), and the older `Tier: free` / `Tier: haiku` notes: `DOCS-umbrella-onenote.md`; free-worker command, free harness, coaching, issue log: `DOCS-umbrella-free.md`.
 Cheap tier (Sonnet manager, free models, Opus escalation), human-made-first order and kuhy's `~/src` checkouts
 (free-worker wall, per-turn edit log): `DOCS-tiers.md`.
 Multi-day survival (kills, reboot, power cut, no internet, gateway down, durable writes, backoff ladder): `DOCS-resilience.md`.
-Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`; the cap for each day: `DOCS-tracking-allowance.md`. The live check sends free work with no code back: `DOCS-free-nowork.md`.
+Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`; the cap for each day: `DOCS-tracking-allowance.md`.
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
 Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`.
 Cards as Claude Code terminal sessions in tmux (host, status hook, Send, attach): `DOCS-term.md`.
@@ -16,8 +16,8 @@ Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule
 Phone over mobile data (Host-based device gate, pairing QR, cookie, device store, exemptions): `DOCS-phone.md`.
 Native Flutter app (phone + PC, Firebase RTDB relay, FCM pings, Astro retirement): `DOCS-native-app.md`; relay kinds,
 nodes and guards: `DOCS-native-app-relay.md`; FCM notifications: `DOCS-native-app-relay-fcm.md`.
-App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`; waiting for the phone and the
-emulator: `DOCS-errors-phone.md`; the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
+App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
+the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
 One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`.
 Notes with no repo (Haiku triage: new_repo, existing_repo, all_repos, research, manual; new repos; research cards): `DOCS-triage.md`.
 Done manually, both ways (click closes the notes and rests the card; a note done in the todo app does the same): `DOCS-manual.md`.
@@ -27,7 +27,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 ## Commands
 
 - run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page)
-- deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (Ship runs it after the push; the live unit runs from `~/src/todoImplementer`; `DOCS-landing-deploy.md`)
+- deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (the live unit runs from `~/src/todoImplementer`; `DOCS-landing.md`)
 - test: `make test`
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27, token spend); `make lint` still runs ruff on demand

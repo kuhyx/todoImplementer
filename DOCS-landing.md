@@ -29,24 +29,6 @@ stays in `standing.py`. What it said:
 Sessions need the session policy (`~/.config/todoImplementer/session-policy.json`) to push: without one the built-in
 `git push` deny still applies (DOCS-spec-selfheal.md, "Permission blocks heal themselves").
 
-## Backstop (`runner/grant.py`, T1863)
-
-A turn that ends on `A:` whose concrete ask (`board/ask.py`) is permission (OK me, approve, permission, may I, whether
-to commit|push|merge, press Retry, send a `LONG:`, write ... by hand, run ... yourself, after the server commits,
-off-limits ...) or any ask for something Claude can run itself (a command, a deploy such as `deploy-todoimpl`, a restart,
-sudo, a push, a write under ~ outside ~/src/<repo>; T2006) resumes the same session with a fixed `(runner) Granted: do it yourself ... run it,
-then rerun the card's checks` note and a feed line `auto-granted, the session resumes: <ask>`. Never granted: asks only
-kuhy can answer (phone, Pixel, plug, tap, screen, screenshot, audio, a password, login, token or secret, a decision such
-as "which ..." or "do you want ...") and a reply with an `ask` block holding a `choice` or `screenshot`. Bounds: once per
-stage (`extra["ask_grants"]`, cleared when a turn ends on anything but `A:`) and twice per run (`extra["ask_grant_total"]`,
-cleared by Start, Retry and a note from kuhy). The count is saved before the granted turn starts, so a restart cannot
-grant the same ask twice. A further ask parks the card as before. Not used in the spec and plan stages, nor while a
-phone wait is set. No LLM. The standing grant tells sessions the same: never end on `A:` for what you can run.
-
-### Self-resume (`runner/resume.py`, T2104)
-
-An `A:` whose resume text is only commands and waits (`Resume by ...`, `is-active`, `when it finishes`) with nothing of kuhy's in it (no plug, audio, Ship click, credential, decision, ask block; a phone/screen check is Claude's own) does not park: the run rests in `paused_retry` on the retry ladder (1, 2, 5, 10 min, then 30 min) and the stage reruns with the ask as `(runner) Resume it yourself` prompt. 12 passes per run (`extra["self_resumes"]`, cleared by Start, Retry and a note), then the card parks as before. A phone wait the Pixel was already in (`tried_attached`) stays set and is no cable ask; an untried one is kuhy's cable and is left alone. Runs before the grant backstop and, unlike it, does not skip a phone wait.
-
 ## Where a repo lives (kuhy, 2026-11-19; `board/repos.py`, `board/clone.py`, T2079)
 
 The board used to assume `~/src/<name>`; claude-config lives in `~/.claude`, so its Start said "repo not found".
@@ -103,48 +85,15 @@ keeps its old base, so the drawer diff still shows it. A conflict is left as git
 them first" until HEAD contains the ref again. No rebase in the Ship drive or while an adopted turn is still editing
 (T1866); Ship refuses a tree with unresolved conflicts instead of committing the markers.
 
-## Ship by itself (kuhy, 2026-11-19; `runner/hold.py`, T2060)
+## Since Step 3 (2026-12-14): the session lands it
 
-kuhy: "Ready to ship category and column is stupid if it is ready to ship just ship automatically". A card whose
-plan, live check and checks are green goes from `checks` straight to `shipping` (squash, rebase, gate, push ff-only,
-deploy per the repo's `deploy:` line, close), and a closing run closes its note as soon as its own re-run is green.
-No click, no `Ready to ship` / `Ready to close` status or column; `shipping` shows in Running.
+Every card is a Claude Code terminal session (`DOCS-term.md`). It commits, pushes and deploys as the repo's CLAUDE.md
+says, as kuhy's own sessions do; the board no longer ships. Gone with the old pipeline: the grant backstop
+(`runner/grant.py`), self-resume, the gate before Ship, Ship itself, its deploy and APK steps and the Ship fix turns.
 
-- **Loader.** The card's line reads `shipping: <step>` (squashing the work, rebasing, running the checks, pushing,
-  deploying, closing the note) from `run.extra.ship_step`, set by `ShipPlan.step`; the web card draws a spinner
-  before it. Each step also lands in the activity feed.
-- **Restart.** A run found at `gate` when the server starts (an older server left it) is queued in `shipping`, a
-  closing one in `closing` with `close_only` (no second Sonnet turn): `runner/recovery.py`.
-- **Failure.** Any Ship or deploy failure takes the paths in `DOCS-landing-deploy.md` and `DOCS-errors.md` (Needs you with Retry,
-  the session fix turns, "pushed, not deployed"). Retry of a failed Ship goes to `shipping`, never to a rest.
-- **No buttons.** The board offers no Ship, Close or Auto-ship tick; the `ship` and `close` routes and relay kinds
-  stay and answer `disabled`. A stuck card is a failed one: Retry.
-- **FCM.** The "ready" ping is gone (`DOCS-native-app-relay-fcm.md`).
-- **Test seam.** `TODOIMPL_HOLD_GATE=1` brings the old rest at `gate` back. Only the test suite sets it
-  (`tests/conftest.py`), to drive Ship by hand; `tests/runner/test_runner_ship_all.py` runs the real rule.
-
-## The board runs the gate before Ship (kuhy, 2026-11-28; `runner/shipgate.py`)
-
-Sessions never run the suite. In `checks`, after the other checks, the board runs the worktree's CLAUDE.md `gate:`
-(else `test:`) bullet as a `run_job` unit named `gate` under `capped.sh` (no bullet: `checks.discover` only; with
-one, the auto `make test` is dropped). Red resumes the session once (`job <id> (<cmd>) exited <n>` + last 40 lines
-as the `fix` tail; its `D:` returns to `checks`); a second red is Needs you. State: `extra.gate_job`.
-
-## Ship (`runner/ship.py`, T1865)
-
-A branch the session committed ships as before (squash, rebase, gate, push). A branch with a clean tree whose HEAD is
-on origin gets no new commit and no push: it closes with "Pushed by the session: <short shas>." and cleans up, and
-`state.ship` has no `pushed_at`. Its checks run again first (T1964), because the session never ran them for this
-HEAD: red checks end in Needs you and nothing is deployed. The worktree first fast-forwards to origin, so the
-checks see origin's tree, not a push days old whose reds origin already fixed (T2672). Partly pushed work squashes only what origin lacks (the
-merge base is the last pushed commit). Every path that pushed then deploys (`DOCS-landing-deploy.md`) before it closes the note.
-A round that changed no code (clean tree, HEAD on origin, nothing past `base_sha`) closes the same way with
-"Closed with no code change." after its checks, Ship click or auto-ship (T2361); only local commits whose net diff is
-empty and that origin lacks still end in "Nothing to ship". The squash leaves out a root `plan.md` or `live_check.md`
-(the stage files belong in the run dir) as the merge base had them, unless the item names them (T2674).
-
-Done means deployed (the `- deploy:` line, the deploy unit, retry, restart mid-Ship, deploy into kuhy's checkout) and
-Ship failures Claude can fix (T2340-T2344): `DOCS-landing-deploy.md`.
+What stays is the deploy line (`runner/deployline.py`, read by the no-limit runner and the restart rules): a bullet
+``- deploy: `<command>` `` in the Commands section of a repo's CLAUDE.md, read at HEAD outside code fences. A repo where
+nothing runs or installs anywhere says ``- deploy: none (<why>)``; a `none` with no reason is no declaration.
 
 ## A resting run frees its disk (`runner/reap.py`, T2433)
 
