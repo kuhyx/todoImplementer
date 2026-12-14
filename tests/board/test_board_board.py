@@ -175,6 +175,7 @@ def test_task_payload_matches_contract_and_fixture_shape(tmp_path: Path) -> None
     validate("task", out)
     assert out["plan_md"] == "# Plan\n"
     assert out["resume_command"] == "cd /tmp/w && claude --resume 5f0e"
+    assert out["session_id"] == "5f0e"
     assert out["live_check"] == state.live_check
     assert out["stages"] == [{"stage": "live_check", "started": NOW - 10, "ended": None}]
     assert out["card"]["status"] == "working"

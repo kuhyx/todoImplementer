@@ -7,7 +7,6 @@ import { renderCard } from "@/components/card";
 import { sessionGroup } from "@/components/session-card";
 import { activeColumn } from "@/lib/board-model";
 import { h } from "@/lib/dom";
-import { trackHref, trackLink } from "@/track/track-link";
 
 export interface ColumnHandlers {
   onColumn: (id: ColumnId) => void;
@@ -32,12 +31,11 @@ function renderGroup(group: ColumnView["groups"][number], now: number, state: Vi
     { attrs: { "aria-label": isFlat ? flatName : group.label }, class: "group" },
     !isFlat && h("h3", { class: "group-head" }, h("span", { class: "group-name", text: group.label }), h("span", { class: "count", text: String(group.cards.length) })),
     ...group.cards.map((card) => {
-      const button = renderCard(card, now, isFlat);
+      const button = renderCard(card, now);
       button.addEventListener("click", () => {
         handlers.onOpen(card.id);
       });
-      // An anchor cannot sit inside the card's button: an umbrella card gets a sibling link, outside the click that opens the drawer.
-      return card.umbrella === undefined ? button : h("div", { class: "card-wrap" }, button, trackLink(trackHref(state, card.id), "card-track"));
+      return button;
     }),
   );
 }

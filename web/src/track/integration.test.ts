@@ -40,22 +40,6 @@ describe("the link to the tracking view", () => {
     expect(trackHref({ ...DEFAULT_STATE, repo: "utils", task: "17a1b2c3-0" }, TRACK_ID)).toBe("#repo=utils&umbrella=2d0704cd-0");
   });
 
-  it("sits beside an umbrella card, not inside its button, and does not open the drawer", () => {
-    const open = vi.fn();
-    const board = makeBoard(cards());
-    const root = renderBoard(buildView(board, DEFAULT_STATE), DEFAULT_STATE, NOW, { onColumn: vi.fn(), onOpen: open });
-    document.body.replaceChildren(root);
-    const link = q<HTMLAnchorElement>("a.card-track");
-    expect(link.closest("button")).toBeNull();
-    expect(link.getAttribute("href")).toBe(`#umbrella=${TRACK_ID}`);
-    expect(link.parentElement?.className).toBe("card-wrap");
-    link.addEventListener("click", (event) => { event.preventDefault(); });
-    link.click();
-    expect(open).not.toHaveBeenCalled();
-    expect(document.querySelectorAll("a.card-track")).toHaveLength(1);
-    expect(q(".card-wrap > button.card")).not.toBeNull();
-  });
-
   it("is in the drawer's umbrella block too", () => {
     const block = renderUmbrella({ round: 0, rounds: [], rows: [], width: 1 }, TRACK_ID);
     expect(block.querySelector("a[data-track]")?.getAttribute("href")).toBe(`#umbrella=${TRACK_ID}`);
@@ -118,14 +102,14 @@ describe("ti-app with the tracking view", () => {
     expect(q("ti-app").dataset.view).toBe("umbrella");
   });
 
-  it("goes back to the board when Back is pressed, and forward again from the card link", async () => {
+  it("goes back to the board when Back is pressed, and forward again from the umbrella hash", async () => {
     const app = await mountApp(`#umbrella=${TRACK_ID}`);
     q<HTMLButtonElement>("ti-track [data-close]").click();
     expect(location.hash).toBe("");
     expect(app.dataset.view).toBe("board");
     expect(q("ti-track").hidden).toBe(true);
     expect(document.querySelectorAll(".card").length).toBeGreaterThan(0);
-    history.replaceState(null, "", `/${q<HTMLAnchorElement>("a.card-track").getAttribute("href") ?? ""}`);
+    history.replaceState(null, "", `/#umbrella=${TRACK_ID}`);
     globalThis.dispatchEvent(new HashChangeEvent("hashchange"));
     expect(app.dataset.view).toBe("umbrella");
     await settle(0);

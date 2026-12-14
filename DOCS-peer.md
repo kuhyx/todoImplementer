@@ -100,12 +100,8 @@ A refusal is `{ok: false, error: {code, message}, retry_after?}` (`code`: `bad_r
 
 ## On the board
 
-The task drawer's head shows the card's Peer thread (`detail.peer`, `web/src/components/peer-thread.ts`):
-sender, recipient, text, a state icon (queued, delivered, answered, expired, dead end; the name is its
-title), the reply, the reason of an expired or dead-end message, and the send, delivery and answer times.
-No new UI text: everything shown is the data. Every change is published on the card's live feed twice: an
-activity line, and a `peer` event carrying the row (`live.schema.json`), which the open drawer merges at once
-with no refetch (`web/src/components/drawer-live.ts`, T2473).
+The task drawer no longer shows the Peer thread (2026-12-14, DOCS-term.md "Every card in one format"): the
+drawer is the card's session transcript. `detail.peer` and the live feed's `peer` event are still sent.
 
 ## Jobs: `run_job` replaces waiting (kuhy, 2026-11-28)
 
@@ -169,4 +165,4 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
 `server/todoimpl/peer/` (`hub.py` the rules, `book.py`, `senders.py`, `envelope.py`, `limits.py`,
 `token.py`, `pipe.py`, `service.py`), `server/todoimpl/http/peer.py`, `server/todoimpl/runner/peerpipe.py`,
 `server/todoimpl/runner/job{s,host,wait}.py`, `mcp/todoimpl_mcp/peer_*.py`. Tests: `tests/peer/`,
-`tests/runner/test_runner_peer_turn.py`, `tests/mcp_server/test_peer_mcp.py`, `web/src/components/peer-thread.test.ts`.
+`tests/runner/test_runner_peer_turn.py`, `tests/mcp_server/test_peer_mcp.py`.

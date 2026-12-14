@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import type { UmbrellaDetail, UmbrellaRow } from "@/lib/schemas-umbrella";
 
-import { renderCard } from "@/components/card";
-import { renderHead } from "@/components/drawer-sections";
 import { renderUmbrella, umbrellaProgress } from "@/components/umbrella";
 import { taskDetail } from "@/lib/schemas";
 import { taskCard } from "@/lib/schemas-common";
 import { contractValidator } from "@/test/contract-ajv";
 import { makeDetail } from "@/test/fixture-detail";
-import { makeCards, NOW } from "@/test/fixtures";
+import { makeCards } from "@/test/fixtures";
 
 const COUNTS = { done: 1, failed: 0, issues: 3, queued: 2, round: 2, running: 1, total: 5, width: 4 };
 const ROW: UmbrellaRow = {
@@ -76,12 +74,6 @@ describe("umbrella progress on the card", () => {
     expect(line.querySelector('[aria-label="Free-model issues 3"]')).not.toBeNull();
   });
 
-  it("drops the issue badge at zero and the card renders the line only for umbrellas", () => {
-    expect(umbrellaProgress({ ...COUNTS, issues: 0 }).querySelector('[aria-label^="Free-model"]')).toBeNull();
-    expect(renderCard(umbrellaCard(), NOW).querySelector("[data-umbrella]")).not.toBeNull();
-    const [plain] = makeCards();
-    expect(plain && renderCard(plain, NOW).querySelector("[data-umbrella]")).toBeNull();
-  });
 });
 
 describe("umbrella rows in the drawer", () => {
@@ -113,11 +105,4 @@ describe("umbrella rows in the drawer", () => {
     expect(coached.querySelector('[data-verdict="coached"]')).not.toBeNull();
   });
 
-  it("omits the issue link when nothing went wrong and the head carries the block", () => {
-    const clean = renderUmbrella({ ...DETAIL, rows: [{ ...ROW, issues: 0 }] }, "aaaa1111-0");
-    expect(clean.querySelector("a.u-issues")).toBeNull();
-    const head = renderHead({ ...makeDetail(umbrellaCard()), umbrella: DETAIL });
-    expect(head.querySelector("[data-umbrella-detail]")).not.toBeNull();
-    expect(renderHead(makeDetail(umbrellaCard())).querySelector("[data-umbrella-detail]")).toBeNull();
-  });
 });
