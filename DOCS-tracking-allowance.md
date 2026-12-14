@@ -15,6 +15,7 @@ This doc sets how much of the week the board may use each day.
   As in his own shell, just the plan limit stops it.
   The board may build one note from his notes, and that note counts too.
   The board made that note (`created_by` `claude`), but its lane is `kuhy`.
+  Lane `kuhy` means the text has no `Error-Signature:` or `Reset-Key:` line.
   Start and each drive write the mark to `<run dir>/own.json` (`repotask/files.mark_own`).
   A child card reads the mark and rank of its top card (`files.card_dir`).
   The board holds no phone or page turn of his hand-run sessions (`sessions/sendguard.gate`).
