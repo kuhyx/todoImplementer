@@ -97,7 +97,7 @@ its own passed live row").
 
 ## Stray edits a deploy set aside (T2514)
 
-A deploy that sets aside a board run's leftovers in kuhy's checkout (`DOCS-landing-deploy.md`, T2512) keeps a stash
+A deploy that sets aside a board run's leftovers in kuhy's checkout (T2512; Ship and its deploy went in Step 3, `DOCS-landing.md`, "Since Step 3") keeps a stash
 (`todoimpl-stray-<card>-<ts>`) and `<run>/deploy/stray-<ts>.patch`, untracked files included. `runner/stray.py`
 then asks whether origin already holds that work: the stash merged into the incoming ref (base: the commit it was
 made on) leaves origin's tree as is, and each untracked file is on origin with the same content. Yes: nothing to

@@ -137,7 +137,7 @@ documents `app_error`, `phone_update` and `phone_tries`.
 - They answer to no one like an umbrella child (`umbrella/bounce.py`, `runner/grant.py`: `marks.unattended`): a
   `Q:` or `A:` goes back to work with the reply as the brief, red checks get five fix turns.
 - When the checks are green the run ships (`stages._checks`) and deploys per the repo's `deploy:` line
-  (`DOCS-landing-deploy.md`). Since 2026-11-19 (T2060) every card ships itself, so a part of kuhy's own that the session
+  (`DOCS-landing.md`, "Since Step 3"). Since 2026-11-19 (T2060) every card ships itself, so a part of kuhy's own that the session
   also ticked no longer holds the run for his click (`marks.ships_itself` only matters where a gate is held).
 - After the push and the deploy, `appfix.shipped` marks the ledger entries of the ticked parts `shipped` with the
   commit and time. With no commit only stray work (T2518), no-limit reds (`<app>:nolimit-...`) and heavy builds
@@ -155,13 +155,13 @@ documents `app_error`, `phone_update` and `phone_tries`.
    - otherwise (kartka today): only an event whose `last_seen` is after `installed_at` reopens. The phone may send
      what it logged before the update; that is not a regression.
 
-Waiting for the phone (a pushed fix rests until the Pixel connects) and the emulator when there is no Pixel (T2635): `DOCS-errors-phone.md`.
+The phone watcher (a fix waited for the Pixel or an emulator, T2635) went in Step 3: the session installs the app.
 
 ## The page
 
 The server decides everything (`status`, `column`, `current`, `actions`); the page only draws. A card with tickets
 carries `app_error: N` (the number of `Error-Signature:` lines in its text): an icon (`issue`) and the number, names
-in `aria-label` and `title`. `waiting_phone_update` has a chip ("Waiting for phone") and the line in `DOCS-errors-phone.md`. Contracts:
+in `aria-label` and `title`. `waiting_phone_update` has a chip ("Waiting for phone"). Contracts:
 `common.schema.json` `status` and `task_card.app_error`, mirrored in `web/src/lib/schemas-common.ts`.
 
 ## Tests

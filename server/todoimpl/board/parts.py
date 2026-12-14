@@ -19,7 +19,7 @@ TICKS = "parts_ticks"  # overlay of the run dir's parts-done.json: {"done": [...
 # A ticked part is done only once it is on the device (kuhy, 2026-12-07, T2682: "done means installed and
 # deployed"). `shipped` is the one stage Ship sets after its push and the repo's deploy both went green
 # (runner/shipstage.py: a refused push or a red deploy returns `implement` or fails, never `shipped`;
-# DOCS-landing-deploy.md). `done_manually` is kuhy's own word that it is done. Every earlier stage
+# DOCS-landing.md). `done_manually` is kuhy's own word that it is done. Every earlier stage
 # (live_check, checks, gate, shipping, a failed or paused run) has only built the part. A new cycle clears
 # the ticks, so a part ticked in cycle N+1 is built again until that cycle ships.
 DEPLOYED = ("shipped", "done_manually")

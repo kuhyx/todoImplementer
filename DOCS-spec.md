@@ -7,6 +7,10 @@ kuhy's decisions Q1-Q17 (store, stages, clicks, sessions, board, phone, repo rul
 
 ## Stage machine
 
+Since 2026-12-14 (plan Step 3) every card runs as a Claude Code terminal session: Start puts it at stage `term`
+and it rests there until Done or Cancel; its status comes from the session (`DOCS-term.md`, "What the card shows").
+The table below is the old pipeline, which runs only for a card the run root's `term.on` does not name.
+
 `stage` is written only by the runner into state.json. `spec_wait`, `failed`, `paused_limit` and `cancelled` are
 resting stages; the rest are work stages. "auto" = no click; "click" = kuhy. Closing runs: `DOCS-autoclose.md`.
 

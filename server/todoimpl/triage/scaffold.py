@@ -2,7 +2,7 @@
 
 CLAUDE.md names no `deploy:` line on purpose: a placeholder that always passes would report a deploy that
 never happened. Ship then says "declares no deploy" and the session adds the real line
-(DOCS-landing-deploy.md).
+(DOCS-landing.md, "Since Step 3").
 """
 
 from __future__ import annotations
