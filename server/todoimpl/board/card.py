@@ -56,7 +56,6 @@ class Context:
     repo_missing: Callable[[str | None], str | None] = lambda _repo: None
     auto_close: bool = False  # settings.json `auto_close`
     checks: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # autocheck.json, by item id
-    waits: Mapping[str, str] = field(default_factory=dict)  # queued run -> the run of its repo it waits on
     activity: Callable[[str], float | None] = lambda _id: None  # a card's last real activity (T2404)
     pin: Callable[[str], str | None] = lambda _id: None  # the model picked before Start (T2478)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
@@ -241,9 +240,6 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         card["umbrella"] = umbrella
     if (parts := parts_of(task, run, working=status == Status.WORKING)) is not None:
         card["parts"] = imagelinks.part_titles(with_edit(parts, status))  # editable parts (856c0f0a)
-    if (waits := ctx.waits.get(tid)) is not None and status == Status.QUEUED:
-        card["waits_on"] = waits
-        card["current"] = ""  # the lock badge names the run it waits on; no stage line (T1925)
     if tid in ctx.creating:
         being_created(card)
     return card

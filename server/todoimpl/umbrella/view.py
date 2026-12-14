@@ -151,4 +151,4 @@ def overlay_for(context: Callable[[], Context], run_dir: Path, st: RunState) -> 
         return st
     ctx = context()
     until = ctx.limit.until if ctx.limit.holds else None
-    return overlay(run_dir, st, live=st.task_id in ctx.live, limit_until=until, waits=ctx.waits)
+    return overlay(run_dir, st, live=st.task_id in ctx.live, limit_until=until)

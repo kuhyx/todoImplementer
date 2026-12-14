@@ -1,4 +1,9 @@
-"""Run engine: a FIFO of card ids, a thread per drive (no cap on parallel runs), limit pause, recovery."""
+"""Run engine: a FIFO of card ids, a thread per drive (no cap on parallel runs), recovery.
+
+Every drive is the card's terminal session (DOCS-term.md), so a queued card starts at once, like a session
+kuhy opens in his own terminal: no plan-limit route and no per-repo lock holds it (each card has its own
+worktree; the session meets a plan limit itself and the card shows it).
+"""
 
 from __future__ import annotations
 
@@ -13,14 +18,11 @@ from todoimpl.board import state as store
 from todoimpl.repotask import files
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella.driver import driver_for
-from todoimpl.umbrella.note import is_umbrella
-from todoimpl.usage.limits import UNTIL_FILE
 
-from . import adopt, chain, latenote, limits, orphans, reap, recovery, retry
+from . import adopt, latenote, reap, recovery, retry
 from .bus import Bus
 from .files import INBOX, read_json, write_json
 from .pipeline import Ctx
-from .repolock import RepoLocks
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -52,7 +54,6 @@ class Engine:
         """Recover interrupted runs, then start the dispatcher that gives every queued card its own thread."""
         self.client, self.root, self.clock, self.check_timeout = client, root, clock, check_timeout
         self.bus = Bus(root)
-        self.locks = RepoLocks()
         self._cv = threading.Condition()
         self._queue: deque[str] = deque()
         self._active: set[str] = set()
@@ -140,34 +141,15 @@ class Engine:
             return 0.0
         return st.resume_at - now
 
-    def _admit(self, card: str) -> bool:
-        """Take the card's repo lock; False while another run of that repo holds it (the card stays queued).
-
-        A run whose turn is still recorded (it was running before a restart) joins the lock without waiting:
-        it is already working. Every other run waits its turn, a click on an older card included. A card with
-        no repo, or an umbrella, takes no lock.
-        """
-        st = store.load_runs(self.root, [card]).get(card)
-        if st is None or not st.repo or is_umbrella(st.note_body or ""):
-            return True
-        return self.locks.acquire(st.repo, card, force=orphans.read(self.root / card) is not None) is None
-
-    def lock_waits(self) -> dict[str, str]:
-        """Return queued run -> the run of its repo it waits on (the board shows a lock for it)."""
-        return self.locks.waits()
-
     def _take(self) -> str | None:
         with self._cv:
             while not self._closed:
                 now = self.clock()
-                until = limits.active_until(self.root, now)
-                if until is None and (self.root / UNTIL_FILE).exists():
-                    limits.clear(self.root)
-                wake = IDLE_WAIT if until is None else min(until - now, IDLE_WAIT)
+                wake = IDLE_WAIT
                 for card in files.queue_order(self.root, [c for c in self._queue if c not in self._active]):
                     if (hold := self._retry_wait(card, now)) > 0:
                         wake = min(wake, hold)
-                    elif chain.admits(self.root, now, card) and self._admit(card):  # a route can run it
+                    else:
                         self._queue.remove(card)
                         self._active.add(card)
                         return card
@@ -192,7 +174,6 @@ class Engine:
         finally:
             with self._cv:
                 self._active.discard(card)
-                self.locks.release(card)
                 self._procs.pop(card, None)
                 self._cancel.discard(card)
                 self._drives.discard(threading.current_thread())
@@ -233,7 +214,7 @@ class Engine:
         publish: Callable[[dict[str, Any]], None] = partial(self.bus.publish, card)
         ctx = Ctx(
             self.root, run_dir, self.client, publish, partial(self._register, card), self.clock,
-            lambda: card in self._cancel, self.check_timeout, partial(self._drain, card), self.locks,
+            lambda: card in self._cancel, self.check_timeout, partial(self._drain, card),
         )  # fmt: skip
         driver_for(ctx, st, item).run()
 

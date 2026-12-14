@@ -7,10 +7,8 @@ of the old pipeline may still rest at; its next drive moves it to its session (`
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
-
-from .repolock import RepoLocks
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -55,4 +53,3 @@ class Ctx:
     cancelled: Callable[[], bool]
     check_timeout: float
     inbox: Callable[[], list[str]]
-    locks: RepoLocks = field(default_factory=RepoLocks)  # the engine's per-repo lock (umbrella children too)

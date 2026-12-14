@@ -9,7 +9,7 @@ Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA)
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
 Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`.
 Cards as Claude Code terminal sessions in tmux (host, status hook, Send, attach): `DOCS-term.md`.
-One card, one run per repo (parts, ticks, per-repo lock): `DOCS-repotask.md`; section-run transition, note migration CLI:
+One card, one run per repo (parts, ticks): `DOCS-repotask.md`; section-run transition, note migration CLI:
 `DOCS-repotask-migrate.md`; kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.
 Priority picker, Backlog order, Start confirm modal: `DOCS-priority.md`.
 Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule, 24 h auto-adopt, sweep): `DOCS-asks.md`.
