@@ -12,6 +12,10 @@ import { csrfToken } from "@/lib/boot";
 import { h } from "@/lib/dom";
 import { errorText } from "@/lib/http";
 import { type Action, postSessions } from "@/sessions/api";
+import { deleteButton } from "@/sessions/parts";
+
+/** Actions after which the session leaves the board (Done, Move to board, Delete): the drawer closes. */
+const CLOSES: ReadonlySet<Action> = new Set<Action>(["delete", "end", "handoff"]);
 import { Transcript } from "@/sessions/transcript";
 
 function disabledWhy(button: HTMLButtonElement, reason: null | string): HTMLButtonElement {
@@ -67,7 +71,7 @@ export class TiSession extends HTMLElement {
         this.#box.value = "";
         this.#transcript?.kick();
       }
-      if (result.ok && action === "end") this.onClose();
+      if (result.ok && CLOSES.has(action)) this.onClose();
       this.onChanged();
     } catch (error) {
       this.#note.textContent = errorText(error);
@@ -125,8 +129,11 @@ export class TiSession extends HTMLElement {
     const command = session.attach_command ?? session.resume_command;
     const copy = iconButton("copy", session.attach_command === null ? "Copy resume command" : "Copy attach command", {}, () => { this.#copy(command); });
     const done = h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => void this.#post("end", {}) }, text: "Done" });
+    // Move to board and Delete, as the old /sessions page had them; the server refuses a session it cannot move.
+    const move = iconButton("robot", "Move to board", { "data-action": "handoff" }, () => void this.#post("handoff", {}));
+    const remove = deleteButton(1, false, () => void this.#post("delete", {}));
     const close = iconButton("close", "Close", { "data-close": true }, () => { this.onClose(); });
-    this.#bar.replaceChildren(open, copy, done, close);
+    this.#bar.replaceChildren(open, copy, move, done, remove, close);
     const model = session.model === null ? "" : ` · ${session.model}`;
     this.#head.replaceChildren(
       h("h2", { attrs: { id: "session-title" }, class: "drawer-title", text: session.title }),

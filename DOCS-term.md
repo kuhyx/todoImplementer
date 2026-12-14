@@ -128,7 +128,7 @@ same transcript goes on:
 - `board/sessioncards.py` builds them into `sessions` of `/api/board` (`$defs/session_card`).
 - `sessions/where.py` tells where each claude runs from its parent chain in `/proc`:
   a pane of the board's tmux, or his terminal ("Terminator", "ssh", ...).
-- The card opens a drawer: his transcript, a message box, Open, Copy, Done.
+- The card opens a drawer: his transcript, a message box, Open, Copy, Move to board, Done, Delete.
   - Send (`POST /api/sessions/term`) never types into a terminal the board does not own.
     - In his own terminal: grey, "it runs in Terminator on the PC: type there".
     - In a board pane: a paste and Enter, as for a card.
@@ -136,4 +136,7 @@ same transcript goes on:
       From then on the board hosts it, with no `TODOIMPL_*` env, so the status hook stays off.
   - Open (`/open`) shows a board-hosted session in Terminator; Copy gives its attach line, else the resume line.
   - Done (`/end`) marks it done; a board-hosted one is also ended.
+  - Move to board (`/handoff`) makes it a todo task and starts its card, as the old `/sessions` page did.
+    The server says no to a session it cannot move, and the drawer shows why.
+  - Delete (`/delete`) moves its transcript to the trash. The first click arms it; the second sends it.
 - The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.
