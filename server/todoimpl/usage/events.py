@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
 
-MEMO_MAX = 8192
+MEMO_MAX = 100_000  # T2689: two tags per stream; 4604 live streams overflowed 8192 and reread 5.4 GB a poll
 _MEMO: dict[tuple[str, Path], tuple[tuple[int, int], Any]] = {}
 
 
@@ -23,12 +23,25 @@ def per_file[T](tag: str, path: Path, fold: Callable[[Path], T]) -> T:
     sig = (info.st_mtime_ns, info.st_size)
     hit = _MEMO.get((tag, path))
     if hit is not None and hit[0] == sig:
+        _MEMO[tag, path] = _MEMO.pop((tag, path))  # newest last: eviction takes the least recently used
         return hit[1]  # type: ignore[no-any-return]
-    if len(_MEMO) >= MEMO_MAX:  # runs come and go: never grow without bound
-        _MEMO.clear()
     value = fold(path)
+    _MEMO.pop((tag, path), None)
+    if len(_MEMO) >= MEMO_MAX:
+        _make_room()
     _MEMO[tag, path] = (sig, value)
     return value
+
+
+def _make_room() -> None:
+    """Drop the entries of files that are gone, else the least recently used one (T2689).
+
+    Clearing the whole memo when full made every later read a miss once the live streams outnumbered it.
+    """
+    for key in [key for key in _MEMO if not key[1].exists()]:
+        del _MEMO[key]
+    while len(_MEMO) >= MEMO_MAX:
+        del _MEMO[next(iter(_MEMO))]
 
 
 def stream_files(run_dir: Path) -> list[Path]:
