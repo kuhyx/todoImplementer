@@ -150,7 +150,8 @@ export class TiDrawer extends HTMLElement {
       if (!PLACED.has(action.id)) buttons.push(withReason(this.#textButton(action, action.label), action));
     }
     add("done-manually", (action) => this.#textButton(action, this.#armed === action.id ? "Confirm done" : "Done"));
-    for (const id of ["cancel", "wont"] as const) add(id, (action) => this.#trash(action));
+    // one trash icon, as a session drawer has: Cancel stops a run, Won't do closes a card that never ran
+    add(this.#action("cancel") === undefined ? "wont" : "cancel", (action) => this.#trash(action));
     buttons.push(iconButton("close", "Close", { "data-close": true }, () => { this.close(); }));
     return buttons;
   }
