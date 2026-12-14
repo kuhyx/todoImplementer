@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import modelpick
 from todoimpl.runner.freeok import may_go_free
+from todoimpl.term import opener
 from todoimpl.term.host import attach_command
 
 from . import prioaction
@@ -191,6 +192,8 @@ def _session(run: RunState, status: Status) -> list[Action]:
     if run.stage not in FINAL_STAGES and status != Status.YOURS:
         out.append(_gate("Send to Claude", "send", NO_NOTES if run.closing else None))
     if run.stage == TERM_STAGE:  # its own tmux session: attach to it (DOCS-term.md)
+        shown = opener.display() is not None
+        out.append(_gate("Open in terminal", "open", None if shown else opener.NO_DISPLAY))
         out.append(Action("copy-resume", "Copy attach command", value=attach_command(run.task_id)))
     elif run.session_id:
         out.append(_resume(run))

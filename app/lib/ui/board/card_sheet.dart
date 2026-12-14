@@ -212,6 +212,8 @@ class _CardSheetState extends State<CardSheet> {
                       for (final a in card.actions)
                         if (a.id != 'model' &&
                             a.id != 'priority' &&
+                            // `open` is a window on the PC: no relay kind
+                            a.id != 'open' &&
                             a != specOk)
                           a,
                     ],
