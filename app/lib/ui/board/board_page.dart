@@ -18,7 +18,6 @@ import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
-import 'package:todo_implementer/ui/board/detail_page.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/merge_strip.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
@@ -85,26 +84,12 @@ class _BoardPageState extends State<BoardPage> {
     ClipboardData(text: _errors.map((e) => '${e.code}: ${e.error}').join('\n')),
   );
 
-  void _detail(BuildContext sheet, TaskCard card) {
-    Navigator.of(sheet).pop();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            DetailPage(card: card.id, relay: widget.relay, onError: _record),
-      ),
-    );
-  }
-
   void _open(TaskCard card) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheet) => CardSheet(
-      card: card,
-      relay: widget.relay,
-      onError: _record,
-      onDetail: () => _detail(sheet, card),
-    ),
+    builder: (_) =>
+        CardSheet(card: card, relay: widget.relay, onError: _record),
   );
 
   // The whole screen (T2349): a pushed full-screen route, not a half sheet.

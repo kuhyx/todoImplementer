@@ -89,10 +89,11 @@ class FakeRelay implements BoardRelay {
   /// Requests sent, in order.
   final List<(String, Json)> sent = [];
 
-  /// [sent] without the transcript reads an open session sheet makes.
+  /// [sent] without the reads an open sheet makes (a card sheet's
+  /// `task_detail`, a sheet's transcript pages).
   List<(String, Json)> get acts => [
     for (final s in sent)
-      if (s.$1 != 'session_transcript') s,
+      if (s.$1 != 'session_transcript' && s.$1 != 'task_detail') s,
   ];
 
   /// The request id each send carried, in step with [sent].

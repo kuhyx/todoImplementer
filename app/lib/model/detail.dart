@@ -156,6 +156,8 @@ class TaskDetail {
     this.error,
     this.asks = const [],
     this.umbrella,
+    this.sessionId,
+    this.body = '',
   });
 
   /// Parses the `task_detail` result data.
@@ -177,11 +179,20 @@ class TaskDetail {
           ? asks.whereType<Json>().map(AskItem.fromJson).toList()
           : const [],
       umbrella: objOr(j, 'umbrella'),
+      sessionId: strOr(j, 'session_id'),
+      body: strOr(j, 'body') ?? '',
     );
   }
 
   /// The card as on the board.
   final TaskCard card;
+
+  /// The card's Claude Code session, whose transcript its sheet shows as a
+  /// session sheet does (DOCS-term.md, "Every card in one format").
+  final String? sessionId;
+
+  /// The note's text: the sheet shows it until the card has a session.
+  final String body;
 
   /// The plan, once written.
   final String? planMd;

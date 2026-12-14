@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/merges.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
-import 'package:todo_implementer/ui/board/detail_page.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 
 import '../support/fakes.dart';
@@ -135,16 +134,5 @@ void main() {
       'args': {'repo': 'kuhyx/demo', 'title': 'Do it'},
     });
     expect(find.byKey(const Key('nt-send')), findsNothing);
-  });
-
-  testWidgets('a card sheet opens the full detail page', (tester) async {
-    final relay = await _pump(tester);
-    relay.outcomes['task_detail'] = RelayOk({'card': card('a1')});
-    await tester.tap(find.byKey(const ValueKey('card-a1')));
-    await _settle(tester);
-    await tester.tap(find.byKey(const Key('open-detail')));
-    await _settle(tester);
-    expect(find.byType(DetailPage), findsOneWidget);
-    expect(_kinds(relay), contains('task_detail'));
   });
 }

@@ -132,20 +132,4 @@ void main() {
       findsOneWidget,
     ); // the sheet: the tile is drawn as a session tile, with no image
   });
-
-  testWidgets('[T2535] the detail page shows the note images too', (
-    tester,
-  ) async {
-    final detail = richDetail();
-    final relay = await pumpDetail(
-      tester,
-      detail: {...detail, 'card': _withPics(detail['card'] as Json)},
-    );
-    await settle(tester);
-    expect(relay.sent.where((s) => s.$1 == 'image_get').single.$2, _pic);
-    expect(
-      find.byKey(const ValueKey('note-image-3d6cd2ea-de63/1.jpg')),
-      findsOneWidget,
-    );
-  });
 }

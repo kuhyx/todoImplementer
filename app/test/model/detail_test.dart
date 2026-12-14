@@ -4,7 +4,6 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/merges.dart';
-import 'package:todo_implementer/ui/board/live_feed.dart';
 
 import '../support/fakes.dart';
 
@@ -141,10 +140,5 @@ void main() {
       groupCards(cards.reversed.toList(), BoardSort.title).last.repo,
       isNull,
     );
-  });
-
-  test('every feed kind has its own glyph', () {
-    final kinds = ['text', 'tool', 'result', 'error', 'user', 'system'];
-    expect(kinds.map(feedIcon).toSet().length, kinds.length);
   });
 }
