@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("todoimpl.stall")
 LIMIT = 60.0  # seconds a running card may go without real activity
 INTERVAL = 10.0
+BLIND = 900.0  # a tick this long after the one before: the watch itself did not run (suspend, stop)
 
 
 class StallWatch:
@@ -40,6 +41,8 @@ class StallWatch:
         """Nothing runs until tick() or start()."""
         self.root, self.clock, self.diagnose, self.interval = root, clock, diagnose, interval
         self._stop = threading.Event()
+        self._tick_at: float | None = None
+        self._resumed = 0.0  # when the watch last woke from being blind: a quiet before it was not watched
 
     def start(self) -> None:
         """Start the watch thread."""
@@ -60,21 +63,24 @@ class StallWatch:
     def tick(self) -> None:
         """File each new episode, log each ended one, remember the open ones."""
         now = self.clock()
+        if self._tick_at is not None and now - self._tick_at > BLIND:
+            self._resumed = now  # card 2026-12-10 c96b7ce5-0: "quiet 27946 s" was the night's suspend, not the model
+        self._tick_at = now
         filed = report.open_episodes(self.root)
         runs = scan.running(self.root)
         before = hold.load(self.root)
         held = hold.review(self.root, before, {r.card: r.since for r in runs}, now, LIMIT)
         still: dict[str, float] = {}
         for run in runs:
-            if now - run.since <= LIMIT:
-                continue
-            if filed.get(run.card) == run.since:
+            if filed.get(run.card) == run.since and now - run.since > LIMIT:
                 still[run.card] = run.since
+                continue
+            if now - max(run.since, self._resumed) <= LIMIT:
                 continue
             if hold.holds(held, run, now):  # a sub-agent's request is out: judged by its answer (T2563)
                 continue
             still[run.card] = run.since
-            self._file(run, now)
+            self._file(run, now, max(run.since, self._resumed))
         for card, since in filed.items():
             if still.get(card) != since:
                 report.log(self.root, {"at": now, "card": card, "since": since, "ended": now})
@@ -83,10 +89,10 @@ class StallWatch:
         if held != before:
             hold.save(self.root, held)
 
-    def _file(self, run: scan.Running, now: float) -> None:
+    def _file(self, run: scan.Running, now: float, quiet_from: float) -> None:
         """File one new episode: against the card's repo for its own gate or test step, else the board."""
         signature, detail = self.diagnose(run)
-        idle = round(now - run.since)
+        idle = round(now - quiet_from)
         # If it's a stall-job on a repo's own gate/test step, file against that repo instead
         job = detail.removeprefix("waits on: ")
         step = slowstep.step_of(job)

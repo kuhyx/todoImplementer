@@ -58,7 +58,9 @@ def file(signature: str, detail: str, now: float, kind: str = KIND, message: str
     errors: list[dict[str, Any]] = data.get("errors", []) if isinstance(data, dict) else []
     record = next((e for e in errors if isinstance(e, dict) and e.get("signature") == signature), None)
     if record is None:
-        text = message or MESSAGE.format(cause=signature.removeprefix("stall-"))
+        text = message or (
+            MESSAGE.format(cause=signature.removeprefix("stall-")) if kind == KIND else f"{kind}: {signature}"
+        )
         record = {"app": APP, "repo": REPO, "signature": signature, "kind": kind, "count": 0,
                   "message": text, "first_seen": _iso(now), "build": 0}  # fmt: skip
         errors.append(record)

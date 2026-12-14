@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import logging
 import os
+import pwd
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -42,10 +44,24 @@ class Source:
     build: tuple[str, ...] = ()
 
 
+def real_state_base() -> Path:
+    """Return kuhy's real error state dir, from the passwd entry: no env var (HOME, the root) can move it."""
+    return Path(pwd.getpwuid(os.getuid()).pw_dir) / ".local" / "state"
+
+
 def state_base() -> Path:
-    """`$TODOIMPL_ERROR_STATE_ROOT`, else ~/.local/state: where apps keep their error state."""
+    """`$TODOIMPL_ERROR_STATE_ROOT`, else ~/.local/state: where apps keep their error state.
+
+    A process that runs pytest never gets the real dir, however it came to point there (a run without
+    tests/conftest.py, a thread a test left running past its env fixtures): fake records with a clock of 1000.0
+    reached the live store three times (1970-01-01T00:16:40 `parse-miss`, `slow-gate-test-s3`, T2687 tests).
+    """
     given = os.environ.get("TODOIMPL_ERROR_STATE_ROOT")
-    return Path(given) if given else Path.home() / ".local" / "state"
+    base = Path(given) if given else Path.home() / ".local" / "state"
+    if "pytest" in sys.modules and base.expanduser().resolve() == real_state_base().resolve():
+        msg = f"a test must not use the real error state {base}: set TODOIMPL_ERROR_STATE_ROOT to a temp dir"
+        raise RuntimeError(msg)
+    return base
 
 
 def _home(text: str) -> str:

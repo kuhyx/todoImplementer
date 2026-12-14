@@ -24,6 +24,13 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
 
 - `stall/watch.py` ticks every 10 s. A card with a live turn (`turn.pid` alive) whose last real activity is over 60 s
   old is one stall episode. A fresh turn counts from its start. An episode counts once however many ticks it lasts.
+- A card in a tmux terminal (DOCS-term.md) has no `turn.pid`, so the watch never sees it: a transcript is written per
+  finished block, never while the model thinks, so reading its growth would file every long reply (the false
+  positives of this section). `term/status.py` judges those cards.
+- A watch that did not run (a tick over 900 s after the one before: the night's suspend) counts quiet only from its
+  wake-up: card c96b7ce5-0 was filed "quiet 27946 s: waiting on the model" on 2026-12-11 (ticket 00088843).
+- The report's state root (`errors/sources.state_base`) refuses kuhy's real `~/.local/state` in any process that has
+  pytest loaded: tests with a clock of 1000.0 had filed `parse-miss` and `slow-gate-test-s3` into the live store.
 - Each episode is a line in `<run root>/stalls.jsonl`, its end another line with how long it was quiet.
   `<run root>/stalls.json` holds the open episodes, so a restart never counts one twice.
 - Each episode also counts in the board's own contract report, `<error state>/app-errors/todoimplementer.json`
