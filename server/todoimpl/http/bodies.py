@@ -29,7 +29,10 @@ ACTIONS = (
     "done-manually",
     "model",
     "priority",
+    "open",
 )
+# Clicks that act on the PC's own screen, so the phone relay never offers them (term/opener.py).
+PC_ONLY = frozenset({"open"})
 
 
 def parse(raw: bytes) -> dict[str, Any] | str:

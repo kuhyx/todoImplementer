@@ -35,6 +35,8 @@ With no such file, the board runs the old stage steps.
 - A model pick types `/model <id>` in the session.
 - If Claude Code asks "Switch model?", the pick says yes with Enter.
 - Cancel and Done both kill the tmux session.
+- "Open in terminal" opens a Terminator window on the session, as its own user unit.
+- With no X display (the night lock), that button is grey: "night lockdown: no display".
 - The "Copy attach command" button gives `tmux -L todoimpl attach -t '=ti-<card>'`.
 - `C-b d` leaves the session, and the session goes on.
 
