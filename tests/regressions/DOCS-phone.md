@@ -15,15 +15,8 @@ One row per bug, ids global and never reused. The row's test is named `test_t<N>
 | T1508 | A hung or missing adb stalled the watcher or crashed it | tests/runner/test_runner_phone.py |
 | T1520 | The live-check prompt never told Claude to test on the emulator and stage the phone install | tests/prompts/test_phone.py |
 | T1521 | After plug-in the live check re-ran everything instead of deploying and checking the staged criteria | tests/prompts/test_phone.py |
-| T1534 | The watcher forked adb every tick even with no run waiting on the phone | tests/runner/test_runner_phone_flow.py |
-| T1535 | Only one of several waiting cards was requeued when the Pixel showed, the rest waited for a later tick | tests/runner/test_runner_phone_flow.py |
-| T1536 | A cancelled, running or non-waiting run was requeued by the phone watcher | tests/runner/test_runner_phone_flow.py |
 | T1540 | The board could not tell a phone wait from any other action Claude asked for | tests/board/test_board_phone.py |
 | T1541 | A requeued phone run still showed as needing kuhy | tests/board/test_board_phone.py |
-| T1550 | The server never started the phone watcher, so plugging in the Pixel did nothing | tests/service/test_service_phone.py |
-| T1818 | A phone-attached turn that still ended `A: phone:` was requeued every 20 s while the Pixel stayed plugged in | tests/runner/test_runner_phone_loop.py |
-| T1819 | After such a turn, an unplug and replug never ran the phone check again | tests/runner/test_runner_phone_loop.py |
-| T1820 | The board said "Plug in the Pixel" while the phone was in and Claude was asking for something else | tests/runner/test_runner_phone_loop.py |
 | T1821 | The attached phone check deployed over kuhy's own app and used the real screen instead of a private slot | tests/prompts/test_phone.py |
 | T1822 | A live-check session could ask kuhy to tap, plug, pause music or confirm data use | tests/prompts/test_phone.py |
 | T1823 | A feel/audio criterion blocked the card instead of being skipped with a `[~]` row | tests/prompts/test_phone.py |

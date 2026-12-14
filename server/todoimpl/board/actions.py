@@ -186,7 +186,7 @@ def _session(run: RunState, status: Status) -> list[Action]:
     """Return Send to Claude and copy-resume, which depend on the session.
 
     Send takes a note on every open card but a closing one, session or not (T2528): it waits in the inbox
-    for the next turn, a usage limit included; a note sent while the card ships reopens it (latenote.py).
+    for the next turn, a usage limit included.
     """
     out: list[Action] = []
     if run.stage not in FINAL_STAGES and status != Status.YOURS:

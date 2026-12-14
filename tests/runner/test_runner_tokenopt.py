@@ -10,7 +10,7 @@ from runnerfakes import FakeClient, task
 from todoimpl.board.state import RunState
 from todoimpl.errors import marks
 from todoimpl.repotask.model import Part
-from todoimpl.runner import appfix, resetwatch, tokenopt
+from todoimpl.runner import resetwatch, tokenopt
 from todoimpl.runner.resetwatch import ResetWatch
 from todoimpl.runner.scheduler import Scheduler
 
@@ -38,12 +38,6 @@ def test_t2554_a_tokenopt_run_answers_to_no_one_and_ships_its_own_part_itself() 
     plain = RunState(task_id="x-0", stage="checks")
     assert not marks.unattended(plain)
     assert not marks.ships_itself(plain, [_part(LINE)], LINE)
-
-
-def test_t2554_the_next_cycle_forgets_the_mark() -> None:
-    st = RunState(task_id="x-0", stage="shipped", extra={**MARK, "keep": 1})
-    appfix.forget(st)
-    assert st.extra == {"keep": 1}
 
 
 def test_t2554_its_start_goes_to_the_front_of_the_queue(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

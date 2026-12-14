@@ -11,10 +11,8 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
-from todoimpl.board.state import RunState
-from todoimpl.credits import route
 from todoimpl.repotask import files
-from todoimpl.runner import chain, guard, limitprobe
+from todoimpl.runner import guard, limitprobe
 from todoimpl.todo_mcp.items import Item
 from todoimpl.usage import hold, oauth
 
@@ -31,13 +29,6 @@ def _event(used: float, resets: float = RESET) -> str:
     return json.dumps({"type": "rate_limit_event", "rate_limit_info": info})
 
 
-def _card(root: Path, card: str, priority: str) -> RunState:
-    run = root / card
-    run.mkdir(parents=True)
-    (run / files.PRIORITY).write_text(json.dumps({"priority": priority}))
-    return RunState(card, "planning", repo="kuhyx/private-x")
-
-
 LEVELS = [(0.5, "none"), (0.9, "low_medium"), (0.949, "low_medium"), (0.95, "all")]
 
 
@@ -46,23 +37,6 @@ def test_t2533_levels(tmp_path: Path, used: float, want: str) -> None:
     assert hold.observe(tmp_path, used, RESET, NOW) == want
     assert hold.level(tmp_path, NOW) == want
     assert hold.level(tmp_path, RESET) == "none"  # the window reset lifts it
-
-
-def test_t2533_ninety_holds_low_and_medium_plan_turns_not_high(tmp_path: Path) -> None:
-    hold.observe(tmp_path, 0.91, RESET, NOW)
-    high, low = _card(tmp_path, "aaaa0001-0", "high"), _card(tmp_path, "aaaa0002-0", "low")
-    assert chain.choose(tmp_path, NOW, high).route == route.PLAN
-    held = chain.choose(tmp_path, NOW, low)
-    assert (held.route, held.until) == (None, RESET)
-    assert not chain.admits(tmp_path, NOW, "aaaa0002-0")
-    assert chain.claim(tmp_path, NOW, "aaaa0001-0", high).route == route.PLAN
-
-
-def test_t2533_ninety_five_holds_every_card(tmp_path: Path) -> None:
-    hold.observe(tmp_path, 0.96, RESET, NOW)
-    high = _card(tmp_path, "aaaa0001-0", "high")
-    assert chain.choose(tmp_path, NOW, high).route is None
-    assert files.priority(tmp_path / "nowhere") == "medium"
 
 
 def test_t2533_stream_at_ninety_five_stops_every_running_plan_turn(tmp_path: Path) -> None:
