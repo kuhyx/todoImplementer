@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from todoimpl.errors import close as errors_close
 from todoimpl.repotask import files
 
 if TYPE_CHECKING:
@@ -48,7 +49,12 @@ def unseen(st: RunState, item: Item, run_dir: Path) -> list[Part]:
     return [p for p in work(item) if p.key not in known]
 
 
-def text(parts: list[Part]) -> str:
-    """Return the message for the session: each part as the first prompt shows it."""
+def text(parts: list[Part], run_dir: Path | None = None) -> str:
+    """Return the message for the session: each part as the first prompt shows it.
+
+    A ticket among them brings the command that closes it once done (`errors/close.py`).
+    """
     blocks = [f"### Part {p.key}: {p.title}\n{p.body}".rstrip() for p in parts]
+    if run_dir is not None and errors_close.has_tickets([p.body for p in parts]):
+        blocks.append(errors_close.hint(run_dir.name, run_dir.parent))
     return "\n\n".join([HEAD, *blocks])

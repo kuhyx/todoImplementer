@@ -168,7 +168,7 @@ class Scheduler(Engine):
 
     def _send_parts(self, card: str, st: RunState, new: list[Part]) -> None:
         """Type the parts the session never saw into it, then record them as given."""
-        self._send_term(card, st, term_parts.text(new))
+        self._send_term(card, st, term_parts.text(new, self.root / card))
         with self._cv:
             if (now := store.load(self.root / card)) is not None:
                 term_parts.mark(now, self.root / card, [p.key for p in new])

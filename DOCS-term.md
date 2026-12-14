@@ -84,6 +84,19 @@ same transcript goes on:
 - With no new part, Start says the card already has a run.
 - Without this, Done would close a part the session never saw.
 
+## `errors/close.py`
+
+- Since `08427c9`, the board does not shut a fixed `ticket`.
+- So the board ends a `ticket` card's first prompt with this line:
+  `PYTHONPATH=<server> <python> -m todoimpl.errors.close --root <run root> <card> <name>...`
+- Each `<name>` names a box tag (`6bb3e5b5-0`), a part key or a `<card>-<n>` child.
+- The tool ticks the box or shuts the part.
+- Then `errors/shipmark.py` sets each `Error-Signature:` to `shipped`.
+- The tool checks each name first; it skips his own parts.
+- The tool leaves the note up; his Done shuts it.
+- A card with no part left goes to Done; that ends its tmux.
+- His Done on the note ticks each box and sets each key to `shipped`.
+
 ## What the card shows
 
 - The hook `term/hooks/ti_status.py` sits in `~/.claude/settings.json`.
