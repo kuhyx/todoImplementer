@@ -1,7 +1,8 @@
 """Open in terminal: a Terminator window on the card's tmux session, on kuhy's display (DOCS-term.md).
 
-The window runs as its own transient user unit (`systemd-run --user`), not as a child of the board: a board
-restart leaves it open, and closing it, or the GUI going at the night lockdown, is only a tmux detach.
+It starts through `systemd-run --user`, never as a child of the board, so a board restart leaves it open. A
+Terminator already running takes the window over DBus (it then lives in the GUI session). Closing it, or the GUI
+going at the night lockdown, is only a tmux detach.
 """
 
 from __future__ import annotations
