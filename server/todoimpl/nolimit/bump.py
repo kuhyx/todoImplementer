@@ -51,7 +51,11 @@ def _install(repo: Repo, tree: Tree, now: float, prefix: str) -> bool:
 
 def _commit(repo: Repo, tree: Tree, now: float) -> bool:
     """Relock and install every lockfile the bump touched, then commit; False (changes dropped) on failure."""
-    relock = [(n, fixes.in_dir(rel, c)) for f, n, c in LOCKS for rel in fixes.locked(tree.path, f)]
+    relock = [
+        (n, fixes.in_dir(rel, fixes.sdk(tree.path, rel, c)))
+        for f, n, c in LOCKS
+        for rel in fixes.locked(tree.path, f)
+    ]
     ok = (
         all(_ok(repo, steps.run(n, c, tree.path), now) for n, c in relock)
         and _install(repo, tree, now, "bump")
