@@ -47,29 +47,11 @@ run any phone, device or E2E check yourself, and write a `choice` per decision o
 exact step kuhy must take. Skipped for `spec`/`plan`, phone waits, error runs and umbrella children. After the budget
 the card parks with the old free-text ask.
 
-Approval criteria (`runner/approval.py`, T2362): when the item or a spec answer says kuhy judges, approves or reviews a
-deliverable (a mail, message, post or design), the plan writes that criterion as `Cn. (kuhy) ...`. The live check
-never ticks it. It (or the implement or fix stage) shows the deliverable and ends `A:` with
-`choice c<n>: <question> | *approve | change`.
-The card waits in Needs you. A `change` or a Send note goes back to the same session, which edits the deliverable and
-asks again. `approve` resumes it to do the outward step, such as sending the mail, if the session has the means. Board
-sessions have no mail or Gmail tool: they run with `--strict-mcp-config`. Until asks.json holds kuhy's own approve for `c<n>`
-(an option starting with `approve`, or a screenshot `c<n>` he approved; for a sole `(kuhy)` criterion, an approve on any
-choice; never an auto-adopted answer or one from an earlier cycle), `live.settle` sends the session back
-once and then raises Needs you. If he answered `c<n>` with no approve, Needs you says so at once (T2376). The run never reaches Checks, never ships partly with a follow-up, and never defers the criterion.
-
-Phone work is Claude's (`runner/devicework.py`, T2522). A check that needs phone interaction (taps, ratings,
-screenshots, timing measured on the device) is never a `(kuhy)` criterion, even when the note says "Check: manual
-(needs the phone)": the plan prompt forbids the mark, the implement, fix and live check prompts say to run it on the
-session's own phone slot, and `approval.kuhy_ids` drops a marked one unless it is an approval. An `A:` whose ask
-block holds such phone work and nothing else but commands the session may run itself (nothing root or in the
-never-add set) goes back to the session (`askform.needs_form`) with a note to drive the phone itself, whatever its
-`A:` line says. It has its own budget, twice per run (`phone_asks`, cleared by Start, Retry and Ship reruns), so a
-block written after the bare-`A:` note still goes back. Past it the ask still never shows to kuhy (T2523,
-`devicework.to_claude`): from implement the card goes on to a fresh live check, from the live check its report is
-settled by the usual rules (an open phone check gets the fix turn), each next turn carrying the phone note.
-When every turn keeps asking and no other criterion was verified, `live.settle` still ends in Needs you. A real
-decision, an approval of a deliverable or a root command still reaches kuhy.
+Approval criteria (T2362) and phone work (T2522, T2523) were gates of the old stage pipeline's live check
+(`runner/approval.py`, `runner/devicework.py`, `live.settle`). They went with it (plan Step 3): a card is now its own
+terminal session (DOCS-term.md), and the session itself asks kuhy for an approval or drives the phone. The plan
+prompt still writes an approval criterion as `Cn. (kuhy) ...`, and `crithash` still ties an approve in asks.json to
+its criterion's text.
 
 The `(kuhy)` mark counts in every head plans write (T2523, `parsing.HEAD`, shared by `approval` and `crithash`):
 `C9. (kuhy)`, `- C9. (kuhy)`, `- C9: (kuhy)`, `C9 (kuhy)`, `**C9** (kuhy)`, `C9 [part]: (kuhy)` and

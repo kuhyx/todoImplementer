@@ -38,7 +38,7 @@ SELF_CHECK = (
     "Self-check: walk every acceptance criterion, run the done_check yourself, and state per "
     "criterion `Cn: done` or `Cn: not done` plus one line of evidence."
 )
-KUHY_PLAN = (  # runner/approval.py gates Ship on these (T2362)
+KUHY_PLAN = (  # a `(kuhy)` criterion waits for his approve in the board ask (T2362)
     "If the item or a spec answer has kuhy judge, approve or review a deliverable (mail, message, post, "
     "design), add `Cn. (kuhy) kuhy approves <it> in the board ask, then <the outward step, e.g. it is sent>`."
 )

@@ -3,21 +3,9 @@ import stat
 from pathlib import Path
 
 import pytest
-from runnerfakes import Env
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, wait_stage
 from todoimpl.board import state as store
 from todoimpl.board.state import RunState
 from todoimpl.runner import session
-
-
-def test_t1209_claude_waits_for_background_subagents(world: Env) -> None:
-    sched, _ = boot(world, PLAN, IMPL, LIVE_OK, done_check="true")
-    try:
-        sched.start(CARD)
-        wait_stage(world, sched, "gate")
-        assert {c["bg_wait"] for c in world.calls()} == {"0"}
-    finally:
-        sched.close()
 
 
 def test_t1210_handoff_carries_the_self_check_and_the_live_report_tail(tmp_path: Path) -> None:

@@ -6,9 +6,8 @@ import threading
 import time
 
 import pytest
-from repofakes import IMPL, LIVE, PLAN, Rig
+from repofakes import Rig
 from todoimpl.board.state import RunState, save
-from todoimpl.repotask import files
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner import repolock
 from todoimpl.runner.files import write_json
@@ -59,28 +58,6 @@ def test_wait_blocks_until_the_repo_is_free_or_the_caller_gives_up(monkeypatch: 
     assert got == [True]
     assert locks.wait("kuhyx/tutor", "cccc3333-0", lambda: True) is False  # gave up: no wait mark left
     assert locks.waits() == {}
-
-
-def test_t1913_a_repo_task_waits_for_the_run_that_holds_its_repo_and_the_card_says_so(rig: Rig) -> None:
-    repo = rig.repo()
-    note = rig.note(repo, "demo todos", "## alpha\nMake alpha.\ndone_check: true")
-    card = repo_card_id(repo)
-    write_json(rig.run_dir(card) / files.DONE, {"done": [f"{note}-0"], "steps": {}})
-    rig.script(card, PLAN, IMPL, LIVE)
-    assert rig.sched.locks.acquire(repo, "2d0704cd-7") is None  # an umbrella child works on this repo
-    rig.sched.start(card)
-    rig.until(lambda: rig.sched.lock_waits() == {card: "2d0704cd-7"})
-    time.sleep(0.3)
-    shown = rig.card(repo)
-    assert (shown["status"], shown["waits_on"]) == ("queued", "2d0704cd-7")
-    assert card not in rig.sched.running()
-    assert rig.world.calls() == []
-    with rig.sched._cv:
-        rig.sched.locks.release("2d0704cd-7")
-        rig.sched._cv.notify_all()
-    rig.wait(card, {"gate"})
-    assert rig.sched.lock_waits() == {}
-    assert rig.sched.locks.free(repo, "someone-else") is True  # the finished drive let go
 
 
 def test_cancelling_a_waiting_repo_task_clears_its_wait(rig: Rig) -> None:

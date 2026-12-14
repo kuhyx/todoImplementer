@@ -139,7 +139,7 @@ round, verdict icon, free-worker icon, issue count and its error text. Child row
   deploy, the errors loop files it again. kuhy's own notes and a child with no change still stop.
 - A failed child whose repo was retired is dropped (`[-]`) before the card would ask kuhy (`_drop_retired`).
 - No one sees the asks of a child. So the board picks the starred pick of a safe ask, once.
-  `runner/selfdecide.py` holds the code.
+  `runner/selfdecide.py` held the code; it went with the stage pipeline (plan Step 3).
   kuhy still makes the call on an ask with risk.
 - A round can fail a child before the child gets its `plan.md` and `task.md`.
   Then a new start puts both files in place (`rounds.files_back`).

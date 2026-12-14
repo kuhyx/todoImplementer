@@ -7,10 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from todoimpl.errors.marks import signatures
-from todoimpl.todo_mcp.model import TodoError
 
-from . import approval, nowork, retry, selfdecide
-from .files import NeedsYouError
 from .parsing import parse_criteria, parse_live
 
 if TYPE_CHECKING:
@@ -18,13 +15,7 @@ if TYPE_CHECKING:
 
     from todoimpl.board.state import RunState
 
-    from .pipeline import Driver
 
-MAX_LIVE_FIXES = 1
-NO_CHECKLIST = (
-    "Your last live check ended without the checklist. Do not re-run or re-verify anything: write the "
-    "`- [x] Cn:` checklist now from what you already saw in this session. No background agent, no `R:`."
-)
 CRITERION_ID = re.compile(r"C\d+")
 AFTER_SHIP = re.compile(r"\bafter[ -]ship", re.IGNORECASE)  # a `[~]` row's reason: only the ship proves it
 BOARD_URL = "http://127.0.0.1:8786"  # the loopback board (auth.DEFAULT_ORIGINS[0]); its #task= opens a card
@@ -114,84 +105,6 @@ def keep_signatures(text: str) -> str:
     return "\n\n" + "\n".join(lines) if lines else ""
 
 
-def _followup(d: Driver, found: Verdict, criteria: list[str]) -> None:
-    """Create the follow-up note once per run; its id is `extra["followup_id"]`."""
-    extra = d.state.extra
-    if extra.get("followup_id"):
-        return
-    title = f"{d.item.title} — rest: {', '.join(found.open_ids)}"
-    try:
-        body = followup_body(found, criteria, d.state.task_id, d.item.title) + keep_signatures(d.item.body)
-        created = d.ctx.client.add_task(d.item.repo or "", title, body)
-    except TodoError as exc:  # never Needs you: retry on the backoff, judging the stored report again
-        extra["resettle"] = True
-        raise retry.later(d.state, d.ctx.now(), f"follow-up note not added yet: {exc}") from exc
-    extra["followup_id"] = created.id
-    d.save()  # a restart right now must not add the note twice
-
-
-def settle(d: Driver, report: str) -> str | None:
-    """Return the next stage after a live check report (see DOCS-spec-decisions.md, Q4)."""
-    extra = d.state.extra
-    rows = parse_live(report)
-    if not rows:
-        return _no_checklist(d)
-    extra.pop("live_redone", None)
-    criteria = parse_criteria(d.plan_md())
-    found = verdict(rows, criteria)
-    if (back := approval.owed(d, criteria)) is not None:  # kuhy's own criteria gate the rest (T2362)
-        return back
-    if found.open and (back := selfdecide.take(d)) is not None:  # nobody answers its asks (T2687)
-        extra["failure_tail"] = report
-        nowork.bounce(d)
-        return back
-    if found.open:
-        return _unfinished(d, report, found, criteria)
-    extra.pop("live_fixes", None)
-    extra.pop("partial", None)
-    if found.deferred:
-        extra["partial"] = {"done": found.done, "open": [], "deferred": found.deferred}
-    return "checks"
-
-
-def _no_checklist(d: Driver) -> str:
-    """Miss 1: a checklist-only turn in the same session. Miss 2: the whole live check in a fresh session."""
-    extra = d.state.extra
-    misses = int(extra.get("live_redone", 0))
-    if misses >= 2:  # noqa: PLR2004 - the two rungs above
-        msg = "The live check wrote no checklist, not even when asked for it alone or in a fresh session"
-        raise NeedsYouError(msg)
-    extra["live_redone"] = misses + 1
-    if misses == 0:
-        extra["live_redo"] = NO_CHECKLIST
-    else:
-        extra.pop("live_redo", None)
-        d.state.sessions.pop("live_check", None)
-    return "live_check"
-
-
-def _unfinished(d: Driver, report: str, found: Verdict, criteria: list[str]) -> str | None:
-    extra = d.state.extra
-    fixes = int(extra.get("live_fixes", 0))
-    if fixes < MAX_LIVE_FIXES:
-        extra["live_fixes"] = fixes + 1
-        extra["failure_tail"] = report
-        nowork.bounce(d)  # free work that failed its live check is fixed on Claude
-        return "implement"
-    if found.done:
-        _followup(d, found, criteria)
-        extra["partial"] = {"done": found.done, "open": found.open_ids, "deferred": found.deferred}
-        return "checks"
-    if not extra.get("zero_done_retry"):
-        extra["zero_done_retry"] = 1
-        extra["failure_tail"] = report
-        d.state.sessions.pop("implement", None)
-        nowork.bounce(d)
-        return "implement"
-    msg = f"{STILL_OPEN}: {', '.join(found.open_ids)}"
-    raise NeedsYouError(msg)
-
-
 def ship_wait(report: str, criteria: list[str]) -> bool:
     """Say whether a checklist leaves nothing open and every `[~]` row waits only for the ship (T2684).
 
@@ -237,15 +150,3 @@ def rejudgeable(st: RunState) -> bool:
 
 def _has_done(report: str) -> bool:
     return any(row["done"] and not row["deferred"] for row in parse_live(report))
-
-
-def rejudge(d: Driver) -> str | None:
-    """Settle the stored report again with today's rules, spending no turn: the fix round counts as used."""
-    extra = d.state.extra
-    extra.pop("resettle", None)
-    extra["live_fixes"] = MAX_LIVE_FIXES
-    report = _report(d.state)
-    if not _has_done(report):
-        msg = f"{STILL_OPEN}: none done in the stored report"
-        raise NeedsYouError(msg)
-    return settle(d, report)

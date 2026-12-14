@@ -56,7 +56,7 @@ Code: `server/todoimpl/runner/autocheck.py` (the poll) and `runner/closing.py` (
   - Then the server re-runs the check itself, with the 600 s timeout.
   - Green: the run closes the item at once (below); no gate, no Close button, no Ship.
   - Red: the run fails with `checks_failed`.
-- **Close** (`closing_stage`, no click).
+- **Close** (the old pipeline's `closing_stage`, gone with it in plan Step 3; no click).
   - Green re-run: `close_task` runs with the evidence (the check and its output tail, plus the closing turn's
     reply), and the stage becomes `closed` (status `done`).
   - The todo app refuses: the run goes to `failed` ("Closing the item failed: ...") and the item stays open.

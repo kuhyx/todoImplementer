@@ -3,49 +3,13 @@
 from __future__ import annotations
 
 from runnerfakes import Env, FakeClient, make_repo, task
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, reply, state, wait_stage
+from schedfakes import CARD, boot, reply, state
 from todoimpl.board import state as store
 from todoimpl.runner import latenote
 from todoimpl.runner.files import read_json
 from todoimpl.runner.scheduler import Scheduler
 
 NOTE = "remember to ALSO analyze what went well"
-IMPL2 = (
-    {"_fake": "write", "path": "hello.txt", "text": "hi again\n"},
-    {"_fake": "result", "text": "C1: done - cat shows hi again\n\nD: done"},
-)
-
-
-def _to_gate(world: Env) -> tuple[Scheduler, FakeClient]:
-    sched, client = boot(world, PLAN, IMPL, LIVE_OK, IMPL2, LIVE_OK, done_check="test -f hello.txt")
-    sched.start(CARD)
-    wait_stage(world, sched, "gate", turns=3)
-    st = state(world)
-    st.extra["repotask"] = True  # a repo card: the note becomes a part of its repo
-    store.save(world.root / CARD, st)
-    return sched, client
-
-
-def test_t2528_a_note_sent_while_shipping_reopens_the_card_on_its_session(world: Env) -> None:
-    sched, client = _to_gate(world)
-    try:
-        session = state(world).sessions["implement"]["session_id"]
-        sched.ship(CARD)
-        sched.send(CARD, NOTE)  # Shipping: taken, not routed, the ship goes on
-        assert read_json(world.root / CARD / "inbox.json") == [NOTE]
-        st = wait_stage(world, sched, "gate", turns=4)  # shipped, reopened, implement, live check, checks
-        assert client.added == [(st.repo, NOTE, NOTE)]
-        assert st.ship is None
-        assert st.sessions["implement"]["session_id"] == session
-        last = world.calls()[-2]  # the reopened implement turn (the live check came after)
-        assert NOTE in last["prompt"]
-        assert last["resume"] == session
-        assert not (world.root / CARD / latenote.FRESH).exists()
-        sched.ship(CARD)
-        wait_stage(world, sched, "shipped")
-        assert len(client.closed) == 2
-    finally:
-        sched.close()
 
 
 def test_t2528_a_failed_ship_keeps_the_note_for_the_retry_turn(world: Env) -> None:

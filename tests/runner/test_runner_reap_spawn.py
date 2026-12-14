@@ -7,11 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from runnerfakes import Env, FakeClient, make_repo, sh, task
-from schedfakes import CARD, reply, wait_stage
+from runnerfakes import Env, make_repo, sh
+from schedfakes import CARD
 from todoimpl.board import state as store
 from todoimpl.runner import reap
-from todoimpl.runner.scheduler import Scheduler
 
 
 class Sched:
@@ -71,22 +70,6 @@ def test_t2433_a_failing_clean_is_logged(
     thread.join(20)
     assert "reap abcd1234-0 failed" in caplog.text
     assert CARD not in reap._cleaning
-
-
-def test_t2433_close_frees_the_run_too(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[str] = []
-    monkeypatch.setattr(reap, "spawn", lambda _sched, card: seen.append(card))
-    make_repo(world)
-    world.script("demo", *reply("C1: marker exists\n\nD: confirmed"))
-    sched = Scheduler(FakeClient({"abcd1234": task(done_check="true")}), world.root, check_timeout=20)
-    try:
-        assert sched.auto_start(CARD, 1.0)
-        wait_stage(world, sched, "gate", tag="D")
-        seen.clear()
-        sched.close_item(CARD)
-        assert seen == [CARD]
-    finally:
-        sched.close()
 
 
 def test_t2433_summary_names_what_was_done(tmp_path: Path) -> None:

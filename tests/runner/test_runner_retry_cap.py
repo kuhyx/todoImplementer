@@ -3,16 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from runnerfakes import Env
-from schedfakes import CARD, PLAN, boot, wait_stage
 from todoimpl.board.state import RunState
 from todoimpl.runner import retry
 from todoimpl.runner.files import NeedsYouError
-
-OVERLOADED = (
-    {"_fake": "stderr", "text": "API Error: 529 overloaded_error"},
-    {"_fake": "exit", "code": 1},
-)
 
 
 def _state(retries: int) -> RunState:
@@ -61,18 +54,3 @@ def test_t1890_later_stays_uncapped_for_the_waits_that_spend_no_tokens() -> None
 )
 def test_t1890_bare_api_error_and_timed_out_no_longer_retry_forever(text: str, *, transient: bool) -> None:
     assert retry.is_transient(text) is transient
-
-
-def test_t1890_a_turn_the_api_keeps_rejecting_ends_failed_with_the_reason(
-    world: Env, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(retry, "MAX_API_RETRIES", 2)
-    sched, _ = boot(world, PLAN, *([OVERLOADED] * 3), done_check="true")
-    try:
-        sched.start(CARD)
-        st = wait_stage(world, sched, "failed")
-        assert st.extra["retries"] == 2
-        assert "Gave up after 2 automatic retries" in str(st.error)
-        assert "overloaded" in str(st.error)
-    finally:
-        sched.close()

@@ -13,7 +13,7 @@ QUESTION = re.compile(
 QUESTION_JOINED = re.compile(r"^\s*❓️?\s*\*\*(Q\d+)\s*[-:\u2013\u2014]\s*(.+?)\*\*\s*:?\s*(.*?)\s*$")
 RECOMMENDATION = re.compile(r"^\s*➡️?\s*(.*?)\s*$")
 CRITERIA_HEADING = re.compile(r"^#+\s*acceptance criteria\b", re.IGNORECASE)
-# One parser for a plan criterion's head, shared by approval.py and crithash.py (T2523). Plans write the id
+# One parser for a plan criterion's head, for crithash.py (T2523). Plans write the id
 # as `C1.`, `C1 [part key]:` (T2460), `**C1**`, or bare `C1` right before the `(kuhy)` mark, with or without
 # a list bullet in front; the mark follows the id or the part key, and anywhere else is no mark.
 ID = r"C\d+(?:\s*\[[\w-]+\])?"

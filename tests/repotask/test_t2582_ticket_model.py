@@ -9,22 +9,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from repofakes import IMPL, LIVE, PLAN, Rig
-from todoimpl import modelpick
 from todoimpl.board.state import RunState
-from todoimpl.errors import ticket
-from todoimpl.errors.record import AppError
 from todoimpl.repotask import ticketmodel
-from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner import freeok
 from todoimpl.todo_mcp.items import Item
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-RECORD = AppError("demo", "kuhyx/demo", "07626036aa", "crash", "boom", 1, "2026-11-27T00:00:00+00:00",
-                  "2026-11-27T00:00:00+00:00", 0)  # fmt: skip
-TICKET = f"## {ticket.title(RECORD)}\n{ticket.body(RECORD)}"
 
 
 PRIVATE = "kuhyx/hidden"
@@ -34,34 +25,6 @@ PRIVATE = "kuhyx/hidden"
 def _demo_public(monkeypatch: pytest.MonkeyPatch) -> None:
     """kuhyx/demo is public; every other repo counts as private (unknown is private too)."""
     monkeypatch.setattr(freeok, "public", lambda repo: repo == "kuhyx/demo")
-
-
-def _model(rig: Rig) -> str:
-    return str(next(a["value"] for a in rig.card("kuhyx/demo")["actions"] if a["id"] == "model"))
-
-
-def test_t2647_an_app_ticket_card_runs_and_shows_haiku(rig: Rig) -> None:
-    repo = rig.repo()
-    rig.note(repo, "demo errors", TICKET)
-    card = repo_card_id(repo)
-    assert _model(rig) == ticketmodel.MODEL  # the picker presses Haiku before Start (T2647)
-    rig.script(card, PLAN, IMPL, LIVE)
-    rig.sched.start(card)
-    rig.until(lambda: len(rig.world.calls()) >= 2)
-    assert [c["model"] for c in rig.world.calls()[:2]] == [ticketmodel.MODEL] * 2
-    rig.sched.cancel(card)
-
-
-def test_t2582_a_card_with_a_kuhy_part_runs_the_default_model(rig: Rig) -> None:
-    repo = rig.repo()
-    rig.note(repo, "demo errors", TICKET + "\n\n## kuhy fix\nMake the kuhy fix.\ndone: it works")
-    card = repo_card_id(repo)
-    assert _model(rig) == modelpick.DEFAULT_MODEL
-    rig.script(card, PLAN, IMPL, LIVE)
-    rig.sched.start(card)
-    rig.until(lambda: len(rig.world.calls()) >= 2)
-    assert ticketmodel.MODEL not in [c["model"] for c in rig.world.calls()[:2]]
-    rig.sched.cancel(card)
 
 
 def test_t2582_the_mark_follows_the_parts_still_owed(tmp_path: Path) -> None:

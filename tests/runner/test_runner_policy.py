@@ -3,8 +3,6 @@ from pathlib import Path
 
 import pytest
 from runnerfakes import Env
-from schedfakes import CARD, IMPL, LIVE_OK, PLAN, boot, wait_stage
-from test_runner_permit_flow import MCP_ADD, SUDO
 from todoimpl.runner import claude, policy
 
 
@@ -100,29 +98,3 @@ def test_t1643_an_invalid_policy_is_ignored_with_a_warning(
 def test_t1644_an_unreadable_policy_is_ignored_with_a_warning(world: Env) -> None:
     (world.tmp / "session-policy.json").mkdir()
     assert "ignored" in (policy.load().warning or "")
-
-
-def test_t1645_policy_present_lifts_the_never_list_and_adds_the_sensitive_file_advice(world: Env) -> None:
-    write(world, {"permission_mode": "bypassPermissions", "disable_hooks": True})
-    sched, _ = boot(world, PLAN, SUDO, IMPL, LIVE_OK, done_check="test -f hello.txt")
-    try:
-        sched.start(CARD)
-        wait_stage(world, sched, "gate")
-        calls = world.calls()
-        assert "Bash(sudo pacman:*)" in calls[2]["argv"]
-        assert "authorized edits of protected files" in calls[1]["prompt"]
-        assert "authorized edits of protected files" not in calls[0]["prompt"]
-    finally:
-        sched.close()
-
-
-def test_t1646_a_policy_warning_shows_in_the_feed(world: Env) -> None:
-    write(world, "{nope")
-    sched, _ = boot(world, PLAN, MCP_ADD, IMPL, LIVE_OK, done_check="test -f hello.txt")
-    try:
-        sched.start(CARD)
-        wait_stage(world, sched, "gate")
-        texts = [e["text"] for e in sched.bus.history(CARD, 0)]
-        assert any("session policy" in t and "ignored" in t for t in texts)
-    finally:
-        sched.close()

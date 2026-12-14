@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import pytest
-from repofakes import PLAN, Rig
+from repofakes import Rig
 from todoimpl.asks.service import AskService
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner.files import write_json
-from todoimpl.runner.scheduler import RunnerError
 
 BODY = """Encrypt it
 Done: payloads are encrypted
@@ -22,31 +20,6 @@ def _start(card: dict[str, object]) -> dict[str, object]:
     actions = card["actions"]
     assert isinstance(actions, list)
     return next(a for a in actions if a["id"] == "start")
-
-
-def test_t1994_a_manual_part_with_every_ask_answered_can_be_started(rig: Rig) -> None:
-    repo = rig.repo()
-    rig.note(repo, "MANUAL WORK REQUIRED: encrypt payloads", BODY)
-    cid = repo_card_id(repo)
-    asks = AskService(rig.cache, rig.sched, rig.world.root)
-    asks.answer(cid, "c1", "password")
-    rig.cache.refresh()
-    assert _start(rig.card(repo))["enabled"] is False  # c2 still open
-    with pytest.raises(RunnerError, match="MANUAL WORK REQUIRED"):
-        rig.sched.start(cid)
-    asks.answer(cid, "c2", "in scope")  # not the recommended option
-    rig.cache.refresh()
-    card = rig.card(repo)
-    assert card["title"] == "MANUAL WORK REQUIRED: encrypt payloads"
-    assert (card["status"], card["assignee"]) == ("backlog", "claude")
-    assert _start(card)["enabled"] is True
-    assert [p["state"] for p in card["parts"]] == ["todo"]
-    rig.script(cid, *[PLAN])
-    rig.sched.start(cid)
-    rig.until(lambda: bool(rig.world.calls()))
-    prompt = str(rig.world.calls()[0])
-    assert "Key source: password" in prompt
-    assert "tutor client: in scope" in prompt
 
 
 def test_t1995_an_answered_part_with_an_older_run_stays_on_the_repo_card(rig: Rig) -> None:
