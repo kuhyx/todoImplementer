@@ -53,17 +53,29 @@ def in_dir(rel: str, command: str) -> str:
     return command if rel == "." else f"cd {shlex.quote(rel)} && {command}"
 
 
+def sdk(wt: Path, rel: str, command: str) -> str:
+    """Return `command` with its `flutter` run as `fvm flutter` when `.fvmrc` is in `rel` or at the root.
+
+    The repo pins its Flutter there (tutor: 3.47.9 in `app/.fvmrc`), and one `pubspec.lock` cannot satisfy
+    both that and the bare `flutter` on PATH (another SDK): `--enforce-lockfile` exits 65 (ticket 93a00220).
+    """
+    pinned = (wt / rel / ".fvmrc").is_file() or (wt / ".fvmrc").is_file()
+    return f"fvm {command}" if pinned and command.startswith("flutter ") else command
+
+
 def setup(wt: Path) -> list[tuple[str, str]]:
     """Return the dep installs the worktree's lockfiles ask for, as (step name, command).
 
     Every lockfile at the root or one dir down counts (an app's `app/pubspec.lock`, a `web/pnpm-lock.yaml`):
     installing them fills the shared stores (pnpm store, uv cache, pub cache), so the next turn's installs
-    run offline (DOCS-nolimit.md #9).
+    run offline (DOCS-nolimit.md #9). A `flutter` command runs as `fvm flutter` where the repo pins its SDK
+    (`sdk`).
     """
     found = []
     for lockfile, name, command in SETUP:
         found += [
-            (name if rel == "." else f"{name}-{rel}", in_dir(rel, command)) for rel in locked(wt, lockfile)
+            (name if rel == "." else f"{name}-{rel}", in_dir(rel, sdk(wt, rel, command)))
+            for rel in locked(wt, lockfile)
         ]
     return found
 
