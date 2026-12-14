@@ -75,11 +75,11 @@ the board cache, never the in-flight board fetch, which may predate the add: T20
 200 characters; body = `### what`, `### where`, `### done`, `### verify`, `### read first` with the transcript
 path, kuhy's last prompt and the end of the last reply quoted line by line so no line can start a card, a fence or
 a `done_check:`), presses the card's Start as `POST /api/new-task` does, and marks the session done in the marks
-file. When a run holds the card (it is working, on spec questions or shipping) and Start is
-refused, the card starts by itself the moment that run ships (`start_when_free`, DOCS-repotask.md, "Cycles").
+file. When the card's terminal session already runs, Start types the new part into it
+(DOCS-term.md, "New parts").
 A create that fails mid-batch, or a card that never shows, reports `Moved n of m` and marks only the sessions
 whose card started; a rerun adopts the rest. The answer is the usual
-`result`, with one `<id>: note <id8> card <card> started|starts when free|not started` line per session in
+`result`, with one `<id>: note <id8> card <card> started|not started` line per session in
 `stdout`. The page
 and the app show it as a robot icon per row and in the bulk bar; the app sends `session_handoff` over the relay.
 

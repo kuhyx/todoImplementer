@@ -17,6 +17,7 @@ from todoimpl.board import state as store
 from todoimpl.runner import worktree
 
 from . import cutover, host
+from . import parts as term_parts
 
 if TYPE_CHECKING:
     from todoimpl.board.state import RunState
@@ -76,10 +77,12 @@ class TermDriver:
                     self.ctx.publish({"type": "stage", "stage": st.stage})
                     return
                 resume(st, run_dir, str(st.session_id), cutover.text_of(st, self.ctx.inbox()))
+                term_parts.mark(st, run_dir, [p.key for p in term_parts.work(self.item)])
             elif not host.alive(card):
                 path = run_dir / host.PROMPT
                 write_text(path, "\n\n".join([prompt(self.item, run_dir), *self.ctx.inbox()]))
                 host.start(card, cwd_of(st, run_dir), run_dir, host.claude_line(path, model=pinned(st)))
+                st.extra[term_parts.SEEN] = [p.key for p in term_parts.work(self.item)]  # a new session
         except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
             st.stage, st.error = "failed", f"The terminal session could not start: {exc}"
             st.extra["failed_stage"] = STAGE

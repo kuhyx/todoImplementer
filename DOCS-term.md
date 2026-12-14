@@ -69,6 +69,17 @@ same transcript goes on:
 - The "Copy attach command" button gives `tmux -L todoimpl attach -t '=ti-<card>'`.
 - `C-b d` leaves the session, and the session goes on.
 
+## New parts
+
+- A repo card's first prompt holds the parts it had then.
+- A part can land on the card later: the board's +, a moved session or a ticket.
+- Each of those presses Start on the card.
+- Start then types the new parts into the session, as he types a new ask (`term/parts.py`).
+  - A session that has quit resumes with them as its next prompt.
+  - `run.extra["term_parts"]` keeps the keys the session was given.
+- With no new part, Start says the card already has a run.
+- Without this, Done would close a part the session never saw.
+
 ## What the card shows
 
 - The hook `term/hooks/ti_status.py` sits in `~/.claude/settings.json`.
