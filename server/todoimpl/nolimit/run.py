@@ -1,7 +1,8 @@
 """One repo's visit: worktree, deps, autofixes, commit, the full gate, then push and deploy or discard.
 
 Order: (1) the board worktree from `origin/<default>`; (2) setup (locked deps); (3) autofixes, committed on
-the `nolimit/<date>` branch when they changed anything (the repo's own commit hooks run, never skipped);
+the `nolimit/<date>` branch when they changed anything (the repo's own commit hooks run, never skipped, after
+its CLAUDE.md `commit-prep` steps: `prep.py`);
 (4) the dependency pins bumped and installed, one more commit (`bump.py`); (5) the full gate, once, on both
 commits (T2617); red with a bump: the bump commit is dropped and the base gated again, so a red base files
 its own failures and a green one blames the bump; (6) green: the coverage gaps become tickets (`coverage.py`);
@@ -24,7 +25,7 @@ from typing import TYPE_CHECKING
 from todoimpl.runner import deployline
 from todoimpl.runner.worktree import GitError
 
-from . import bump, coverage, fixes, stamp, status, steps, tickets, worktree
+from . import bump, coverage, fixes, prep, stamp, status, steps, tickets, worktree
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -160,7 +161,7 @@ class Visit:
         for name, command in fixes.autofix(tree.path):
             if not self.step(name, command, tree).passed:
                 worktree.discard(tree)
-        if worktree.dirty(tree):
+        if worktree.dirty(tree) and prep.ready(self.repo, lambda n, c, keep: self.step(n, c, tree, keep)):
             self.step("commit", COMMIT, tree)
         if not self._gated(tree, gate) or self.red:
             worktree.discard(tree)

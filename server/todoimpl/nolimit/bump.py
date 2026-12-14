@@ -5,10 +5,10 @@ Before the visit's one gate run (T2617: the suite once, not once per commit),
 = some left for a human, 2 = the gate could not ask the registries, e.g. offline: neither is a failure of the
 repo). When it changed anything, the lockfiles follow (`uv lock`, `pnpm install --lockfile-only`, `flutter pub
 get`), the setup installs them so the gate tests the new versions, and one commit holds it all (the repo's own
-hooks run). The gate then runs on the autofix and bump commits together. Green: both are pushed. Red: `undo`
-drops the bump commit (`reset --hard HEAD~1`, the autofix commit before it stays) and reinstalls the old pins,
-and the visit gates the base again: green there makes the red run a `nolimit-bump` ticket (`blame`), red there
-is the base's own failure.
+hooks run, after its `commit-prep` steps: `prep.py`). The gate then runs on the autofix and bump commits
+together. Green: both are pushed. Red: `undo` drops the bump commit (`reset --hard HEAD~1`, the autofix
+commit before it stays) and reinstalls the old pins, and the visit gates the base again: green there makes the
+red run a `nolimit-bump` ticket (`blame`), red there is the base's own failure.
 Every command is one capped step under 60 s; the script missing is a ticket, never a silent skip.
 """
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import fixes, steps, tickets, worktree
+from . import fixes, prep, steps, tickets, worktree
 
 if TYPE_CHECKING:
     from .repos import Repo
@@ -51,6 +51,13 @@ def _install(repo: Repo, tree: Tree, now: float, prefix: str) -> bool:
 
 def _commit(repo: Repo, tree: Tree, now: float) -> bool:
     """Relock and install every lockfile the bump touched, then commit; False (changes dropped) on failure."""
+
+    def prep_step(name: str, command: str, keep: int) -> steps.Step:
+        """Run one `commit-prep` step; a cut or red one files its ticket."""
+        done = steps.run(name, command, tree.path, keep=keep)
+        _ok(repo, done, now)
+        return done
+
     relock = [
         (n, fixes.in_dir(rel, fixes.sdk(tree.path, rel, c)))
         for f, n, c in LOCKS
@@ -59,6 +66,7 @@ def _commit(repo: Repo, tree: Tree, now: float) -> bool:
     ok = (
         all(_ok(repo, steps.run(n, c, tree.path), now) for n, c in relock)
         and _install(repo, tree, now, "bump")
+        and prep.ready(repo, prep_step)
         and _ok(repo, steps.run("bump-commit", COMMIT, tree.path), now)
     )
     if not ok:
