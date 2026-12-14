@@ -73,17 +73,21 @@ def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: s
     return " ".join(args)
 
 
-def start_argv(card: str, cwd: Path, run_dir: Path, line: str) -> list[str]:
-    """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh."""
+def start_argv(card: str, cwd: Path, run_dir: Path | None, line: str) -> list[str]:
+    """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh.
+
+    `run_dir` None: one of kuhy's own sessions the board hosts (`sessions/termsession.py`): no card env, so
+    the status hook leaves it alone, as in his terminal.
+    """
+    env = ["-e", f"TODOIMPL_CARD={card}", "-e", f"TODOIMPL_RUN_DIR={run_dir}"] if run_dir is not None else []
     return [
-        "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd),
-        "-e", f"TODOIMPL_CARD={card}", "-e", f"TODOIMPL_RUN_DIR={run_dir}",
+        "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd), *env,
         f"zsh -ic {shlex.quote(line)}",
         ";", "set-option", "-w", "-t", pane(card), "remain-on-exit", "on",  # also without the unit's conf
     ]  # fmt: skip
 
 
-def start(card: str, cwd: Path, run_dir: Path, line: str) -> None:
+def start(card: str, cwd: Path, run_dir: Path | None, line: str) -> None:
     """Start the card's session; a live one is left alone. Raises RuntimeError when tmux refuses."""
     ensure_server()
     if alive(card):

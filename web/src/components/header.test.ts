@@ -22,7 +22,7 @@ describe("top bar", () => {
     const rows = bar.querySelectorAll(".usage-row");
     expect(rows).toHaveLength(1);
     const row = rows[0];
-    for (const sel of [".build", ".meter-box", ".free-strip", ".credits-pace", ".usage-link", ".sessions-link"]) expect(row?.querySelector(sel)).not.toBeNull();
+    for (const sel of [".build", ".meter-box", ".free-strip", ".credits-pace", ".usage-link"]) expect(row?.querySelector(sel)).not.toBeNull();
     expect(row?.querySelector(".build")?.textContent).toBe("Radom");
     expect(row?.querySelector(".meter-label")?.textContent).toBe("7 d");
   });

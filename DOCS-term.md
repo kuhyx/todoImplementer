@@ -72,3 +72,24 @@ With no such file, the board runs the old stage steps.
 - Claude asks to trust each new folder, but `/home/kuhy` has his trust.
 - That trust holds for each folder in it.
 - So no worktree in `~/.cache/todoImplementer` asks.
+
+## His own sessions (one view)
+
+- The board shows each of his own open sessions as a card: the ones the sessions list calls open.
+- They sit above the note cards, in a "Your sessions" group, by the same rules:
+  - its claude is busy: Working, in Running;
+  - its turn is over and hands him work, or has an `A:` or `Q:` tag: Needs you;
+  - its turn is over with nothing for him: Finished, in Needs you too.
+- A board card's own session never shows here: its cwd is in the run root, or it runs in a `ti-<card>` pane.
+- `board/sessioncards.py` builds them into `sessions` of `/api/board` (`$defs/session_card`).
+- `sessions/where.py` tells where each claude runs from its parent chain in `/proc`:
+  a pane of the board's tmux, or his terminal ("Terminator", "ssh", ...).
+- The card opens a drawer: his transcript, a message box, Open, Copy, Done.
+  - Send (`POST /api/sessions/term`) never types into a terminal the board does not own.
+    - In his own terminal: grey, "it runs in Terminator on the PC: type there".
+    - In a board pane: a paste and Enter, as for a card.
+    - Its claude quit: `claude --resume <id> <text>` in a new tmux session `ti-s-<id8>`, in its cwd.
+      From then on the board hosts it, with no `TODOIMPL_*` env, so the status hook stays off.
+  - Open (`/open`) shows a board-hosted session in Terminator; Copy gives its attach line, else the resume line.
+  - Done (`/end`) marks it done; a board-hosted one is also ended.
+- The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.

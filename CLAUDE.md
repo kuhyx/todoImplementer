@@ -7,7 +7,7 @@ Cheap tier (Sonnet manager, free models, Opus escalation), human-made-first orde
 Multi-day survival (kills, reboot, power cut, no internet, gateway down, durable writes, backoff ladder): `DOCS-resilience.md`.
 Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`; the cap for each day: `DOCS-tracking-allowance.md`. The live check sends free work with no code back: `DOCS-free-nowork.md`.
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
-Manual Claude Code sessions page (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`.
+Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`.
 Cards as Claude Code terminal sessions in tmux (host, status hook, Send, attach): `DOCS-term.md`.
 One card, one run per repo (parts, ticks, per-repo lock): `DOCS-repotask.md`; section-run transition, note migration CLI:
 `DOCS-repotask-migrate.md`; kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.

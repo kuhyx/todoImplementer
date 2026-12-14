@@ -4,6 +4,7 @@ import type { ColumnId } from "@/lib/schemas-common";
 
 /** Columns, repo groups and the narrow-screen column tabs. Cards sit where the server put them. */
 import { renderCard } from "@/components/card";
+import { sessionGroup } from "@/components/session-card";
 import { activeColumn } from "@/lib/board-model";
 import { h } from "@/lib/dom";
 import { trackHref, trackLink } from "@/track/track-link";
@@ -11,6 +12,7 @@ import { trackHref, trackLink } from "@/track/track-link";
 export interface ColumnHandlers {
   onColumn: (id: ColumnId) => void;
   onOpen: (id: string) => void;
+  onSession?: (id: string) => void;
 }
 
 function countText(column: ColumnView): string {
@@ -48,8 +50,9 @@ function renderColumn(column: ColumnView, active: ColumnId, now: number, state: 
     h(
       "div",
       { class: "col-body" },
+      sessionGroup(column.sessions, now, handlers.onSession ?? (() => undefined)),
       ...column.groups.map((group) => renderGroup(group, now, state, handlers)),
-      column.groups.length === 0 && h("p", { class: "empty", text: emptyText(column) }),
+      column.groups.length === 0 && column.sessions.length === 0 && h("p", { class: "empty", text: emptyText(column) }),
     ),
   );
 }

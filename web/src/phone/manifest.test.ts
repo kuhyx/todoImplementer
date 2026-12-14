@@ -46,7 +46,7 @@ describe("web app manifest", () => {
 });
 
 describe("page heads", () => {
-  it.each(["index", "usage", "sessions"])("%s links the manifest, theme colour and apple icon", (page) => {
+  it.each(["index", "usage"])("%s links the manifest, theme colour and apple icon", (page) => {
     const source = readFileSync(join(PAGES, `${page}.astro`), "utf8");
     expect(source).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
     expect(source).toContain('<meta name="theme-color" content="#211d1b" />');

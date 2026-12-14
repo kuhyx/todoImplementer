@@ -1,4 +1,4 @@
-"""Send, new and stop: a phone or page turn in one of kuhy's sessions (DOCS-sessions.md, "Talk to a session").
+"""Send, new and stop: a phone or page turn in one of kuhy's sessions (DOCS-sessions-talk.md).
 
 A turn is `claude -p <text> --resume <id>` (new: `--session-id <fresh uuid>`, so the id is known before
 Claude writes anything) in the session's own cwd (new: the repo's own checkout `~/src/<name>`, never a board
@@ -48,7 +48,7 @@ def run_dir_of(session_id: str) -> Path:
     return run_root() / f"sess-{session_id[:8]}"
 
 
-def _prompt(
+def prompt_of(
     text: str, images: tuple[noteimages.Ref, ...], folder: Path
 ) -> tuple[str, list[noteimages.Picture]]:
     """Return kuhy's text with the attached images' paths after it; raise ImageError on a bad image."""
@@ -96,7 +96,7 @@ def _run(  # noqa: PLR0913 - one launch and its store row
     """Write the images, start the turn and record it; the caller holds LOCK and passed the guard."""
     folder = run_dir_of(session_id)
     try:
-        prompt, pictures = _prompt(text, images, folder)
+        prompt, pictures = prompt_of(text, images, folder)
     except noteimages.ImageError as exc:
         return MutationResult(False, False, str(exc), session=session_id)
     command = argv(prompt, session_id, model, new=new)

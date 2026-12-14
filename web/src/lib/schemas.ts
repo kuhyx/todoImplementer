@@ -16,6 +16,25 @@ import { umbrellaDetail } from "@/lib/schemas-umbrella";
 const runId = z.string().regex(/^(?:[A-Za-z0-9]{8}-\d+|sess-[A-Za-z0-9]{8})$/);
 const keyState = z.enum(["ok", "expiring", "expired", "invalid", "missing", "check_failed"]);
 
+/** One of kuhy's own Claude Code sessions, a card in the same columns (DOCS-term.md, His own sessions). */
+export const sessionCard = z.strictObject({
+  attach_command: z.string().min(1).nullable(),
+  column: z.enum(["running", "needs_you"]),
+  current: z.string(),
+  cwd: z.string(),
+  id: z.uuid(),
+  kind: z.enum(["working", "needs", "finished"]),
+  model: z.string().nullable(),
+  open_reason: z.string().min(1).nullable(),
+  project: z.string(),
+  resume_command: z.string().min(1),
+  send_reason: z.string().min(1).nullable(),
+  terminal: z.string().min(1).nullable(),
+  title: z.string(),
+  updated: z.number(),
+});
+export type SessionCard = z.infer<typeof sessionCard>;
+
 export const board = z.strictObject({
   alert: z.strictObject({ kind: z.enum(["overage", "relay"]), text: z.string().min(1), until: epoch }).optional(),
   api_key: z
@@ -35,6 +54,7 @@ export const board = z.strictObject({
   generated_at: epoch,
   limit,
   repos: z.array(z.string().min(1)),
+  sessions: z.array(sessionCard).optional(),
   slots: z.strictObject({ used: z.number().int().min(0) }),
   tasks: z.array(taskCard),
 });
