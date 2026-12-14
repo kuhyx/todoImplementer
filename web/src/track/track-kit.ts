@@ -57,6 +57,7 @@ export const STAGE_ICON: Record<NonNullable<TrackKid["stage"]>, IconName> = {
   shipping: "merge",
   spec: "info",
   spec_wait: "queued",
+  term: "running",
 };
 
 /** One icon with a short text (a number or a duration); the name is the accessible label and the tooltip. */

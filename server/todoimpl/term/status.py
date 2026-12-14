@@ -1,0 +1,145 @@
+"""What a card's terminal session does now, read from its transcript and `term.json` (DOCS-term.md).
+
+Kinds, the first that fits wins:
+- `ended`: the session's `claude` exited (the pane is dead); Send resumes it.
+- `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
+- `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
+  Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
+- `permission`: a `permission_prompt` notification came after the last transcript write.
+- `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`).
+- `finished`: the turn ended with nothing for him.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from . import needs
+
+FILE = "term.json"
+FRESH = 10.0
+TAIL = 4 << 20  # bytes of the transcript read back from its end
+TEXT = 1500
+
+
+@dataclass(frozen=True)
+class View:
+    """One reading of a session."""
+
+    kind: str
+    text: str = ""
+    session_id: str | None = None
+    transcript: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:  # noqa: D102
+        return asdict(self)
+
+
+def read_term(run_dir: Path) -> dict[str, Any]:
+    """Return the card's `term.json` (what the status hook saw), {} when it has none."""
+    try:
+        data = json.loads((run_dir / FILE).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _records(path: Path) -> list[dict[str, Any]]:
+    """Return the transcript's last records, newest first."""
+    with path.open("rb") as handle:
+        size = path.stat().st_size
+        handle.seek(max(0, size - TAIL))
+        raw = handle.read().split(b"\n")
+    if size > TAIL:
+        raw = raw[1:]  # the first line was cut
+    out: list[dict[str, Any]] = []
+    for line in reversed(raw):
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            out.append(rec)
+    return out
+
+
+def _text(content: object) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(b.get("text", "")) for b in content if isinstance(b, dict) and b.get("type") == "text"
+        )
+    return ""
+
+
+def _prompt(rec: dict[str, Any]) -> bool:
+    """Say whether a record is a typed prompt: user text, not meta, a tool result or a command."""
+    if rec.get("type") != "user" or rec.get("isMeta") or rec.get("isSidechain"):
+        return False
+    content = (rec.get("message") or {}).get("content")
+    if isinstance(content, list) and any(
+        isinstance(b, dict) and b.get("type") == "tool_result" for b in content
+    ):
+        return False
+    text = _text(content).lstrip()
+    return bool(text) and not text.startswith(("<command-", "<local-command", "<task-notification"))
+
+
+def _turn(records: list[dict[str, Any]]) -> tuple[str, str]:
+    """Return (state, last reply) of the newest turn: state is working, settled or limit."""
+    reply = ""
+    for rec in records:
+        kind = rec.get("type")
+        if kind == "system" and rec.get("subtype") == "turn_duration":
+            return "settled", reply or _last_reply(records)
+        if kind == "assistant" and not rec.get("isSidechain"):
+            text = _text((rec.get("message") or {}).get("content"))
+            if rec.get("isApiErrorMessage") and rec.get("error") == "rate_limit":
+                return "limit", text
+            reply = reply or text
+        if _prompt(rec):
+            return "working", reply
+    return "working", reply
+
+
+def _last_reply(records: list[dict[str, Any]]) -> str:
+    for rec in records:
+        main = (
+            rec.get("type") == "assistant" and not rec.get("isSidechain") and not rec.get("isApiErrorMessage")
+        )
+        if main and (text := _text((rec.get("message") or {}).get("content")).strip()):
+            return text
+    return ""
+
+
+def read(run_dir: Path, *, alive: bool, now: float) -> View:
+    """Return what the card's session does now; `alive` = its tmux pane still runs `claude`."""
+    term = read_term(run_dir)
+    sid, path = term.get("session_id"), term.get("transcript")
+    if not alive:
+        return View("ended", str(term.get("last_message") or "")[-TEXT:], sid, path)
+    transcript = Path(path) if isinstance(path, str) else None
+    if transcript is None or not transcript.is_file():
+        return View("working", "", sid, path)  # just started: no SessionStart yet
+    mtime = transcript.stat().st_mtime
+    state, reply = _turn(_records(transcript))
+    note = term.get("notification") or {}
+    if note.get("type") == "permission_prompt" and float(note.get("at") or 0) >= mtime - 1:
+        return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
+    if state == "limit":
+        return View("limit", reply[:TEXT], sid, path)
+    if state == "working" or now - mtime < FRESH:
+        return View("working", "", sid, path)
+    return settled(reply, sid, path)
+
+
+def settled(reply: str, sid: str | None, path: str | None) -> View:
+    """Return the view of a turn that ended: needs when its reply hands kuhy work, else finished."""
+    found = needs.lines(reply)
+    if found:
+        return View("needs", "\n".join(found)[:TEXT], sid, path)
+    return View("finished", reply[-TEXT:], sid, path)

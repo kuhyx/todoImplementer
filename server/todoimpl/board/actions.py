@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import modelpick
 from todoimpl.runner.freeok import may_go_free
+from todoimpl.term.host import attach_command
 
 from . import prioaction
 from .button import Action
@@ -15,7 +16,7 @@ from .needs import needs
 from .norepo import is_yours
 from .parts import kuhys
 from .precheck import note_block
-from .status import MANUAL_STAGE, Status
+from .status import MANUAL_STAGE, TERM_STAGE, Status
 from .types import MANUAL_REASON, fmt_when
 
 if TYPE_CHECKING:
@@ -134,7 +135,7 @@ def _primary(  # noqa: PLR0911 - one branch per status keeps the table readable
         return [cancel]
     if status == Status.SHIPPING:
         return [Action("cancel", "Cancel", enabled=False, reason="shipping cannot be cancelled")]
-    if status == Status.PAUSED_LIMIT:
+    if status in (Status.PAUSED_LIMIT, Status.FINISHED):
         return [cancel]
     if status == Status.WAITING_PHONE_UPDATE:  # Retry deploys now, the phone watcher does it when it attaches
         return [_gate("Retry", "start", _missing(repo_missing, block)), cancel]
@@ -189,7 +190,9 @@ def _session(run: RunState, status: Status) -> list[Action]:
     out: list[Action] = []
     if run.stage not in FINAL_STAGES and status != Status.YOURS:
         out.append(_gate("Send to Claude", "send", NO_NOTES if run.closing else None))
-    if run.session_id:
+    if run.stage == TERM_STAGE:  # its own tmux session: attach to it (DOCS-term.md)
+        out.append(Action("copy-resume", "Copy attach command", value=attach_command(run.task_id)))
+    elif run.session_id:
         out.append(_resume(run))
     return out
 

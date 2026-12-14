@@ -20,7 +20,19 @@ from .needs import needs
 from .norepo import is_yours
 from .partedit import with_edit
 from .parts import is_repo_task, kuhys, manual_ask, parts_of
-from .status import CYCLE_ENDS, SHIP_STEP, SILENT, WAITS_FOR, Column, Status, column, compute
+from .status import (
+    CYCLE_ENDS,
+    SHIP_STEP,
+    SILENT,
+    TERM_STAGE,
+    WAITS_FOR,
+    Column,
+    Status,
+    column,
+    compute,
+    term_kind,
+    term_text,
+)
 from .types import Limit, fmt_when, shown_title
 from .umbrella import card_view
 
@@ -69,6 +81,8 @@ def current_line(  # noqa: PLR0911 - one return per status
         return "paused by the usage limit" + (f", resumes {fmt_when(resumes_at, now)}" if resumes_at else "")
     if status == Status.NEEDS_YOU and run is not None:
         return needs(run).text
+    if status == Status.FINISHED and run is not None:  # a terminal session at rest: its last words
+        return _finished(run)
     if status == Status.SHIPPING and run is not None and run.extra.get(SHIP_STEP):
         queued = _wait_line(run)  # a check of the ship queued on the build lock (T2185)
         return f"shipping: {run.extra[SHIP_STEP]}" + (f" {queued}" if queued else "")  # the step (T2060)
@@ -83,8 +97,18 @@ def current_line(  # noqa: PLR0911 - one return per status
     }[status]
 
 
+def _finished(run: RunState) -> str:
+    """Return the last line of a resting session's reply; an ended one says Send resumes it."""
+    if term_kind(run) == "ended":
+        return "the session ended: Send resumes it"
+    lines = [line.strip() for line in term_text(run).splitlines() if line.strip()]
+    return f"finished: {lines[-1][:300]}" if lines else "finished"
+
+
 def _working(run: RunState) -> str:
     """Return the stage line; a run waiting to retry says when and why."""
+    if run.stage == TERM_STAGE:
+        return "working in its terminal session"
     if run.stage == "paused_retry":
         at = time.strftime("%H:%M", time.localtime(run.resume_at or 0))
         return f"retrying at {at}: {run.extra.get('retry_reason', 'a failed turn')}"

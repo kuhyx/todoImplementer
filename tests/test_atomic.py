@@ -13,7 +13,9 @@ from todoimpl.runner import files
 
 SERVER = Path(__file__).resolve().parents[1] / "server" / "todoimpl"
 HAND_ROLLED = re.compile(r"\btmp\.replace\(|os\.replace\(|\.with_suffix\([^)]*tmp")
-ALLOWED = {"atomic.py", "state.py"}  # state.py also holds a flock around its own fsynced rename
+# state.py also holds a flock around its own fsynced rename; ti_status.py is a stdlib-only Claude Code
+# hook that runs outside the venv, and its term.json is rebuilt by the next hook event (DOCS-term.md).
+ALLOWED = {"atomic.py", "state.py", "ti_status.py"}
 
 
 def test_t1901_the_new_file_is_synced_before_the_rename_and_the_directory_after(

@@ -1,0 +1,91 @@
+"""Start or resume a card as a terminal session (DOCS-term.md).
+
+The drive gives the card its worktree, writes the note as the first prompt and starts `ti-<card>`; then it
+ends. The session works on in tmux; `term/watch.py` reads it from then on. `<root>/term.on` switches new
+drives to this driver (Step 1 of the move; the old stage pipeline runs while the file is absent).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from todoimpl import modelpick
+from todoimpl.atomic import write_text
+from todoimpl.board import state as store
+from todoimpl.runner import worktree
+
+from . import host
+
+if TYPE_CHECKING:
+    from todoimpl.board.state import RunState
+    from todoimpl.runner.pipeline import Ctx
+    from todoimpl.todo_mcp.items import Item
+
+STAGE = "term"
+SWITCH = "term.on"
+
+
+def enabled(root: Path, card: str) -> bool:
+    """Say whether a new drive of `card` starts a terminal session.
+
+    An empty `<root>/term.on` switches every card; one that lists card ids (one per line) switches only those.
+    """
+    try:
+        listed = (root / SWITCH).read_text(encoding="utf-8").split()
+    except OSError:
+        return False
+    return not listed or card in listed
+
+
+def prompt(item: Item, run_dir: Path) -> str:
+    """Return the first prompt: the note as kuhy wrote it, its title, body and attached files."""
+    files = sorted(str(p) for p in (run_dir / "attachments").glob("*/*") if p.is_file())
+    parts = [item.title.strip(), item.body.strip()]
+    if files:
+        parts.append("Attached files:\n" + "\n".join(files))
+    return "\n\n".join(p for p in parts if p)
+
+
+def cwd_of(st: RunState, run_dir: Path) -> Path:
+    """Return where the session works: the card's worktree, else its run dir (a note with no repo)."""
+    return Path(st.worktree) if st.worktree and Path(st.worktree).is_dir() else run_dir
+
+
+class TermDriver:
+    """One drive of a terminal card: start its session unless it runs, then rest at stage `term`."""
+
+    def __init__(self, ctx: Ctx, state: RunState, item: Item) -> None:  # noqa: D107
+        self.ctx, self.state, self.item = ctx, state, item
+
+    def run(self) -> None:
+        """Start `ti-<card>` in the card's worktree with the note (and notes sent before) as its prompt."""
+        st, run_dir = self.state, self.ctx.run_dir
+        card = st.task_id
+        try:
+            if self.item.repo and not st.worktree:
+                worktree.attach(st, self.item.repo, self.ctx.root, body=self.item.body)
+            if not host.alive(card):
+                path = run_dir / host.PROMPT
+                write_text(path, "\n\n".join([prompt(self.item, run_dir), *self.ctx.inbox()]))
+                host.start(card, cwd_of(st, run_dir), run_dir, host.claude_line(path, model=pinned(st)))
+        except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
+            st.stage, st.error = "failed", f"The terminal session could not start: {exc}"
+            st.extra["failed_stage"] = STAGE
+        else:
+            st.stage, st.error, st.assignee = STAGE, None, "claude"
+        st.updated = self.ctx.now()
+        store.save(run_dir, st)
+        self.ctx.publish({"type": "stage", "stage": st.stage})
+
+
+def pinned(st: RunState) -> str | None:
+    """Return the model kuhy picked for the card; None = his own default, as in the terminal."""
+    pin = st.extra.get(modelpick.PIN)
+    return pin if isinstance(pin, str) and pin and pin != modelpick.DEFAULT else None
+
+
+def resume(st: RunState, run_dir: Path, session_id: str, text: str) -> None:
+    """Start an ended session again with `text` as its next prompt (`claude --resume`)."""
+    line = host.claude_line(None, model=pinned(st), resume=session_id, text=text)
+    host.start(st.task_id, cwd_of(st, run_dir), run_dir, line)

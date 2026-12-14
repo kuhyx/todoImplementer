@@ -21,6 +21,7 @@ UNITS = (
     "todoimpl.slice",
     "todoimpl-side.slice",
     "todoimpl-.slice.d/50-card-cap.conf",
+    "todoimpl-tmux.service",
 )
 # The board unit is active, the preview unit is not (unless PREVIEW_RC=0 makes it active too).
 SYSTEMCTL = (

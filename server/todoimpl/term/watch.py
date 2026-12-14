@@ -1,0 +1,72 @@
+"""Keep each terminal card's status in its run state (`extra["term"]`), every `EVERY` seconds (DOCS-term.md).
+
+`board/status.compute` maps it to the card's one status. A change is published on the card's bus, so the page
+and the phone refresh. The watcher never starts, stops or types into a session.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from typing import TYPE_CHECKING, Any
+
+from todoimpl.board import state as store
+
+from . import host, status
+from .driver import STAGE
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+log = logging.getLogger("todoimpl.term")
+EVERY = 3.0
+KEY = "term"
+
+
+def cards(root: Path) -> list[str]:
+    """Return the cards whose run rests at stage `term`."""
+    out = []
+    for path in root.glob("*/state.json"):
+        try:
+            st = store.load(path.parent)
+        except Exception:  # noqa: BLE001, S112 - one bad state never stops the watch
+            continue
+        if st is not None and st.stage == STAGE:
+            out.append(st.task_id)
+    return out
+
+
+def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str, Any]], None],
+            lock: threading.Condition | None = None) -> bool:  # fmt: skip
+    """Read one card's session (tmux and files, outside `lock`) and store its view; True when it changed."""
+    run_dir = root / card
+    view = status.read(run_dir, alive=host.alive(card), now=now).as_dict()
+    with lock or threading.Lock():
+        st = store.load(run_dir)
+        if st is None or st.stage != STAGE or st.extra.get(KEY) == view:
+            return False
+        st.extra[KEY] = view
+        st.updated = now
+        store.save(run_dir, st)
+    publish(card, {"type": "stage", "stage": STAGE, "term": view["kind"]})
+    return True
+
+
+def start(root: Path, clock: Callable[[], float], publish: Callable[[str, dict[str, Any]], None],
+          closed: Callable[[], bool], lock: threading.Condition) -> threading.Thread:  # fmt: skip
+    """Start the watch thread; it ends once `closed()` says the engine is closing."""
+
+    def loop() -> None:
+        while not closed():
+            for card in cards(root):
+                try:
+                    refresh(root, card, clock(), publish, lock)
+                except Exception:
+                    log.exception("term watch of %s failed", card)
+            with lock:
+                lock.wait_for(closed, timeout=EVERY)
+
+    thread = threading.Thread(target=loop, name="term-watch", daemon=True)
+    thread.start()
+    return thread

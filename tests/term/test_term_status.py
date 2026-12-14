@@ -1,0 +1,152 @@
+"""A card's terminal session read from its transcript and term.json (DOCS-term.md)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from todoimpl.term import driver, host, needs, status
+
+HOOK = str(Path(status.__file__).parent / "hooks" / "ti_status.py")
+NOW = 1_797_000_000.0
+
+
+def _user(text: str, *, meta: bool = False) -> dict[str, Any]:
+    return {"type": "user", "isMeta": meta, "message": {"role": "user", "content": text}}
+
+
+def _reply(text: str, **extra: Any) -> dict[str, Any]:
+    return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}, **extra}
+
+
+DONE = {"type": "system", "subtype": "turn_duration"}
+BLOCKED = {"type": "system", "subtype": "stop_hook_summary", "hookErrors": ["Are we done now?"]}
+
+
+def _session(tmp_path: Path, records: list[dict[str, Any]], *, age: float = 60.0, **term: Any) -> Path:
+    run = tmp_path / "run"
+    run.mkdir()
+    path = tmp_path / "t.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in records))
+    os.utime(path, (NOW - age, NOW - age))
+    (run / status.FILE).write_text(json.dumps({"session_id": "s1", "transcript": str(path), **term}))
+    return run
+
+
+def test_a_prompt_with_no_turn_end_is_working(tmp_path: Path) -> None:
+    run = _session(tmp_path, [_user("do it"), _reply("on it")])
+    assert status.read(run, alive=True, now=NOW).kind == "working"
+
+
+def test_a_stop_hook_continuation_stays_working(tmp_path: Path) -> None:
+    records = [
+        _user("do it"),
+        _reply("done"),
+        _user("Stop hook feedback: Are we done now?", meta=True),
+        BLOCKED,
+    ]
+    assert status.read(_session(tmp_path, records), alive=True, now=NOW).kind == "working"
+
+
+def test_a_settled_turn_is_finished_with_its_reply(tmp_path: Path) -> None:
+    run = _session(tmp_path, [_user("do it"), _reply("All shipped."), DONE])
+    view = status.read(run, alive=True, now=NOW)
+    assert (view.kind, view.text, view.session_id) == ("finished", "All shipped.", "s1")
+
+
+def test_a_fresh_write_is_still_working(tmp_path: Path) -> None:
+    run = _session(tmp_path, [_user("do it"), _reply("All shipped."), DONE], age=2.0)
+    assert status.read(run, alive=True, now=NOW).kind == "working"
+
+
+def test_a_reply_that_hands_him_steps_needs_him(tmp_path: Path) -> None:
+    reply = "Pushed.\n\nWhat you need to do:\n1. Log in at the bank\n2. Tap Approve\n"
+    view = status.read(_session(tmp_path, [_user("pay"), _reply(reply), DONE]), alive=True, now=NOW)
+    assert view.kind == "needs"
+    assert "Log in at the bank" in view.text
+
+
+def test_a_permission_prompt_needs_him(tmp_path: Path) -> None:
+    note = {
+        "type": "permission_prompt",
+        "message": "Claude needs your permission to use Bash",
+        "at": NOW - 30,
+    }
+    run = _session(tmp_path, [_user("do it"), _reply("running")], notification=note)
+    assert status.read(run, alive=True, now=NOW).kind == "permission"
+
+
+def test_the_plan_limit(tmp_path: Path) -> None:
+    limit = _reply("You've hit your weekly limit · resets 10am", isApiErrorMessage=True, error="rate_limit")
+    view = status.read(_session(tmp_path, [_user("do it"), limit]), alive=True, now=NOW)
+    assert view.kind == "limit"
+
+
+def test_a_dead_pane_is_ended(tmp_path: Path) -> None:
+    run = _session(tmp_path, [_user("do it")], last_message="bye")
+    assert status.read(run, alive=False, now=NOW).kind == "ended"
+
+
+def test_needs_ignores_quoted_and_fenced_text() -> None:
+    assert needs.lines('I removed the "What you need to do" header.\n```\n1. Log in\n2. Tap\n```') == []
+    assert needs.lines("A: plug the Pixel in") == ["A: plug the Pixel in"]
+    assert needs.lines("Manual steps already minimal.")
+
+
+def test_the_hook_writes_term_json_and_follows_a_handoff(tmp_path: Path) -> None:
+    env = {**os.environ, "TODOIMPL_RUN_DIR": str(tmp_path)}
+    for event in (
+        {
+            "hook_event_name": "SessionStart",
+            "session_id": "a",
+            "transcript_path": "/t/a.jsonl",
+            "source": "startup",
+        },
+        {"hook_event_name": "UserPromptSubmit", "session_id": "a"},
+        {
+            "hook_event_name": "SessionStart",
+            "session_id": "b",
+            "transcript_path": "/t/b.jsonl",
+            "source": "startup",
+        },
+        {"hook_event_name": "Notification", "notification_type": "permission_prompt", "message": "m"},
+    ):
+        subprocess.run([sys.executable, HOOK], input=json.dumps(event), text=True, env=env, check=True)
+    data = status.read_term(tmp_path)
+    assert (data["session_id"], data["transcript"]) == ("b", "/t/b.jsonl")
+    assert data["notification"]["type"] == "permission_prompt"
+
+
+def test_the_hook_does_nothing_outside_a_card(tmp_path: Path) -> None:
+    env = {k: v for k, v in os.environ.items() if k != "TODOIMPL_RUN_DIR"}
+    done = subprocess.run([sys.executable, HOOK], input="{}", text=True, env=env, cwd=tmp_path, check=False)
+    assert done.returncode == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_start_line_is_his_wrapper(tmp_path: Path) -> None:
+    line = host.claude_line(tmp_path / "p.md", model="claude-opus-5-5")
+    assert line == f'claude --model claude-opus-5-5 "$(<{tmp_path / "p.md"})"'
+    argv = host.start_argv("abc-0", tmp_path, tmp_path, line)
+    assert argv[:4] == ["new-session", "-d", "-s", "ti-abc-0"]
+    assert "TODOIMPL_RUN_DIR=" + str(tmp_path) in argv
+    assert any(a.startswith("zsh -ic ") for a in argv)
+    assert argv[-7:] == [";", "set-option", "-w", "-t", "=ti-abc-0:", "remain-on-exit", "on"]
+    assert (
+        host.claude_line(None, resume="s1", text="it's plugged in")
+        == "claude --resume s1 'it'\"'\"'s plugged in'"
+    )
+    assert host.attach_command("abc-0") == "tmux -L todoimpl attach -t =ti-abc-0"
+
+
+def test_term_on_empty_switches_every_card_and_a_list_only_its_cards(tmp_path: Path) -> None:
+    assert not driver.enabled(tmp_path, "a-0")
+    (tmp_path / driver.SWITCH).touch()
+    assert driver.enabled(tmp_path, "a-0")
+    (tmp_path / driver.SWITCH).write_text("b-0\nc-1\n", encoding="utf-8")
+    assert not driver.enabled(tmp_path, "a-0")
+    assert driver.enabled(tmp_path, "c-1")

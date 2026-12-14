@@ -13,6 +13,11 @@ from todoimpl.board.types import MANUAL_REASON
 from todoimpl.errors import marks
 from todoimpl.repotask.files import mark_own
 from todoimpl.repotask.start import prepare
+from todoimpl.term import driver as term_driver
+from todoimpl.term import host as term_host
+from todoimpl.term import keys as term_keys
+from todoimpl.term import status as term_status
+from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
 from . import appfix, closing, jobs, latenote, modelswitch, phone, prepin, retry, stopping, whenfree
@@ -40,7 +45,11 @@ RESET = "live_fixes check_fixes nudges ship_fixes deploy_fixes reship hands_nudg
 RESET += ["ask_grants", "ask_grant_total", "ask_forms", "ask_form_total"]  # Start and Retry reset these
 RESET += ["self_resumes", "link_nudges", "gate_kills", "gate_waits", "deploy_kills"]  # Ship reruns (T2340)
 RESET += ["answered_backs", "proof_rounds", "proof_brief", "phone_asks", "gate_job"]  # T2376, T2467, T2522
-RESET += ["implement_nudges", "drift_seen", "drift_fixes"]  # the Ship-entry nudges of a run with nothing ticked
+RESET += [
+    "implement_nudges",
+    "drift_seen",
+    "drift_fixes",
+]  # the Ship-entry nudges of a run with nothing ticked
 
 
 class RunnerError(Exception):
@@ -105,6 +114,7 @@ class Scheduler(PhoneEngine):
         whenfree.recover(self)
         latenote.recover(self)  # a note sent while the card shipped, the ship's deploy restart in between
         self.heal_phone_waits()
+        term_watch.start(self.root, self.clock, self.bus.publish, lambda: self._closed, self._cv)
 
     def start(self, card: str, *, auto_ship: bool | None = None, extra: dict[str, Any] | None = None) -> None:
         """Start, Restart, Retry or Hand back; a failed run (Retry, Hand back) keeps its auto-ship choice.
@@ -209,19 +219,43 @@ class Scheduler(PhoneEngine):
             if st.stage in FINAL:  # a note while shipping reopens the card after the ship (latenote.py)
                 msg = f"The run is {st.stage}: nothing to send to"
                 raise RunnerError(msg, "disabled")
-            self.push_note(card, text.strip())
-            shown = {
-                "type": "activity",
-                "at": self.clock(),
-                "kind": "user",
-                "text": text.strip(),
-                "tool": None,
-            }
-            self.bus.publish(card, shown)
-            if card not in self._active and st.stage != "shipping":
-                self._route(st)
-                self.save(card, st)
-                self.enqueue(card)
+            if (
+                st.stage == term_driver.STAGE
+            ):  # typed into its terminal session, outside the lock (DOCS-term.md)
+                term = st
+            else:
+                term = None
+                self.push_note(card, text.strip())
+                shown = {
+                    "type": "activity",
+                    "at": self.clock(),
+                    "kind": "user",
+                    "text": text.strip(),
+                    "tool": None,
+                }
+                self.bus.publish(card, shown)
+                if card not in self._active and st.stage != "shipping":
+                    self._route(st)
+                    self.save(card, st)
+                    self.enqueue(card)
+        if term is not None:
+            self._send_term(card, term, text.strip())
+
+    def _send_term(self, card: str, st: RunState, text: str) -> None:
+        """Paste `text` into the card's session; an ended one resumes with it as its next prompt."""
+        try:
+            if term_host.alive(card):
+                term_keys.send(card, text)
+            elif sid := term_status.read_term(self.root / card).get("session_id"):
+                term_driver.resume(st, self.root / card, str(sid), text)
+            else:
+                msg = f"{card} has no session to resume yet"
+                raise RunnerError(msg, "conflict")
+        except RuntimeError as exc:
+            raise RunnerError(str(exc), "conflict") from exc
+        self.bus.publish(
+            card, {"type": "activity", "at": self.clock(), "kind": "user", "text": text, "tool": None}
+        )
 
     def after_drive(self, card: str) -> None:
         """Requeue a paused run at the front; reopen a resting run when a note arrived mid-turn."""

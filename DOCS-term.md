@@ -1,0 +1,70 @@
+# Cards as terminal sessions
+
+A card can run as a real Claude Code session in tmux.
+It then works the way kuhy's own `claude` works in a shell.
+The file `<run root>/term.on` turns this on for new drives.
+An empty file turns it on for each card. A file of card ids turns it on for those cards.
+With no such file, the board runs the old stage steps.
+
+## The host
+
+- One tmux server runs on its own socket: `tmux -L todoimpl`.
+- The user unit `todoimpl-tmux.service` runs it, in `todoimpl.slice`.
+  - It reads its setup from `deploy/todoimpl-tmux.conf`.
+  - `scripts/deploy.sh` puts the unit in place and starts it.
+  - The deploy never starts it again: that would end each session.
+  - The server lives on through a new board, a deploy and the night lock.
+  - It has no `DISPLAY`, so no session needs a screen.
+- Each card has one session, `ti-<card>`.
+  - The session runs his own `claude` script through `zsh -ic`.
+  - So his hooks, his model and the 150k handoff all run, as in his shell.
+  - The first prompt is the note: its name, its text and its files.
+  - The board keeps that prompt in `<run>/term-prompt.md`.
+  - The session works in the card's worktree.
+  - A note with no repo works in its run folder.
+  - A model pin adds `--model`. With no pin, his own model runs.
+- `term/driver.py` starts the session. The card then rests at stage `term`.
+- If tmux says no, the card fails and shows why. Retry starts it again.
+
+## What the board does to a session
+
+- Send pastes the text and then sends the Enter key (`term/keys.py`).
+- In the midst of a turn, Claude Code queues the text, as when he types.
+- Send on a dead session runs `claude --resume <id> <text>` in the same tmux session.
+- A model pick types `/model <id>` in the session.
+- Cancel and Done both kill the tmux session.
+- The "Copy attach command" button gives `tmux -L todoimpl attach -t =ti-<card>`.
+- `C-b d` leaves the session, and the session goes on.
+
+## What the card shows
+
+- The hook `term/hooks/ti_status.py` sits in `~/.claude/settings.json`.
+- It runs on five hook events: `SessionStart`, `UserPromptSubmit`, `Stop`, `Notification`, `SessionEnd`.
+- It writes `<run>/term.json`: the session id, the transcript path, the last stop and the last ask.
+- His own sessions lack `TODOIMPL_RUN_DIR`, so the shell skips the hook there.
+- `term/watch.py` reads each `term` card each 3 s.
+- It keeps what it reads in `state.extra["term"]` and tells the page.
+- `term/status.py` picks the first kind that fits:
+
+| Kind | When | Card state |
+|---|---|---|
+| ended | the `claude` in the pane has quit | Finished |
+| permission | a `permission_prompt` came after the last transcript write | Needs you |
+| limit | the turn hit the plan limit | Paused: plan limit |
+| working | no `turn_duration` came since the last prompt | Working |
+| working | the transcript grew in the last 10 s | Working |
+| needs | the turn is over, and its last words give him work | Needs you |
+| finished | the turn is over, with no work for him | Finished |
+
+- A Stop hook that makes the turn go on keeps the card at Working.
+- So does a handoff in the same pane.
+- `term/needs.py` reads his work out of the last words.
+- It comes from `~/.claude/hooks/manual_steps_stop.py`.
+- A Finished card sits in the Needs you list.
+- Its card line shows the last line that Claude wrote.
+
+## Trust
+
+- Claude asks to trust each new folder, but `/home/kuhy` has his trust.
+- That trust holds for each folder in it.
+- So no worktree in `~/.cache/todoImplementer` asks.

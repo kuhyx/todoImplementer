@@ -21,6 +21,7 @@ export const STATUS_ICON: Record<Status, IconName> = {
   cancelled: "failed",
   done: "check",
   done_manually: "check",
+  finished: "check",
   needs_you: "failed",
   paused_limit: "queued",
   queued: "queued",

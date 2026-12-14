@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from todoimpl.runner.pipeline import Ctx, Driver
+from todoimpl.term import driver as term_driver
 from todoimpl.triage.label import RESEARCH, label_of
 from todoimpl.triage.research import ResearchDriver
 
@@ -34,7 +35,11 @@ class UmbrellaDriver(Driver):
 
 
 def driver_for(ctx: Ctx, state: RunState, item: Item) -> Driver:
-    """Return the Driver of a note: the umbrella one for an umbrella, else the normal one."""
+    """Return the Driver of a note: a terminal session (`term.on`), the umbrella one, else the normal one."""
+    if state.stage == term_driver.STAGE or (
+        ctx.run_dir.parent == ctx.root and term_driver.enabled(ctx.root, ctx.run_dir.name)
+    ):
+        return term_driver.TermDriver(ctx, state, item)  # type: ignore[return-value]
     if not is_umbrella(item.body):
         research = (
             item.repo is None and label_of(ctx.run_dir) == RESEARCH

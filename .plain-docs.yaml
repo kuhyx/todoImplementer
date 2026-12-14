@@ -1,5 +1,17 @@
 lang: en
 terms:
+  tmux:
+    forms: [tmux]
+    means: The tmux tool keeps a shell open with no window on screen.
+  worktree:
+    forms: [worktree, worktrees]
+    means: A worktree is a git checkout of its own for one card.
+  transcript:
+    forms: [transcript, transcripts]
+    means: A transcript is the log file that each Claude session writes.
+  handoff:
+    forms: [handoff, handoffs]
+    means: A handoff starts a new session to go on with the work of the old one.
   todo:
     forms: [todo]
     means: The todo app holds the notes that kuhy writes.

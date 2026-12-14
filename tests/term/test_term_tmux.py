@@ -1,0 +1,78 @@
+"""host and keys against a real tmux on a private socket: start, paste plus Enter, a dead pane, kill."""
+
+from __future__ import annotations
+
+import shutil
+import time
+import uuid
+from typing import TYPE_CHECKING
+
+import pytest
+from todoimpl.term import host, keys
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="no tmux")
+
+
+@pytest.fixture
+def socket(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    home = tmp_path_factory.mktemp("home")
+    (home / ".zshrc").write_text("", encoding="utf-8")  # no zsh-newuser-install menu in the test's HOME
+    monkeypatch.setenv("HOME", str(home))
+    name = f"ti-test-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(host, "SOCKET", name)
+    monkeypatch.setattr(host, "ensure_server", lambda: None)  # the test's own server, not the user unit
+    yield name
+    host.run("kill-server")
+
+
+def _until(cond: Callable[[], bool], timeout: float = 15.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not cond():
+        screen = host.run(
+            "capture-pane", "-p", "-t", host.pane(host.sessions()[0] if host.sessions() else "x")
+        ).stdout
+        assert time.monotonic() < deadline, f"timed out; screen: {screen[-800:]}"
+        time.sleep(0.05)
+
+
+def test_send_pastes_the_text_and_presses_enter(socket: str, tmp_path: Path) -> None:
+    out = tmp_path / "typed.txt"
+    host.start("c-0", tmp_path, tmp_path, f"cat > {out}")
+    _until(
+        lambda: (
+            host.run(
+                "display-message", "-p", "-t", host.pane("c-0"), "#{pane_current_command}"
+            ).stdout.strip()
+            == "cat"
+        )
+    )
+    assert host.sessions() == ["c-0"]
+    keys.send("c-0", "it's plugged in; carry on")
+    _until(lambda: out.is_file() and out.read_text(encoding="utf-8").endswith("\n"))
+    assert out.read_text(encoding="utf-8") == "it's plugged in; carry on\n"
+    host.start("c-0", tmp_path, tmp_path, "false")  # a live session is left alone
+    assert host.alive("c-0")
+    host.kill("c-0")
+    _until(lambda: not host.exists("c-0"))
+
+
+def test_a_dead_pane_stays_and_start_respawns_it(socket: str, tmp_path: Path) -> None:
+    host.start("c-1", tmp_path, tmp_path, "true")
+    _until(lambda: host.exists("c-1") and not host.alive("c-1"))  # remain-on-exit: the session stays, dead
+    mark = tmp_path / "again"
+    host.start("c-1", tmp_path, tmp_path, f"touch {mark}; sleep 30")
+    _until(mark.exists)
+    assert host.alive("c-1")
+
+
+def test_the_card_env_reaches_the_session(socket: str, tmp_path: Path) -> None:
+    out = tmp_path / "env.txt"
+    host.start(
+        "c-2", tmp_path, tmp_path / "run", f'echo "$TODOIMPL_CARD $TODOIMPL_RUN_DIR" > {out}; sleep 30'
+    )
+    _until(lambda: out.is_file() and out.read_text(encoding="utf-8").strip() != "")
+    assert out.read_text(encoding="utf-8").split() == ["c-2", str(tmp_path / "run")]

@@ -46,6 +46,7 @@ STATE_WORDS = {  # what kuhy reads on the card (web STATUS_LABEL), as "the card 
     "shipping": "is shipping",
     "waiting_phone_update": "is waiting for the phone",
     "needs_you": "needs you",
+    "finished": "is finished",
     "done": "is done",
     "done_manually": "is done manually",
 }
