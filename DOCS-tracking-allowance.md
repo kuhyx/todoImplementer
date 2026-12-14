@@ -8,11 +8,16 @@ This doc sets how much of the week the board may use each day.
   Past that cap no card starts a plan turn, high ones too.
   `chain._hold` stops a chain at work before its next turn.
   The cap lifts when the next day starts, and it beats the `90 %` hold.
-- kuhy's own cards are exempt (kuhy, 2026-12-14: "I would like them to start immediately").
-  A card whose note kuhy made (`created_by` not `claude`) meets no board hold: not this cap, nor `90 %` or `95 %`.
-  Like his terminal sessions, only the plan limit stops it.
-  The mark is `<run dir>/own.json`, written at Start and at every drive (`repotask/files.mark_own`).
-  Phone and page turns in his manual sessions meet no board hold either (`sessions/sendguard.gate`).
+- No board hold stops a card kuhy asked for.
+  On 2026-12-14 kuhy said he wants such cards to start at once.
+  He wrote the note of such a card, and its `created_by` says `kuhy`.
+  This cap does not hold it, and `90 %` and `95 %` do not hold it.
+  As in his own shell, just the plan limit stops it.
+  The board may build one note from his notes, and that note counts too.
+  The board made that note (`created_by` `claude`), but its lane is `kuhy`.
+  Start and each drive write the mark to `<run dir>/own.json` (`repotask/files.mark_own`).
+  A child card reads the mark and rank of its top card (`files.card_dir`).
+  The board holds no phone or page turn of his hand-run sessions (`sessions/sendguard.gate`).
 - Each day of the week adds `19 %` of the week.
   The days `Tue`, `Wed` and `Thu` add half that.
   kuhy chose this on 2026-12-07.

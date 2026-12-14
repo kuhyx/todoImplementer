@@ -98,9 +98,9 @@ def _launch(  # noqa: PLR0913, PLR0917 - the turn environment plus its route
     # kuhy's pick, else Opus for a repo he does not own (T2659), else the ticket model (T2582, T2641)
     pin = pinned(state) or foreign.model(state.repo) or ticketmodel.of(state)
     model = pin or model
-    soft = hold.soft(
-        files.root_of(env.run_dir), env.now(), cardfiles.priority(env.run_dir), own=cardfiles.own(env.run_dir)
-    )
+    root = files.root_of(env.run_dir)
+    card = cardfiles.card_dir(root, env.run_dir.name)  # an umbrella child's marks are its umbrella's
+    soft = hold.soft(root, env.now(), cardfiles.priority(card), own=cardfiles.own(card))
     if route == "plan" and soft:  # kuhy 2026-12-13: a soft hold runs Sonnet, never the free models
         model = hold.capped(model or claude.model_for(role))
         env.activity("system", f"the weekly hold is on but Claude has usage left: this turn runs on {model}")
