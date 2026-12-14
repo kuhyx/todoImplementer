@@ -39,7 +39,7 @@ describe("task drawer", () => {
   });
 
   it("draws every action in the bar and a disabled one carries the server's reason", async () => {
-    const c = { ...card("working"), actions: [...card("working").actions, { enabled: false, id: "open", label: "Open in terminal", reason: "it has no terminal" } as Action] };
+    const c = { ...card("working"), actions: [...card("working").actions, { enabled: true, id: "wont", label: "Won't do", reason: null } as Action, { enabled: false, id: "open", label: "Open in terminal", reason: "it has no terminal" } as Action] };
     await open(c, TRANSCRIPT);
     const openButton = q<HTMLButtonElement>('.drawer-bar [data-action="open"]');
     expect(openButton.disabled).toBe(true);
@@ -47,6 +47,7 @@ describe("task drawer", () => {
     expect(q('.drawer-bar [data-action="copy-resume"]')).not.toBeNull();
     expect(q('.drawer-bar [data-action="cancel"]').getAttribute("aria-label")).toBe("Cancel run");
     expect(q(".drawer-bar [data-close]")).not.toBeNull();
+    expect(document.querySelectorAll('.drawer-bar [data-action="cancel"], .drawer-bar [data-action="wont"]')).toHaveLength(1);
   });
 
   it("Done and Delete ask with a first click and post on the second", async () => {
