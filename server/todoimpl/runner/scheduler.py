@@ -144,7 +144,7 @@ class Scheduler(PhoneEngine):
             st.extra.update(extra or {})
             prepin.adopt(st, self.root / card)  # a model kuhy picked before this Start (T2478)
             self.save(card, st)
-            mark_own(self.root / card, item.created_by)  # kuhy's card: no board hold (DOCS-tracking-allowance)
+            mark_own(self.root / card, item)  # kuhy's card: no board hold (DOCS-tracking-allowance)
             if st.stage != "gate":
                 self.enqueue(card, first=marks.is_tokenopt_run(st))  # the reset's tokenopt run goes first
 

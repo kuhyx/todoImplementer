@@ -81,13 +81,38 @@ def snapshot(run_dir: Path, item: Item, note_priority: str = "medium") -> None:
     fix = any(not free_ok(text) for text in (item.body, *(p.body for p in item.parts if p.actionable)))
     write_json(run_dir / PRIORITY, {"priority": level, "lane": first, "error_fix": fix})
     buildqueue.write_level(run_dir, level)  # the build queue's order (T2683)
-    mark_own(run_dir, item.created_by)
+    mark_own(run_dir, item)
 
 
-def mark_own(run_dir: Path, created_by: str) -> None:
-    """Record whether kuhy made the card's note (`created_by` other than claude, DOCS-tiers.md)."""
+def is_own(item: Item) -> bool:
+    """Say whether kuhy asked for the card: his note, or a merge of notes with one of his open (DOCS-merge.md).
+
+    Live (7ea3770e-0, 2026-12-14): "Merge similar tasks" made an umbrella of two of kuhy's notes; the merged
+    note is `created_by` claude, so the card still waited on the daily allowance.
+    """
+    if item.created_by != "claude":
+        return True
+    return lane.SECTION.search(item.body) is not None and lane.of_text(item.body) == lane.KUHY
+
+
+def mark_own(run_dir: Path, item: Item) -> None:
+    """Record whether kuhy asked for the card (`is_own`): only the plan limit holds it then."""
     if run_dir.is_dir():
-        write_json(run_dir / OWN, {"own": created_by != "claude"})
+        write_json(run_dir / OWN, {"own": is_own(item)})
+
+
+def card_dir(root: Path, card: str) -> Path:
+    """Return the run dir that holds `card`'s priority and own mark: an umbrella child's is its umbrella's.
+
+    A child's drive has the board root and its own id (`7ea3770e-2`), but its run dir is
+    `<note>-0/children/<id>`; read as `root / card` it was a medium card nobody made.
+    """
+    found = root / card
+    if found.is_dir():
+        return found
+    note = card.partition("-")[0]
+    parent = root / f"{note}-0"
+    return parent if (parent / "children" / card).is_dir() else found
 
 
 def own(run_dir: Path) -> bool:
