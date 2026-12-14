@@ -11,7 +11,8 @@ const kMaxTitle = 200;
 const kMaxNoteBytes = 15 * 1024;
 
 /// Why the note cannot be sent as it is; null when it fits.
-String? noteTooBig(String text) => utf8.encode(text.trim()).length > kMaxNoteBytes
+String? noteTooBig(String text) =>
+    utf8.encode(text.trim()).length > kMaxNoteBytes
     ? 'note is over 15 KB: shorten it'
     : null;
 

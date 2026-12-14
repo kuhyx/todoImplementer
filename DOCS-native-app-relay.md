@@ -36,16 +36,14 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 | `snap/merges` | worker | exactly the `GET /api/merges` body |
 | `presence/workers/{dev}` | worker | heartbeat every 30 s, with `version` and `build` (replaces `GET /version`) |
 | `presence/clients/{dev}` | app | platform, app version, build number, `seen`, FCM token or null |
-| `watch/{dev}` | worker | which card's live feed is mirrored for that client, and until when |
-| `live/{card}/{seq}` | worker | the `/api/live` events of a watched card, key `s` + 9-digit seq continuing above the highest stored key (restarts too), last 200 kept; a new mirror skips activity already there (T2345) and writes one PATCH per second (T2346) |
 | `requests/{rid}/req` | app | a request (`relay-request.schema.json`) |
 | `requests/{rid}/claim` (clear) | worker | lease, attempt and phase, as the tutor |
 | `requests/{rid}/result` | worker | the answer (`relay-result.schema.json`) |
 
 Publishing: the worker writes a `snap` node when its JSON changes, at most every 250 ms per node, then bumps
-`rev`. The app streams `rev`, `presence/workers` and, while a drawer is open, `live/{card}`; it GETs a `snap` node
-when its counter moves. The app keeps each card's last feed (in memory, the newest 50 events in its preferences on
-close) and shows it at once on the next open (T2353). Offline-first (T2603, `app/lib/sync/offline_relay.dart`): the app keeps the last `snap/board`, `snap/sessions`, `snap/usage`, and every card's `task_detail` on disk (2 MB budget, oldest out), prefetches the details of cards whose `updated` moved on each board sync, one request at a time, and shows the kept copy before the live answer. The live board stream reconnects with backoff (2 s doubling to 60 s), so an offline error never blanks the kept board; a running card is prefetched at most once a minute. A `new_task` or `task_send` whose PUT failed (`offline`, never `timeout`) goes to an on-disk outbox, shows as an unsent card at once and is sent in order on the next board sync (T2604, `app/lib/sync/outbox.dart`). An entry with no id, or one whose id is no ULID (a restored backup's), gets a fresh ULID before it is sent: the worker never claims any other rid, so such a head waited unanswered for good, and since `rev` stays closed while a request is in flight, no list moved until a relaunch (c519e970-2). A `snapshot_refresh` request republishes every node (pull to refresh, first start).
+`rev`. The app streams `rev` and `presence/workers`; it GETs a `snap` node
+when its counter moves (the live feed mirror, `watch/{dev}` and `live/{card}`, went in 2026-12: the phone's card sheet
+shows the card's session transcript instead). Offline-first (T2603, `app/lib/sync/offline_relay.dart`): the app keeps the last `snap/board`, `snap/sessions`, `snap/usage`, and every card's `task_detail` on disk (2 MB budget, oldest out), prefetches the details of cards whose `updated` moved on each board sync, one request at a time, and shows the kept copy before the live answer. The live board stream reconnects with backoff (2 s doubling to 60 s), so an offline error never blanks the kept board; a running card is prefetched at most once a minute. A `new_task` or `task_send` whose PUT failed (`offline`, never `timeout`) goes to an on-disk outbox, shows as an unsent card at once and is sent in order on the next board sync (T2604, `app/lib/sync/outbox.dart`). An entry with no id, or one whose id is no ULID (a restored backup's), gets a fresh ULID before it is sent: the worker never claims any other rid, so such a head waited unanswered for good, and since `rev` stays closed while a request is in flight, no list moved until a relaunch (c519e970-2). A `snapshot_refresh` request republishes every node (pull to refresh, first start).
 
 ## Sealing
 
@@ -54,8 +52,8 @@ JSON, key = Argon2id of the shared crdt-sync password, AAD = the unit's full pat
 another path or rid. Clear: `meta`, `e2e`, `rev`, `requests/*/claim`, `created` in `req`, `at` in `result`,
 `beat` in worker presence, `seen` in client presence. Units: everything else. Unlike the tutor, **no legacy
 plaintext unit is accepted anywhere**: this root never had one. RTDB stores no empty object, so a `req` whose `body`
-(or `args`) was `{}` arrives without it, and `live_watch` `{card: null}` arrives as `{}`; the worker reads
-the missing key as `{}` (as `null` for that card, and for the `mark` of a `session_mark`, an unmark). For the same reason a result or snap node arrives without its
+(or `args`) was `{}` arrives without it; the worker reads
+the missing key as `{}` (and for the `mark` of a `session_mark`, as an unmark). For the same reason a result or snap node arrives without its
 `null` values and empty lists and objects; the app reads a missing key as that empty value.
 
 ## Kinds
@@ -88,7 +86,6 @@ Read kinds (lane `read`, up to 4 at once). The GET routes that a `snap` node doe
 | `task_shot` | `GET /api/task/<card>/shot/<name>` | `{card, name}` | `{png_b64}`, at most 4 MB of PNG |
 | `umbrella`, `umbrella_log` | `GET /api/umbrella/<card>[/log/<log>]` | `{card}`, `{card, log}` | `umbrella.schema.json` |
 | `tokens` | `GET /api/tokens[<path>]?<query>` | `{path, query}` | the tokens router's body |
-| `live_watch` | `GET /api/live?id=<card>` (SSE) | `{card}` or `{card: null}` | `{}`; the feed lands in `live/{card}` |
 | `image_upload` | none (stages like `POST /api/upload`) | `{data_b64}` | `{upload: {id, name, size}}`; 40 MB req cap |
 | `snapshot_refresh` | `GET /api/board`, `/api/usage`, `/api/sessions`, `/api/merges` | `{}` | `{}`; nodes republished |
 | `notify_test` | none | `{}` | `{}`; sends one ping to the asking device |

@@ -99,8 +99,10 @@ class CardTile extends StatelessWidget {
 /// Glyph of a card's status, as a session card's kind glyph (kuhy,
 /// 2026-12-14: every card in one format).
 IconData cardStatusIcon(String status) => switch (status) {
-  'working' || 'shipping' || 'queued' || 'waiting_phone_update' =>
-    Icons.autorenew,
+  'working' ||
+  'shipping' ||
+  'queued' ||
+  'waiting_phone_update' => Icons.autorenew,
   'needs_you' || 'paused_limit' => Icons.priority_high,
   'backlog' || 'yours' || 'unsent' => Icons.radio_button_unchecked,
   _ => Icons.check_circle_outline,

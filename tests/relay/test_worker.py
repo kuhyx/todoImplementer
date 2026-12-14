@@ -225,17 +225,11 @@ def test_heart_learns_the_skew(fake: FakeRtdb) -> None:
     assert fake.get(f"{ROOT}/presence/workers/w1")["beat"] == fake.now_ms
 
 
-def test_local_kinds_refresh_and_watch(fake: FakeRtdb, router: Router, backend: FakeBackend) -> None:
-    results = answer(
-        fake,
-        board_handlers(router),
-        [
-            req("snapshot_refresh", {}),
-            req("live_watch", {"card": backend.task_id}),
-            req("live_watch", {"card": None}),
-        ],
-    )
-    assert [r["ok"] for r in results] == [True, True, True]
+def test_local_kinds_refresh(fake: FakeRtdb, router: Router, backend: FakeBackend) -> None:
+    results = answer(fake, board_handlers(router), [req("snapshot_refresh", {}), req("live_watch", {"card": None})])
+    # the phone's live feed mirror is gone: an old app's watch is refused, nothing is mirrored
+    assert [r["ok"] for r in results] == [True, False]
+    assert fake.get(f"{ROOT}/live") is None
     assert fake.get(f"{ROOT}/snap/usage") == pruned(backend.usage_data)
 
 

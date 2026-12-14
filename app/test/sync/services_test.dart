@@ -48,7 +48,7 @@ void main() {
     expect(FirebaseConfig.compiled, isA<FirebaseConfig>());
   });
 
-  test('[T2310] the production relay really listens to live/{card}', () async {
+  test('[T2310] the production relay really watches rev for merges', () async {
     SharedPreferences.setMockInitialValues({'todoimpl.device_id': 'd1'});
     const config = FirebaseConfig(
       apiKey: 'k',
@@ -59,12 +59,14 @@ void main() {
     final relay =
         ((await AppServices.open(config)).relay as OfflineRelay).inner
             as RtdbBoardRelay;
-    // Not signed in: the real listen reports its failed connect instead of
-    // ending at once with no event, as the unwired default did.
-    final first = await relay
-        .listen('todoimpl/v1-e2e/live/c1')
-        .first
-        .timeout(const Duration(seconds: 5));
-    expect(first, isA<RtdbDisconnected>());
+    // The unwired default ends at once with no event, so merges never
+    // refreshed; the real rev watcher stays open.
+    var ended = false;
+    final sub = relay
+        .revOf('merges')
+        .listen((_) {}, onError: (_) {}, onDone: () => ended = true);
+    await pumpEventQueue();
+    expect(ended, isFalse);
+    await sub.cancel();
   });
 }

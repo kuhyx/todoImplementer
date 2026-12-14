@@ -15,14 +15,8 @@ void main() {
   late Map<String, Object?> tree;
   late Map<String, StreamController<Object?>> watches;
   late StreamController<int> revs;
-  late StreamController<RtdbEvent> events;
-  late List<String> listened;
 
-  RtdbBoardRelay relay({
-    bool seams = true,
-    Duration renewEvery = const Duration(seconds: 60),
-  }) => RtdbBoardRelay(
-    renewEvery: renewEvery,
+  RtdbBoardRelay relay({bool seams = true}) => RtdbBoardRelay(
     client: RtdbClient(
       layout: kTodoImplLayout,
       databaseUrl: 'https://db.example',
@@ -42,25 +36,12 @@ void main() {
     revOf: seams
         ? (key) => key == 'merges' ? revs.stream : const Stream.empty()
         : null,
-    listen: seams
-        ? (path) {
-            listened.add(path);
-            return events.stream;
-          }
-        : null,
   );
-
-  List<String> sentKinds() => [
-    for (final e in tree.entries)
-      if (e.key.endsWith('/req')) (e.value! as Map)['kind'] as String,
-  ];
 
   setUp(() {
     tree = {};
     watches = {};
     revs = StreamController<int>();
-    events = StreamController<RtdbEvent>();
-    listened = [];
   });
 
   test('merges: first snapshot, then each rev move', () async {
@@ -77,65 +58,9 @@ void main() {
     unawaited(sub.cancel());
   });
 
-  test('default seams: merges once, live feed silent', () async {
+  test('default seams: merges once', () async {
     final r = relay(seams: false);
     expect(await r.merges().toList(), [isEmpty]);
-    final feed = <List<Object?>>[];
-    final sub = r.liveFeed('c1').listen(feed.add);
-    await pumpEventQueue();
-    expect(feed, isEmpty);
-    await sub.cancel();
-  });
-
-  test('liveFeed watches, applies puts and patches, releases', () async {
-    final r = relay();
-    final feeds = <List<Map<String, dynamic>>>[];
-    final sub = r.liveFeed('c1').listen(feeds.add);
-    await pumpEventQueue();
-    expect(listened, [fullPath('live/c1')]);
-    events
-      ..add(
-        const RtdbPut('/', {
-          's000000002': {'type': 'activity', 'text': 'b'},
-          's000000001': {'type': 'activity', 'text': 'a'},
-        }),
-      )
-      ..add(const RtdbConnected())
-      ..add(
-        const RtdbPatch('/', {
-          's000000003': {'type': 'stage', 'stage': 'implement'},
-        }),
-      );
-    await pumpEventQueue();
-    expect(feeds.length, 2);
-    expect(feeds.last.map((e) => e['text'] ?? e['stage']), [
-      'a',
-      'b',
-      'implement',
-    ]);
-    await sub.cancel();
-    await pumpEventQueue();
-    expect(sentKinds(), ['live_watch', 'live_watch']);
-  });
-
-  List<Object?> watchedCards() => [
-    for (final e in tree.entries)
-      if (e.key.endsWith('/req') && (e.value! as Map)['kind'] == 'live_watch')
-        ((e.value! as Map)['body'] as Map)['card'],
-  ];
-
-  test('[T2311] liveFeed renews live_watch until cancelled', () async {
-    final r = relay(renewEvery: const Duration(milliseconds: 20));
-    final sub = r.liveFeed('c1').listen((_) {});
-    await Future<void>.delayed(const Duration(milliseconds: 90));
-    expect(watchedCards().length, greaterThanOrEqualTo(3));
-    expect(watchedCards().toSet(), {'c1'});
-    await sub.cancel();
-    await pumpEventQueue();
-    final released = watchedCards();
-    expect(released.last, isNull);
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(watchedCards(), released);
   });
 
   test('[T2313] a request with no answer times out, stops watching', () async {
@@ -146,18 +71,5 @@ void main() {
     expect((out as RelayFailed).code, 'timeout');
     expect(out.retry, isTrue);
     expect(watches.values.single.hasListener, isFalse);
-  });
-
-  test('feedOf ignores non-maps and non-object children', () {
-    expect(feedOf(null), isEmpty);
-    expect(
-      feedOf({
-        's1': 3,
-        's0': {'type': 'x'},
-      }),
-      [
-        {'type': 'x'},
-      ],
-    );
   });
 }

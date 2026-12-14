@@ -41,7 +41,6 @@ def test_guard1_unknown_kind_runs_nothing(fake: FakeRtdb, router: Router, backen
         req("task_shot", {"card": "abcd1234-0", "name": "a.jpg"}),
         req("task_shot", {"card": "abcd1234-0", "name": "a" * 200 + ".png"}),
         req("umbrella_log", {"card": "abcd1234-0", "log": "a/b"}),
-        req("live_watch", {"card": 7}),
         req("snapshot_refresh", {"x": 1}),
         req("credits_fallback", {"args": 1}),
     ],

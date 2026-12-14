@@ -6,7 +6,6 @@ import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
-import 'package:todo_implementer/sync/feed_cache.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
@@ -77,11 +76,9 @@ class AppServices {
       dev: dev,
       watch: hub.watch,
       moves: () => rev.changesOf('board'),
-      // Without these the relay falls back to never-emitting seams: the
-      // live feed spun forever and merges never refreshed (T2310).
+      // Without it the relay falls back to a never-emitting seam: merges
+      // never refreshed (T2310).
       revOf: rev.changesOf,
-      listen: stream.listen,
-      feeds: PrefsFeedCache(await SharedPreferences.getInstance()),
     );
     // Offline-first (T2603): the last board, sessions, usage and card
     // details stay on disk.

@@ -121,11 +121,9 @@ void main() {
     expect(PrefsLocalCopy(prefs).stamp('c1'), isNull);
   });
 
-  test('[T2603] feeds and merges pass through', () async {
+  test('[T2603] merges pass through', () async {
     final inner = FakeRelay();
     final relay = restart(inner);
-    expect(relay.liveFeed('c1'), isNotNull);
-    expect(inner.feeds.keys, ['c1']);
     final merges = relay.merges().first;
     inner.mergesOut.add(const []);
     expect(await merges, isEmpty);

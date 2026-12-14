@@ -220,9 +220,8 @@ class _SessionSheetState extends State<SessionSheet> {
                 busy: _talking,
                 sent: _sent,
                 onSend: () => unawaited(_send()),
-                onStop: () => unawaited(
-                  _talk(kSessionStop, stopBody(widget.session.id)),
-                ),
+                onStop: () =>
+                    unawaited(_talk(kSessionStop, stopBody(widget.session.id))),
               ),
               Wrap(
                 spacing: AppSpacing.sm,
