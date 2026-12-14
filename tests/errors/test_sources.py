@@ -22,11 +22,18 @@ def _state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
 
+def kartka_tool(tmp_path: Path) -> None:
+    tool = tmp_path / "home" / "src" / "kartka" / "tools" / "errors" / "run.sh"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("#!/bin/sh\n", encoding="utf-8")
+
+
 def settings(tmp_path: Path, value: object) -> None:
     (tmp_path / "settings.json").write_text(json.dumps({"error_sources": value}), encoding="utf-8")
 
 
 def test_the_default_is_kartka_under_the_state_root(tmp_path: Path) -> None:
+    kartka_tool(tmp_path)
     (found,) = sources.configured()
     assert (found.app, found.repo, found.adapter) == ("kartka", "kuhyx/kartka", "kartka")
     assert found.path == tmp_path / "state" / "kartka-errors" / "state.json"
@@ -59,8 +66,13 @@ def test_settings_replace_the_default_and_bad_entries_are_skipped(tmp_path: Path
 
 
 def test_a_non_list_setting_falls_back_to_the_default(tmp_path: Path) -> None:
+    kartka_tool(tmp_path)
     settings(tmp_path, "nope")
     assert [s.app for s in sources.configured()] == ["kartka"]
+
+
+def test_no_default_once_kartka_retired_its_tool() -> None:
+    assert sources.configured() == []  # kartka e9a020f: its errors come in through app-errors/kartka.json
 
 
 def test_an_empty_list_turns_the_default_off(tmp_path: Path) -> None:
@@ -68,7 +80,8 @@ def test_an_empty_list_turns_the_default_off(tmp_path: Path) -> None:
     assert sources.configured() == []
 
 
-def test_every_json_file_in_app_errors_is_a_contract_source(tmp_path: Path) -> None:
+def test_every_json_file_in_app_errors_is_a_contract_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sources.shutil, "which", lambda _name: None)
     settings(tmp_path, [])
     write_report(tmp_path / "state" / "app-errors" / "tutor.json", rec(app="tutor", repo="kuhyx/tutor"))
     (tmp_path / "state" / "app-errors" / "notes.txt").write_text("x", encoding="utf-8")
