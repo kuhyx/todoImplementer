@@ -140,7 +140,18 @@ def test_the_start_line_is_his_wrapper(tmp_path: Path) -> None:
         host.claude_line(None, resume="s1", text="it's plugged in")
         == "claude --resume s1 'it'\"'\"'s plugged in'"
     )
-    assert host.attach_command("abc-0") == "tmux -L todoimpl attach -t =ti-abc-0"
+    assert host.attach_command("abc-0") == "tmux -L todoimpl attach -t '=ti-abc-0'"
+    assert host.attach_command("abc-0", ssh="pc") == (
+        "ssh -t pc 'tmux -L todoimpl attach -t '\"'\"'=ti-abc-0'\"'\"''"
+    )
+    for shell in ("zsh", "bash"):  # the copied line runs as typed in his shell, `=` included
+        argv = subprocess.run(
+            [shell, "-fc", f"printf '%s\\n' {host.attach_command('abc-0')}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        assert argv == ["tmux", "-L", "todoimpl", "attach", "-t", "=ti-abc-0"]
 
 
 def test_term_on_empty_switches_every_card_and_a_list_only_its_cards(tmp_path: Path) -> None:
