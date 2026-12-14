@@ -38,7 +38,8 @@ same transcript goes on:
 - with none, and a last reply that waits on him (`Q:` or `A:`), it resumes with no prompt and shows what it asked;
 - else the prompt is "continue".
 
-- A headless turn that still runs ends first: resuming a live session would fork it.
+- A headless turn that still runs ends first, an umbrella child's too: resuming a live session would fork it,
+  and two sessions in one worktree undo each other's edits (seen live on 7ea3770e-0 at the cutover).
   The card stays Working meanwhile; Cancel stops that turn.
 - A server start queues each open card that rests on him (Needs you, plan limit, phone) to move it
   (`runner/recovery.py`, `moves_now`). Working and queued cards move on their next drive.
