@@ -9,8 +9,8 @@ the route never disagree. In order:
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
 - a phone or page turn already runs in it: "a turn is already running";
 - `MAX_RUNNING` phone or page turns run (outside the board's slots): "3 phone turns already running";
-- the allowance gate a high-priority card meets (`usage/hold.held`, the plan limit `credits/route.choose`
-  waits on): its own reason.
+- the plan limit (`credits/route.choose`): its own reason. No board hold (daily allowance, weekly reserve)
+  stops kuhy's own sessions, as none stops his terminal (kuhy 2026-12-14).
 
 The night refusal is not here: it is the relay worker's (`relay/worker.by_day`), so it holds for the phone only.
 """
@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING, Any, Final
 from todoimpl.board.state import run_root
 from todoimpl.credits import route
 from todoimpl.tokens_api import paths
-from todoimpl.usage import hold
 from todoimpl.usage.limits import limit_state
 
 from . import phonestore
@@ -59,16 +58,13 @@ def _when(epoch: float | None) -> str:
 
 
 def gate(root: Path | None = None, now: float | None = None) -> str | None:
-    """Return why the allowance gate holds a high-priority turn now, None when it lets one start."""
+    """Return why the plan limit holds a turn now, None when it lets one start.
+
+    These are kuhy's own sessions: like his terminal, no board hold (daily allowance, weekly reserve) stops
+    them, only the plan limit itself (kuhy 2026-12-14).
+    """
     root = run_root() if root is None else root
     now = time.time() if now is None else now
-    if hold.held(root, now, hold.HIGH):
-        until = _when(hold.until(root, now))
-        if hold.level(root, now) == hold.ALL:
-            return f"the weekly reserve holds every turn until {until}"
-        share = hold.allowance(root, now)
-        allowed = f" ({share:.0%} of the week)" if share is not None else ""
-        return f"over today's allowance{allowed} until {until}"
     choice = route.choose(root, now)
     limit = limit_state(root)
     if choice.route is None or limit.active(now):  # a phone turn runs on the plan, never on the credits

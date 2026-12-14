@@ -120,15 +120,21 @@ def used(root: Path, now: float) -> float | None:
     return _num(_read(root), "used") if level(root, now) != NONE else None
 
 
-def held(root: Path, now: float, priority: str) -> bool:
-    """Say whether a card of `priority` may start no plan turn now."""
+def held(root: Path, now: float, priority: str, *, own: bool = False) -> bool:
+    """Say whether a card of `priority` may start no plan turn now.
+
+    `own`: kuhy made the card. Like his terminal sessions it meets no board hold, only the plan limit itself
+    (kuhy 2026-12-14: "I would like them to start immediately").
+    """
+    if own:
+        return False
     found = level(root, now)
     return found in {ALL, ALLOWANCE} or (found == LOW_MEDIUM and priority != HIGH)
 
 
-def soft(root: Path, now: float, priority: str) -> bool:
+def soft(root: Path, now: float, priority: str, *, own: bool = False) -> bool:
     """Say whether only a soft hold (the daily allowance or 90 %) keeps `priority` off the plan: usage is left."""
-    return held(root, now, priority) and level(root, now) != ALL
+    return held(root, now, priority, own=own) and level(root, now) != ALL
 
 
 def capped(model: str) -> str:
