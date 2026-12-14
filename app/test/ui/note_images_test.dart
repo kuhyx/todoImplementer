@@ -120,14 +120,6 @@ void main() {
     expect(scale(), greaterThan(2));
   });
 
-  testWidgets('[T2535] the grid tile shows the first image', (tester) async {
-    await _sheet(tester, open: false);
-    expect(
-      find.byKey(const ValueKey('tile-image-3d6cd2ea-de63/1.jpg')),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('[T2535] an image the PC cannot send shows a broken glyph', (
     tester,
   ) async {
@@ -137,8 +129,8 @@ void main() {
     );
     expect(
       find.byIcon(Icons.broken_image_outlined),
-      findsNWidgets(2),
-    ); // tile + sheet
+      findsOneWidget,
+    ); // the sheet: the tile is drawn as a session tile, with no image
   });
 
   testWidgets('[T2535] the detail page shows the note images too', (
