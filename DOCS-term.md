@@ -14,6 +14,7 @@ With no such file, the board runs the old stage steps.
   - `scripts/deploy.sh` puts the unit in place and starts it.
   - The deploy never starts it again: that would end each session.
   - The server lives on through a new board, a deploy and the night lock.
+  - `scripts/term_lockdown_drill.py` checks this: a GUI client goes, and its session runs on.
   - It has no `DISPLAY`, so no session needs a screen.
 - Each card has one session, `ti-<card>`.
   - The session runs his own `claude` script through `zsh -ic`.
@@ -34,7 +35,7 @@ With no such file, the board runs the old stage steps.
 - A model pick types `/model <id>` in the session.
 - If Claude Code asks "Switch model?", the pick says yes with Enter.
 - Cancel and Done both kill the tmux session.
-- The "Copy attach command" button gives `tmux -L todoimpl attach -t =ti-<card>`.
+- The "Copy attach command" button gives `tmux -L todoimpl attach -t '=ti-<card>'`.
 - `C-b d` leaves the session, and the session goes on.
 
 ## What the card shows

@@ -123,5 +123,6 @@ def kill(card: str) -> None:
 
 def attach_command(card: str, *, ssh: str | None = None) -> str:
     """Return the shell command that opens the card's session in a terminal; `ssh` = over ssh to that host."""
-    inner = f"tmux -L {SOCKET} attach -t ={name(card)}"
-    return f"ssh -t {ssh} {inner}" if ssh else inner
+    # Quoted: zsh expands an unquoted `=word` to the path of a command named `word` ("ti-x not found").
+    inner = f"tmux -L {SOCKET} attach -t '={name(card)}'"
+    return f"ssh -t {ssh} {shlex.quote(inner)}" if ssh else inner
