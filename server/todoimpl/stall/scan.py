@@ -17,8 +17,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from todoimpl.runner import freeworker, orphans
-from todoimpl.runner.workerwait import EXIT, PID
+from todoimpl.runner import orphans
 
 from . import output, subagent
 from .advisor import ADVISOR, pending_until
@@ -38,6 +37,10 @@ class Running:
     run_dir: Path
     since: float
     pid: int
+
+
+WORKER_TIMEOUT = 3600.0  # a free worker's own cap (the gone runner/freeworker.py TIMEOUT)
+EXIT, PID = ".exit", ".pid"  # the marks a free worker left beside its log (the gone runner/workerwait.py)
 
 
 def last_activity(path: Path, tail: int = TAIL) -> float | None:
@@ -99,7 +102,7 @@ def workers(run_dir: Path) -> float | None:
         try:
             pid = int(pid_file.read_text(encoding="utf-8"))
             if Path(f"/proc/{pid}").exists():
-                ends.append(pid_file.stat().st_mtime + freeworker.TIMEOUT)
+                ends.append(pid_file.stat().st_mtime + WORKER_TIMEOUT)
         except OSError, ValueError:
             continue
     return max(ends, default=None)
