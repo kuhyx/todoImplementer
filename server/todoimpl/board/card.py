@@ -11,7 +11,7 @@ from todoimpl.errors.marks import TOKENOPT, is_tokenopt_run, signatures
 from todoimpl.newtask import imagelinks
 from todoimpl.repotask import lane, ticketmodel
 
-from . import cyclefloor
+from . import autorun, cyclefloor
 from .actions import actions
 from .badges import tier_badges
 from .creating import overlay as being_created
@@ -104,11 +104,20 @@ def _finished(run: RunState) -> str:
 def _working(run: RunState) -> str:
     """Return the stage line; a run waiting to retry says when and why."""
     if run.stage == TERM_STAGE:
-        return "working in its terminal session"
+        return _overseen(run) if term_kind(run) in autorun.RESTS else "working in its terminal session"
     if run.stage == "paused_retry":
         at = time.strftime("%H:%M", time.localtime(run.resume_at or 0))
         return f"retrying at {at}: {run.extra.get('retry_reason', 'a failed turn')}"
     return _wait_line(run) or run.stage
+
+
+def _overseen(run: RunState) -> str:
+    """Return the line of an automatic card whose session rests while the overseer moves it on."""
+    rec = autorun.record(run.extra)
+    nxt = rec.get("next")
+    if isinstance(nxt, int | float) and nxt > time.time():
+        return f"session idle: the overseer sends its next step at {time.strftime('%H:%M', time.localtime(nxt))}"
+    return "session idle: the overseer is writing its next step"
 
 
 def _wait_line(run: RunState) -> str:
