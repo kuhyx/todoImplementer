@@ -10,7 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from todoimpl.runner import freeworker, orphans
+from todoimpl.runner import orphans
 from todoimpl.stall import scan
 
 STEM = "manager-1000.000"
@@ -31,7 +31,7 @@ def _pid_file(path: Path, pid: object, at: float) -> None:
 def test_t2451_a_live_worker_counts_as_work_until_its_timeout(tmp_path: Path) -> None:
     run_dir = _card(tmp_path)
     _pid_file(run_dir / "children" / "eeeeeeee-3" / "worker-3.log.pid", os.getpid(), 5000.0)
-    assert [r.since for r in scan.running(tmp_path)] == [5000.0 + freeworker.TIMEOUT]
+    assert [r.since for r in scan.running(tmp_path)] == [5000.0 + scan.WORKER_TIMEOUT]
 
 
 def test_t2451_a_dead_or_unreadable_worker_does_not(tmp_path: Path) -> None:
