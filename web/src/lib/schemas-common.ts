@@ -11,8 +11,8 @@ export const epoch = z.number().min(0);
 export const usd = z.number().min(0);
 
 export const STAGES = [
-  "spec", "spec_wait", "plan", "implement", "live_check", "checks", "gate", "shipping", "shipped", "closing", "closed",
-  "failed", "paused_limit", "paused_retry", "cancelled", "done_manually", "term",
+  "spec", "spec_wait", "plan", "implement", "live_check", "checks", "gate", "shipping", "shipped", "failed",
+  "paused_limit", "paused_retry", "cancelled", "done_manually", "term",
 ] as const;
 export const STATUSES = [
   "backlog", "yours", "cancelled", "queued", "working", "paused_limit", "shipping", "waiting_phone_update", "needs_you",
@@ -23,7 +23,7 @@ export const NEEDS_KINDS = [
   "spec_questions", "spec_ok", "claude_question", "claude_action", "phone", "checks_failed", "run_failed", "handed_to_you", "permission",
 ] as const;
 export const ACTION_IDS = [
-  "start", "spec-answers", "spec-ok", "send", "ship", "close", "cancel", "lesson-approve", "copy-resume", "go", "copy-fix",
+  "start", "spec-answers", "spec-ok", "send", "ship", "cancel", "lesson-approve", "copy-resume", "go", "copy-fix",
   "rerun", "wont", "done-manually", "model", "priority", "open",
 ] as const;
 export const LANES = ["kuhy", "board", "app"] as const; // who asked: kuhy, the board, other apps' reports (T2580)
@@ -166,9 +166,6 @@ export const umbrellaCounts = z.strictObject({
   width: z.number().int().min(1),
 });
 
-/** Set when a passing done_check started the run (a closing run); kept after Close. */
-export const autoStart = z.strictObject({ passed_at: epoch, reason: z.literal("done_check") });
-
 /** One part of a repo task (repotask.schema.json $defs/part): its state and, when split, the sub-step counts. */
 export const PART_STATES = ["todo", "working", "built", "done", "human", "held"] as const;
 /** Whether kuhy may edit the part now (856c0f0a); a disabled one says why. */
@@ -197,7 +194,6 @@ export const taskCard = z.strictObject({
   app_error: z.number().int().min(1).optional(),
   assignee: z.enum(["human", "claude"]),
   auto: z.string().nullable(),
-  auto_start: autoStart.nullable(),
   column,
   cost_usd: usd,
   current: z.string(),

@@ -37,7 +37,7 @@ board carries the messages itself.
 ## Targets
 
 - A task with a live session, by card id (`c96b7ce5-0`) or short id (`c96b7ce5`, when it names one live
-  card). Live means its drive runs (`Scheduler.running`) and it is no closing run. No live session: `send`
+  card). Live means its drive runs (`Scheduler.running`). No live session: `send`
   fails at once with the reason; nothing is queued for a future session.
 - A session label (`<label>#<id4>`, its id, or a bare label that is unique): only from a board session, and
   only once that label has polled its inbox. A label that never polled is unknown and the send fails.

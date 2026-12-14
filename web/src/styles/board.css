@@ -139,8 +139,7 @@
   margin-left: auto;
 }
 
-.card-prio,
-.card-badge {
+.card-prio {
   align-self: flex-start;
 }
 

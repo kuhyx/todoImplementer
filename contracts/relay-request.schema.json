@@ -19,7 +19,6 @@
     {"if": {"properties": {"kind": {"const": "task_spec_ok"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/spec_ok"}}}}}},
     {"if": {"properties": {"kind": {"const": "task_send"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/send"}}}}}},
     {"if": {"properties": {"kind": {"const": "task_ship"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/ship"}}}}}},
-    {"if": {"properties": {"kind": {"const": "task_close"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/close"}}}}}},
     {"if": {"properties": {"kind": {"const": "task_cancel"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/cancel"}}}}}},
     {"if": {"properties": {"kind": {"const": "task_lesson_approve"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/lesson_approve"}}}}}},
     {"if": {"properties": {"kind": {"const": "task_go"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_args", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/requests.schema.json#/$defs/go"}}}}}},
@@ -58,7 +57,7 @@
   "$defs": {
     "kind": {
       "enum": [
-        "task_start", "task_spec_answers", "task_spec_ok", "task_send", "task_ship", "task_close", "task_cancel",
+        "task_start", "task_spec_answers", "task_spec_ok", "task_send", "task_ship", "task_cancel",
         "task_lesson_approve", "task_go", "task_rerun", "task_wont", "task_done_manually", "task_model",
         "task_part_edit", "task_priority",
         "ask_answer", "ask_take_recommended", "ask_run", "ask_undo", "ask_approve", "ask_reject",

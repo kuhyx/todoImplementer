@@ -77,7 +77,7 @@ belongs to the browser device gate and goes away with it.
 
 The twelve task actions: `start`, `spec-answers`, `spec-ok`, `send`, `ship`, `close`, `cancel`, `lesson-approve`,
 `go`, `rerun`, `wont`, `done-manually` (kind = `task_` + the action with `-` turned to `_`). `new_task` then starts the card, as the route does.
-Since T2060 no card offers `ship` or `close` (a green card ships itself), so those two kinds answer `disabled`.
+Since T2060 no card offers `ship` (a green card ships itself), so that kind answers `disabled`. The `close` click went with auto close (2026-12-14).
 
 Read kinds (lane `read`, up to 4 at once). The GET routes that a `snap` node does not cover:
 

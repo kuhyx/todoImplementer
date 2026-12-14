@@ -76,7 +76,7 @@ def test_t2433_an_unpushed_branch_is_kept_and_a_dirty_worktree_stays(world: Env)
 
 def test_t2433_a_squash_landed_branch_is_deleted(world: Env) -> None:
     repo = make_repo(world)
-    run = run_dir(world, "closed")
+    run = run_dir(world, "cancelled")
     wt = worktree(repo, run, "wt-x", "todo/abcd1234-x", commit=True)
     sh(repo, "git", "cherry-pick", sh(wt, "git", "rev-parse", "HEAD").strip())
     sh(repo, "git", "commit", "-q", "--amend", "-m", "squashed")
@@ -155,7 +155,7 @@ def test_t2433_a_repo_with_no_origin_keeps_the_branch_and_a_dry_run_keeps_venvs(
     lone.mkdir()
     sh(lone, "git", "init", "-q", "-b", "trunk")
     sh(lone, "git", "commit", "-q", "--allow-empty", "-m", "init")
-    run = run_dir(world, "closed")
+    run = run_dir(world, "cancelled")
     sh(lone, "git", "worktree", "add", "-q", "-b", "todo/abcd1234-lone", str(run / "wt-lone"))
     (run / "node_modules").mkdir()
     rep = reap.clean(run, apply=False)
@@ -166,7 +166,7 @@ def test_t2433_a_repo_with_no_origin_keeps_the_branch_and_a_dry_run_keeps_venvs(
 
 def test_t2433_a_git_failure_skips_that_worktree(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make_repo(world)
-    run = run_dir(world, "closed")
+    run = run_dir(world, "cancelled")
     wt = worktree(repo, run, "wt", "todo/abcd1234-0")
 
     def flaky(cwd: Path, *args: str, check: bool = True) -> object:

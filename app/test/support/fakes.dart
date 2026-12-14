@@ -55,7 +55,6 @@ Json card(
   'resumes_at': null,
   'updated': updated,
   'actions': actions,
-  'auto_start': null,
   'auto': null,
 };
 
@@ -69,7 +68,6 @@ Json boardJson(List<Json> tasks, {Json extra = const {}}) => {
     'until': null,
     'credits': {'enabled': false, 'state': 'off', 'text': 'off'},
   },
-  'auto_close': false,
   'columns': [
     for (final c in columnIds)
       {

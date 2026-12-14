@@ -21,15 +21,10 @@ from .status import MANUAL_STAGE, TERM_STAGE, Status
 from .types import MANUAL_REASON, fmt_when
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from typing import Any
-
     from .state import RunState
     from .types import Limit, TaskLike
 
-FINAL_STAGES = ("shipped", "closed", "cancelled", MANUAL_STAGE)
-NO_NOTES = "closing runs take no notes; Start again or Cancel"
-ABANDONED = "the note is abandoned: auto close no longer polls its done_check"
+FINAL_STAGES = ("shipped", "cancelled", MANUAL_STAGE)
 DONE = (Status.DONE, Status.DONE_MANUALLY)
 PRESTART = (Status.BACKLOG, Status.CANCELLED, Status.YOURS)  # Start or Restart: a pick waits for it (T2478)
 WONT = (Status.BACKLOG, Status.CANCELLED, Status.YOURS, Status.NEEDS_YOU)  # no turn runs: Won't do drops it
@@ -67,19 +62,6 @@ def launch_block(limit: Limit, now: float, *, free: bool = False) -> str | None:
     return None
 
 
-def check_block(
-    run: RunState | None, check: Mapping[str, Any] | None, note_status: str = "todo"
-) -> str | None:
-    """Return why a closing run cannot restart: its done_check is not passing in the latest poll."""
-    if run is None or not run.closing:
-        return None
-    if note_status == "abandoned":  # Cancel abandons the note, and the poll covers open notes only
-        return ABANDONED
-    if check is None:
-        return "done_check not polled (auto close is off, or the first tick has not run)"
-    return None if check.get("passed") else f"done_check is not passing: {check.get('reason')}"
-
-
 def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only context
     task: TaskLike,
     run: RunState | None,
@@ -88,18 +70,16 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     *,
     repo_missing: str | None = None,
     now: float | None = None,
-    check: Mapping[str, Any] | None = None,
     pin: str | None = None,
 ) -> list[Action]:
     """Return the buttons of a card in display order, each enabled only if it can succeed now.
 
-    `check` is the card's latest auto-close poll entry; it gates restarting a closing run. `pin` is the
-    model kuhy picked before Start (`runner/prepin.py`).
+    `pin` is the model kuhy picked before Start (`runner/prepin.py`).
     """
     clock = time.time() if now is None else now
     parts = [p.body for p in getattr(task, "parts", ()) if p.actionable]  # T2622: tickets live in parts
     free = limit.holds and may_go_free(task.repo, "\n".join([task.body or "", *parts]))
-    block = launch_block(limit, clock, free=free) or check_block(run, check, task.status)
+    block = launch_block(limit, clock, free=free)
     out = _primary(task, run, status, block, repo_missing)
     if status in WONT:  # T2045: abandons every note behind the card
         out.append(Action("wont", "Won't do", confirm=True))
@@ -185,12 +165,12 @@ def _permission(run: RunState, block: str | None, cancel: Action) -> list[Action
 def _session(run: RunState, status: Status) -> list[Action]:
     """Return Send to Claude and copy-resume, which depend on the session.
 
-    Send takes a note on every open card but a closing one, session or not (T2528): it waits in the inbox
+    Send takes a note on every open card, session or not (T2528): it waits in the inbox
     for the next turn, a usage limit included.
     """
     out: list[Action] = []
     if run.stage not in FINAL_STAGES and status != Status.YOURS:
-        out.append(_gate("Send to Claude", "send", NO_NOTES if run.closing else None))
+        out.append(_gate("Send to Claude", "send", None))
     if run.stage == TERM_STAGE:  # its own tmux session: attach to it (DOCS-term.md)
         shown = opener.display() is not None
         out.append(_gate("Open in terminal", "open", None if shown else opener.NO_DISPLAY))
@@ -208,7 +188,7 @@ def current_model(run: RunState) -> str | None:
 
 def _model(run: RunState, status: Status) -> list[Action]:
     """Return the model picker (modelswitch): it presses the model the card runs on and reruns on a pick."""
-    if run.stage in FINAL_STAGES or run.closing or status == Status.YOURS:
+    if run.stage in FINAL_STAGES or status == Status.YOURS:
         return []
     why = "shipping is in progress" if status == Status.SHIPPING else None
     value = current_model(run) or modelpick.DEFAULT_MODEL
@@ -228,7 +208,6 @@ def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str 
 def _resume(run: RunState) -> Action:
     """Return the copy-resume button carrying `cd <worktree> && claude --resume <id>`."""
     if not run.worktree:
-        why = "closing runs have no worktree" if run.closing else "no worktree yet"
-        return Action("copy-resume", "Copy resume command", enabled=False, reason=why)
+        return Action("copy-resume", "Copy resume command", enabled=False, reason="no worktree yet")
     value = f"cd {shlex.quote(run.worktree)} && claude --resume {shlex.quote(run.session_id or '')}"
     return Action("copy-resume", "Copy resume command", value=value)

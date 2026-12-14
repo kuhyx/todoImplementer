@@ -22,7 +22,7 @@ export interface BarHost {
   state: () => BarState;
 }
 
-const PRIMARY: ReadonlySet<string> = new Set(["close", "ship", "start"]);
+const PRIMARY: ReadonlySet<string> = new Set(["ship", "start"]);
 
 export const idleBar = (): BarState => ({ confirming: null, pending: null, slow: false });
 

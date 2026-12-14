@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from .scheduler import Scheduler
 
 FILE = "model.json"
-NO_PICK = ("shipped", "closed", "cancelled", "done_manually", "shipping")
+NO_PICK = ("shipped", "cancelled", "done_manually", "shipping")
 QUIET = ("paused_limit",)  # resumes by itself; a new pin is all it needs
 CUT = "(runner) kuhy moved this card to {model} mid-turn: go on with this stage where you stopped."
 REDO = "(runner) kuhy asked for this stage again on {model}: do its work again on it and report as usual."
@@ -76,8 +76,8 @@ def pick(sched: Scheduler, card: str, model: str, note: str = "") -> None:
         if not note and _saved(sched, card, model):
             return
         st = sched._load(card)  # noqa: SLF001
-        if st.stage in NO_PICK or st.closing:
-            msg = f"The run is {'closing' if st.closing else st.stage}: no turn to switch"
+        if st.stage in NO_PICK:
+            msg = f"The run is {st.stage}: no turn to switch"
             raise RunnerError(msg, "disabled")
         term = st.stage == term_driver.STAGE
         if term:  # `/model` typed into its session, outside the lock (DOCS-term.md)

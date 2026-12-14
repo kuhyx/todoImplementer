@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -37,7 +36,7 @@ from .types import Limit, fmt_when, shown_title
 from .umbrella import card_view
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from .state import RunState
     from .types import TaskLike
@@ -54,8 +53,6 @@ class Context:
     limit: Limit = field(default_factory=Limit)
     now: float = 0.0
     repo_missing: Callable[[str | None], str | None] = lambda _repo: None
-    auto_close: bool = False  # settings.json `auto_close`
-    checks: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # autocheck.json, by item id
     activity: Callable[[str], float | None] = lambda _id: None  # a card's last real activity (T2404)
     pin: Callable[[str], str | None] = lambda _id: None  # the model picked before Start (T2478)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
@@ -176,11 +173,6 @@ def pinned(run: RunState | None) -> str | None:
     return pin if isinstance(pin, str) and pin else None
 
 
-def _auto(entry: Mapping[str, Any] | None) -> str | None:
-    """Return a Backlog card's auto-close line: the latest done_check poll's reason."""
-    return str(entry["reason"]) if entry is not None else None
-
-
 def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, Any]:
     """Return the task_card object for one note."""
     tid = task.id
@@ -201,10 +193,8 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         ctx.limit,
         repo_missing=repo_missing,
         now=ctx.now,
-        check=ctx.checks.get(tid),
         pin=pin,
     )
-    entry = ctx.checks.get(tid) if ctx.auto_close and status == Status.BACKLOG else None
     card = {
         "id": tid,
         "title": shown_title(task.title),
@@ -226,8 +216,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         "resumes_at": resumes_at,
         "updated": _updated(run, status, tid, ctx),
         "actions": [a.to_dict() for a in buttons],
-        "auto_start": run.auto_start if run is not None else None,
-        "auto": TOKENOPT if run is not None and is_tokenopt_run(run) else _auto(entry),
+        "auto": TOKENOPT if run is not None and is_tokenopt_run(run) else None,
     }
     if status == Status.YOURS and kuhys(task.title, getattr(task, "parts", ())):
         card["current"] = manual_ask(task)  # what kuhy must do, never "no repo" on a card that has one

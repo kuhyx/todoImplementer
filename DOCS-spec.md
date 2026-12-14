@@ -12,7 +12,7 @@ and it rests there until Done or Cancel; its status comes from the session (`DOC
 The table below is the old pipeline, which runs only for a card the run root's `term.on` does not name.
 
 `stage` is written only by the runner into state.json. `spec_wait`, `failed`, `paused_limit` and `cancelled` are
-resting stages; the rest are work stages. "auto" = no click; "click" = kuhy. Closing runs: `DOCS-autoclose.md`.
+resting stages; the rest are work stages. "auto" = no click; "click" = kuhy.
 
 | From | To | Trigger | Kind |
 |---|---|---|---|
@@ -32,7 +32,7 @@ resting stages; the rest are work stages. "auto" = no click; "click" = kuhy. Clo
 | shipping | failed | rebase conflict, red recheck, push refused | auto |
 | any work stage | paused_limit | plan limit seen; `resume_at` = resetsAt | auto |
 | paused_limit | stage before | `resume_at` passed | auto |
-| any non-final (final = shipped, closed, cancelled, done_manually) | cancelled | cancel (stops the session, keeps the run dir) | click |
+| any non-final (final = shipped, cancelled, done_manually) | cancelled | cancel (stops the session, keeps the run dir) | click |
 | failed, cancelled | plan/spec | start again | click |
 | live_check or checks with `error`, or failed | implement | send (kuhy's note; error cleared) | click |
 
@@ -47,7 +47,7 @@ first match wins:
 
 | # | Rule | Status | Column |
 |---|---|---|---|
-| 1 | todo status done, or stage shipped or closed | done | done |
+| 1 | todo status done, or stage shipped | done | done |
 | 1a | stage done_manually (the Done manually click, or the note was marked done in the todo app: `DOCS-manual.md`) | done_manually | done |
 | 1b | todo status abandoned, or stage cancelled (Cancel abandons the note when no other section is open) | cancelled | done |
 | 2 | no run and repo null | yours | backlog |
@@ -69,9 +69,9 @@ Server-computed per card as `{id, label, enabled, reason}`; a disabled action al
 decides. `start` enabled when status is backlog or cancelled, the note has a repo, and no usage limit holds (free
 credits taking over is no hold; a MANUAL WORK REQUIRED title is human work: disabled; board `slots` is just `{used}`);
 `spec-answers` when a question is open; `spec-ok` when every question is answered; `send` while a session exists and the
-stage is not final (`shipped`, `closed`, `cancelled`, `done_manually`), including `failed` and stalled runs but never a closing run; `cancel` on any status whose stage is not final; `lesson-approve`
+stage is not final (`shipped`, `cancelled`, `done_manually`), including `failed` and stalled runs; `cancel` on any status whose stage is not final; `lesson-approve`
 when a lesson is drafted; `copy-resume` (carries `value`, no POST) when a session id exists; `go`, `copy-fix` (carries `value`, no POST) and `rerun` on a permission block (`DOCS-spec-selfheal.md`); `wont` on Backlog, Cancelled, Yours and Needs you (DOCS-repotask.md); `done-manually` on every status but the two Done ones, with confirm, disabled while shipping (DOCS-manual.md).
-No `ship`, `close` or `auto_ship` option is offered (T2060); Start, Retry and Hand back send `{}`.
+No `ship` or `auto_ship` option is offered (T2060); Start, Retry and Hand back send `{}`.
 
 Permission blocks heal themselves: `DOCS-spec-selfheal.md`.
 
@@ -101,7 +101,7 @@ A note's `## ` sections are its items (`todo_mcp/items.py`); a note without sect
 - `evidence/` check output logs and live-check screenshots (`live_check.shots` paths are relative to the run dir)
 - `logs/checks-<epoch>.log`, `live_check.md` (the report), `self_check.json`
 - `limit-until` (one epoch; shared in the root), `credits-exhausted`, `overage-alert.json`, `<stem>.route`
-- the worktree is `<root>/<item id>/wt` on branch `todo/<item id>`; Ship removes it. A closing run has none.
+- the worktree is `<root>/<item id>/wt` on branch `todo/<item id>`; Ship removes it.
 
 ## Sessions
 

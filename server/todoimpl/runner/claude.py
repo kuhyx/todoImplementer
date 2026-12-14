@@ -22,7 +22,6 @@ ROLE_MODELS = {
     "spec": "sonnet",
     "plan": "sonnet",
     "manager": "sonnet",  # umbrella rounds: runs the free workers
-    "closing": "sonnet",
     "implement": "sonnet",
     "live_check": "sonnet",  # verify-and-report work: its own fresh session, seeded from the handoff
     "classify": "haiku",
@@ -30,7 +29,7 @@ ROLE_MODELS = {
 # Default reasoning effort per role: high (kuhy, 2026-11-21); the classifier is plain extraction.
 # `--effort` is in claude 2.1.322.
 ROLE_EFFORT = {
-    "spec": "high", "plan": "high", "manager": "high", "closing": "high", "implement": "high",
+    "spec": "high", "plan": "high", "manager": "high", "implement": "high",
     "live_check": "high", "classify": "low",
 }  # fmt: skip
 # Sessions load kuhy's real ~/.claude allow rules, which permit pushing; only the Ship click may push.
@@ -39,7 +38,7 @@ DENY_READONLY = ("Edit", "Write", "NotebookEdit")
 # Waiting costs tokens (13% of a day's spend): builds, suites, deploys and APK builds go through `run_job`
 # (runner/jobs.py), and the turn ends. `waitdeny.rules` stays under a loose session policy: no safety rule.
 BYPASS = "bypassPermissions"  # the mode whose turns reach every path without --add-dir
-READONLY_ROLES = frozenset({"classify", "closing"})
+READONLY_ROLES = frozenset({"classify"})
 KEY_VAR = "ANTHROPIC_API_KEY"
 SETTING_SOURCES = "project"  # only the repo's settings, none of ~/.claude (CLAUDE.md is off: LEAN_ENV)
 TOOLS = "default"  # Claude Code's default tools, as kuhy's own sessions (2026-12-04): cc_strip_proxy

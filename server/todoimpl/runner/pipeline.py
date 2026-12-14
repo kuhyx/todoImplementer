@@ -1,6 +1,6 @@
 """What a drive of one card needs from the scheduler, and the old stage pipeline's names still in use.
 
-The stage pipeline itself (spec, plan, implement, live_check, checks, shipping, closing as headless turns) is
+The stage pipeline itself (spec, plan, implement, live_check, checks, shipping as headless turns) is
 gone: every card runs as a terminal session (DOCS-term.md, plan Step 3). `WORK_STAGES` names the stages a card
 of the old pipeline may still rest at; its next drive moves it to its session (`term/cutover.py`).
 """
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from .launch import Handle
 
-WORK_STAGES = ("spec", "plan", "implement", "live_check", "checks", "shipping", "closing")
+WORK_STAGES = ("spec", "plan", "implement", "live_check", "checks", "shipping")
 
 
 class Closer(Protocol):

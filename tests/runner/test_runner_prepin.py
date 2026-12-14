@@ -48,18 +48,3 @@ def test_t2478_a_broken_pin_file_reads_as_no_pick(world: Env) -> None:
     (world.root / CARD).mkdir(parents=True)
     (world.root / CARD / prepin.FILE).write_text('{"model": "gpt-5"}', encoding="utf-8")
     assert prepin.read(world.root / CARD) is None
-
-
-def test_t2478_a_closing_cancelled_run_takes_no_pick(world: Env) -> None:
-    sched, _ = boot(world)
-    try:
-        closing = RunState(
-            task_id=CARD, stage="cancelled", auto_start={"reason": "done_check", "passed_at": 1.0}
-        )
-        store.save(world.root / CARD, closing)
-        with pytest.raises(RunnerError) as refused:
-            sched.set_model(CARD, SONNET)
-        assert refused.value.code == "disabled"
-        assert modelpick.PIN not in state(world).extra
-    finally:
-        sched.close()

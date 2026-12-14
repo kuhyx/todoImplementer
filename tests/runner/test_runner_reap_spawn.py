@@ -64,7 +64,7 @@ def test_t2433_a_failing_clean_is_logged(
         raise OSError("disk")
 
     monkeypatch.setattr(reap, "clean", boom)
-    rest(tmp_path, "closed")
+    rest(tmp_path, "cancelled")
     thread = reap.spawn(Sched(tmp_path), CARD)  # type: ignore[arg-type]
     assert thread is not None
     thread.join(20)

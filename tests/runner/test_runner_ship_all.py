@@ -1,4 +1,4 @@
-"""Every card ships itself at the gate, a closing run closes itself, a restart finishes both (T2060)."""
+"""Every card ships itself at the gate, and a restart finishes a cut Ship (T2060)."""
 
 from __future__ import annotations
 

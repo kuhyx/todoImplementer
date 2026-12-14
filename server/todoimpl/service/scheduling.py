@@ -29,17 +29,11 @@ class SchedulerLike(Protocol):
     def cancel(self, id8: str) -> None:  # noqa: D102
         ...
 
-    def close_item(self, id8: str) -> None:  # noqa: D102
-        ...
-
     def done_manually(  # noqa: D102
         self, id8: str, *, repo: str | None = None, title: str = "", repotask: bool = False
     ) -> None: ...
 
     def set_model(self, id8: str, model: str, note: str = "") -> None:  # noqa: D102
-        ...
-
-    def auto_start(self, id8: str, passed_at: float) -> bool:  # noqa: D102
         ...
 
     def running(self) -> set[str]:  # noqa: D102

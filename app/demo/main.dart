@@ -132,7 +132,6 @@ final Json _board = {
     'active': false,
     'credits': {'enabled': true, 'state': 'ready'},
   },
-  'auto_close': false,
   'columns': [
     for (final c in columnIds) {'id': c, 'label': c, 'count': 0},
   ],

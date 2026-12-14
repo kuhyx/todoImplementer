@@ -61,8 +61,8 @@ def not_offered(action: str, status: str, *, listed: bool = False) -> str:
 def _gate(action: str, card: dict[str, Any], body: dict[str, Any]) -> Reply | None:
     """Return the reply that ends a click before it runs: a refusal, or the card a stale Start already got."""
     offered = next((a for a in card["actions"] if a["id"] == action), None)
-    started = card["auto_start"] is not None or card["status"] in STARTED
-    if offered is None and action == "start" and started:  # lost to the auto-start or an earlier Start
+    started = card["status"] in STARTED
+    if offered is None and action == "start" and started:  # lost to an earlier Start
         return json_reply({"ok": True, "task": card})
     if offered is None:
         return error_reply("disabled", not_offered(action, card["status"]))

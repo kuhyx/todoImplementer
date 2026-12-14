@@ -12,7 +12,6 @@ void main() {
       'spec-ok',
       'send',
       'ship',
-      'close',
       'cancel',
       'lesson-approve',
       'copy-resume',

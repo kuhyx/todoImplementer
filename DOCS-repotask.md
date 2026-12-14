@@ -146,7 +146,7 @@ The transition from per-section runs and the note migration CLI (`python -m todo
 
 ## A note after the ship (T2528)
 
-Send to Claude takes a note on every open card but a closing one, with or without a session; the note waits in
+Send to Claude takes a note on every open card, with or without a session; the note waits in
 `inbox.json` for the next turn (a usage limit keeps it until the limit lifts). A note sent while the card ships
 reopens it once the ship is done (`runner/latenote.py`): the note becomes a new part of the repo's note (the shipped
 parts stay closed), the run goes back to implement on the same session with the note, then gate and ship again by

@@ -206,7 +206,6 @@ class Board {
     required this.columns,
     required this.repos,
     required this.tasks,
-    required this.autoClose,
     required this.slotsUsed,
     required this.limitActive,
     required this.creditsEnabled,
@@ -235,7 +234,6 @@ class Board {
       repos: strs(j, 'repos'),
       tasks: objs(j, 'tasks').map(TaskCard.fromJson).toList(),
       sessions: objs(j, 'sessions').map(BoardSession.fromJson).toList(),
-      autoClose: flag(j, 'auto_close'),
       slotsUsed: intOr(objOr(j, 'slots') ?? const {}, 'used') ?? 0,
       limitActive: flag(limit, 'active'),
       creditsEnabled: flag(credits, 'enabled'),
@@ -267,9 +265,6 @@ class Board {
 
   /// His own open Claude Code sessions, as cards (none on an older server).
   final List<BoardSession> sessions;
-
-  /// Auto close setting.
-  final bool autoClose;
 
   /// Running slots in use.
   final int slotsUsed;

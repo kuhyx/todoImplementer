@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 # Stages of a run that is working, queued or paused for a limit; a run resting on kuhy is not busy.
-WORKING = ("spec", "plan", "implement", "live_check", "checks", "gate", "shipping", "closing")
+WORKING = ("spec", "plan", "implement", "live_check", "checks", "gate", "shipping")
 BUSY = frozenset((*WORKING, "paused_limit", "paused_retry"))
 STALL, BOARD, APP = 0, 1, 2  # the start order of the loop's cards
 RUN = re.compile(r"[A-Za-z0-9]{8}-[0-9]+")  # a run dir: a card's, an umbrella child's or an older section's

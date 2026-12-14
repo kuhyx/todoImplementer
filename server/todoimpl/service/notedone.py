@@ -3,7 +3,7 @@
 The todo app lists open notes only, so a note kuhy ticks off simply leaves `list_tasks`: its card used to
 vanish and a session working on it went on. After each refresh this watcher looks for the cards that left
 the board and asks the todo app (`get_task`) whether their notes are done. Only `done` counts: an
-abandoned or unreadable note changes nothing, a run that is shipping or closing is left to close its own
+abandoned or unreadable note changes nothing, a run that is shipping is left to close its own
 notes, and so is a note this process closed itself (`TodoClient.closed_here`: Ship, merge, the key monitor).
 
 Two kinds of card are looked at: one of the previous snapshot that is gone, and a run dir whose card is not
@@ -161,7 +161,7 @@ class NoteDoneWatcher:
         A repo task whose cycle ended with parts left is not over: its new parts may be done by hand.
         """
         over = run.stage in FINAL_STAGES and not (repotask and run.stage in CYCLE_ENDS)
-        return run.closing or run.stage in OWN_CLOSE or over
+        return run.stage in OWN_CLOSE or over
 
     @staticmethod
     def _part_keys(directory: Path) -> tuple[str, ...]:

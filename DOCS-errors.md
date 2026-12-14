@@ -76,7 +76,7 @@ backticks become quotes, so an error cannot split the note.
 signature starts `stall-`, `slow-`, `heavy-`, `nolimit-` or ends `-stray` (`marks.board_key`); every other one is
 another app's report. Each tick looks at the cards in this order: a card holding a stall (reason `stall`, no usage
 gate), then a card holding any other board ticket, then cards of only other apps' reports. Such a card also waits
-while any other run dir holds a run that works, is queued or paused (`spec` to `closing`, `paused_limit`,
+while any other run dir holds a run that works, is queued or paused (`spec` to `shipping`, `paused_limit`,
 `paused_retry`) with no error and no `Q:`/`A:` tag; a run resting on kuhy (Needs you, waiting for the phone) does
 not hold it, nor does a Backlog card nobody started. Inside a card kuhy's parts still come first, then the board's,
 then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only reports counts as `low` everywhere
@@ -128,9 +128,7 @@ ticks must not loop. The start is `Scheduler.start(card, auto_ship=True, extra={
 The per-repo lock (`DOCS-repotask.md`) keeps a second run of the same repo (an umbrella child, an older section
 run) waiting. Parts of one repo are one run; a part added while it works rides along or waits for the next cycle.
 
-**Divergence (marker).** The mark is `state.extra.app_error`, not `state.auto_start`: `RunState.closing` is
-`auto_start is not None`, so that field would turn the run into a read-only closing run. `contracts/state.schema.json`
-documents `app_error`, `phone_update` and `phone_tries`.
+**Marker.** The mark is `state.extra.app_error`. `contracts/state.schema.json` documents `app_error`, `phone_update` and `phone_tries`.
 
 ## Ship policy: error runs ship and deploy themselves
 
