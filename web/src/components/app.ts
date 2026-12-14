@@ -16,6 +16,7 @@ import { poll } from "@/lib/poller";
 import { routes } from "@/lib/routes";
 import { type Board, board as boardSchema, type Usage, usage as usageSchema } from "@/lib/schemas";
 import { createPhoneTools, type PhoneTools } from "@/phone/phone-tools";
+import { NewSession } from "@/sessions/compose";
 import { defineTrack, TiTrack } from "@/track/track";
 
 export const BOARD_POLL_MS = 3000;
@@ -35,6 +36,9 @@ export class TiApp extends HTMLElement {
   readonly #drawer = new TiDrawer();
   readonly #session = new TiSession();
   readonly #newTask = new TiNewTask();
+  /** A new Claude Code session in one repo's checkout (POST /api/sessions/new); its card opens once the board lists it. */
+  readonly #newSession = new NewSession({ onCreated: (id) => { this.#pendingSession = id; void this.#loadBoard(); } }, "terminal");
+  #pendingSession: null | string = null;
   #phone: null | PhoneTools = null;
   readonly #track = new TiTrack();
   #signature = "";
@@ -99,6 +103,15 @@ export class TiApp extends HTMLElement {
     this.#paintBoard(false);
     if (this.#drawer.hidden) this.#syncDrawer(null);
     this.#syncSession(null);
+    this.#openPending();
+  }
+
+  /** The session just created opens as soon as the board lists it (its transcript may take a poll or two). */
+  #openPending(): void {
+    const id = this.#pendingSession;
+    if (id === null || this.#board?.sessions?.some((session) => session.id === id) !== true) return;
+    this.#pendingSession = null;
+    this.#syncSession(id);
   }
 
   /** Show the session `id` (a board click), or refresh the open one from the new board; gone from it, it closes. */
@@ -186,7 +199,7 @@ export class TiApp extends HTMLElement {
       this.#setState({ ...this.#state, umbrella: null }, "push");
     });
     this.#phone = createPhoneTools();
-    this.#usageHost.replaceChildren(this.#usageBody, this.#advanced, this.#newTask, this.#phone.el);
+    this.#usageHost.replaceChildren(this.#usageBody, this.#advanced, this.#newTask, this.#newSession.opener, this.#phone.el, this.#newSession.panel);
     this.append(this.#usageHost, this.#toolbar.el, this.#boardHost, this.#track, this.#drawer, this.#session);
     this.#syncView();
     this.#paintUsage();

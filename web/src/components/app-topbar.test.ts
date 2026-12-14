@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defineApp, TiApp } from "@/components/app";
 import { makeUsage } from "@/test/fixture-detail";
-import { makeBoard } from "@/test/fixtures";
+import { makeBoard, NOW } from "@/test/fixtures";
 import { installEventSource, settle, stubFetch } from "@/test/net";
 
 const q = <T extends Element = HTMLElement>(sel: string): T => {
@@ -62,5 +62,46 @@ describe("board top bar", () => {
   it("names the build after its city, not its hash", async () => {
     await mountApp();
     expect(q(".usage-host .build").textContent).toBe("Radom");
+  });
+
+  it("starts a new Claude Code session from the top bar and opens its card once the board lists it", async () => {
+    history.replaceState(null, "", "/");
+    const id = "31111111-2222-4333-8444-555555555555";
+    const card = {
+      attach_command: null, column: "running", current: "", cwd: "/home/kuhy/src/x", id, kind: "working", model: "claude-opus-5-5", open_reason: null,
+      project: "x", resume_command: `claude --resume ${id}`, send_reason: null, terminal: null, title: "reply pong", updated: NOW,
+    };
+    let listed = false;
+    const posts: unknown[] = [];
+    const board = makeBoard();
+    const [repo] = board.repos;
+    stubFetch({
+      "GET /api/board": () => (listed ? { ...board, sessions: [card] } : board),
+      "GET /api/usage": () => makeUsage(),
+      "POST /api/sessions/new": (init: RequestInit | undefined) => {
+        posts.push(JSON.parse(String(init?.body)));
+        return { argv: [], ok: true, refused: false, session: id, stderr: "", stdout: "", summary: "started" };
+      },
+    });
+    document.body.append(new TiApp());
+    await settle(0);
+    const opener = q<HTMLButtonElement>(".usage-host [data-new-session=open]");
+    expect(opener.getAttribute("aria-label")).not.toBe(q(".usage-host [data-new-task=open]").getAttribute("aria-label"));
+    opener.click();
+    await settle(0);
+    const panel = q(".usage-host .ns-panel");
+    expect(panel.hidden).toBe(false);
+    q<HTMLButtonElement>(`.ns-panel [data-repo="${repo ?? ""}"]`).click();
+    const box = q<HTMLTextAreaElement>(".ns-panel textarea");
+    box.value = "reply pong";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    q<HTMLButtonElement>("[data-new-session=create]").click();
+    await settle(0);
+    expect(posts).toEqual([{ model: "claude-sonnet-5-5", repo, text: "reply pong" }]);
+    expect(panel.hidden).toBe(true);
+    expect(q("ti-session").hidden).toBe(true);
+    listed = true;
+    await settle(3000);
+    expect(q("ti-session").hidden).toBe(false);
   });
 });

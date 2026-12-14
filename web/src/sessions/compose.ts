@@ -10,7 +10,7 @@ import type { Action } from "@/sessions/api";
 import type { ModelId, MutationResult, Session } from "@/sessions/schemas";
 
 import { loader, SLOW_MS } from "@/components/feedback";
-import { icon, iconButton } from "@/components/icons";
+import { icon, iconButton, type IconName } from "@/components/icons";
 import { RepoChooser } from "@/components/new-task-chooser";
 import { block } from "@/components/new-task-form";
 import { SendImages } from "@/components/send-images";
@@ -206,10 +206,11 @@ export class NewSession extends Busy {
   readonly opener: HTMLButtonElement;
   readonly panel: HTMLElement;
 
-  constructor(host: NewSessionHost) {
+  /** `glyph`: the opener's icon (the board's top bar already has a + for a new task). */
+  constructor(host: NewSessionHost, glyph: IconName = "plus") {
     super();
     this.#host = host;
-    this.opener = iconButton("plus", talk.newSession, { "data-new-session": "open" }, () => { this.open(); });
+    this.opener = iconButton(glyph, talk.newSession, { "data-new-session": "open" }, () => { this.open(); });
     this.#chooser = new RepoChooser((isFolded) => {
       this.paint();
       if (isFolded) this.#images.box.focus();
