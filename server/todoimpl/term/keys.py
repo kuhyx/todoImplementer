@@ -5,13 +5,19 @@ Mid-turn Claude Code queues the message and takes it at the next tool call, as w
 
 from __future__ import annotations
 
+import json
+import os
 import time
+from pathlib import Path
+from typing import Any
 
 from . import host
 
 BUFFER = "todoimpl-send"
 CONFIRM = "Switch model?"  # Claude Code's dialog for a model switch mid-conversation
 CONFIRM_WAIT = 3.0
+SAVE_WAIT = 3.0  # after a confirmed switch: how long to watch settings.json for Claude Code's write
+ABSENT = object()  # settings.json had no "model" key
 
 
 def send(card: str, text: str) -> None:
@@ -34,15 +40,67 @@ def model(card: str, name: str, *, wait: float | None = None) -> None:
 
     With history, Claude Code asks "Switch model?" (its first choice is Yes): the pick confirms it with Enter.
     A fresh session switches at once, and no dialog comes within `wait` seconds (default CONFIRM_WAIT).
+
+    `/model` also saves the pick as kuhy's default for every new session (settings.json "model"): a card pick
+    once made his next sessions start on Haiku. The default he had is put back; the card keeps its pick.
     """
+    path = settings_path()
+    before = _read(path)
     send(card, f"/model {name}")
     deadline = time.monotonic() + (CONFIRM_WAIT if wait is None else wait)
+    confirmed = False
     while time.monotonic() < deadline:
+        if before is not None and _model(_read(path)) != _model(before):
+            break  # a fresh session switched at once and saved it
         shown = host.run("capture-pane", "-p", "-t", host.pane(card)).stdout
         if CONFIRM in shown:
             host.run("send-keys", "-t", host.pane(card), "Enter")
-            return
+            confirmed = True
+            break
         time.sleep(0.2)
+    if before is not None:
+        restore_default(path, _model(before), wait=SAVE_WAIT if confirmed else 0.0)
+
+
+def settings_path() -> Path:
+    """Claude Code's user settings, where `/model` saves the default."""
+    root = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(root) if root else Path.home() / ".claude") / "settings.json"
+
+
+def _read(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _model(data: dict[str, Any] | None) -> object:
+    return ABSENT if data is None else data.get("model", ABSENT)
+
+
+def restore_default(path: Path, saved: object, *, wait: float) -> bool:
+    """Put settings.json "model" back to `saved` once it differs, watching up to `wait` s; True when written.
+
+    Only that key changes; the file is written the way Claude Code writes it (2-space indent, UTF-8, newline).
+    """
+    deadline = time.monotonic() + wait
+    while True:
+        now = _read(path)
+        if now is not None and _model(now) != saved:
+            break
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+    if saved is ABSENT:
+        now.pop("model", None)
+    else:
+        now["model"] = saved
+    tmp = path.with_name(f".{path.name}.todoimpl")
+    tmp.write_text(json.dumps(now, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return True
 
 
 def escape(card: str) -> None:

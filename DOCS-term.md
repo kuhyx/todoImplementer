@@ -63,6 +63,10 @@ same transcript goes on:
 - Send on a dead session runs `claude --resume <id> <text>` in the same tmux session.
 - A model pick types `/model <id>` in the session.
 - If Claude Code asks "Switch model?", the pick says yes with Enter.
+- `/model` also saves the pick in `~/.claude/settings.json` as the default for each new session.
+- So the pick then puts his old default back.
+- The card keeps its new model.
+- On 2026-12-14, a Haiku pick on a test card set Haiku for his new sessions.
 - Cancel and Done both kill the tmux session.
 - "Open in terminal" opens a Terminator window on the session, never as a child of the board.
 - With no X display (the night lock), that button is grey: "night lockdown: no display".
