@@ -63,7 +63,13 @@ A repo whose step was cut is done for the cycle like any other and is tried agai
 5. `bump.py`, only in a repo with `scripts/check_dependency_freshness.sh`: `~/.claude/scripts/apply_dep_pins.py
    .`, relock (`uv lock`, `pnpm install --lockfile-only`, `flutter pub get`), the setup again so the new pins
    are installed, one commit (#6, T2588).
-6. The full gate, once, on both commits (T2617: before, the suite ran once per commit and a kcd2 visit took
+6. The full gate, once, on both commits (`gate-steps` lists its commands, T2676). In a repo with
+   `scripts/check_gate_stamp.sh` the gate is that tool's own steps instead (`stamp.py`): `full --list`, then
+   `step <id>` per id, each its own 60 s step (a cut one is the slow-step ticket); no ids runs `write`. The
+   pre-push hook of such a repo refuses a tree its tool has not stamped, and the CLAUDE.md `gate`/`test` never
+   stamps (`nolimit-push`: "no stamp", "stamped tree is X", "needs the FULL suite"; screen-locker,
+   leetcode-guard, diet-guard, habit_stack, home-guard); gating through the steps stamps the pushed tree.
+   (T2617: before, the suite ran once per commit and a kcd2 visit took
    62.6 s). Red with a bump: the bump commit is dropped, the old pins reinstalled and the base gated again;
    green there files the red run as `nolimit-bump`, red there is the base's own. Red: the commits are
    discarded and each failure is a ticket. Green: the repo's earlier no-limit records are marked resolved.
