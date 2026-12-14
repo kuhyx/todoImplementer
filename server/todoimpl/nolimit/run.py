@@ -11,8 +11,10 @@ A read-only repo (no gate) runs its `lint` only and never commits.
 
 Before each step `still()` is asked again: False ends the visit at once (`stopped`, a Claude route opened).
 A step cut at 60 s ends the visit (`slow`) and files its slow-step ticket. A repo whose gate cannot fit one
-60 s step names a CLAUDE.md `gate-steps` command that prints the gate's commands, one per line: each then runs as
-its own `gate` step, in order, up to the first that is not green (T2676).
+60 s step names a CLAUDE.md `gate-steps` command that prints the gate's commands, one per line: each then
+runs as its own `gate` step, in order, up to the first that is not green (T2676). A repo with the
+gate-stamp tool (`scripts/check_gate_stamp.sh`) gates through the tool's own steps instead (`stamp.py`): the
+final push's pre-push hook then finds the pushed tree stamped.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from typing import TYPE_CHECKING
 from todoimpl.runner import deployline
 from todoimpl.runner.worktree import GitError
 
-from . import bump, coverage, fixes, status, steps, tickets, worktree
+from . import bump, coverage, fixes, stamp, status, steps, tickets, worktree
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -72,19 +74,31 @@ class Visit:
             raise EndedError(status.STOPPED)
         return steps.run(name, command, tree.path, keep=keep)
 
+    def _lister(self, tree: Tree) -> tuple[str, Callable[[list[str]], list[str]]] | None:
+        """Return the command that lists the gate's steps and how its lines become commands, or None.
+
+        A repo with the gate-stamp tool gates through its steps, so the push hook finds the tree stamped; else
+        a `gate-steps` bullet lists them (T2676).
+        """
+        if stamp.present(tree.path):
+            return stamp.LIST, stamp.commands
+        lister = self.repo.commands.get(GATE_STEPS)
+        return None if lister is None else (lister, list)
+
     def _gate_run(self, tree: Tree, gate: str, *, file: bool) -> steps.Step:
-        """Run the gate: one step, or each command `gate-steps` prints (T2676); `file` files tickets (`step`).
+        """Run the gate: one step, or each command its lister prints; `file` files tickets (`step`).
 
         Returns the first step that is not green, else one green step for the whole gate.
         """
         run = self.step if file else self._quiet
-        lister = self.repo.commands.get(GATE_STEPS)
-        if lister is None:
+        found = self._lister(tree)
+        if found is None:
             return run("gate", gate, tree)
+        lister, parse = found
         listed = run(GATE_STEPS, lister, tree, MAX_GATE_STEPS)
         if not listed.passed:
             return listed
-        commands = [line.strip() for line in listed.tail.splitlines() if line.strip()]
+        commands = parse([line.strip() for line in listed.tail.splitlines() if line.strip()])
         if not commands:
             listed = steps.failed(GATE_STEPS, lister, "it printed no gate commands")
             if file:
