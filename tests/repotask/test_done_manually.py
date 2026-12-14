@@ -56,19 +56,6 @@ def test_t2064_the_done_card_survives_a_server_restart(rig: Rig) -> None:
     assert [(c["id"], c["status"]) for c in again["tasks"]] == [(card, "done_manually")]
 
 
-def test_t2064_a_queued_run_leaves_the_queue(rig: Rig) -> None:
-    repo = rig.repo()
-    rig.note(repo, "a note", "x")
-    card = repo_card_id(repo)
-    rig.sched.locks.acquire(repo, "2d0704cd-7")  # another run holds the repo: ours waits queued
-    rig.sched.start(card)
-    rig.until(lambda: rig.sched.lock_waits() == {card: "2d0704cd-7"})
-    rig.backend.done_manually(card)
-    assert rig.state(card).stage == "done_manually"
-    assert rig.sched.lock_waits() == {}
-    assert rig.world.calls() == []
-
-
 def test_t2064_a_section_card_is_done_and_the_other_sections_stay_open(rig: Rig) -> None:
     repo = rig.repo()
     held = rig.note(repo, "held note", "## one\nx\n\n## two\ny")

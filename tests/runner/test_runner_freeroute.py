@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from runnerfakes import SHIMS, Env, executable
-from schedfakes import CARD, PLAN, boot, state
+from schedfakes import CARD, PLAN, boot
 from todoimpl.board.badges import tier_badges
 from todoimpl.board.card import current_line
 from todoimpl.board.state import RunState
@@ -28,18 +28,6 @@ def free_world(world: Env, monkeypatch: pytest.MonkeyPatch, visibility: str = "P
     executable(shim, f'#!/bin/sh\nexec "{sys.executable}" "{SHIMS / "claude"}" "$@"\n')
     monkeypatch.setenv("TODOIMPL_FREE_CLAUDE", str(shim))
     monkeypatch.setattr(freeok, "gateway_up", lambda: True)
-
-
-def test_t2531_a_private_card_keeps_waiting(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
-    free_world(world, monkeypatch, visibility="PRIVATE")
-    sched, _ = boot(world, PLAN)
-    try:
-        sched.start(CARD)
-        time.sleep(1.0)
-        assert world.calls() == []
-        assert state(world).stage == "spec"
-    finally:
-        sched.close()
 
 
 def test_t2531_an_error_fix_never_goes_free(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

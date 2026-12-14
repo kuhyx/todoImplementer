@@ -118,28 +118,6 @@ def test_a_repo_with_only_human_work_is_yours_and_cannot_be_started() -> None:
     assert "MANUAL WORK REQUIRED" in str(start["reason"])
 
 
-def test_a_queued_card_names_the_run_it_waits_on_and_a_working_one_does_not() -> None:
-    queued = build_card(card_of(part("aaaa1111-0")), run("plan"), Context(waits={"deadbeef-0": "2d0704cd-7"}))
-    validate("common", queued, "task_card")
-    assert (queued["status"], queued["waits_on"]) == ("queued", "2d0704cd-7")
-    working = build_card(
-        card_of(part("aaaa1111-0")),
-        run("plan"),
-        Context(live=frozenset({"deadbeef-0"}), waits={"deadbeef-0": "2d0704cd-7"}),
-    )
-    assert "waits_on" not in working
-    assert "waits_on" not in build_card(card_of(part("aaaa1111-0")), run("plan"), Context())
-
-
-def test_t1925_a_card_waiting_on_its_repos_run_shows_only_the_lock_not_a_stage_line() -> None:
-    queued = build_card(card_of(part("aaaa1111-0")), run("plan"), Context(waits={"deadbeef-0": "2d0704cd-7"}))
-    assert queued["current"] == ""  # "waiting to continue plan" read as if the plan had started
-    assert (
-        build_card(card_of(part("aaaa1111-0")), run("plan"), Context())["current"]
-        == "waiting to continue plan"
-    )
-
-
 def test_t1951_a_manual_card_with_a_repo_says_what_kuhy_must_do() -> None:
     body = "Convert Home to a grid.\nNeeds: kuhy `! textgate approve` for the tile captions\n"
     ask = Part(

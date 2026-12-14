@@ -4,7 +4,7 @@ kuhy's rule (final, 2026-11-10): "1 repo = 1 todo note. While working on it Clau
 but it should always be one note and one task in todoImplementer, so they do not fight with each other." Before, the
 board made one card per `## ` section and the cards of one repo ran in parallel worktrees of the same repo. Code:
 `server/todoimpl/repotask/` (parts, files, tick, cycle, prompt, migrate), `service/repocards.py` (grouping),
-`runner/repolock.py` (the lock), `board/parts.py` (part states). Contract: `contracts/repotask.schema.json`.
+`board/parts.py` (part states). Contract: `contracts/repotask.schema.json`.
 
 ## The card and its id
 
@@ -28,7 +28,7 @@ board made one card per `## ` section and the cards of one repo ran in parallel 
   = who asked for the part the run starts with (`kuhy`, `board`, `app`), `status` `in progress` when any note
   is, `body` = the work parts as `### Part <key>: <title>` blocks (level 3 on purpose: a `## ` line would split the
   card), `done_check` = the one check of the work parts or the distinct ones chained `(a) && (b)`.
-- `GET /api/board` cards carry `parts` (optional, repo tasks only) and, for a queued card, `waits_on`.
+- `GET /api/board` cards carry `parts` (optional, repo tasks only).
 
 ## Parts
 
@@ -126,22 +126,12 @@ state, a number for steps, names in `aria-label` and `title`).
 
 Priority, the Backlog order and the Start confirm: `DOCS-priority.md`.
 
-## The per-repo lock
+## No per-repo lock
 
-One run at a time per repo (`runner/repolock.py`, in the Engine, `Ctx.locks`): the repo task, an umbrella child of
-that repo and an older section run each hold the repo while they drive. A queued run waits in the queue (status
-`queued`) and the card says which run it waits on (`waits_on`, a lock icon with the run id); the wait ends when the
-holder's drive ends. Repo spellings are normalised like the card grouping.
-
-- **The umbrella is the one exception to one card per repo** (kuhy's explicit earlier request, note 2d0704cd, the
-  cross-repo text-free batch). Its children keep their own run ids `<umbrella id8>-<n>`, worktrees and cards in the
-  umbrella's drawer. They obey the lock: a child of repo X is not claimed for a round while X is held, and its drive
-  waits at its start; X's own task does not start while a child holds X. Blocked children never block the others
-  (`Umbrella.claim` skips them); a row shows `waits_on` and the page draws it queued. A child that never starts
-  (missing clone) lets go at once; the drive lets go of all at its end.
-- A run whose turn survived a server restart (`turn.pid` recorded) joins the lock without waiting (`force`): it is
-  already working, a restart must not strand it. Every other run waits, kuhy's Retry or Send on an older card
-  included: two sessions never work on one repo.
+- There was one: a single run at a time per repo (`runner/repolock.py`, `waits_on` on a queued card).
+- It went with the stage pipeline (plan Step 3, DOCS-term.md).
+- Every card is now a terminal session in its own worktree.
+- A queued card starts at once, two cards of one repo included, as kuhy runs sessions in his own terminal.
 
 The transition from per-section runs and the note migration CLI (`python -m todoimpl.repotask.migrate`):
 `DOCS-repotask-migrate.md`. kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.

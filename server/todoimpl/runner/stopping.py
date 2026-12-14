@@ -63,7 +63,6 @@ def _leave(sched: Scheduler, card: str) -> None:
     """Take a card that has no live drive out of the queue and stop a turn no drive follows."""
     if card in sched._queue:  # noqa: SLF001
         sched._queue.remove(card)  # noqa: SLF001
-        sched.locks.release(card)
     adopt.abandon(sched.root / card)  # a turn no drive follows must not go on editing the worktree
 
 
