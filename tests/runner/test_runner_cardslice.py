@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from todoimpl.runner import buildlock, cardslice, deploy, gate, launch
+from todoimpl.runner import buildlock, cardslice, launch
 
 REPO = Path(__file__).resolve().parents[2]
 DROPIN = REPO / "deploy" / cardslice.DROPIN_DIR / cardslice.DROPIN_FILE
@@ -36,17 +36,6 @@ def test_t2405_card_slice_is_one_level_below_the_board_slice() -> None:
     assert cardslice.card_slice("a.b-1") == "todoimpl-a_b_1.slice"
 
 
-def test_t2405_turn_gate_and_deploy_units_join_their_cards_slice(tmp_path: Path) -> None:
-    run_dir = tmp_path / CARD
-    turn = launch.systemd_argv("u1", run_dir, "implement-1.000")
-    check = gate.systemd_argv("u2", run_dir, run_dir / "wt")
-    ship = deploy.systemd_argv("u3", run_dir, run_dir / "wt", "scripts/deploy.sh")
-    for argv in (turn, check, ship):
-        assert "--slice=todoimpl-21b9c44a_0.slice" in argv[: argv.index("--")]
-    # An OOM kill of a build below claude must not stop the whole turn: claude sees the failed command.
-    assert "OOMPolicy=continue" in turn[: turn.index("--")]
-
-
 def test_t2400_card_slices_are_hard_capped_and_nothing_throttles_the_whole_board() -> None:
     card = _settings(DROPIN)
     parent = _settings(REPO / "deploy" / launch.SLICE)
@@ -54,12 +43,6 @@ def test_t2400_card_slices_are_hard_capped_and_nothing_throttles_the_whole_board
     assert "MemoryHigh" not in parent  # memory.high throttled every card at once (2026-11-20)
     assert _gib(card["MemoryMax"]) < _gib(parent["MemoryMax"])
     assert 0 < _gib(card["MemorySwapMax"]) <= 2
-
-
-def test_t2400_deploy_installs_the_card_dropin_before_the_reload() -> None:
-    script = (REPO / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-    install = script.index(f'install_unit "{cardslice.DROPIN_DIR}/{cardslice.DROPIN_FILE}"')
-    assert install < script.index("systemctl --user daemon-reload")
 
 
 def test_t2401_turn_env_names_the_cards_slice() -> None:
@@ -144,10 +127,3 @@ def test_t2401_cancel_stops_the_cards_whole_slice(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv(launch.LAUNCH_VAR, "direct")
     cardslice.stop(CARD)
     assert len(calls) == 1  # tests never touch systemd
-
-
-def test_t2654_the_side_slice_is_capped_and_installed() -> None:
-    root = Path(__file__).resolve().parents[2]
-    unit = (root / "deploy" / "todoimpl-side.slice").read_text()
-    assert "CPUQuota=" in unit
-    assert "todoimpl-side.slice" in (root / "scripts" / "deploy.sh").read_text()

@@ -44,8 +44,16 @@ same transcript goes on:
 - A headless turn that still runs ends first, an umbrella child's too: resuming a live session would fork it,
   and two sessions in one worktree undo each other's edits (seen live on 7ea3770e-0 at the cutover).
   The card stays Working meanwhile; Cancel stops that turn.
-- A server start queues each open card that rests on him (Needs you, plan limit, phone) to move it
-  (`runner/recovery.py`, `moves_now`). Working and queued cards move on their next drive.
+- The board queues each card that waits on him at each start.
+  "Waits on him" means Needs you, plan limit or phone (`runner/recovery.py`, `moves_now`).
+  The next drive moves a card that works or waits in line.
+- Step 3 drops the old start rules (`recovery.py`).
+  The board does not ship a cut Ship twice. A gate run does not close the card.
+  The board does not wake failed runs or their child cards.
+  The board sends his note to the session at once.
+  Step 3 drops the `latenote` code.
+  The board does not ship the app when he plugs the phone in.
+  The session does all this on its own, as his own sessions do.
 - A new cycle (Start after Cancel) forgets the old session: it starts fresh from the note.
 
 ## What the board does to a session

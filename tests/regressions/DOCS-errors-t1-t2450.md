@@ -17,11 +17,9 @@ This file holds the rows with ids T1 to T2450 only; the newest rows (T2572 and u
 | T2017 | A shipped fix was never reported to its source: the resolve hook runs after Ship, a failing hook is retried, `fixed_build` is the build of the pushed commit | tests/errors/test_loop_fixed.py |
 | T2018 | A report from a build older than the fixed one reopened a fixed error; one from the fixed build or newer did not | tests/errors/test_loop_fixed.py |
 | T2019 | With no build ids in the source, an old event the phone sent late reopened a fixed error: only an event after the install counts | tests/errors/test_loop_fixed.py |
-| T2022 | The phone connecting did not finish the update: the deploy reran only on kuhy's Retry, and a deploy that kept failing looped forever | tests/runner/test_runner_ship_appfix.py |
 | T2023 | The board had no status for "fix pushed, wait for the phone, then update the app" | tests/board/test_board_appfix.py |
 | T2024 | A card holding app-error tickets looked like any other card | tests/board/test_board_appfix.py |
 | T2025 | Which parts an error run may ship alone was undefined: kuhy's own ticked part rides along and waits at the gate | tests/errors/test_marks.py |
-| T2026 | An error run asked kuhy questions instead of answering them itself (bounce, grant) | tests/errors/test_marks.py |
 | T2027 | The Done card of a shipped cycle keeps the signature line of what it shipped and counted as the open ticket: a regression got no new ticket and the loop tried to start a Done card | tests/errors/test_loop_fixed.py |
 | T2402 | Five running cards sat ~47 min with no activity and nothing noticed it. A watch now checks every 10 s: a card with a live turn whose last real `activity` event is over 60 s old (board `system` lines and heartbeats do not count) is logged in `stalls.jsonl` and counted in the contract report as `perf.stall` (`stall-memory`, `stall-buildlock`, `stall-job-<tool>`, `stall-model`), once per episode | tests/stall/test_stall_watch.py, tests/stall/test_stall_cause.py, tests/stall/test_stall_edges.py |
 | T2403 | A stall ticket waited behind the usage gate and other error cards. The errors loop now starts stall tickets first and skips the usage gate for them (reason `stall`) | tests/errors/test_loop_stall.py |

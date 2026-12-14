@@ -20,10 +20,9 @@ from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import appfix, closing, jobs, latenote, modelswitch, phone, prepin, retry, stopping, whenfree
-from .engine import Client, default_clock
+from . import closing, jobs, modelswitch, phone, prepin, retry, stopping, whenfree
+from .engine import Client, Engine, default_clock
 from .files import read_json
-from .phone_sched import PhoneEngine
 from .restart import restart_stage
 
 if TYPE_CHECKING:
@@ -61,8 +60,8 @@ class RunnerError(Exception):
         self.message = message
 
 
-class Scheduler(PhoneEngine):
-    """Every start drives at once in its own thread; only the usage limit holds a run back."""
+class Scheduler(Engine):
+    """Every start drives at once in its own thread (its terminal session, DOCS-term.md)."""
 
     def __init__(
         self,
@@ -101,7 +100,6 @@ class Scheduler(PhoneEngine):
 
     auto_start = closing.auto_start  # a closing run when the item has none; False when one exists
     close_item = closing.close  # the Close click on a held closing run (`close` is the Engine's shutdown)
-    phone_update_start = appfix.restart  # a pushed fix whose deploy waits for the phone: Ship again
     start_when_free = whenfree.arm  # a handoff onto a held card: it starts when its Ship completes
     cancel = stopping.cancel  # the Cancel click
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
@@ -112,8 +110,6 @@ class Scheduler(PhoneEngine):
         stopping.recover(self)
         modelswitch.recover(self)
         whenfree.recover(self)
-        latenote.recover(self)  # a note sent while the card shipped, the ship's deploy restart in between
-        self.heal_phone_waits()
         term_watch.start(self.root, self.clock, self.bus.publish, lambda: self._closed, self._cv)
 
     def start(self, card: str, *, auto_ship: bool | None = None, extra: dict[str, Any] | None = None) -> None:
@@ -142,12 +138,11 @@ class Scheduler(PhoneEngine):
                 st = st or RunState(task_id=card, stage="spec", started_at=self.clock(), repo=item.repo)
                 st.auto_ship = bool(auto_ship)
                 st.session_id = None  # a new cycle is a new conversation, not the cancelled one resumed
-                appfix.forget(st)
                 whenfree.clear(self.root / card)  # this Start is the one a pending handoff waited for
                 jobs.drop(self.root / card)  # a cancelled run's job is no news to the new cycle
             if item.parts:
                 prepare(st, item, self.root / card, self.clock())
-            st.stage = latenote.retry_stage(self.root / card, restart_stage(st, item))
+            st.stage = restart_stage(st, item)
             st.error, st.last_tag, st.assignee = None, None, "claude"
             st.note_body = clip_body(item.body)
             for key in (*COUNTERS, *RESET):  # RESET: "Start and Retry reset these"
@@ -217,7 +212,7 @@ class Scheduler(PhoneEngine):
             if st.closing:
                 msg = "closing runs take no notes; Start again or Cancel"
                 raise RunnerError(msg, "disabled")
-            if st.stage in FINAL:  # a note while shipping reopens the card after the ship (latenote.py)
+            if st.stage in FINAL:
                 msg = f"The run is {st.stage}: nothing to send to"
                 raise RunnerError(msg, "disabled")
             if (
@@ -265,10 +260,9 @@ class Scheduler(PhoneEngine):
         st = store.load(self.root / card)
         if st is None:  # pragma: no cover - a drive always saves
             return
-        held = latenote.reopen(self, card, st) or latenote.for_retry(st)  # a note after or for a ship
         if st.stage in ("paused_limit", retry.PAUSED):
             self.enqueue(card, first=True)
-        elif read_json(self.root / card / "inbox.json") and st.stage not in (*FINAL, "shipping") and not held:
+        elif read_json(self.root / card / "inbox.json") and st.stage not in (*FINAL, "shipping"):
             self._route(st)
             self.save(card, st)
             self.enqueue(card)

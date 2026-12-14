@@ -5,7 +5,6 @@ from __future__ import annotations
 from todoimpl.board.state import RunState
 from todoimpl.errors import marks
 from todoimpl.repotask.model import Part
-from todoimpl.umbrella import bounce
 
 
 def part(key: str, body: str) -> Part:
@@ -39,14 +38,3 @@ def test_t2025_it_ships_itself_only_when_every_ticked_part_is_an_error_part() ->
     assert marks.ships_itself(run(**MARK), [], "x\nError-Signature: a:1") is True  # a plain note
     assert marks.ships_itself(run(**MARK), [], "no signature") is False
     assert marks.ships_itself(run(), [mine], "") is False  # not an error run
-
-
-def test_t2026_an_error_run_answers_to_no_one_like_an_umbrella_child() -> None:
-    st = run(**MARK)
-    assert bounce.is_child(st) is True
-    assert bounce.again(st) is True
-    assert bounce.check_cap(st, 2) == bounce.MAX_CHILD_CHECK_FIXES
-    assert bounce.is_child(run()) is False
-    assert marks.unattended(st) is True
-    assert marks.unattended(run(umbrella_round=1)) is True
-    assert marks.unattended(run()) is False

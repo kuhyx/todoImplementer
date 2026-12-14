@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from todoimpl.runner import claude, disktmp, gate
+from todoimpl.runner import claude, disktmp
 
 
 def test_t2653_tmpdir_goes_to_the_given_disk_dir(tmp_path: Path) -> None:
@@ -24,10 +24,6 @@ def test_t2653_a_missing_dir_or_an_empty_override_keeps_tmpdir(tmp_path: Path) -
 
 def test_t2653_the_default_is_var_disktmp() -> None:
     assert Path("/var/disktmp") == disktmp.DISK
-
-
-def test_t2653_gate_and_deploy_units_carry_tmpdir() -> None:
-    assert "TMPDIR" in gate.UNIT_ENV
 
 
 def test_t2653_a_turn_inherits_the_servers_tmpdir(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001

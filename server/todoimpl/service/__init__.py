@@ -111,8 +111,6 @@ def build_backend(
     if scheduler is None:
         module = importlib.import_module("todoimpl.runner.scheduler")
         scheduler = module.Scheduler(ItemView(client, cache, root), root)
-    if callable(start_watch := getattr(scheduler, "start_phone_watch", None)):
-        start_watch()
     # Imported here: apikey.monitor needs service.cards, so a top-level import would be circular.
     from todoimpl.apikey.monitor import KeyMonitor  # noqa: PLC0415
     from todoimpl.asks.service import AskService  # noqa: PLC0415 - it imports http.backend
