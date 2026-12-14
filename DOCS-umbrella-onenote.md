@@ -2,7 +2,7 @@
 
 Split out of `DOCS-umbrella.md` (note format, rounds, state, card, actions).
 
-## `Tier: sonnet`: the ONE automatic note, and the Opus babysitter (T2687)
+## `Tier: sonnet`: the ONE automatic note (T2687)
 
 kuhy, 2026-12-08: "ALL automatic tasks (regardless of type or repo or private/public or difficulty) should be in
 ONE TASK/NOTE", "ALWAYS done by CLAUDE SONNET", "ALWAYS LOWEST PRIORITY", "ALWAYS done AFTER user created tasks",
@@ -32,13 +32,8 @@ picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the o
   waits on him (failed, spec, a question) counts for neither. The automatic note's drive (`umbrella/run.py`,
   `_kuhy_first`) claims no child while he is busy, and no child of a repo of his until that task is done, so his
   manual task is committed, pushed and deployed first. A file older than 10 min blocks nothing.
-- Babysitter (`babysit/loop.py`, started by the service): every 5 min it looks at each open umbrella card. One
-  stuck (its run failed, asks, has an error; the automatic note cancelled or never started with the gate open) for
-  10 min gets an Opus session (`babysit/host.py`, a unit of its own, so the deploy it does never kills it) in a
-  fresh detached worktree of the board's origin/main, briefed (`babysit/prompt.py`) to fix the pipeline's root
-  cause, `make fast`, push and deploy. At most 2 at once. When it ends the board retries the card (Start), unless
-  its last line is `BABYSIT: needs kuhy: ...`; each try waits longer (20 min, 1 h, 3 h, then 6 h); a card seen
-  running or done again starts from zero. kuhy's cancelled umbrella and a run paused for the limit are left alone.
+- Babysitter: gone (Step 3, `DOCS-term.md` "Cutover"). Each card is now a terminal session. It runs until
+  it is done or needs kuhy, as his own sessions do, so no Opus session retries it.
 - Phone waits are not stuck (live 3443110d-0, 2026-12-11: 18 of 38 children waited for the Pixel, and each
   retry ran the kartka children's turns again). When every open child waits only for the Pixel
   (`revive.phone_only`: a deploy or release install the phone was away for, reships left, or an `A:` with an
