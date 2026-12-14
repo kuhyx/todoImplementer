@@ -76,3 +76,13 @@ def test_the_card_env_reaches_the_session(socket: str, tmp_path: Path) -> None:
     )
     _until(lambda: out.is_file() and out.read_text(encoding="utf-8").strip() != "")
     assert out.read_text(encoding="utf-8").split() == ["c-2", str(tmp_path / "run")]
+
+
+def test_a_model_pick_confirms_the_switch_dialog(socket: str, tmp_path: Path) -> None:
+    out = tmp_path / "answers.txt"
+    dialog = f'read a; echo "$a" > {out}; echo "{keys.CONFIRM}"; read b; echo "[$b]" >> {out}; sleep 30'
+    host.start("c-3", tmp_path, tmp_path, dialog)
+    _until(lambda: host.alive("c-3"))
+    keys.model("c-3", "claude-haiku-5-5", wait=10)
+    _until(lambda: out.is_file() and "[" in out.read_text(encoding="utf-8"))
+    assert out.read_text(encoding="utf-8").splitlines() == ["/model claude-haiku-5-5", "[]"]

@@ -44,6 +44,7 @@ def tmux(world: Env, monkeypatch: pytest.MonkeyPatch) -> Tmux:
     monkeypatch.setattr(host, "kill", fake.kill)
     monkeypatch.setattr(host, "alive", lambda card: card in fake.live)
     monkeypatch.setattr(keys, "send", lambda card, text: fake.typed.append((card, text)))
+    monkeypatch.setattr(keys, "CONFIRM_WAIT", 0.0)  # no "Switch model?" dialog to watch for
     world.root.mkdir(parents=True, exist_ok=True)
     (world.root / driver.SWITCH).touch()
     return fake
