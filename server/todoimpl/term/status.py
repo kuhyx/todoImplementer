@@ -143,3 +143,32 @@ def settled(reply: str, sid: str | None, path: str | None) -> View:
     if found:
         return View("needs", "\n".join(found)[:TEXT], sid, path)
     return View("finished", reply[-TEXT:], sid, path)
+
+
+def last_reply(transcript: str | None, limit: int = 6000) -> str:
+    """Return the session's last reply in full (its end when longer than `limit`), "" when none reads."""
+    path = Path(transcript) if isinstance(transcript, str) else None
+    try:
+        reply = _last_reply(_records(path)) if path is not None and path.is_file() else ""
+    except OSError:
+        return ""
+    return reply[-limit:]
+
+
+def last_write(transcript: str | None) -> float:
+    """Return when the session or one of its subagents last wrote (epoch), 0 when nothing reads.
+
+    A background agent writes only its own `<session>/subagents/*.jsonl`: the main transcript stays still
+    while it works (52aa4dbd-0 read as finished while its agent fixed the board, 2026-12-14).
+    """
+    if not isinstance(transcript, str):
+        return 0.0
+    path = Path(transcript)
+    files = [path, *path.with_suffix("").joinpath("subagents").glob("*.jsonl")]
+    times = []
+    for found in files:
+        try:
+            times.append(found.stat().st_mtime)
+        except OSError:
+            continue
+    return max(times, default=0.0)

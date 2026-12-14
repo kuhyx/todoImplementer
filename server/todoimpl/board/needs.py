@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from . import autorun
 from .ask import NO_REPLY, concrete_ask
 from .links import scan
 from .status import TERM_STAGE, term_kind, term_text
@@ -79,6 +80,8 @@ def _phone_needs(run: RunState) -> Needs | None:
 def _term(run: RunState) -> Needs:
     """Needs of a terminal session: a permission prompt, or the work its last reply hands kuhy."""
     text = term_text(run)
+    if ask := autorun.kuhy(run.extra):  # the automatic note's overseer found one thing only he can do
+        return Needs("claude_action", f"The overseer: {ask}", "action", 3)
     if term_kind(run) == "permission":
         return Needs(
             "claude_question", f"Claude asks for permission: {text or 'see the terminal'}", "questions", 1

@@ -33,6 +33,9 @@ class SchedulerLike(Protocol):
         self, id8: str, *, repo: str | None = None, title: str = "", repotask: bool = False
     ) -> None: ...
 
+    def mark(self, id8: str, key: str, value: dict[str, Any] | None) -> None:  # noqa: D102
+        ...
+
     def set_model(self, id8: str, model: str, note: str = "") -> None:  # noqa: D102
         ...
 

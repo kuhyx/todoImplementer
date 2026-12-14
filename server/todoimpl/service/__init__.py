@@ -119,7 +119,10 @@ def build_backend(
     from todoimpl.runner.holdceiling import Ceiling  # noqa: PLC0415 - runner imports the service view
     from todoimpl.runner.limitprobe import LimitProbe  # noqa: PLC0415 - runner imports the service view
     from todoimpl.stall.watch import StallWatch  # noqa: PLC0415 - runner imports the service view
+    from todoimpl.term.autopilot import Autopilot  # noqa: PLC0415 - runner imports the service view
     from todoimpl.triage.service import TriageService  # noqa: PLC0415 - it imports service.cards
+
+    from .dropping import close_empty  # noqa: PLC0415 - it imports the runner
 
     monitor = KeyMonitor(client, after_write=cache.poke)
     probe = LimitProbe(root)
@@ -159,6 +162,12 @@ def build_backend(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,
             starter=scheduler, refresh=cache.refresh,
             reds=Ports(retire=SchedulerRetire(cast("Scheduler", scheduler))),
+        ).start()  # fmt: skip
+        # The automatic note runs on its own: Opus types its next step, it closes when empty (T2687).
+        Autopilot(
+            root, cards=lambda: cache.snapshot().tasks, send=scheduler.send,
+            mark=lambda card, key, value: scheduler.mark(card, key, value),
+            close=lambda card: close_empty(backend, card),
         ).start()  # fmt: skip
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
         # A running card quiet over 60 s is logged and filed (DOCS-errors-stalls.md, "Stalls").

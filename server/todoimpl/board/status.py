@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.errors.marks import PHONE, PHONE_KIDS
 
+from . import autorun
 from .norepo import is_yours
 from .parts import is_repo_task, kuhys
 
@@ -117,7 +118,7 @@ def compute(  # noqa: PLR0911 - one return per rule of the spec table
     if run.assignee == "human" and not run.error:
         return Status.YOURS
     if run.stage == TERM_STAGE:
-        return Status(_TERM_STATUS.get(term_kind(run), "working"))
+        return _term(task, run)
     if (resting := _resting(run, live)) is not None:
         return resting
     if run.stage in ("shipping", "gate"):  # no card rests at the gate: it ships or closes at once (T2060)
@@ -125,6 +126,20 @@ def compute(  # noqa: PLR0911 - one return per rule of the spec table
     if run.stage == "paused_limit" or (limit_until is not None and not live):
         return Status.PAUSED_LIMIT
     return Status.WORKING if live or run.stage == "paused_retry" else Status.QUEUED
+
+
+def _term(task: TaskLike, run: RunState) -> Status:
+    """Return a terminal card's status: the session's kind, but the automatic note never rests on kuhy.
+
+    Its resting session with an open box works on (`autorun.drives`, the overseer types its next step); one
+    thing only kuhy can do (`autorun.kuhy`) is Needs you whatever the session's kind.
+    """
+    kind = term_kind(run)
+    if autorun.drives(task.body, kind, run.extra):
+        return Status.WORKING
+    if autorun.kuhy(run.extra) and kind in autorun.RESTS:
+        return Status.NEEDS_YOU
+    return Status(_TERM_STATUS.get(kind, "working"))
 
 
 def term_kind(run: RunState) -> str:

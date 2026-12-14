@@ -102,6 +102,21 @@ class Scheduler(Engine):
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
 
+    def mark(self, card: str, key: str, value: dict[str, Any] | None) -> None:
+        """Set one `extra` key of a card's run (None drops it) under the lock the term watch writes under.
+
+        The automatic note's overseer keeps its record so (`term/autopilot.py`).
+        """
+        with self._cv:
+            st = store.load(self.root / card)
+            if st is None:
+                return
+            if value is None:
+                st.extra.pop(key, None)
+            else:
+                st.extra[key] = value
+            self.save(card, st)  # it announces the change: the page refreshes
+
     def after_recover(self) -> None:
         """Settle a Done manually click or a model pick a restart cut; start reading the terminal sessions."""
         stopping.recover(self)
