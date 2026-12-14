@@ -141,6 +141,7 @@ class Scheduler(PhoneEngine):
             if st is None or st.stage in ("cancelled", *CYCLE_ENDS):  # a repo task's next cycle
                 st = st or RunState(task_id=card, stage="spec", started_at=self.clock(), repo=item.repo)
                 st.auto_ship = bool(auto_ship)
+                st.session_id = None  # a new cycle is a new conversation, not the cancelled one resumed
                 appfix.forget(st)
                 whenfree.clear(self.root / card)  # this Start is the one a pending handoff waited for
                 jobs.drop(self.root / card)  # a cancelled run's job is no news to the new cycle

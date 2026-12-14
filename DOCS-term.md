@@ -5,6 +5,7 @@ It then works the way kuhy's own `claude` works in a shell.
 The file `<run root>/term.on` turns this on for new drives.
 An empty file turns it on for each card. A file of card ids turns it on for those cards.
 With no such file, the board runs the old stage steps.
+Since 2026-12-14 the live root has an empty `term.on`: every card runs this way (plan Step 3).
 
 ## The host
 
@@ -26,6 +27,22 @@ With no such file, the board runs the old stage steps.
   - A model pin adds `--model`. With no pin, his own model runs.
 - `term/driver.py` starts the session. The card then rests at stage `term`.
 - If tmux says no, the card fails and shows why. Retry starts it again.
+
+## Cutover
+
+A card the old stage steps ran has its own Claude session (`session_id` in its state).
+`term/cutover.py` moves it into `ti-<card>` with `claude --resume <id>`, in the same worktree, so the
+same transcript goes on:
+
+- his notes sent since, if there are any, are the next prompt;
+- with none, and a last reply that waits on him (`Q:` or `A:`), it resumes with no prompt and shows what it asked;
+- else the prompt is "continue".
+
+- A headless turn that still runs ends first: resuming a live session would fork it.
+  The card stays Working meanwhile; Cancel stops that turn.
+- A server start queues each open card that rests on him (Needs you, plan limit, phone) to move it
+  (`runner/recovery.py`, `moves_now`). Working and queued cards move on their next drive.
+- A new cycle (Start after Cancel) forgets the old session: it starts fresh from the note.
 
 ## What the board does to a session
 
