@@ -61,7 +61,11 @@ A repo whose step was cut is done for the cycle like any other and is tried agai
 3. Autofixes, picked from the repo's config: ruff when it is configured; eslint and prettier only on the
    paths the repo's own `package.json` scripts run them on (T2550), never on the whole tree. A fixer that
    finds errors it cannot fix exits 0 (the gate reports them); only a crash is red, and its changes are dropped.
-4. A commit of what changed (`git add -A`, the repo's own commit hooks run, never skipped).
+4. A commit of what changed (`git add -A`, the repo's own commit hooks run, never skipped). A repo whose
+   commit hook wants a pass stamp for the staged tree names a `commit-prep` bullet: before this commit and
+   the bump commit (#5) the tree is staged, the bullet's command prints one command per line on stdout, and
+   each runs as its own 60 s `commit-prep` step, then the commit (`prep.py`; tutor's pytest hook refuses a
+   `pyproject.toml` change without a stamp, ticket e3dab91f). It may print nothing: nothing to prepare.
 5. `bump.py`, only in a repo with `scripts/check_dependency_freshness.sh`: `~/.claude/scripts/apply_dep_pins.py
    .`, relock (`uv lock`, `pnpm install --lockfile-only`, `flutter pub get`), the setup again so the new pins
    are installed, one commit (#6, T2588).

@@ -6,6 +6,7 @@ Live (tutor, ticket 93a00220): `cd app && flutter pub get --enforce-lockfile` ex
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from todoimpl.nolimit import bump, fixes, steps, worktree
@@ -56,6 +57,7 @@ def test_the_bump_relocks_with_fvm_too(tmp_path: Path, monkeypatch: pytest.Monke
         return steps.Step(name, command, 0, "", 0.0)
 
     monkeypatch.setattr(steps, "run", fake)
-    assert bump._commit(None, worktree.Tree(tmp_path, "b", "main"), 0.0)  # type: ignore[arg-type]
+    repo = SimpleNamespace(commands={})  # no `commit-prep` bullet
+    assert bump._commit(repo, worktree.Tree(tmp_path, "b", "main"), 0.0)  # type: ignore[arg-type]
     assert ran[0] == "cd app && fvm flutter pub get"
     assert ran[1] == "cd app && fvm flutter pub get --enforce-lockfile"
