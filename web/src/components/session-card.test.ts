@@ -74,4 +74,27 @@ describe("<ti-session>", () => {
     expect(drawer.querySelector("textarea")).toBe(box);
     expect([...drawer.querySelectorAll("button")].find((b) => b.textContent === "Send")?.disabled).toBe(false);
   });
+  it("moves a session to the board and deletes it only on a second click, as the old /sessions page did", async () => {
+    document.head.innerHTML = '<meta name="todoimpl-csrf" content="tok123">';
+    const ok = { argv: [], ok: true, refused: false, session: null, stderr: "", stdout: "", summary: "done" };
+    const fetchMock = vi.fn(() => Promise.resolve(Response.json(ok)));
+    vi.stubGlobal("fetch", fetchMock);
+    defineSession();
+    const drawer = new TiSession();
+    const onClose = vi.fn();
+    drawer.onClose = onClose;
+    document.body.append(drawer);
+    drawer.show(session());
+    drawer.querySelector<HTMLButtonElement>('[aria-label="Move to board"]')?.click();
+    await vi.waitFor(() => { expect(onClose).toHaveBeenCalledTimes(1); });
+    const urls = (): string[] => fetchMock.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(urls().filter((u) => u.includes("/api/sessions/handoff"))).toHaveLength(1);
+    drawer.show(session());
+    const trash = drawer.querySelector<HTMLButtonElement>('[aria-label="move to the trash"]');
+    expect(trash).not.toBeNull();
+    trash?.click();
+    expect(urls().some((u) => u.includes("/api/sessions/delete"))).toBe(false);  // armed, not sent
+    trash?.click();
+    await vi.waitFor(() => { expect(urls().some((u) => u.includes("/api/sessions/delete"))).toBe(true); });
+  });
 });
