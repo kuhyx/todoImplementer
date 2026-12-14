@@ -103,7 +103,7 @@ def _hold(root: Path, now: float, choice: route.Choice, card: str | None) -> rou
     """Apply the weekly holds: 90 % lets only high cards take the plan, 95 % and the daily allowance none."""
     if choice.route != route.PLAN or card is None:
         return choice
-    if not hold.held(root, now, files.priority(root / card)):
+    if not hold.held(root, now, files.priority(root / card), own=files.own(root / card)):
         return choice
     return route.Choice(None, hold.until(root, now))
 

@@ -8,6 +8,11 @@ This doc sets how much of the week the board may use each day.
   Past that cap no card starts a plan turn, high ones too.
   `chain._hold` stops a chain at work before its next turn.
   The cap lifts when the next day starts, and it beats the `90 %` hold.
+- kuhy's own cards are exempt (kuhy, 2026-12-14: "I would like them to start immediately").
+  A card whose note kuhy made (`created_by` not `claude`) meets no board hold: not this cap, nor `90 %` or `95 %`.
+  Like his terminal sessions, only the plan limit stops it.
+  The mark is `<run dir>/own.json`, written at Start and at every drive (`repotask/files.mark_own`).
+  Phone and page turns in his manual sessions meet no board hold either (`sessions/sendguard.gate`).
 - Each day of the week adds `19 %` of the week.
   The days `Tue`, `Wed` and `Thu` add half that.
   kuhy chose this on 2026-12-07.

@@ -148,7 +148,7 @@ def test_stop_refuses_a_session_with_no_turn() -> None:
     assert (result.ok, result.refused) == (False, True)
 
 
-def test_the_gate_gives_the_allowance_and_plan_limit_reasons(
+def test_the_gate_ignores_board_holds_and_gives_the_plan_limit_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from todoimpl.credits import route  # noqa: PLC0415
@@ -156,15 +156,8 @@ def test_the_gate_gives_the_allowance_and_plan_limit_reasons(
 
     monkeypatch.undo()  # the real gate, not the fixture's open one
     real_gate = sendguard.gate
-    held = {"on": True}
-    monkeypatch.setattr(hold, "held", lambda *_a: held["on"])
-    monkeypatch.setattr(hold, "until", lambda *_a: None)
-    monkeypatch.setattr(hold, "level", lambda *_a: hold.ALLOWANCE)
-    monkeypatch.setattr(hold, "allowance", lambda *_a: 0.25)
-    assert real_gate(tmp_path, 1.0) == "over today's allowance (25% of the week) until it lifts"
+    monkeypatch.setattr(hold, "held", lambda *_a, **_k: True)  # a board hold never stops kuhy's own session
     monkeypatch.setattr(hold, "level", lambda *_a: hold.ALL)
-    assert real_gate(tmp_path, 1.0) == "the weekly reserve holds every turn until it lifts"
-    held["on"] = False
     monkeypatch.setattr(route, "choose", lambda *_a: route.Choice(None, None))
     monkeypatch.setattr(sendguard, "limit_state", lambda *_a: limits.LimitState(None))
     assert real_gate(tmp_path, 1.0) == "the plan limit holds turns until it lifts"

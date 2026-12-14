@@ -56,6 +56,7 @@ class Ticks:
 
 
 PRIORITIES = ("low", "medium", "high")
+OWN = "own.json"  # {"own": true} when kuhy made the card's note: no board hold stops it, only the plan limit
 PRIORITY = "priority.json"  # the card's priority for the weekly reserve (T2533)
 
 
@@ -80,6 +81,19 @@ def snapshot(run_dir: Path, item: Item, note_priority: str = "medium") -> None:
     fix = any(not free_ok(text) for text in (item.body, *(p.body for p in item.parts if p.actionable)))
     write_json(run_dir / PRIORITY, {"priority": level, "lane": first, "error_fix": fix})
     buildqueue.write_level(run_dir, level)  # the build queue's order (T2683)
+    mark_own(run_dir, item.created_by)
+
+
+def mark_own(run_dir: Path, created_by: str) -> None:
+    """Record whether kuhy made the card's note (`created_by` other than claude, DOCS-tiers.md)."""
+    if run_dir.is_dir():
+        write_json(run_dir / OWN, {"own": created_by != "claude"})
+
+
+def own(run_dir: Path) -> bool:
+    """Say whether kuhy made the card: like his terminal, only the real plan limit holds it (kuhy 2026-12-14)."""
+    data = read_json(run_dir / OWN)
+    return isinstance(data, dict) and data.get("own") is True
 
 
 def set_level(run_dir: Path, level: str) -> None:
