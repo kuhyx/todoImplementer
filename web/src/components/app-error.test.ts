@@ -19,12 +19,4 @@ describe("app errors on the board", () => {
     expect(STATUS_ICON.waiting_phone_update).toBe("queued");
   });
 
-  it("[T2024] badges a card that holds app-error tickets with an icon and a count", () => {
-    const marked = { ...base, app_error: 2 };
-    expect(taskCard.parse(marked)).toEqual(marked);
-    const badge = renderCard(marked, NOW).querySelector("[data-app-error]");
-    expect(badge?.getAttribute("aria-label")).toBe("App error 2");
-    expect(badge?.querySelector("svg")).not.toBeNull();
-    expect(renderCard(base, NOW).querySelector("[data-app-error]")).toBeNull();
-  });
 });

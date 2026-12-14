@@ -115,6 +115,24 @@ same transcript goes on:
   - So the card shows the step itself, not only the heading.
 - Its card line shows the last line that Claude wrote.
 
+## Every card in one format
+
+kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the format of his own session cards.
+
+- A task card is drawn as a session card (`web/src/components/card.ts`).
+  - It shows the status chip, the terminal icon, the title, the card line, and the repo ("no repo") with its age.
+- The task drawer is drawn as a session drawer (`web/src/components/drawer.ts`).
+  - Its bar holds Open in terminal, Copy attach command, Start, Done and Delete (Cancel or Won't do), and Close.
+  - Done and Delete arm on the first click and post on the second.
+  - Every button is one of the card's server actions, and a disabled one carries the server's reason.
+  - Its head is the title and one line: status, repo and model.
+  - Its body is the transcript of the card's session: `session_id` of `GET /api/task/<id>`.
+  - `GET /api/sessions/<id>/transcript` finds a board session's file under `~/.claude/projects/*/<id>.jsonl`.
+  - A card with no session yet (Backlog) shows its note, and model and priority pickers in place of the message box.
+  - Message to Claude and Send type into the session, as the card's `send` action does.
+- The old tabs (Plan, Diff, Live check, Checks, Details), the ask buttons, the part editor and the umbrella block are gone.
+  - The tracking view still opens at `#umbrella=<id>`.
+
 ## Trust
 
 - Claude asks to trust each new folder, but `/home/kuhy` has his trust.

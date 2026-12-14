@@ -22,17 +22,18 @@ afterEach(() => {
 });
 
 describe("renderCard", () => {
-  it("[T1106] labels the needs category and shows the partial outcome", () => {
-    const card = makeCards().find((c) => c.status === "needs_you");
-    if (card === undefined) throw new Error("fixture");
-    const partial = { deferred: ["C7"], done: ["C1", "C2", "C4"], followup_id: "abcd1234", open: ["C3", "C5"] };
-    const text = renderCard({ ...card, partial }, NOW).textContent;
-    expect(text).toContain("Questions");
-    expect(text).toContain("partial: 3/5, follow-up abcd1234");
-    expect(text).toContain("after ship: C7");
-    const open = { ...partial, deferred: [], followup_id: null, open: ["C3"] };
-    expect(renderCard({ ...card, partial: open }, NOW).textContent).toContain("partial: 3/4");
-    expect(renderCard({ ...card, needs: { ...card.needs!, category: "auto" } }, NOW).textContent).toContain("Fixing itself");
+  it("draws a card as a session card: status chip, terminal icon, title, last words, repo and age", () => {
+    const card = makeCards().find((c) => c.repo !== null && c.current !== "");
+    const mine = makeCards().find((c) => c.repo === null);
+    if (card?.repo == null || mine === undefined) throw new Error("fixture");
+    const element = renderCard(card, NOW);
+    expect(element.classList.contains("session-card")).toBe(true);
+    expect(element.querySelector(".chip")?.textContent).toBe(statusChip(card.status).textContent);
+    expect(element.querySelector('[aria-label="Terminal session"]')).not.toBeNull();
+    expect(element.querySelector(".card-current")?.textContent).toBe(card.current);
+    expect(element.querySelector(".card-meta")?.textContent).toContain(card.repo);
+    expect(renderCard(mine, NOW).querySelector(".card-meta")?.textContent).toContain("no repo");
+    expect(element.textContent).not.toMatch(/\[object Object\]|undefined|NaN/v);
   });
 
   it("[T1803] does not repeat the needs text when it equals the current line", () => {
@@ -42,44 +43,6 @@ describe("renderCard", () => {
     const element = renderCard(same, NOW);
     expect(element.querySelector(".card-needs")).toBeNull();
     expect(element.textContent.split("5 open question(s)")).toHaveLength(2);
-  });
-
-  it("[T1802] names the repo in the meta line only when asked", () => {
-    const card = makeCards().find((c) => c.repo !== null);
-    const mine = makeCards().find((c) => c.repo === null);
-    if (mine === undefined || card?.repo == null) throw new Error("fixture");
-    expect(renderCard(card, NOW, true).querySelector(".card-meta")?.textContent).toContain(card.repo);
-    expect(renderCard(mine, NOW, true).querySelector(".card-meta")?.textContent).toContain("Yours");
-    expect(renderCard(card, NOW).querySelector(".card-meta")?.textContent).not.toContain(card.repo);
-  });
-
-  it("[T2060] a shipping card shows a spinner before the server's step line, other cards none", () => {
-    const shipping = makeCards().find((c) => c.status === "shipping");
-    const working = makeCards().find((c) => c.status === "working");
-    if (shipping === undefined || working === undefined) throw new Error("fixture");
-    const line = renderCard({ ...shipping, current: "shipping: pushing" }, NOW).querySelector(".card-current");
-    expect(line?.textContent).toBe("shipping: pushing");
-    expect(line?.querySelector(".spinner")).not.toBeNull();
-    expect(renderCard(working, NOW).querySelector(".card-current .spinner")).toBeNull();
-  });
-
-  it("shows server words only, no raw objects", () => {
-    const card = makeCards().find((c) => c.status === "needs_you");
-    if (card === undefined) throw new Error("fixture");
-    const element = renderCard(card, NOW);
-    expect(element.dataset.status).toBe("needs_you");
-    expect(element.textContent).toContain("Answer 2 questions so Claude can plan.");
-    expect(element.textContent).toContain(`#${card.id}`);
-    expect(element.textContent).not.toMatch(/\[object Object\]|undefined|NaN/v);
-  });
-
-  it("names the resume time for a paused card and hides cost at zero", () => {
-    const paused = makeCards().find((c) => c.status === "paused_limit");
-    const idle = makeCards()[0];
-    if (paused === undefined || idle === undefined) throw new Error("fixture");
-    expect(renderCard(paused, NOW).textContent).toMatch(/resumes in 3 h 0 min \(\d\d:\d\d\)/v);
-    expect(renderCard(idle, NOW).textContent).not.toContain("$");
-    expect(statusChip("shipping").textContent).toBe("Shipping");
   });
 
   it("renders markup in a title as text", () => {

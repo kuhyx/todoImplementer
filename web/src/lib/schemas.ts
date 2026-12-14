@@ -83,6 +83,8 @@ export const taskDetail = z.strictObject({
   questions: z.array(question),
   resume_command: z.string().nullable(),
   self_check: selfCheck,
+  /** The card's Claude Code session: the drawer shows its transcript (GET /api/sessions/<id>/transcript). */
+  session_id: z.string().nullable(),
   skills_loaded: z.array(z.string()),
   stages: z.array(z.strictObject({ ended: epoch.nullable(), stage, started: epoch })),
   umbrella: umbrellaDetail.optional(),

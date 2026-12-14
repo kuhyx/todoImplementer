@@ -4,15 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { RepoPart } from "@/lib/schemas-common";
 import type { UmbrellaDetail } from "@/lib/schemas-umbrella";
 
-import { renderCard } from "@/components/card";
-import { renderHead } from "@/components/drawer-sections";
 import { partsStrip, renderParts, waitsBadge } from "@/components/repo-parts";
 import { renderUmbrella } from "@/components/umbrella";
 import { taskDetail } from "@/lib/schemas";
 import { taskCard } from "@/lib/schemas-common";
 import { contractValidator } from "@/test/contract-ajv";
 import { makeDetail } from "@/test/fixture-detail";
-import { makeCards, NOW } from "@/test/fixtures";
+import { makeCards } from "@/test/fixtures";
 
 const PARTS: RepoPart[] = [
   { edit: { enabled: false, reason: "ticked" }, id: "aaaa1111-0", state: "done", steps: null, title: "Text-free leftovers" },
@@ -43,17 +41,6 @@ function baseCard() {
 }
 
 describe("repo task parts", () => {
-  it("[T1916] a repo task card shows its parts as icons and a queued card shows what it waits on", () => {
-    const card = { ...baseCard(), parts: PARTS, status: "queued" as const, waits_on: "eeee5555-0" };
-    expect(taskCard.safeParse(card).success).toBe(true);
-    expect(contractValidator("common", "task_card")(card)).toBe(true);
-    const node = renderCard(card, NOW);
-    const marks = [...node.querySelectorAll("[data-parts] [data-state]")];
-    expect(marks.map((mark) => mark.getAttribute("data-state"))).toEqual(["done", "working", "todo", "human", "held"]);
-    expect(node.querySelector("[data-parts]")?.textContent).toBe("");
-    expect(node.querySelector('[data-waits-on="eeee5555-0"]')?.getAttribute("aria-label")).toBe("Waits on eeee5555-0");
-  });
-
   it("names every part and its state in aria-label and title, one icon each", () => {
     const strip = partsStrip(PARTS);
     expect(strip.querySelectorAll("svg")).toHaveLength(5);
@@ -77,20 +64,6 @@ describe("repo task parts", () => {
     expect(rows[1]?.querySelector('[aria-label="Steps 1/3"]')).not.toBeNull();
     expect(rows[0]?.querySelector(".p-steps")).toBeNull();
     expect(rows[3]?.getAttribute("data-state")).toBe("human");
-  });
-
-  it("the head carries the checklist and the lock only when the card has them", () => {
-    const card = { ...baseCard(), parts: PARTS, waits_on: "eeee5555-0" };
-    const head = renderHead(makeDetail(card));
-    expect(head.querySelector("[data-parts-detail]")).not.toBeNull();
-    expect(head.querySelector("[data-waits-on]")).not.toBeNull();
-    const plain = renderHead(makeDetail(baseCard()));
-    expect(plain.querySelector("[data-parts-detail]")).toBeNull();
-    expect(plain.querySelector("[data-waits-on]")).toBeNull();
-    const empty = renderHead(makeDetail({ ...baseCard(), parts: [], waits_on: null }));
-    expect(empty.querySelector("[data-parts-detail]")).toBeNull();
-    expect(renderCard({ ...baseCard(), parts: [] }, NOW).querySelector("[data-parts]")).toBeNull();
-    expect(renderCard({ ...baseCard(), waits_on: null }, NOW).querySelector("[data-waits-on]")).toBeNull();
   });
 
   it("the umbrella child row shows the lock when the child waits on a run of its repo", () => {

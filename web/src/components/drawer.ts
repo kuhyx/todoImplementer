@@ -1,200 +1,250 @@
-import type { Action } from "@/lib/schemas-common";
+/**
+ * <ti-drawer>: one board card, in the same format as a session drawer (components/session-drawer.ts; kuhy,
+ * 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). An icon bar (Open in terminal, Copy
+ * attach command, Start, Done, Delete, Close), the title and one meta line, the transcript of the card's Claude
+ * Code session (the note's own text until it has one), and Message to Claude with Send. A card with no session
+ * yet (Backlog) has its model and priority pickers where the message box goes. Every button is one of the card's
+ * server actions, so it is offered only when it can succeed and a disabled one carries the server's reason.
+ */
+import type { Action, ActionId } from "@/lib/schemas-common";
 
-import { type BarState, idleBar, optionValue, renderAction, slowTimer } from "@/components/action-bar";
-/** Side drawer for one task: live feed, plan, diff, live check, check output, spec questions, actions and the Send-to-Claude box. */
-import { isOnlyAsk } from "@/components/ask-model";
-import { AskPanel } from "@/components/ask-view";
-import { copyText, postAnswers, postReply } from "@/components/drawer-answers";
-import { mergeLive } from "@/components/drawer-live";
-import { paintDetail } from "@/components/drawer-render";
-import { buildShell, paintFocus, paintTabs, type Tab, trapTab } from "@/components/drawer-shell";
-import { createFeed } from "@/components/feed-view";
+import { STATUS_LABEL } from "@/components/card";
+import { copyText } from "@/components/drawer-answers";
+import { trapTab } from "@/components/drawer-shell";
 import { loader, showToast } from "@/components/feedback";
-import { PartEditor } from "@/components/part-edit";
-import { SendImages } from "@/components/send-images";
+import { iconButton, setIcon } from "@/components/icons";
 import { isStartConfirmed } from "@/components/start-confirm";
-import { csrfToken, restoreInputs, snapshotInputs } from "@/lib/boot";
-import { h, must } from "@/lib/dom";
+import { csrfToken } from "@/lib/boot";
+import { h } from "@/lib/dom";
 import { errorText, getJson, postAction } from "@/lib/http";
-import { openLive } from "@/lib/live-feed";
+import { renderMarkdown } from "@/lib/markdown";
 import { poll } from "@/lib/poller";
 import { routes } from "@/lib/routes";
-import { type LiveEvent, type TaskDetail, taskDetail } from "@/lib/schemas";
+import { type TaskDetail, taskDetail } from "@/lib/schemas";
+import { Transcript } from "@/sessions/transcript";
 
 const DETAIL_POLL_MS = 5000;
+/** An armed Done or Delete forgets its first click after this long. */
+const ARMED_MS = 5000;
+/** Actions drawn in their own place (the bar's icons, the footer) or not at all: the rest are plain bar buttons. */
+const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
+
+function withReason(button: HTMLButtonElement, action: Action): HTMLButtonElement {
+  button.disabled = !action.enabled;
+  if (action.reason !== null) button.title = action.reason;
+  button.dataset.action = action.id;
+  return button;
+}
+
+/** The model name a meta line shows: the picker's label for the card's model. */
+function modelLabel(action: Action | undefined): null | string {
+  if (action?.value === undefined) return null;
+  return action.choices?.find((choice) => choice.id === action.value)?.label ?? action.value;
+}
 
 export class TiDrawer extends HTMLElement {
-  readonly #ask = new AskPanel({
-    done: async (id) => {
-      if (this.#id === id) await this.#refresh(id);
-      this.dispatchEvent(new CustomEvent("task-changed", { bubbles: true }));
-    },
-    reply: postReply,
-    send: postAnswers,
-  });
-  #bar: BarState = idleBar();
   #detail: null | TaskDetail = null;
-  #details = false;
-  #feed = createFeed();
   #id: null | string = null;
-  #images = new SendImages();
   #opener: HTMLElement | null = null;
-  readonly #parts = new PartEditor((id) => this.#refresh(id));
-  #signature = "";
   #stops: (() => void)[] = [];
-  #tab: Tab = "activity";
+  #transcript: null | Transcript = null;
+  #transcriptOf: null | string = null;
+  #isBusy = false;
+  /** The action whose first click armed it (Done, Delete): the second click within ARMED_MS posts it. */
+  #armed: ActionId | null = null;
+  #armTimer: ReturnType<typeof setTimeout> | undefined;
+  #signature = "";
+  readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", name: "send", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
+  readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
+  readonly #bar = h("div", { class: "drawer-bar" });
+  readonly #head = h("div", { attrs: { "data-slot": "head" }, class: "drawer-head" });
+  readonly #feed = h("div", { attrs: { "data-slot": "feed" } });
+  readonly #footer = h("footer", { class: "drawer-send" });
 
-  #buildShell(): void {
-    this.replaceChildren(
-      ...buildShell(this.#feed.el, {
-        onClose: () => {
-          this.close();
-        },
-        onDetails: () => {
-          this.#details = !this.#details;
-          this.#render();
-        },
-        onKey: (event) => {
-          this.#onKey(event);
-        },
-        onSend: () => {
-          this.querySelector<HTMLButtonElement>('[data-action="send"]')?.click();
-        },
-      }, this.#images),
-    );
-    this.#paintTabs();
+  #action(id: ActionId): Action | undefined {
+    return this.#detail?.card.actions.find((action) => action.id === id);
   }
 
-  #paintTabs(): void {
-    paintTabs(this, this.#detail, this.#tab, (tab) => {
-      this.#tab = tab;
-      this.#paintTabs();
-      if (tab === "questions") this.#ask.focus();
+  #build(): void {
+    this.#box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) this.#send();
     });
-    paintFocus(this, this.#detail !== null && isOnlyAsk(this.#detail), this.#details);
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Tab") trapTab(event, this);
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      this.close();
+    };
+    const aside = h(
+      "aside",
+      { attrs: { "aria-labelledby": "drawer-title", "aria-modal": "true", role: "dialog", tabindex: -1 }, class: "drawer session-drawer", on: { keydown: onKey } },
+      this.#bar,
+      h("div", { class: "drawer-scroll" }, this.#head, this.#feed),
+      this.#footer,
+    );
+    this.replaceChildren(h("div", { class: "scrim", on: { click: () => { this.close(); } } }), aside);
   }
 
   async #refresh(id: string): Promise<void> {
     try {
       const detail = await getJson(routes.task(id), taskDetail);
-      if (this.#id === id) {
-        this.#detail = detail;
-        this.#render();
-      }
+      if (this.#id !== id) return;
+      this.#detail = detail;
+      this.#paint();
     } catch (error) {
       if (this.#id !== id) return;
-      must(this, '[data-slot="head"]').replaceChildren(h("p", { attrs: { role: "alert" }, class: "banner", text: `Cannot load task ${id}: ${errorText(error)}` }));
+      this.#head.replaceChildren(h("p", { attrs: { role: "alert" }, class: "banner", text: `Cannot load task ${id}: ${errorText(error)}` }));
     }
   }
 
-  #onLive(event: LiveEvent): void {
-    if (event.type === "activity") {
-      this.#feed.append(event);
+  /** The transcript of the card's session, or the note's text while it has none; a new session id swaps it. */
+  #paintFeed(detail: TaskDetail): void {
+    const sessionId = detail.session_id;
+    if (sessionId === null) {
+      this.#transcript?.close();
+      this.#transcript = null;
+      this.#transcriptOf = null;
+      this.#feed.replaceChildren(h("div", { class: "note-body" }, renderMarkdown(detail.body)));
       return;
     }
-    const merged = this.#detail === null ? null : mergeLive(this.#detail, event);
-    if (merged !== null) {
-      this.#detail = merged;
-      this.#render();
+    if (this.#transcriptOf !== sessionId) {
+      this.#transcript?.close();
+      this.#transcript = new Transcript(sessionId);
+      this.#transcriptOf = sessionId;
+      this.#feed.replaceChildren(this.#transcript.element);
+      this.#transcript.open();
     }
-    if (event.type === "cost" || event.type === "peer" || this.#id === null) return;
-    void this.#refresh(this.#id);
-    this.dispatchEvent(new CustomEvent("task-changed", { bubbles: true }));
   }
 
-  #render(): void {
+  #paint(): void {
     const detail = this.#detail;
     if (detail === null) return;
-    const before = this.#tab;
-    this.#tab = this.#ask.tabFor(detail, this.#tab);
-    if (isOnlyAsk(detail) && !this.#details) this.#tab = "questions";
-    const signature = JSON.stringify([detail, this.#bar, this.#tab, this.#details]);
+    const signature = JSON.stringify([detail, this.#armed, this.#isBusy]);
     if (signature === this.#signature) return;
     this.#signature = signature;
-    const snapshot = snapshotInputs(this);
-    paintDetail(this, detail, this.#host(detail), this.#bar, this.#ask);
-    this.#parts.mount(this, detail.card);
-    this.#paintTabs();
-    restoreInputs(this, snapshot);
-    if (before !== "questions" && this.#tab === "questions") this.#ask.focus();
+    this.#paintFeed(detail);
+    const card = detail.card;
+    const model = modelLabel(this.#action("model"));
+    const meta = [STATUS_LABEL[card.status], card.repo ?? "no repo", ...(model === null ? [] : [model])];
+    this.#head.replaceChildren(
+      h("h2", { attrs: { id: "drawer-title" }, class: "drawer-title", text: card.title }),
+      h("p", { class: "card-meta", text: meta.join(" · ") }),
+    );
+    this.#bar.replaceChildren(...this.#barButtons(detail));
+    this.#paintFooter();
   }
 
-  #cancelConfirm(): void {
-    this.#bar = { ...this.#bar, confirming: null };
-    this.#render();
-  }
-
-  #host(detail: TaskDetail): Parameters<typeof renderAction>[1] {
-    return {
-      activate: (action) => {
-        void this.#activate(detail, action);
-      },
-      cancelConfirm: () => {
-        this.#cancelConfirm();
-      },
-      state: () => this.#bar,
+  #barButtons(detail: TaskDetail): HTMLButtonElement[] {
+    const buttons: HTMLButtonElement[] = [];
+    const add = (id: ActionId, make: (action: Action) => HTMLButtonElement): void => {
+      const action = this.#action(id);
+      if (action !== undefined) buttons.push(withReason(make(action), action));
     };
-  }
-
-  async #activate(detail: TaskDetail, action: Action): Promise<void> {
-    if (action.waits !== undefined && !(await isStartConfirmed(action.waits))) return; // T2583: a higher card waits
-    if (action.confirm === true && this.#bar.confirming !== action.id) {
-      this.#bar = { ...this.#bar, confirming: action.id };
-      this.#render();
-      this.querySelector<HTMLElement>("[data-confirm]")?.focus();
-      return;
-    }
-    if (action.id === "copy-resume" || action.id === "copy-fix") {
+    add("open", (action) => iconButton("terminal", action.label, {}, () => void this.#post(action)));
+    add("copy-resume", (action) => {
       const text = action.value ?? detail.resume_command;
-      if (text === null) showToast("There is no resume command yet.", "error");
-      else await copyText(text);
-      return;
+      return iconButton("copy", action.label, {}, () => void (text === null ? showToast("There is no resume command yet.", "error") : copyText(text)));
+    });
+    add("start", (action) => this.#textButton(action, action.label));
+    for (const action of detail.card.actions) {
+      if (!PLACED.has(action.id)) buttons.push(withReason(this.#textButton(action, action.label), action));
     }
-    await this.#post(detail, action);
+    add("done-manually", (action) => this.#textButton(action, this.#armed === action.id ? "Confirm done" : "Done"));
+    for (const id of ["cancel", "wont"] as const) add(id, (action) => this.#trash(action));
+    buttons.push(iconButton("close", "Close", { "data-close": true }, () => { this.close(); }));
+    return buttons;
   }
 
-  async #post(detail: TaskDetail, action: Action): Promise<void> {
+  #textButton(action: Action, text: string): HTMLButtonElement {
+    return h("button", { attrs: { "data-armed": this.#armed === action.id ? "true" : null, type: "button" }, class: "btn", on: { click: () => void this.#activate(action) }, text });
+  }
+
+  /** Cancel and Won't do: the session drawer's trash icon, armed by the first click as Delete is there. */
+  #trash(action: Action): HTMLButtonElement {
+    const button = iconButton("trash", action.label, {}, () => void this.#activate(action));
+    if (this.#armed === action.id) {
+      button.dataset.armed = "true";
+      setIcon(button, "trash", `${action.label}: click again to confirm`);
+    }
+    return button;
+  }
+
+  #paintFooter(): void {
+    const send = this.#action("send");
+    if (send !== undefined) {
+      const button = withReason(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), send);
+      if (this.#footer.firstElementChild !== this.#box) this.#footer.replaceChildren(this.#box, h("div", { class: "send-row" }, this.#note, h("span", { attrs: { "data-slot": "send" } })));
+      this.#footer.querySelector('[data-slot="send"]')?.replaceChildren(button);
+      return;
+    }
+    const pickers = (["model", "priority"] as const).flatMap((id) => {
+      const action = this.#action(id);
+      return action?.choices === undefined ? [] : [this.#picker(action)];
+    });
+    this.#footer.replaceChildren(h("div", { class: "send-row" }, this.#note, ...pickers));
+  }
+
+  /** The model or priority a card starts with: a select of the server's choices, posted on change. */
+  #picker(action: Action): HTMLElement {
+    const select = h(
+      "select",
+      { attrs: { "aria-label": action.label, "data-action": action.id, disabled: !action.enabled, title: action.reason }, on: { change: () => void this.#post(action, select.value) } },
+      ...(action.choices ?? []).map((choice) => h("option", { attrs: { selected: choice.id === action.value, value: choice.id }, text: choice.note === undefined ? choice.label : `${choice.label} (${choice.note})` })),
+    );
+    return h("label", { class: "drawer-picker" }, `${action.label} `, select);
+  }
+
+  #send(): void {
+    const send = this.#action("send");
+    if (send === undefined || !send.enabled) return;
+    if (this.#box.value.trim() === "") {
+      this.#note.textContent = "Write a message first.";
+      return;
+    }
+    void this.#post(send);
+  }
+
+  async #activate(action: Action): Promise<void> {
+    if (action.waits !== undefined && !(await isStartConfirmed(action.waits))) return; // T2583: a higher card waits
+    if (action.confirm === true && this.#armed !== action.id) {
+      this.#arm(action.id);
+      return;
+    }
+    this.#arm(null);
+    await this.#post(action);
+  }
+
+  #arm(id: ActionId | null): void {
+    clearTimeout(this.#armTimer);
+    this.#armed = id;
+    if (id !== null) this.#armTimer = setTimeout(() => { this.#arm(null); }, ARMED_MS);
+    this.#paint();
+  }
+
+  async #post(action: Action, value = action.value): Promise<void> {
     const csrf = csrfToken();
+    const id = this.#id;
+    if (id === null || this.#isBusy) return;
     if (csrf === null) {
       showToast("This page has no CSRF token (index.html was not stamped by the server). Reload it from the server.", "error");
       return;
     }
-    const text = this.#images.box.value.trim();
-    if (text === "" && action.id === "send") {
-      showToast("Write a message first.", "error");
-      return;
-    }
-    this.#bar = { confirming: null, pending: action.id, slow: false };
-    this.#render();
-    const stop = slowTimer(() => {
-      this.#bar = { ...this.#bar, slow: true };
-      this.#render();
-    });
+    this.#isBusy = true;
+    this.#note.textContent = "…";
     try {
-      const autoShip = optionValue(action, this);
-      const images = action.id === "send" ? await this.#images.upload(csrf) : [];
-      await postAction(detail.card.id, action.id, { autoShip, images, lessonId: detail.lesson?.id ?? "", model: action.value, text }, csrf);
-      if (action.id === "send") for (const box of this.querySelectorAll<HTMLTextAreaElement>("textarea[name$=send]")) box.value = "";
-      if (action.id === "send") this.#images.clear();
-      showToast(`${action.label}: done`);
+      await postAction(id, action.id, { model: value, text: this.#box.value.trim() }, csrf);
+      this.#note.textContent = `${action.label}: done`;
+      if (action.id === "send") {
+        this.#box.value = "";
+        this.#transcript?.kick();
+      }
     } catch (error) {
-      showToast(errorText(error), "error");
+      this.#note.textContent = errorText(error);
     } finally {
-      stop();
-      this.#bar = idleBar();
-      if (this.#id !== null) await this.#refresh(this.#id);
+      this.#isBusy = false;
+      if (this.#id === id) await this.#refresh(id);
       this.dispatchEvent(new CustomEvent("task-changed", { bubbles: true }));
     }
-  }
-
-  #onKey(event: KeyboardEvent): void {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      if (this.#bar.confirming === null) this.close();
-      else this.#cancelConfirm();
-      return;
-    }
-    if (event.key === "Tab") trapTab(event, this);
   }
 
   open(id: string, opener: HTMLElement | null = null): void {
@@ -202,43 +252,31 @@ export class TiDrawer extends HTMLElement {
     this.#id = id;
     this.#opener = opener;
     this.#detail = null;
-    this.#details = false;
-    this.#tab = "activity";
     this.#signature = "";
-    this.#ask.reset();
-    this.#parts.reset();
-    this.#bar = idleBar();
-    this.#feed = createFeed();
-    this.#images = new SendImages();
+    this.#armed = null;
+    this.#box.value = "";
+    this.#note.textContent = "";
     this.hidden = false;
-    this.#buildShell();
-    must(this, '[data-slot="head"]').append(loader(`Loading task ${id} from ${routes.task(id)}…`));
+    this.#build();
+    this.#head.replaceChildren(loader(`Loading task ${id} from ${routes.task(id)}…`));
     this.querySelector<HTMLElement>(".drawer")?.focus();
-    this.#stops = [
-      poll(() => this.#refresh(id), DETAIL_POLL_MS),
-      openLive(id, {
-        onBad: (message) => {
-          showToast(message, "error");
-        },
-        onEvent: (event) => {
-          this.#onLive(event);
-        },
-        onState: (state) => {
-          this.#feed.setState(state);
-        },
-      }),
-    ];
+    this.#stops = [poll(() => this.#refresh(id), DETAIL_POLL_MS)];
   }
 
   close(shouldNotify = true): void {
     for (const stop of this.#stops) stop();
     this.#stops = [];
+    clearTimeout(this.#armTimer);
+    this.#transcript?.close();
+    this.#transcript = null;
+    this.#transcriptOf = null;
     const opener = this.#opener;
     this.#id = null;
     this.#detail = null;
     this.#opener = null;
     this.hidden = true;
     this.replaceChildren();
+    for (const part of [this.#bar, this.#head, this.#feed, this.#footer]) part.replaceChildren();
     if (!shouldNotify) return;
     this.dispatchEvent(new CustomEvent("drawer-close", { bubbles: true }));
     if (opener?.isConnected === true) opener.focus();

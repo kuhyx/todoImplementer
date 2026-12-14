@@ -198,6 +198,15 @@ def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - o
     return to_payload(termsession.send(sid, prompt))
 
 
+def _board_hosted(session_id: str) -> Path | None:
+    """Return the transcript of a session the board runs for a card (not in the sessions scan), if any.
+
+    A card's terminal session works in its run dir, so its transcript sits under that cwd's project dir; the
+    card drawer shows it as a session drawer shows his own (kuhy, 2026-12-14: every card in one format).
+    """
+    return next(iter(sorted(api.projects_dir().glob(f"*/{session_id}.jsonl"))), None)
+
+
 def transcript_page(session_id: str, query: str) -> Reply:
     """Serve one page of a session's transcript; opening it clears the session's `waiting`."""
     if api.canonical_id(session_id) is None:
@@ -209,11 +218,12 @@ def transcript_page(session_id: str, query: str) -> Reply:
     if any(not OFFSET.fullmatch(v) for v in offsets.values()):
         return error_reply("bad_request", "an offset is a byte count")
     session = api.find(session_id)
-    if session is None:
+    path = (Path(session.path) if session.path else None) if session is not None else _board_hosted(session_id)
+    if session is None and path is None:
         return error_reply("not_found", "no such session")
     before, after = (int(offsets[k]) if k in offsets else None for k in ("before", "after"))
     try:
-        found = transcript.page(Path(session.path) if session.path else None, before, after)
+        found = transcript.page(path, before, after)
     except transcript.OffsetError as exc:
         return error_reply("bad_request", str(exc))
     rows = phonestore.settle()

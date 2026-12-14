@@ -72,6 +72,7 @@
   "worktree": "/tmp/w",
   "branch": "todoimpl/c59d2588",
   "resume_command": "cd /tmp/w && claude --resume 5f0e9c4a",
+  "session_id": "5f0e9c4a",
   "lesson": null,
   "error": null,
   "checks": {

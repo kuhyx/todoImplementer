@@ -154,6 +154,8 @@ def build_task(
         "worktree": run.worktree if run is not None else None,
         "branch": run.branch if run is not None else None,
         "resume_command": resume_command(run),
+        # the card's Claude Code session: its drawer shows that session's transcript, as a session card's does
+        "session_id": (run.session_id or None) if run is not None else None,
         "lesson": run.lesson if run is not None else None,
         "error": run.error if run is not None else None,
         **({"umbrella": umbrella} if umbrella is not None else {}),

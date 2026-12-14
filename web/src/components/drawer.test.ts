@@ -1,144 +1,85 @@
-import { describe, expect, it, vi } from "vitest";
+/** The task drawer in the session drawer's format (kuhy, 2026-12-14: every card in one format). */
+import { describe, expect, it } from "vitest";
+
+import type { Action } from "@/lib/schemas-common";
 
 import { card, env, open, q, useDrawerHarness } from "@/test/drawer-harness";
-import { LIVE_EVENTS, makeDetail } from "@/test/fixture-detail";
-import { lastSource, settle, stubFetch } from "@/test/net";
+import { makeDetail } from "@/test/fixture-detail";
+import { settle } from "@/test/net";
 
 useDrawerHarness();
 
-describe("opening", () => {
-  it("shows a loader naming the request at once, then the task", async () => {
+const SESSION = "0b1c2d3e-0000-4000-8000-000000000000";
+const REPLY = { agent: false, cut: false, error: false, id: null, input: null, kind: "reply", name: null, output: null, text: "All four steps are in.", ts: null };
+const TRANSCRIPT = { [`GET /api/sessions/${SESSION}/transcript`]: () => ({ end: 10, entries: [REPLY], id: SESSION, more: false, running: false, start: 0 }) };
+const posts = (): string[] => env.stub.calls.filter((call) => call.init?.method === "POST").map((call) => call.url);
+
+describe("task drawer", () => {
+  it("shows the title, one meta line and the transcript of the card's session", async () => {
     const c = card("working");
-    env.stub = stubFetch({ [`GET /api/task/${c.id}`]: () => makeDetail(c) });
-    env.drawer.open(c.id);
-    expect(q("[data-slot=head]").textContent).toBe(`Loading task ${c.id} from /api/task/${c.id}…`);
+    await open(c, TRANSCRIPT);
     await settle(0);
     expect(q("#drawer-title").textContent).toBe(c.title);
-    expect(q("[data-slot=actions]").textContent).toContain("Cancel run");
-    expect(q("[data-slot=send]").hidden).toBe(false);
-    expect(lastSource().url).toBe(`/api/live?id=${c.id}`);
+    expect(q(".drawer-head .card-meta").textContent).toContain("Working");
+    expect(q(`[data-transcript="${SESSION}"]`).textContent).toContain("All four steps are in.");
+    expect(document.querySelector(".tabs, [role=tablist]")).toBeNull();
   });
 
-  it("shows an error banner when the task cannot be loaded", async () => {
-    stubFetch({ "GET /api/task/17a1b2c3-0": new Response("x", { status: 500 }) });
-    env.drawer.open("17a1b2c3-0");
+  it("a card with no session shows its note and its pickers instead of the message box", async () => {
+    const model: Action = { choices: [{ id: "a", label: "Opus" }, { id: "b", label: "Sonnet" }], enabled: true, id: "model", label: "Model", reason: null, value: "b" };
+    const c = { ...card("backlog"), actions: [{ enabled: true, id: "start", label: "Start", reason: null } as Action, model] };
+    await open(c, { [`GET /api/task/${c.id}`]: () => ({ ...makeDetail(c), body: "Fix the **height**" }) });
+    expect(q(".note-body strong").textContent).toBe("height");
+    expect(document.querySelector("textarea[name=send]")).toBeNull();
+    expect(q<HTMLSelectElement>('select[data-action="model"]').value).toBe("b");
+    expect(q(".drawer-head .card-meta").textContent).toContain("Sonnet");
+    q<HTMLButtonElement>('[data-action="start"]').click();
     await settle(0);
-    expect(q("[data-slot=head]").textContent).toBe("Cannot load task 17a1b2c3-0: /api/task/17a1b2c3-0: HTTP 500");
-    stubFetch({ "GET /api/task/17a1b2c3-0": new Response("x", { status: 500 }) });
-    await settle(5000);
+    expect(posts()).toEqual([`/api/task/${c.id}/start`]);
   });
 
-  it("ignores a response that arrives after another task was opened", async () => {
-    const a = card("working");
-    const b = card("needs_you");
-    const gate = Promise.withResolvers<unknown>();
-    stubFetch({
-      [`GET /api/task/${a.id}`]: () => gate.promise,
-      [`GET /api/task/${b.id}`]: () => makeDetail(b),
-    });
-    env.drawer.open(a.id);
-    await settle(0);
-    env.drawer.open(b.id);
-    await settle(0);
-    gate.resolve(makeDetail(a));
-    await settle(0);
-    expect(q("#drawer-title").textContent).toBe(b.title);
-    env.drawer.close();
-    stubFetch({ [`GET /api/task/${a.id}`]: new Response("x", { status: 500 }) });
-    env.drawer.open(a.id);
-    env.drawer.close(false);
-    await settle(0);
+  it("draws every action in the bar and a disabled one carries the server's reason", async () => {
+    const c = { ...card("working"), actions: [...card("working").actions, { enabled: false, id: "open", label: "Open in terminal", reason: "it has no terminal" } as Action] };
+    await open(c, TRANSCRIPT);
+    const openButton = q<HTMLButtonElement>('.drawer-bar [data-action="open"]');
+    expect(openButton.disabled).toBe(true);
+    expect(openButton.title).toBe("it has no terminal");
+    expect(q('.drawer-bar [data-action="copy-resume"]')).not.toBeNull();
+    expect(q('.drawer-bar [data-action="cancel"]').getAttribute("aria-label")).toBe("Cancel run");
+    expect(q(".drawer-bar [data-close]")).not.toBeNull();
   });
 
-  it("closes with Close, Escape and the scrim, returning focus to the opener", async () => {
-    const onClose = vi.fn();
-    env.drawer.addEventListener("drawer-close", onClose);
-    await open(card("working"));
-    q("#opener").blur();
-    q(".drawer-bar .btn:last-child").click();
-    expect(env.drawer.hidden).toBe(true);
-    expect(document.activeElement).toBe(q("#opener"));
-    await open(card("working"));
+  it("Done and Delete ask with a first click and post on the second", async () => {
+    const done: Action = { confirm: true, enabled: true, id: "done-manually", label: "Done manually", reason: null };
+    const c = { ...card("working"), actions: [...card("working").actions, done] };
+    await open(c, { ...TRANSCRIPT, [`POST /api/task/${c.id}/done-manually`]: () => ({ ok: true, task: c }) });
+    q<HTMLButtonElement>('[data-action="done-manually"]').click();
+    await settle(0);
+    expect(posts()).toEqual([]);
+    expect(q('[data-action="done-manually"]').textContent).toBe("Confirm done");
+    q<HTMLButtonElement>('[data-action="done-manually"]').click();
+    await settle(0);
+    expect(posts()).toEqual([`/api/task/${c.id}/done-manually`]);
+    q<HTMLButtonElement>('[data-action="cancel"]').click();
+    await settle(0);
+    expect(q('[data-action="cancel"]').dataset.armed).toBe("true");
+  });
+
+  it("Send posts the message into the card's session and clears the box", async () => {
+    const c = card("working");
+    let body = "";
+    await open(c, { ...TRANSCRIPT, [`POST /api/task/${c.id}/send`]: (init: RequestInit) => { body = String(init.body); return { ok: true, task: c }; } });
+    const box = q<HTMLTextAreaElement>("textarea[name=send]");
+    box.value = "also fix the header";
+    q<HTMLButtonElement>('.drawer-send [data-action="send"]').click();
+    await settle(0);
+    expect(JSON.parse(body)).toEqual({ text: "also fix the header" });
+    expect(box.value).toBe("");
+  });
+
+  it("Escape closes the drawer", async () => {
+    await open(card("working"), TRANSCRIPT);
     q(".drawer").dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
-    await open(card("working"));
-    q(".scrim").click();
-    expect(onClose).toHaveBeenCalledTimes(3);
-  });
-
-  it("traps Tab inside the drawer", async () => {
-    await open(card("working"));
-    const buttons = [...env.drawer.querySelectorAll<HTMLElement>("button, textarea, summary")].filter((item) => item.getAttribute("aria-disabled") !== "true" && !item.hidden);
-    const first = buttons[0];
-    const last = buttons.at(-1);
-    last?.focus();
-    const forward = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Tab" });
-    q(".drawer").dispatchEvent(forward);
-    expect(forward.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(first);
-    const back = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Tab", shiftKey: true });
-    q(".drawer").dispatchEvent(back);
-    expect(document.activeElement).toBe(last);
-    const middle = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Tab" });
-    buttons[1]?.focus();
-    q(".drawer").dispatchEvent(middle);
-    expect(middle.defaultPrevented).toBe(false);
-    q(".drawer").dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "a" }));
-  });
-
-  it("switches tabs and counts diff files and checks", async () => {
-    await open(card("working"));
-    expect(q("[data-tab=diff]").textContent).toBe("Diff (1)");
-    expect(q("[data-tab=live]").textContent).toBe("Live check (2)");
-    expect(q("[data-tab=checks]").textContent).toBe("Checks (2)");
-    expect(q("[data-tab=plan]").textContent).toBe("Plan");
-    q("[data-tab=plan]").click();
-    expect(q("[data-panel=plan]").hidden).toBe(false);
-    expect(q("[data-panel=activity]").hidden).toBe(true);
-    expect(q("[data-tab=plan]").getAttribute("aria-pressed")).toBe("true");
-  });
-});
-
-describe("live stream", () => {
-  it("appends activity, merges stage and cost, and refreshes on stage and done", async () => {
-    const c = card("working");
-    await open(c);
-    const source = lastSource();
-    const changed = vi.fn();
-    env.drawer.addEventListener("task-changed", changed);
-    source.emit("open");
-    for (const event of LIVE_EVENTS.slice(1, 4)) source.emit(event.type, event);
-    expect(env.drawer.querySelectorAll(".feed-item")).toHaveLength(3);
-    expect(q(".feed-state").textContent).toBe("live");
-    source.emit("stage", { ...LIVE_EVENTS[0], actions: [], current: "checks running", status: "working" });
-    expect(q(".drawer-current").textContent).toBe("checks running");
-    expect(q("[data-slot=send]").hidden).toBe(true);
-    source.emit("cost", { cost_usd: 9.5, type: "cost" });
-    expect(changed).toHaveBeenCalledTimes(1);
-    source.emit("done", { status: "shipping", type: "done" });
-    expect(changed).toHaveBeenCalledTimes(2);
-    expect(q(".feed-state").textContent).toBe("stream ended");
-  });
-
-  it("ignores stage and cost before the task has loaded and reports bad payloads", async () => {
-    const c = card("working");
-    stubFetch({ [`GET /api/task/${c.id}`]: () => new Promise(() => {}) });
-    env.drawer.open(c.id);
-    const source = lastSource();
-    source.emit("stage", LIVE_EVENTS[0]);
-    source.emit("cost", { cost_usd: 1, type: "cost" });
-    source.emit("activity", "junk");
-    expect(document.querySelector("#toasts")?.textContent).toContain("live activity: not JSON");
-  });
-});
-
-
-describe("needs box", () => {
-  it("[T1950] says a failed run's reason once when the run error repeats it", async () => {
-    const reason = "5 of 30 children need you: kuhyx/punchme";
-    const c = { ...card("needs_you"), actions: [], needs: { category: "action", effort: 4, kind: "run_failed", text: reason }, stage: "failed" } as ReturnType<typeof card>;
-    env.stub = stubFetch({ [`GET /api/task/${c.id}`]: () => ({ ...makeDetail(c), error: reason }) });
-    env.drawer.open(c.id);
-    await settle(0);
-    expect(q(".needs").textContent.split(reason)).toHaveLength(2);
+    expect(env.drawer.hidden).toBe(true);
   });
 });

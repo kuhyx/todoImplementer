@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { renderCard } from "@/components/card";
 import { renderUsage } from "@/components/usage-strip";
 import { board as boardSchema } from "@/lib/schemas";
 import { ACTION_IDS } from "@/lib/schemas-common";
 import { contractValidator } from "@/test/contract-ajv";
-import { card } from "@/test/drawer-harness";
 import { preset } from "@/test/fixture-presets";
 import { makeBoard, NOW } from "@/test/fixtures";
-
-describe("route badge", () => {
-  it("shows only for route credits, on the card", () => {
-    const base = card("working");
-    expect(renderCard({ ...base, route: "credits" }, NOW).querySelector(".route-chip")?.textContent).toBe("free credits");
-    expect(renderCard({ ...base, route: "plan" }, NOW).querySelector(".route-chip")).toBeNull();
-    expect(renderCard({ ...base, route: null }, NOW).querySelector(".route-chip")).toBeNull();
-  });
-});
 
 describe("overage alert banner", () => {
   const alert = { kind: "overage" as const, text: "Overage guard stopped a turn spending extra usage.", until: NOW + 600 };
