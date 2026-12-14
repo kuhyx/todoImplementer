@@ -5,9 +5,13 @@ Mid-turn Claude Code queues the message and takes it at the next tool call, as w
 
 from __future__ import annotations
 
+import time
+
 from . import host
 
 BUFFER = "todoimpl-send"
+CONFIRM = "Switch model?"  # Claude Code's dialog for a model switch mid-conversation
+CONFIRM_WAIT = 3.0
 
 
 def send(card: str, text: str) -> None:
@@ -25,9 +29,20 @@ def send(card: str, text: str) -> None:
             raise RuntimeError(msg)
 
 
-def model(card: str, name: str) -> None:
-    """Switch the session's model, as `/model <name>` typed in the terminal."""
+def model(card: str, name: str, *, wait: float | None = None) -> None:
+    """Switch the session's model, as `/model <name>` typed in the terminal.
+
+    With history, Claude Code asks "Switch model?" (its first choice is Yes): the pick confirms it with Enter.
+    A fresh session switches at once, and no dialog comes within `wait` seconds (default CONFIRM_WAIT).
+    """
     send(card, f"/model {name}")
+    deadline = time.monotonic() + (CONFIRM_WAIT if wait is None else wait)
+    while time.monotonic() < deadline:
+        shown = host.run("capture-pane", "-p", "-t", host.pane(card)).stdout
+        if CONFIRM in shown:
+            host.run("send-keys", "-t", host.pane(card), "Enter")
+            return
+        time.sleep(0.2)
 
 
 def escape(card: str) -> None:

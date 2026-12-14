@@ -32,6 +32,7 @@ With no such file, the board runs the old stage steps.
 - In the midst of a turn, Claude Code queues the text, as when he types.
 - Send on a dead session runs `claude --resume <id> <text>` in the same tmux session.
 - A model pick types `/model <id>` in the session.
+- If Claude Code asks "Switch model?", the pick says yes with Enter.
 - Cancel and Done both kill the tmux session.
 - The "Copy attach command" button gives `tmux -L todoimpl attach -t =ti-<card>`.
 - `C-b d` leaves the session, and the session goes on.
