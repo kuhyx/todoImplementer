@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Answer a card's spec questions on the todoImplementer board (default: the signal-bot card 5e8ed832-0).
+# Part of todoImplementer, MIT licence (LICENSE at the repo root).
+#   sb-card-answer            -> every question gets its own recommendation
+#   sb-card-answer Q3="text"  -> override one answer (repeatable); the rest take the recommendation
+#   CARD=<id> sb-card-answer  -> another card
+set -euo pipefail
+B=http://127.0.0.1:8786
+CARD=${CARD:-5e8ed832-0}
+Q=$HOME/.cache/todoImplementer/$CARD/questions.json
+TOKEN=$(curl -s -m 5 "$B/" | grep -o 'name="todoimpl-csrf" content="[^"]*"' | sed 's/.*content="//;s/"$//')
+[ -n "$TOKEN" ] || { echo "no csrf token: is todoImplementer up on $B?" >&2; exit 1; }
+BODY=$(python3 - "$Q" "$@" <<'EOF'
+import json, sys
+qs = json.load(open(sys.argv[1]))
+over = dict(a.split("=", 1) for a in sys.argv[2:])
+answers = {q["id"]: over.get(q["id"]) or q["recommendation"] for q in qs if not q.get("answer")}
+print(json.dumps({"answers": answers}, ensure_ascii=False))
+EOF
+)
+curl -s -m 20 -X POST "$B/api/task/$CARD/spec-answers" \
+  -H "Origin: $B" -H "X-Todoimpl-Token: $TOKEN" -H "Content-Type: application/json" \
+  --data "$BODY" | python3 -c 'import json,sys; d=json.load(sys.stdin); t=d.get("task") or {}; print(d.get("ok"), t.get("status"), t.get("current") or d.get("error"))'
