@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import pwd
+from pathlib import Path
+
+import pytest
 from runnerfakes import Env
 from todoimpl.nolimit import steps
 
@@ -36,3 +41,18 @@ def test_t2618_a_step_runs_at_the_gate_steps_cap_and_a_caller_env_wins(world: En
     done = steps.run("cap", "echo $CAP_CPU_PCT $CAP_MEM $EXTRA", world.tmp, {"EXTRA": "x"})
     assert done.tail == "20 4G x"
     assert steps.run("cap", "echo $CAP_MEM", world.tmp, {"CAP_MEM": "2G"}).tail == "2G"
+
+
+def test_1a1eba56_a_step_finds_local_bin_tools_without_them_on_the_callers_path(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # live: a runner started by hand from a shell without ~/.local/bin hit "ruff: command not found"
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    monkeypatch.setenv("PATH", f"{world.tmp}/first:/usr/bin")
+    path = steps.step_env()["PATH"].split(":")
+    assert path == [f"{world.tmp}/first", "/usr/bin", f"{home}/.local/bin", "/usr/local/bin"]
+    full = f"{home}/.local/bin/:/usr/local/bin:/usr/bin"
+    assert steps.tool_path(full) == full  # already there (a trailing slash too): nothing added
+    assert steps.step_env({"PATH": "/x"})["PATH"] == "/x"  # a caller's PATH still wins
+    done = steps.run("path", "echo $PATH", world.tmp)
+    assert f"{home}/.local/bin" in done.tail.split(":")
