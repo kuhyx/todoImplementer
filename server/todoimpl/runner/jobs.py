@@ -157,7 +157,7 @@ def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how
         state = load(run)
     except StateError:
         state = None
-    if state is None or (not state.worktree and not state.closing):
+    if state is None or not state.worktree:
         msg = f"task {card} has no worktree to run a job in"
         raise Refusal(msg, code="not_found")
     if not command.strip() or len(command.encode()) > MAX_COMMAND:
@@ -168,7 +168,7 @@ def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how
     if (old := active(run)) is not None:
         msg = f"job {old['id']} ({old['command'][:60]}) is still running: end your turn, you will be resumed"
         raise Refusal(msg, code="disabled")
-    cwd = worktree.turn_dir(state, state.repo)
+    cwd = worktree.turn_dir(state)
     jid = secrets.token_hex(3)
     unit = None if launch.direct() else unit_name(card, jid)
     env = claude.turn_env(cwd)

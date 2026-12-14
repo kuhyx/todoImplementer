@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     from .engine import Engine
 
-RESTING = ("shipped", "closed", "cancelled", MANUAL_STAGE, "failed")
+RESTING = ("shipped", "cancelled", MANUAL_STAGE, "failed")
 PENDING = ("inbox.json", "start-when-free.json", "done-manually.json")
 PROC = Path("/proc")
 TAKEN = "taken again"  # `ok` said no: a Start took the run, or the sweep's budget is spent
@@ -187,7 +187,7 @@ def summary(rep: Report) -> str:
     )
 
 
-AUTO = ("shipped", "closed", "cancelled", MANUAL_STAGE)  # a failed run is left for Retry (the sweep takes it)
+AUTO = ("shipped", "cancelled", MANUAL_STAGE)  # a failed run is left for Retry (the sweep takes it)
 _cleaning: set[str] = set()
 _guard = threading.Lock()
 _settled = threading.Condition(_guard)

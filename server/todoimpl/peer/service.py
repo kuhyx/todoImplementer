@@ -1,6 +1,6 @@
 """The server's peer wiring: which cards take messages now, and the pump that delivers them.
 
-A card takes peer messages while its drive runs (`Scheduler.running`) and it is no closing run; while it
+A card takes peer messages while its drive runs (`Scheduler.running`); while it
 ships (a landing step) messages are held and go in once it is done. The pump ticks the hub every TICK s.
 """
 
@@ -41,7 +41,7 @@ def liveness(root: Path, running: Callable[[], set[str]]) -> Callable[[str], str
             state = load(run_dir(root, card))
         except StateError:
             return None
-        if state is None or state.closing:
+        if state is None:
             return None
         return "held" if state.stage in LANDING else "live"
 

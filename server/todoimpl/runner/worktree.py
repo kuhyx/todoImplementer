@@ -130,9 +130,9 @@ def _clone_or_create(full: str, dest: Path, *, public: bool) -> None:
         clones.gh_clone(full, dest)
 
 
-def turn_dir(st: RunState, repo: str | None) -> Path:
-    """Return a turn's cwd: the run's worktree, or the repo's main checkout for a closing run."""
-    return repo_dir(repo) if st.closing else Path(str(st.worktree))
+def turn_dir(st: RunState) -> Path:
+    """Return a turn's cwd: the run's worktree."""
+    return Path(str(st.worktree))
 
 
 def base_ref(repo: Path) -> tuple[str, str]:  # noqa: D103

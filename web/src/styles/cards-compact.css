@@ -47,7 +47,7 @@
     flex: 0 0 100%;
   }
 
-  .card > :is(.card-current, .p-strip, .card-partial, .card-auto, .card-badge, .card-meta) {
+  .card > :is(.card-current, .p-strip, .card-partial, .card-auto, .card-meta) {
     order: 4;
     flex: 0 1 auto;
     font-size: var(--text-caption);

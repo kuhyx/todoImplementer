@@ -21,7 +21,7 @@ from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import closing, jobs, modelswitch, phone, prepin, retry, stopping
+from . import jobs, modelswitch, phone, prepin, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.runner")
 RESTARTABLE = ("failed", "cancelled")
-FINAL = ("shipped", "closed", "cancelled", MANUAL_STAGE)
+FINAL = ("shipped", "cancelled", MANUAL_STAGE)
 COUNTERS = (
     "failure_tail", "live_fixes", "check_fixes", "nudges", "nudge", "failed_stage", "resume_stage",
     "resettle", "retries", "crash_retries", "r_continues", "r_continue", "tagless_retry", "fresh",
@@ -98,12 +98,6 @@ class Scheduler(Engine):
         """Return True while the card is queued or driving; callers hold the lock."""
         return card in self._active or card in self._queue
 
-    def mark_active(self, card: str, *, active: bool) -> None:
-        """Hold a card live outside a drive (the Close re-run); callers hold the lock."""
-        (self._active.add if active else self._active.discard)(card)
-
-    auto_start = closing.auto_start  # a closing run when the item has none; False when one exists
-    close_item = closing.close  # the Close click on a held closing run (`close` is the Engine's shutdown)
     cancel = stopping.cancel  # the Cancel click
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
@@ -129,8 +123,6 @@ class Scheduler(Engine):
             raise RunnerError(MANUAL_REASON, "disabled")
         with self._cv:
             st = store.load(self.root / card)
-            if st is not None and st.closing and st.stage not in RESTARTABLE:
-                return  # the click lost the race to the auto-start: that run is the one to keep
             if self.busy(card):
                 msg = f"{card} is already running"
                 raise RunnerError(msg, "conflict")
@@ -237,9 +229,6 @@ class Scheduler(Engine):
             raise RunnerError(msg, "bad_request")
         with self._cv:
             st = self._load(card)
-            if st.closing:
-                msg = "closing runs take no notes; Start again or Cancel"
-                raise RunnerError(msg, "disabled")
             if st.stage in FINAL:
                 msg = f"The run is {st.stage}: nothing to send to"
                 raise RunnerError(msg, "disabled")
@@ -298,7 +287,7 @@ class Scheduler(Engine):
     def ship(self, card: str) -> None:  # noqa: D102
         with self._cv:
             st = self._idle(card)
-            if st.stage != "gate" or st.closing:
+            if st.stage != "gate":
                 msg = "Ship is offered only at the gate (a held run)"
                 raise RunnerError(msg, "disabled")
             st.stage = "shipping"

@@ -39,7 +39,7 @@ The todo app lists open notes only, so a done note used to leave the board (a ru
 - A single-note card goes to Done manually and its session stops (the same `Scheduler.done_manually`). A card with
   parts loses a part when its note is done; once every part is done it goes to Done manually. A part never stops
   the run.
-- Never touched: a run that is `shipping` or closing, a note this process closed itself (`TodoClient.closed_here`:
+- Never touched: a run that is `shipping`, a note this process closed itself (`TodoClient.closed_here`:
   Ship, merge, migrate, the API key monitor), a failed refresh. Notes are never reopened or deleted.
 - Asked at most 10 cards per tick; a card whose note is still open is asked again after 60 s; an unanswered one
   is retried at the next snapshot. Cards of the snapshot before a restart that closed meanwhile are only found

@@ -73,7 +73,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   `firebase/emulators/` or a `*-emulator-*.jar`).
 - Only the wrapper's bash holds the lock fds; the tool runs without them (in the background, so the wrapper hears
   SIGUSR1 and forwards TERM, INT as TERM, and HUP), so a daemon it leaves never keeps the lock.
-- The board's checks (`checks.run_capped`: done_check, `make test`, pre-commit, gate steps, autocheck) take
+- The board's checks (`checks.run_capped`: done_check, `make test`, pre-commit, gate steps) take
   a lane before their timeout starts (T2186, `runner/lanes.py`). `lanes.classify` calls a command `light` only when
   every part (split on `;`, `&&`, `||`, `|`; `timeout`, `uv run`, `python -m`, `VAR=` peeled) is a known linter
   (ruff, mypy, pyright, shellcheck, shfmt, black, isort, flake8, pylint, bandit, codespell, yamllint, actionlint,

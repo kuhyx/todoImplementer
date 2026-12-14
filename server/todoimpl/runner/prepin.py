@@ -61,8 +61,6 @@ def resting(st: RunState | None) -> bool:
     """Tell whether a pick only saves: no run, a cancelled one, or a repo card between cycles."""
     if st is None:
         return True
-    if st.closing:
-        return False
     return st.stage == "cancelled" or (st.stage in CYCLE_ENDS and bool(st.extra.get("repotask")))
 
 

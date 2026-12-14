@@ -16,7 +16,6 @@ from todoimpl.http.main import REPO, git_build_id
 from todoimpl.nolimit.tick import Loop as NoLimitLoop
 from todoimpl.peer import service as peer
 from todoimpl.repotask import foldasks, legacy
-from todoimpl.runner.autocheck import AutoCloser
 from todoimpl.runner.resetwatch import ResetWatch
 from todoimpl.todo_mcp.client import BODY_TTL, TodoClient
 from todoimpl.triage.label import label_of
@@ -155,9 +154,6 @@ def build_backend(
         for watcher in (monitor, probe, gateway, CreditRevive()):
             watcher.start()
         Ceiling(scheduler).start()  # an idle build-lock holder gives the lock on after 2 min (T2166)
-        # Auto close: polls trusted done_checks every 5 min (first tick now); off until settings.json says so.
-        # A repo task ships its ticked parts; a closing run belongs to one section's card: no repo cards here.
-        AutoCloser(root, lambda: [c for c in cache.snapshot().tasks if not c.parts], scheduler).start()
         # App errors: one ticket per identical error, started by the gate (DOCS-errors.md).
         ErrorLoop(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,

@@ -74,7 +74,7 @@ are watched instead. Umbrella 7808ee0a-0 is why: its workers wrote a logo into n
 
 - **Writer deny, every turn.** `Edit`/`Write`/`MultiEdit`/`NotebookEdit` are denied under the src root for free
   workers (T2464) and every board turn (T2515, `policy.src_deny_for`), whatever kuhy's policy says: his
-  `add_dirs: ["~"]` covers `~/src` and `--add-dir` cannot leave it out. A turn whose cwd is there (closing) skips it.
+  `add_dirs: ["~"]` covers `~/src` and `--add-dir` cannot leave it out. A turn whose cwd is there skips it.
   The worker's task file names its repo ("everywhere" means that repo) and its prompt names the worktree.
 - **The wall, free workers only** (`runner/srcwall.py`). `freeworker` runs `claude-free` under bubblewrap: the
   whole filesystem as it is, the src root mounted read-only, then the worktree and its shared git dir

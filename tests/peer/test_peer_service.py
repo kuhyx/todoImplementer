@@ -40,8 +40,6 @@ def test_liveness(tmp_path: Path) -> None:
     assert live(CARD) == "live"
     _run(tmp_path, "shipping")
     assert live(CARD) == "held"
-    _run(tmp_path, "implement", auto_start={"by": "done_check"})
-    assert live(CARD) is None  # a closing run takes no notes
     (tmp_path / CARD / "state.json").write_text("{bad", encoding="utf-8")
     assert live(CARD) is None
     sched.live = set()

@@ -20,7 +20,7 @@ def _run(rig: Rig, stage: str) -> RunState:
     return run
 
 
-@pytest.mark.parametrize("stage", ["shipped", "closed", "done_manually"])
+@pytest.mark.parametrize("stage", ["shipped", "done_manually"])
 def test_t2360_a_closed_card_offers_and_takes_no_answer(rig: Rig, stage: str) -> None:
     rig.cache.tasks[:] = [Task(ID, "")]
     run = _run(rig, stage)

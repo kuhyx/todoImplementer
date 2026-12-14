@@ -97,7 +97,7 @@ def src_deny(src: Path | None = None) -> tuple[str, ...]:
 def src_deny_for(cwd: Path) -> tuple[str, ...]:
     """Return `src_deny()` for every turn, whatever kuhy's policy says (T2515), unless its cwd is there.
 
-    A closing turn's cwd is kuhy's checkout under the src root; it has Edit denied anyway.
+    A turn whose cwd is under the src root is kuhy's own checkout: the rule would deny its own tree.
     """
     root = src_root()
     return () if cwd.is_relative_to(root) else src_deny(root)

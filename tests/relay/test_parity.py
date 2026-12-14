@@ -22,7 +22,6 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "task_spec_ok": card_args,
         "task_send": {"card": card, "args": {"text": "go on"}},
         "task_ship": card_args,
-        "task_close": card_args,
         "task_cancel": card_args,
         "task_lesson_approve": {"card": card, "args": {"lesson_id": "L1"}},
         "task_go": card_args,

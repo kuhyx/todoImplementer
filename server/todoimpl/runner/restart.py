@@ -39,9 +39,7 @@ def resume_ship(st: RunState, now: float) -> None:
 
 
 def restart_stage(st: RunState, item: Item) -> str:
-    """Return the stage a (re)start enters: closing again, the failed stage, the gate after a failed ship."""
-    if st.closing:
-        return "closing"
+    """Return the stage a (re)start enters: the failed stage, the gate after a failed ship."""
     failed = st.extra.get("failed_stage") if st.stage == "failed" else None
     cut = str(st.error).startswith(INTERRUPTED)  # a restart cut the Ship (also the legacy "gate" form)
     deploying = str(st.error).startswith((deployline.PREFIX, deployline.INSTALL_PREFIX))  # T2686: the APK too

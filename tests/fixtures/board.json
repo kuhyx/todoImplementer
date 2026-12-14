@@ -33,7 +33,6 @@
     "weekly_used": null,
     "weekly_allowance": null
   },
-  "auto_close": false,
   "columns": [
     {
       "id": "backlog",
@@ -102,7 +101,6 @@
         "free": false,
         "escalated": false
       },
-      "auto_start": null,
       "auto": null
     }
   ]

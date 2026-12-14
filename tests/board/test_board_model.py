@@ -35,8 +35,6 @@ def test_t2218_without_a_pin_the_picker_presses_the_latest_model() -> None:
 def test_t2218_no_picker_once_the_run_ended_or_while_it_ships() -> None:
     assert _picker(build_card(Note(status="done"), None, ctx())) is None
     assert _picker(build_card(Note(), run(stage="shipped"), ctx())) is None
-    closing = run(stage="checks", auto_start={"reason": "done_check", "passed_at": 1.0})
-    assert _picker(build_card(Note(), closing, ctx())) is None
     shipping = _picker(build_card(Note(), run(stage="shipping"), ctx()))
     assert shipping is not None
     assert (shipping["enabled"], shipping["reason"]) == (False, "shipping is in progress")

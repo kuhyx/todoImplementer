@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from todoimpl import atomic
+
 from . import host
 
 BUFFER = "todoimpl-send"
@@ -97,9 +99,7 @@ def restore_default(path: Path, saved: object, *, wait: float) -> bool:
         now.pop("model", None)
     else:
         now["model"] = saved
-    tmp = path.with_name(f".{path.name}.todoimpl")
-    tmp.write_text(json.dumps(now, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    atomic.write_text(path, json.dumps(now, indent=2, ensure_ascii=False) + "\n")
     return True
 
 

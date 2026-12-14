@@ -22,7 +22,7 @@ from todoimpl.credits import marks, route
 from todoimpl.http.backend import ERROR_CODES, BackendError
 from todoimpl.lessons import LessonError, approve, draft_lesson, latest_lesson, run_skills
 from todoimpl.repotask.files import overlay as ticks_overlay
-from todoimpl.runner import autocheck, modelswitch, prepin
+from todoimpl.runner import modelswitch, prepin
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.stall.scan import card_activity
 from todoimpl.term import opener
@@ -116,8 +116,6 @@ class ServiceBackend:
             ),
             now=now,
             repo_missing=self._repo_missing,
-            auto_close=autocheck.enabled(self.root),
-            checks=autocheck.load_cache(self.root),
             activity=partial(card_activity, self.root),
             pin=partial(prepin.read_card, self.root),
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
@@ -236,10 +234,6 @@ class ServiceBackend:
     def ship(self, id8: str) -> None:
         """Ship click."""
         self._act(lambda: self.scheduler.ship(id8))
-
-    def close(self, id8: str) -> None:
-        """Close click: re-run the done_check, then close the item (closing runs only)."""
-        self._act(lambda: self.scheduler.close_item(id8))
 
     def cancel(self, id8: str) -> None:
         """Cancel click."""

@@ -109,11 +109,11 @@ describe("[T2320] Send to Claude takes images", () => {
 
   it("[T2320] a refused send keeps the chips and a retry uploads nothing twice", async () => {
     let tries = 0;
-    await openSend(() => (tries++ === 0 ? json({ error: { code: "disabled", message: "closing" }, ok: false }, 409) : { ok: true, task: detail.card }));
+    await openSend(() => (tries++ === 0 ? json({ error: { code: "disabled", message: "refused" }, ok: false }, 409) : { ok: true, task: detail.card }));
     paste([image("a.png")]);
     q("[data-action=send]").click();
     await settle(0);
-    expect(toasts()).toContain("closing");
+    expect(toasts()).toContain("refused");
     expect(chips()).toEqual(["#1"]);
     q("[data-action=send]").click();
     await settle(0);

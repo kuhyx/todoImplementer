@@ -36,7 +36,6 @@
       "free": false,
       "escalated": false
     },
-    "auto_start": null,
     "auto": null
   },
   "body": "Do the demo.",

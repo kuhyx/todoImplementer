@@ -32,7 +32,7 @@ Sessions need the session policy (`~/.config/todoImplementer/session-policy.json
 ## Where a repo lives (kuhy, 2026-11-19; `board/repos.py`, `board/clone.py`, T2079)
 
 The board used to assume `~/src/<name>`; claude-config lives in `~/.claude`, so its Start said "repo not found".
-`repo_path` is the one resolver (board check, runner `repo_dir`, ship, deploy, closing, triage), in this order:
+`repo_path` is the one resolver (board check, runner `repo_dir`, ship, deploy, triage), in this order:
 
 1. The override file `~/.config/todoImplementer/repo-paths.json` (`$TODOIMPL_REPO_PATHS`): `{"owner/name": "/abs/path"}`.
 2. `~/src/<name>` (`$TODOIMPL_SRC`), unless its origin is some other repo.
@@ -65,7 +65,7 @@ Start does not make a listed repo either (`board/retired.py`).
 The errors loop and umbrella drives count each retired repo as archived.
 So no new ticket names it, and an open child of it is dropped.
 
-Sessions work in their own worktree off the resolved checkout; Ship, closing and deploy run there too, so claude-config
+Sessions work in their own worktree off the resolved checkout; Ship and deploy run there too, so claude-config
 deploys with a pull in `~/.claude` (`- deploy:` line of its CLAUDE.md: a ff-only pull there).
 
 One name per real repo (T2272): `repos.canonical` names a repo by the hosted origin of the checkout it runs in
@@ -98,8 +98,8 @@ nothing runs or installs anywhere says ``- deploy: none (<why>)``; a `none` with
 ## A resting run frees its disk (`runner/reap.py`, T2433)
 
 Ship removed only `<run>/wt`; the `<run>/wt-<name>` worktrees sessions add for other repos and their venvs stayed
-(the run root reached 112 GB). When a run comes to rest at `shipped`, `closed`, `cancelled` or `done_manually`
-(drive end, Close, an idle Cancel or Done manually), a thread removes every clean `<run>/wt*` worktree through the
+(the run root reached 112 GB). When a run comes to rest at `shipped`, `cancelled` or `done_manually`
+(drive end, an idle Cancel or Done manually), a thread removes every clean `<run>/wt*` worktree through the
 repo that owns it (`git worktree remove --force`, `prune`), deletes its `todo/*` branch when every commit is on a
 remote or landed by content (`git cherry`), keeps it otherwise (Retry and Restart re-add the worktree from it), and
 deletes top-level venvs and `node_modules`. It never touches a worktree with uncommitted changes, a run with a live

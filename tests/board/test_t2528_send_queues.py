@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from board_helpers import LIMITED, NOW, Note, run
-from todoimpl.board.actions import NO_NOTES, actions
+from todoimpl.board.actions import actions
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status
 from todoimpl.board.types import Limit
@@ -35,8 +35,5 @@ def test_t2528_send_is_enabled_on_every_open_card(status: Status, state: RunStat
     assert _send(status, state, limited=limited) == (True, None)
 
 
-def test_t2528_closing_and_done_cards_take_no_notes() -> None:
-    assert _send(
-        S.WORKING, run(stage="checks", auto_start={"reason": "done_check", "passed_at": 1.0}, session_id="s")
-    ) == (False, NO_NOTES)
+def test_t2528_done_cards_take_no_notes() -> None:
     assert _send(S.DONE, run(stage="shipped", session_id="s")) is None
