@@ -19,11 +19,15 @@ NOW = 1_797_000_000.0
 EARLY = NOW + 6.5 * 86400  # day 1 of the window: the allowance is 19 %
 
 
+TICKET = "Fix the stall\nError-Signature: todoimplementer:stall-implement\n"
+
+
 def _card(root: Path, card: str, by: str) -> RunState:
     run = root / card
     run.mkdir(parents=True)
     (run / files.PRIORITY).write_text(json.dumps({"priority": "high"}))
-    files.mark_own(run, Item(card.partition("-")[0], 0, "t", "b", "kuhyx/tutor", "todo", None, by))
+    body = TICKET if by == "claude" else "b"
+    files.mark_own(run, Item(card.partition("-")[0], 0, "t", body, "kuhyx/tutor", "todo", None, by))
     return RunState(card, "implement", repo="kuhyx/tutor")
 
 
@@ -68,7 +72,7 @@ tutor, n minutes of learning every year
 def test_a_merge_of_kuhys_notes_is_own_though_claude_made_it() -> None:
     item = Item("7ea3770e", 0, "t", MERGED, None, "todo", None, "claude")
     assert files.is_own(item)
-    assert not files.is_own(Item("aaaa0001", 0, "t", "Fix the stall", None, "todo", None, "claude"))
+    assert not files.is_own(Item("aaaa0001", 0, "t", TICKET, None, "todo", None, "claude"))
 
 
 def test_an_umbrella_child_reads_its_umbrellas_marks(tmp_path: Path) -> None:

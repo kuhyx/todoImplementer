@@ -85,14 +85,14 @@ def snapshot(run_dir: Path, item: Item, note_priority: str = "medium") -> None:
 
 
 def is_own(item: Item) -> bool:
-    """Say whether kuhy asked for the card: his note, or a merge of notes with one of his open (DOCS-merge.md).
+    """Say whether kuhy asked for the card: his note, or a lane `kuhy` one (no automatic ticket line in it).
 
-    Live (7ea3770e-0, 2026-12-14): "Merge similar tasks" made an umbrella of two of kuhy's notes; the merged
-    note is `created_by` claude, so the card still waited on the daily allowance.
+    Live (2026-12-14): "Merge similar tasks" rewrote kuhy's notes into notes `created_by` claude, so
+    7ea3770e-0 (an umbrella of two) and a5f05d17-0 (a part of the merged book-guard note) still waited on
+    the daily allowance. The lane already reads who asked: an `Error-Signature:` or `Reset-Key:` line marks
+    Claude's automatic tickets (`repotask/lane.py`).
     """
-    if item.created_by != "claude":
-        return True
-    return lane.SECTION.search(item.body) is not None and lane.of_text(item.body) == lane.KUHY
+    return item.created_by != "claude" or lane.first(item.parts, item.body) == lane.KUHY
 
 
 def mark_own(run_dir: Path, item: Item) -> None:
