@@ -126,6 +126,20 @@ def failed_log(repo: str, run: dict[str, Any]) -> str:
     return said[-LOG_CHARS:]
 
 
+def skipped_jobs(repo: str, run: dict[str, Any]) -> list[str]:
+    """Return the names of the jobs a finished run skipped (`gh run view --json jobs`), [] when unknown."""
+    done = _gh("run", "view", str(run.get("databaseId", "")), "-R", repo, "--json", "jobs")
+    try:
+        jobs = json.loads(done.stdout).get("jobs", []) if done.returncode == 0 else []
+    except ValueError, AttributeError:
+        return []
+    return [
+        str(job.get("name", ""))
+        for job in jobs
+        if isinstance(job, dict) and job.get("conclusion") == "skipped"
+    ]
+
+
 def _apk(row: dict[str, Any]) -> tuple[str, str, str, int] | None:
     """Return (tag, asset, versionName, versionCode) of a release row that carries a versioned .apk."""
     for asset in row.get("assets", []):
@@ -178,7 +192,17 @@ def installed(package: str) -> tuple[str, int] | None:
 def install(run_dir: Path, repo: str, sha: str, workflow: str, package: str) -> str:
     """Do it all; return the evidence line, or Stop."""
     found = ci_run(run_dir, repo, sha, workflow)
-    tag, asset, name, code = release(repo, sha)
+    try:
+        tag, asset, name, code = release(repo, sha)
+    except Stop as stop:
+        # A green run that skipped jobs and published nothing: its own change filter judged the push
+        # not to touch the app (signal-bot ci.yml, 0aa74ed: a job-level `if` the workflow reader cannot see).
+        if stop.code == NO_RELEASE and (skipped := skipped_jobs(repo, found)):
+            names = ", ".join(skipped)
+            return (
+                f"CI run {found.get('url')} skipped {names}, published no release: no APK owed to the Pixel"
+            )
+        raise
     want = f"{name} ({code})"
     if SERIAL not in attached_serials(adb_command()):
         away = f"the phone is unreachable (Pixel {SERIAL} not in adb, exit 30)"

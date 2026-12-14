@@ -1,11 +1,13 @@
 """Which GitHub workflow turns a pushed commit into an APK release (T2686, DOCS-landing-deploy.md).
 
 A workflow counts when its file names an `.apk` and publishes a release (`gh release create` or `upload`,
-or an `action-gh-release` step), and its `on: push` filter takes the shipped commit: the branch is listed
-(or none are), and a file the commit changed matches `paths` (or no `paths` is set) and is not only in
-`paths-ignore`. Only the shipped commit's own files count (`HEAD`'s diff), as Ship pushes one squashed
-commit. The YAML is read line by line (the server has no YAML library): enough for the plain filters
-workflows use, and a filter it cannot read counts as no filter.
+or an `action-gh-release` step), and its `on: push` filter takes the shipped commit: the branch is in
+`branches` (or none are) and not in `branches-ignore`; a trigger with only `tags` / `tags-ignore` is not
+taken, as GitHub runs it for tag pushes only (signal-bot's `app-release.yml`, card 4fe4be84-0); and a file
+the commit changed matches `paths` (or no `paths` is set) and is not only in `paths-ignore`. Only the
+shipped commit's own files count (`HEAD`'s diff), as Ship pushes one squashed commit. The YAML is read line
+by line (the server has no YAML library): enough for the plain filters workflows use, and a filter it
+cannot read counts as no filter.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ _APK = re.compile(r"\.apk\b")
 _PUBLISH = re.compile(r"\bgh release (?:create|upload)\b|action-gh-release")
 _ON = re.compile(r"""^["']?(?:on|true)["']?\s*:\s*(.*)$""")  # PyYAML reads a bare `on:` as true
 _KEY = re.compile(r"^(\s*)([\w-]+)\s*:\s*(.*)$")
-_FILTERS = ("branches", "paths", "paths-ignore")
+_FILTERS = ("branches", "branches-ignore", "tags", "tags-ignore", "paths", "paths-ignore")
 _APP_ID = re.compile(r"""\bapplicationId\s*=?\s*["']([\w.]+)["']""")
 
 
@@ -109,7 +111,13 @@ def _matches(patterns: list[str], name: str) -> bool:
 
 def takes(filters: dict[str, list[str]], branch: str, changed: list[str]) -> bool:
     """Say whether a push of `changed` files to `branch` passes the workflow's push filters."""
+    if (filters.get("tags") or filters.get("tags-ignore")) and not (
+        filters.get("branches") or filters.get("branches-ignore")
+    ):
+        return False  # GitHub starts a tag-filtered push trigger for tag pushes only, not for a branch push
     if (branches := filters.get("branches")) and not _matches(branches, branch):
+        return False
+    if (skipped := filters.get("branches-ignore")) and _matches(skipped, branch):
         return False
     if paths := filters.get("paths"):
         return any(_matches(paths, name) for name in changed)

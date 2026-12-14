@@ -63,6 +63,8 @@ elif args[:2] == ["release", "download"]:
     name, folder = args[args.index("--pattern") + 1], Path(args[args.index("-D") + 1])
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_text(name)
+elif args[:2] == ["run", "view"] and "--json" in args:
+    print((base / "jobs.json").read_text() if (base / "jobs.json").exists() else '{"jobs": []}')
 elif args[:2] == ["run", "view"]:
     print((base / "ci_log").read_text() if (base / "ci_log").exists() else "build\tFAIL: gradle red")
 elif args[0] == "api" and "/compare/" in args[1]:
