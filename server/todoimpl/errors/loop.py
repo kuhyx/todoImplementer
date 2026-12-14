@@ -29,7 +29,7 @@ from .marks import KEY
 from .ports import Creator, Starter, Tasks
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
     from pathlib import Path
 
     from todoimpl.service.cards import CardTask
@@ -98,8 +98,7 @@ class ErrorLoop:
     def tick(self) -> None:
         """Settle shipped fixes, keep one ticket per open error, then start at most one card."""
         found = sources_mod.records(self.sources())
-        owners = {record.app: source for source, record in found}
-        settle.settle(self.root, owners | {s.app: s for s in self.sources()})
+        settle.settle(self.root, settle_owners([source for source, _ in found], self.sources()))
         cards = list(self.cards())
         for _source, record in found:
             if record.open:
@@ -281,3 +280,18 @@ class ErrorLoop:
             for key in keys:
                 ledger.put(self.root, key, starts=int(data[key].get("starts", 0)) + 1)
             return
+
+
+def settle_owners(*groups: Iterable[sources_mod.Source]) -> dict[str, sources_mod.Source]:
+    """Return one source per app for `settle`: the one with a resolve or build hook when an app has several.
+
+    kartka has two sources (its own state file with both hooks, and a plain contract file). A plain last-wins
+    dict let the hookless one settle kartka's fixes: never resolved at the source, `fixed_build` always 0.
+    """
+    out: dict[str, sources_mod.Source] = {}
+    for group in groups:
+        for source in group:
+            have = out.get(source.app)
+            if have is None or ((source.resolve or source.build) and not (have.resolve or have.build)):
+                out[source.app] = source
+    return out
