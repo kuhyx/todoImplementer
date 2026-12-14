@@ -28,9 +28,9 @@ if TYPE_CHECKING:
     from todoimpl.sessions.parse import Session
 
 _CONFLICT = "conflict"
-# What became of the card's Start, per session line. WAITS: the card is held (a run on it), so it starts by
-# itself when that run ships (runner/whenfree.py).
-STARTED, WAITS, NOT_STARTED = "started", "starts when free", "not started"
+# What became of the card's Start, per session line. A card whose terminal session runs takes the new part
+# into that session (term/parts.py): that counts as started.
+STARTED, NOT_STARTED = "started", "not started"
 
 
 class Board(Protocol):
@@ -49,7 +49,7 @@ class Board(Protocol):
         ...
 
     def start(self, card: str) -> str:
-        """Press the card's Start: STARTED, WAITS (held: it starts when its run ships) or NOT_STARTED."""
+        """Press the card's Start: STARTED or NOT_STARTED."""
         ...
 
 

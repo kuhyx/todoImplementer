@@ -22,7 +22,7 @@ from urllib.parse import parse_qs
 from todoimpl import modelpick
 from todoimpl.newtask import noteimages
 from todoimpl.sessions import api, phonestore, phoneturn, router, termsession, transcript
-from todoimpl.sessions.handoff import NOT_STARTED, STARTED, WAITS
+from todoimpl.sessions.handoff import NOT_STARTED, STARTED
 from todoimpl.sessions.result import to_payload
 
 from .reply import Reply, error_reply, json_reply
@@ -76,22 +76,12 @@ class TaskMaker(Protocol):
         ...
 
 
-@runtime_checkable
-class Waiter(Protocol):
-    """The Scheduler's `start_when_free` (runner/whenfree.py)."""
-
-    def start_when_free(self, card: str) -> bool:
-        """Arm the card's Start for when its run ships; False when nothing holds it."""
-        ...
-
-
 class _Board:
-    """`handoff.Board` over the backend's new-task service, the Router's Start and the Scheduler's wait."""
+    """`handoff.Board` over the backend's new-task service and the Router's Start."""
 
-    def __init__(self, tasks: TaskMaker, host: Host, waiter: Waiter | None) -> None:
+    def __init__(self, tasks: TaskMaker, host: Host) -> None:
         self._tasks = tasks
         self._host = host
-        self._waiter = waiter
 
     def adopt(self, task: NewTask, key: str) -> tuple[str, str] | None:
         return self._tasks.adopt(task, key)
@@ -105,13 +95,8 @@ class _Board:
     def start(self, card: str) -> str:
         # As POST /api/new-task (`_guard` around Start): the task exists now, so a Start that breaks only
         # leaves the card waiting; it must not turn the handoff into a 500 that leaves the session unmarked.
-        # A Start refused because a run holds the card arms its start for when that run ships (kuhy,
-        # 2026-11-18); a card that came free between the two looks is pressed again.
+        # A card whose terminal session runs takes the new part into it (term/parts.py).
         try:
-            if self._pressed(card):
-                return STARTED
-            if self._waiter is not None and self._waiter.start_when_free(card):
-                return WAITS
             return STARTED if self._pressed(card) else NOT_STARTED
         except Exception:
             log.exception("handoff: Start of %s failed", card)
@@ -123,12 +108,7 @@ class _Board:
 
 def _board(host: Host) -> Board | None:
     tasks = getattr(host.backend, "new_task_service", None)
-    waiter = getattr(host.backend, "scheduler", None)
-    return (
-        _Board(tasks, host, waiter if isinstance(waiter, Waiter) else None)
-        if isinstance(tasks, TaskMaker)
-        else None
-    )
+    return _Board(tasks, host) if isinstance(tasks, TaskMaker) else None
 
 
 def listing(host: Host) -> Reply:

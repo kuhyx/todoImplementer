@@ -36,7 +36,7 @@ def cancel(sched: Scheduler, card: str) -> None:
     """Cancel click: stop the run, keep its dir, abandon the note when no other section is open."""
     from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
 
-    with sched._cv:  # noqa: SLF001 - the Scheduler's own lock, as in whenfree.arm
+    with sched._cv:  # noqa: SLF001 - the Scheduler's own lock
         st = sched._load(card)  # noqa: SLF001
         if st.stage in FINAL_STAGES:
             msg = f"The run is already {st.stage}"

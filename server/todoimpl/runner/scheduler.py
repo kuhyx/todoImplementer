@@ -16,11 +16,12 @@ from todoimpl.repotask.start import prepare
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
+from todoimpl.term import parts as term_parts
 from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import closing, jobs, modelswitch, phone, prepin, retry, stopping, whenfree
+from . import closing, jobs, modelswitch, phone, prepin, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -28,6 +29,9 @@ from .restart import restart_stage
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
+
+    from todoimpl.repotask.model import Part
+    from todoimpl.todo_mcp.items import Item
 
 log = logging.getLogger("todoimpl.runner")
 RESTARTABLE = ("failed", "cancelled")
@@ -100,22 +104,21 @@ class Scheduler(Engine):
 
     auto_start = closing.auto_start  # a closing run when the item has none; False when one exists
     close_item = closing.close  # the Close click on a held closing run (`close` is the Engine's shutdown)
-    start_when_free = whenfree.arm  # a handoff onto a held card: it starts when its Ship completes
     cancel = stopping.cancel  # the Cancel click
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
 
     def after_recover(self) -> None:
-        """Settle a Done manually click a restart cut; a Ship that completed across it starts its handoff."""
+        """Settle a Done manually click or a model pick a restart cut; start reading the terminal sessions."""
         stopping.recover(self)
         modelswitch.recover(self)
-        whenfree.recover(self)
         term_watch.start(self.root, self.clock, self.bus.publish, lambda: self._closed, self._cv)
 
     def start(self, card: str, *, auto_ship: bool | None = None, extra: dict[str, Any] | None = None) -> None:
         """Start, Restart, Retry or Hand back; a failed run (Retry, Hand back) keeps its auto-ship choice.
 
         `extra` goes into the run's state (the errors loop marks its cards); a new cycle forgets old marks.
+        A repo card whose terminal session runs gets its new parts typed into that session (`term/parts.py`).
         """
         try:
             item = self.client.get_task(card).item
@@ -131,28 +134,53 @@ class Scheduler(Engine):
             if self.busy(card):
                 msg = f"{card} is already running"
                 raise RunnerError(msg, "conflict")
-            if st is not None and st.stage not in RESTARTABLE and not (item.parts and st.stage in CYCLE_ENDS):
-                msg = f"{card} already has a run ({st.stage})"
-                raise RunnerError(msg, "conflict")
-            if st is None or st.stage in ("cancelled", *CYCLE_ENDS):  # a repo task's next cycle
-                st = st or RunState(task_id=card, stage="spec", started_at=self.clock(), repo=item.repo)
-                st.auto_ship = bool(auto_ship)
-                st.session_id = None  # a new cycle is a new conversation, not the cancelled one resumed
-                whenfree.clear(self.root / card)  # this Start is the one a pending handoff waited for
-                jobs.drop(self.root / card)  # a cancelled run's job is no news to the new cycle
-            if item.parts:
-                prepare(st, item, self.root / card, self.clock())
-            st.stage = restart_stage(st, item)
-            st.error, st.last_tag, st.assignee = None, None, "claude"
-            st.note_body = clip_body(item.body)
-            for key in (*COUNTERS, *RESET):  # RESET: "Start and Retry reset these"
-                st.extra.pop(key, None)
-            st.extra.update(extra or {})
-            prepin.adopt(st, self.root / card)  # a model kuhy picked before this Start (T2478)
-            self.save(card, st)
-            mark_own(self.root / card, item)  # kuhy's card: no board hold (DOCS-tracking-allowance)
-            if st.stage != "gate":
-                self.enqueue(card, first=marks.is_tokenopt_run(st))  # the reset's tokenopt run goes first
+            new = (
+                term_parts.unseen(st, item, self.root / card) if st and st.stage == term_driver.STAGE else []
+            )
+            if st is None or not new:
+                self._restart(card, st, item, auto_ship=auto_ship, extra=extra)
+                return
+        self._send_parts(card, st, new)
+
+    def _restart(
+        self,
+        card: str,
+        st: RunState | None,
+        item: Item,
+        *,
+        auto_ship: bool | None,
+        extra: dict[str, Any] | None,
+    ) -> None:
+        """Begin the run or its next cycle and queue its drive; callers hold the lock."""
+        if st is not None and st.stage not in RESTARTABLE and not (item.parts and st.stage in CYCLE_ENDS):
+            msg = f"{card} already has a run ({st.stage})"
+            raise RunnerError(msg, "conflict")
+        if st is None or st.stage in ("cancelled", *CYCLE_ENDS):  # a repo task's next cycle
+            st = st or RunState(task_id=card, stage="spec", started_at=self.clock(), repo=item.repo)
+            st.auto_ship = bool(auto_ship)
+            st.session_id = None  # a new cycle is a new conversation, not the cancelled one resumed
+            jobs.drop(self.root / card)  # a cancelled run's job is no news to the new cycle
+        if item.parts:
+            prepare(st, item, self.root / card, self.clock())
+        st.stage = restart_stage(st, item)
+        st.error, st.last_tag, st.assignee = None, None, "claude"
+        st.note_body = clip_body(item.body)
+        for key in (*COUNTERS, *RESET):  # RESET: "Start and Retry reset these"
+            st.extra.pop(key, None)
+        st.extra.update(extra or {})
+        prepin.adopt(st, self.root / card)  # a model kuhy picked before this Start (T2478)
+        self.save(card, st)
+        mark_own(self.root / card, item)  # kuhy's card: no board hold (DOCS-tracking-allowance)
+        if st.stage != "gate":
+            self.enqueue(card, first=marks.is_tokenopt_run(st))  # the reset's tokenopt run goes first
+
+    def _send_parts(self, card: str, st: RunState, new: list[Part]) -> None:
+        """Type the parts the session never saw into it, then record them as given."""
+        self._send_term(card, st, term_parts.text(new))
+        with self._cv:
+            if (now := store.load(self.root / card)) is not None:
+                term_parts.mark(now, self.root / card, [p.key for p in new])
+                self.save(card, now)
 
     def spec_answers(self, card: str, answers: dict[str, str]) -> None:  # noqa: D102
         with self._cv:
@@ -266,7 +294,6 @@ class Scheduler(Engine):
             self._route(st)
             self.save(card, st)
             self.enqueue(card)
-        whenfree.after_drive(self, card, st)
 
     def ship(self, card: str) -> None:  # noqa: D102
         with self._cv:

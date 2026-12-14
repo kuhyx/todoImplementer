@@ -101,18 +101,13 @@ state, a number for steps, names in `aria-label` and `title`).
   cycle (T2479, `board/cyclefloor.py`): Start records the floor (`cycle_at`, `cycle_seq`, `cycle_cost`), the feed,
   peer thread and stages start above it, the phone mirror drops the earlier lines and the cost is this cycle's
   (T2480; the usage page keeps the total). Between cycles the card shows nothing of the shipped one: no plan, diff,
-  checks, stages, peer or activity. The card id stays the same. It never starts by itself, with
-  one exception below. When no open part is left the notes are closed and the card is Done (from the shipped run
+  checks, stages, peer or activity. The card id stays the same. It never starts by itself.
+  When no open part is left the notes are closed and the card is Done (from the shipped run
   dir, `ClosedNotes`). A note sent after the Ship waits in the inbox and reaches cycle N+1.
-- **A handoff waits on an event, not a click** (kuhy, 2026-11-18; `runner/whenfree.py`). When a session moved to
-  the board (DOCS-sessions.md, "Move to board") lands its part on a card whose run holds it (working, queued,
-  `gate`, `spec_wait`, paused, `shipping`), Start is refused, so the handoff arms `<run dir>/start-when-free.json`
-  (its own file: a live drive would drop a key added to the state it saved; written durably). When that run's
-  drive ends `shipped`, the Scheduler presses Start itself (`Scheduler.start`, no auto-ship, not counted as kuhy's
-  click) and cycle N+1 begins with the parts still open. Server start looks again (`after_recover`), so the
-  restart a Ship's own deploy causes loses nothing. A Start that begins a run or a cycle drops the flag; a run
-  that ends `failed` keeps it (kuhy's Retry, then its Ship, starts the handed-off work); Cancel leaves it unused
-  (Restart drops it). A refused automatic Start drops it too, unless the todo app was only unreachable.
+- **A new part reaches a running session** (`term/parts.py`, DOCS-term.md "New parts"). A part that lands on a
+  card whose terminal session exists (the board's +, a moved session, a ticket) is typed into that session at the
+  next Start, which every one of those paths presses. The old flag that started the next cycle when a Ship
+  completed (`runner/whenfree.py`, kuhy 2026-11-18) is gone: a terminal card never ships.
 - **Ship ledger.** `ItemView.close_task` / `done_manually` append one line per closed part to `<run root>/ships.jsonl`
   (`repotask/ledger.py`: card, part, title, repo, cycle, ISO time, kind, the cycle's session ids), before `new_cycle`
   clears them. `GET /api/tokens/items` joins it to the store: `shipped` (a part's share of its cycle's session cost),
