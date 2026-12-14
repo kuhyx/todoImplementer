@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import pwd
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -101,11 +102,27 @@ def _entry(raw: object) -> Source | None:
 def configured() -> list[Source]:
     """Return the sources: settings.json `error_sources` (default: kartka), then every file in app-errors/."""
     raw = setting.read().get(KEY)
-    listed = [_kartka_default()] if not isinstance(raw, list) else [s for e in raw if (s := _entry(e))]
+    default = [_kartka_default()] if (Path(_kartka_default().resolve[0])).is_file() else []
+    listed = default if not isinstance(raw, list) else [s for e in raw if (s := _entry(e))]
     known = {source.path for source in listed}
     folder = state_base() / "app-errors"
     files = sorted(folder.glob("*.json")) if folder.is_dir() else []
-    return listed + [Source(f.stem, "", "contract", f) for f in files if f not in known]
+    return listed + [_contract(f) for f in files if f not in known]
+
+
+COUNT_BUILDS = frozenset({"kartka"})  # apps whose build number is the commit count (kartka's versionCode)
+
+
+def _contract(file: Path) -> Source:
+    """Return the source of one shared-ingest file: resolved by `app-errors resolve <app> <signature>`.
+
+    kartka retired its own tools/errors (kartka e9a020f) for this ingest, so its old default source has no
+    resolve tool left; without a hook here a shipped fix was never resolved at the source (51440b5 follow-up).
+    """
+    tool = shutil.which("app-errors")
+    resolve = (tool, "resolve", file.stem, "{signature}") if tool else ()
+    build = ("git", "-C", "{repo_dir}", "rev-list", "--count", "{commit}") if file.stem in COUNT_BUILDS else ()
+    return Source(file.stem, "", "contract", file, resolve, build)
 
 
 def read(source: Source) -> list[AppError]:

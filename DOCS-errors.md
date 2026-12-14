@@ -38,11 +38,13 @@ A **report** is `{"version": 1, "errors": [record, ...]}`. The ticket key is `<a
   `build`/`versionCode` on the entry or its sample, else 0. `perf.*` entries are not uploaded by kartka yet; slow
   waits need that side first.
 - `adapter` `contract` reads a report file as is. **Any app plugs in by writing
-  `~/.local/state/app-errors/<app>.json`**: every `*.json` there is a contract source with no hooks (set
-  `$TODOIMPL_ERROR_STATE_ROOT` to move `~/.local/state`).
+  `~/.local/state/app-errors/<app>.json`**: every `*.json` there is a contract source (set
+  `$TODOIMPL_ERROR_STATE_ROOT` to move `~/.local/state`). Its resolve hook is `app-errors resolve <app>
+  {signature}` when `app-errors` is on PATH, else none; `kartka.json` also gets the build hook
+  `git -C {repo_dir} rev-list --count {commit}`, because kartka's versionCode is the commit count.
 - Absent key = the default list: kartka (`~/.local/state/kartka-errors/state.json`, resolve
-  `~/src/kartka/tools/errors/run.sh resolve {signature}`, build `git -C {repo_dir} rev-list --count {commit}`,
-  because kartka's versionCode is the commit count). `[]` turns the default off.
+  `~/src/kartka/tools/errors/run.sh resolve {signature}`, same build hook), only while that `run.sh` exists:
+  kartka e9a020f retired it for the shared ingest, so today the default list is empty. `[]` turns it off.
 - `resolve` and `build` are argv lists (no shell). `{signature}`, `{repo_dir}`, `{commit}` are replaced and a leading
   `~/` is the home directory. `resolve` closes the error at its origin; `build` prints the build that holds a pushed
   commit. A broken source file is logged and skipped; the other sources go on.
