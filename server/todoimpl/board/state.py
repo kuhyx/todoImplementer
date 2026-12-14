@@ -34,6 +34,7 @@ STAGES = (
     "paused_retry",
     "cancelled",
     "done_manually",
+    "term",  # a terminal session (DOCS-term.md)
 )
 ASSIGNEES = ("human", "claude")
 TAGS = ("Q", "A", "R", "D")

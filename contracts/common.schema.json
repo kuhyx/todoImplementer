@@ -9,11 +9,11 @@
     "usd": {"type": "number", "minimum": 0},
     "assignee": {"enum": ["human", "claude"]},
     "stage": {
-      "enum": ["spec", "spec_wait", "plan", "implement", "live_check", "checks", "gate", "shipping", "shipped", "closing", "closed", "failed", "paused_limit", "paused_retry", "cancelled", "done_manually"],
+      "enum": ["spec", "spec_wait", "plan", "implement", "live_check", "checks", "gate", "shipping", "shipped", "closing", "closed", "failed", "paused_limit", "paused_retry", "cancelled", "done_manually", "term"],
       "description": "Run stage as written by the runner. See DOCS-spec.md for transitions."
     },
     "status": {
-      "enum": ["backlog", "yours", "cancelled", "queued", "working", "paused_limit", "shipping", "waiting_phone_update", "needs_you", "done", "done_manually"],
+      "enum": ["backlog", "yours", "cancelled", "queued", "working", "paused_limit", "shipping", "waiting_phone_update", "needs_you", "finished", "done", "done_manually"],
       "description": "THE single status, computed on the server by board.status.compute. Never recomputed in the page."
     },
     "column": {"enum": ["backlog", "running", "needs_you", "done"]},
@@ -193,58 +193,6 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9]{8}-[0-9]+$",
       "description": "Card id: <note id8>-<0-based index of the note's '## ' section>, or <repo hash8>-0 for a repo task (DOCS-repotask.md). Also the run-dir name."
-    },
-    "checks": {
-      "type": "object",
-      "description": "Latest Checks stage record: done_check, tests, linters. passed = every exit is 0. The last results' tails are the evidence close_task gets.",
-      "properties": {
-        "passed": {"type": "boolean"},
-        "ran_at": {"$ref": "#/$defs/epoch"},
-        "log": {"type": "string", "description": "Combined log path relative to the run dir."},
-        "results": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "command": {"type": "string", "minLength": 1},
-              "exit": {"type": "integer"},
-              "tail": {"type": "string", "description": "Last lines of the output."}
-            },
-            "required": ["command", "exit", "tail"],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": ["passed", "ran_at", "results"],
-      "additionalProperties": false
-    },
-    "self_check": {
-      "type": "array",
-      "description": "The implementer's own walk through plan.md's acceptance criteria (its final turn). Informational, never proof.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "criterion": {"type": "string", "minLength": 1},
-          "done": {"type": "boolean"},
-          "note": {"type": "string"}
-        },
-        "required": ["criterion", "done"],
-        "additionalProperties": false
-      }
-    },
-    "live_check": {
-      "type": "object",
-      "description": "Record of the live_check stage: Claude ran the changed app/CLI/server and reports what it saw per criterion. Tests and code reading do not count. Shown at the gate and passed to close_task with the checks tails.",
-      "properties": {
-        "report_md": {"type": "string", "description": "What was run, what was seen, per criterion."},
-        "shots": {
-          "type": "array",
-          "items": {"type": "string"},
-          "description": "Screenshot paths relative to the run dir (may be empty)."
-        }
-      },
-      "required": ["report_md", "shots"],
-      "additionalProperties": false
     }
   }
 }

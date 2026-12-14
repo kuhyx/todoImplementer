@@ -129,5 +129,6 @@ Color statusColor(String status) => switch (status) {
   'needs_you' || 'waiting_phone_update' => AppPalette.warning,
   'working' || 'shipping' || 'queued' => AppPalette.accent,
   'paused_limit' => AppPalette.danger,
+  'finished' => AppPalette.success,
   _ => AppPalette.mutedOnDark,
 };

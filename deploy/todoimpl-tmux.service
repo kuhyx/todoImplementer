@@ -1,0 +1,22 @@
+# The tmux server every card session runs in (`tmux -L todoimpl`, DOCS-term.md). A user unit, so it
+# outlives board restarts, deploys and the night lockdown (the GUI going away only ends attached clients).
+# deploy.sh installs and starts it, and never restarts it: a restart would end every running session.
+[Unit]
+Description=todoImplementer card sessions (tmux -L todoimpl)
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Slice=todoimpl.slice
+WorkingDirectory=%h
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+# No DISPLAY: nothing in a session may need the GUI (night lockdown).
+UnsetEnvironment=DISPLAY WAYLAND_DISPLAY
+ExecStart=/usr/bin/tmux -D -L todoimpl -f %h/src/todoImplementer/deploy/todoimpl-tmux.conf
+Restart=on-failure
+RestartSec=3
+# One session's claude killed by the slice's memory cap must not stop the server and every other session.
+OOMPolicy=continue
+
+[Install]
+WantedBy=default.target

@@ -21,6 +21,9 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl import modelpick
 from todoimpl.board import state as store
+from todoimpl.term import driver as term_driver
+from todoimpl.term import host as term_host
+from todoimpl.term import keys as term_keys
 
 from . import adopt, prepin
 from .files import read_json, write_json
@@ -76,20 +79,45 @@ def pick(sched: Scheduler, card: str, model: str, note: str = "") -> None:
         if st.stage in NO_PICK or st.closing:
             msg = f"The run is {'closing' if st.closing else st.stage}: no turn to switch"
             raise RunnerError(msg, "disabled")
-        if note:  # before the pin and the queue: the rerun turn drains it like any note of kuhy's
-            sched.push_note(card, note)
-            shown = {"type": "activity", "at": sched.clock(), "kind": "user", "text": note, "tool": None}
-            sched.bus.publish(card, shown)
-        if card in sched._active:  # noqa: SLF001
-            write_json(sched.root / card / FILE, {"model": model, "stage": st.stage})
-            sched.kill(card)  # the drive's cancel ends it; `after_drive` then calls `settle`
-            return
-        _pin(st, model)
-        if card not in sched._queue and st.stage not in QUIET:  # noqa: SLF001
-            sched._route(st)  # noqa: SLF001
-            _nudge(st, model, REDO)
-            sched.enqueue(card)
-        sched.save(card, st)
+        term = st.stage == term_driver.STAGE
+        if term:  # `/model` typed into its session, outside the lock (DOCS-term.md)
+            _pin(st, model)
+            sched.save(card, st)
+        else:
+            _rerun(sched, card, st, model, note)
+    if term:
+        _term_pick(sched, card, model, note)
+
+
+def _rerun(sched: Scheduler, card: str, st: RunState, model: str, note: str) -> None:
+    """Pin the card and run its stage again on `model`, stopping a live drive first. Callers hold the lock."""
+    if note:  # before the pin and the queue: the rerun turn drains it like any note of kuhy's
+        sched.push_note(card, note)
+        shown = {"type": "activity", "at": sched.clock(), "kind": "user", "text": note, "tool": None}
+        sched.bus.publish(card, shown)
+    if card in sched._active:  # noqa: SLF001
+        write_json(sched.root / card / FILE, {"model": model, "stage": st.stage})
+        sched.kill(card)  # the drive's cancel ends it; `after_drive` then calls `settle`
+        return
+    _pin(st, model)
+    if card not in sched._queue and st.stage not in QUIET:  # noqa: SLF001
+        sched._route(st)  # noqa: SLF001
+        _nudge(st, model, REDO)
+        sched.enqueue(card)
+    sched.save(card, st)
+
+
+def _term_pick(sched: Scheduler, card: str, model: str, note: str) -> None:
+    """Switch a terminal card's live session to `model`; an ended one starts on its pin at the next Send."""
+    from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
+
+    try:
+        if term_host.alive(card):
+            term_keys.model(card, model)
+    except RuntimeError as exc:
+        raise RunnerError(str(exc), "conflict") from exc
+    if note:
+        sched.send(card, note)
 
 
 def _saved(sched: Scheduler, card: str, model: str) -> bool:

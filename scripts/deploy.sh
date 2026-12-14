@@ -29,7 +29,8 @@ readonly SLICE=todoimpl.slice
 readonly WAIT_TRIES="${RUN_WAIT_TRIES:-240}"
 readonly WAIT_INTERVAL="${RUN_WAIT_INTERVAL:-0.5}"
 # The unit files restart_server installs (keep in step with it), relative to deploy/ and the unit dir.
-readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf")
+readonly TMUX_UNIT="todoimpl-tmux.service"
+readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf" "$TMUX_UNIT")
 
 step() {
 	echo "deploy.sh: $*"
@@ -113,6 +114,7 @@ restart_server() {
 	install_unit "$SLICE"
 	install_unit "todoimpl-.slice.d/50-card-cap.conf" # each card's own cap (T2400)
 	install_unit "todoimpl-side.slice" # session side jobs with no --slice (sliceshim.sh)
+	install_unit "$TMUX_UNIT" # the card sessions' tmux server (DOCS-term.md)
 	systemctl --user daemon-reload
 	# The transient preview unit holds the port the real unit needs.
 	if systemctl --user is-active --quiet "$PREVIEW_UNIT"; then
@@ -120,6 +122,8 @@ restart_server() {
 		systemctl --user stop "$PREVIEW_UNIT"
 	fi
 	systemctl --user enable --now "$UNIT"
+	# The card sessions' tmux server: started once, never restarted (that would end every session).
+	systemctl --user enable --now "$TMUX_UNIT"
 	# restart: an already-active unit must pick up the fresh build.
 	systemctl --user restart "$UNIT"
 }

@@ -77,6 +77,7 @@ def test_run_happy_path_order(box: tuple[Env, Stubber]) -> None:
         "reload",
         "stop-preview",
         "enable",
+        "enable",
         "restart",
         "curl",
         "open",
@@ -88,6 +89,9 @@ def test_run_happy_path_order(box: tuple[Env, Stubber]) -> None:
     assert "systemctl --user stop todoimplementer-preview.service" in env.calls
     assert "systemctl --user enable --now todoimplementer.service" in env.calls
     assert "systemctl --user restart todoimplementer.service" in env.calls
+    # The card sessions' tmux server starts once and never restarts (DOCS-term.md).
+    assert "systemctl --user enable --now todoimpl-tmux.service" in env.calls
+    assert "restart todoimpl-tmux.service" not in env.calls
     assert "curl" in env.calls
     assert "http://127.0.0.1:8786/version" in env.calls
     assert _opened(env).splitlines()[-1] == f"xdg-open {URL}"

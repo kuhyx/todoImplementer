@@ -25,6 +25,15 @@ CLOSED = ("done", "abandoned")
 DONE_STAGES = ("shipped", "closed")
 MANUAL_STAGE = "done_manually"  # kuhy did the work himself (T2064); the run ended with no push
 CYCLE_ENDS = ("shipped", MANUAL_STAGE)  # a repo task's run is over here; parts left make it Backlog again
+TERM_STAGE = "term"  # the card runs as a terminal session (DOCS-term.md)
+TERM = "term"  # run.extra: what term/watch.py last read from the session (`kind`, `text`)
+_TERM_STATUS = {  # term/status.py kinds; a session not read yet is working
+    "limit": "paused_limit",
+    "permission": "needs_you",
+    "needs": "needs_you",
+    "finished": "finished",
+    "ended": "finished",
+}
 
 
 class Status(StrEnum):
@@ -39,6 +48,7 @@ class Status(StrEnum):
     SHIPPING = "shipping"
     WAITING_PHONE_UPDATE = "waiting_phone_update"
     NEEDS_YOU = "needs_you"
+    FINISHED = "finished"  # a terminal session stopped with nothing for kuhy (DOCS-term.md)
     DONE = "done"
     DONE_MANUALLY = "done_manually"
 
@@ -62,6 +72,7 @@ _COLUMNS = {
     Status.SHIPPING: Column.RUNNING,
     Status.WAITING_PHONE_UPDATE: Column.RUNNING,
     Status.NEEDS_YOU: Column.NEEDS_YOU,
+    Status.FINISHED: Column.NEEDS_YOU,
     Status.DONE: Column.DONE,
     Status.DONE_MANUALLY: Column.DONE,
 }
@@ -104,6 +115,8 @@ def compute(  # noqa: PLR0911 - one return per rule of the spec table
         return Status.BACKLOG
     if run.assignee == "human" and not run.error:
         return Status.YOURS
+    if run.stage == TERM_STAGE:
+        return Status(_TERM_STATUS.get(term_kind(run), "working"))
     if (resting := _resting(run, live)) is not None:
         return resting
     if run.stage in ("shipping", "gate"):  # no card rests at the gate: it ships or closes at once (T2060)
@@ -111,6 +124,18 @@ def compute(  # noqa: PLR0911 - one return per rule of the spec table
     if run.stage == "paused_limit" or (limit_until is not None and not live):
         return Status.PAUSED_LIMIT
     return Status.WORKING if live or run.stage == "paused_retry" else Status.QUEUED
+
+
+def term_kind(run: RunState) -> str:
+    """Return the kind term/watch.py last read from a terminal card's session; "" before its first read."""
+    view = run.extra.get(TERM)
+    return str(view.get("kind") or "") if isinstance(view, dict) else ""
+
+
+def term_text(run: RunState) -> str:
+    """Return the text of that reading: the ask, the permission, or the last reply."""
+    view = run.extra.get(TERM)
+    return str(view.get("text") or "") if isinstance(view, dict) else ""
 
 
 def _resting(run: RunState, live: bool) -> Status | None:

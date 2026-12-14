@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from .ask import NO_REPLY, concrete_ask
 from .links import scan
+from .status import TERM_STAGE, term_kind, term_text
 
 if TYPE_CHECKING:
     from .state import RunState
@@ -75,6 +76,16 @@ def _phone_needs(run: RunState) -> Needs | None:
     return None
 
 
+def _term(run: RunState) -> Needs:
+    """Needs of a terminal session: a permission prompt, or the work its last reply hands kuhy."""
+    text = term_text(run)
+    if term_kind(run) == "permission":
+        return Needs(
+            "claude_question", f"Claude asks for permission: {text or 'see the terminal'}", "questions", 1
+        )
+    return Needs("claude_action", text or NO_REPLY, "action", 3)
+
+
 def _red_checks(run: RunState) -> str:
     """Name the checks that are still red, with their exit codes."""
     rows = (run.checks or {}).get("results")
@@ -92,6 +103,8 @@ def needs(run: RunState) -> Needs:
 
 def _kind(run: RunState) -> Needs:  # noqa: PLR0911 - one return per kind
     err = run.error
+    if run.stage == TERM_STAGE:
+        return _term(run)
     if (phone := _phone_needs(run)) is not None:
         return phone
     if run.assignee == "human":

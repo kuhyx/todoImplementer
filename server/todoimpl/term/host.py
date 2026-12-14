@@ -1,0 +1,127 @@
+"""The tmux server the card sessions live in: `tmux -L todoimpl`, one session `ti-<card>` per card.
+
+The server runs from the `todoimpl-tmux.service` user unit, so it outlives board restarts, deploys and the
+night lockdown (the GUI going away only ends attached clients). The board never reads a pane: it starts,
+types, kills, and says whether the session's `claude` still runs.
+"""
+
+from __future__ import annotations
+
+import shlex
+import subprocess
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+SOCKET = "todoimpl"
+UNIT = "todoimpl-tmux.service"
+PREFIX = "ti-"
+PROMPT = "term-prompt.md"  # <run dir>/term-prompt.md: the first prompt, as kuhy would type it
+WIDTH, HEIGHT = 200, 50  # the size while nobody is attached (`window-size latest` takes his when he is)
+TIMEOUT = 15.0
+
+
+def name(card: str) -> str:
+    """Return the tmux session name of a card."""
+    return f"{PREFIX}{card}"
+
+
+def pane(card: str) -> str:
+    """Return the tmux target of the card's pane: `=` = this exact session, `:` = its current window."""
+    return f"={name(card)}:"
+
+
+def base() -> list[str]:
+    """Return the tmux command on the board's own socket."""
+    return ["tmux", "-L", SOCKET]
+
+
+def run(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    """Run one tmux command on the board's socket; never raises on a non-zero exit."""
+    return subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [*base(), *args], input=stdin, capture_output=True, text=True, timeout=TIMEOUT, check=False
+    )
+
+
+def ensure_server() -> None:
+    """Start the tmux server's unit unless it runs; never from the board's process (its env, its cgroup)."""
+    systemctl = ["systemctl", "--user"]
+    active = subprocess.run(  # noqa: S603 - fixed argv
+        [*systemctl, "is-active", "--quiet", UNIT], capture_output=True, timeout=TIMEOUT, check=False
+    )
+    if active.returncode != 0:
+        subprocess.run([*systemctl, "start", UNIT], capture_output=True, timeout=TIMEOUT, check=False)  # noqa: S603
+
+
+def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: str | None = None,
+                text: str | None = None) -> str:  # fmt: skip
+    """Return the zsh line a session runs: kuhy's `claude` wrapper, as he would type it.
+
+    `prompt_file` holds the first prompt (read by the shell, so no length limit); `resume` resumes a session
+    with `text` as the next prompt.
+    """
+    args = ["claude"]
+    if model:
+        args += ["--model", shlex.quote(model)]
+    if resume:
+        args += ["--resume", shlex.quote(resume)]
+    if text is not None:
+        args.append(shlex.quote(text))
+    elif prompt_file is not None:
+        args.append(f'"$(<{shlex.quote(str(prompt_file))})"')
+    return " ".join(args)
+
+
+def start_argv(card: str, cwd: Path, run_dir: Path, line: str) -> list[str]:
+    """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh."""
+    return [
+        "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd),
+        "-e", f"TODOIMPL_CARD={card}", "-e", f"TODOIMPL_RUN_DIR={run_dir}",
+        f"zsh -ic {shlex.quote(line)}",
+        ";", "set-option", "-w", "-t", pane(card), "remain-on-exit", "on",  # also without the unit's conf
+    ]  # fmt: skip
+
+
+def start(card: str, cwd: Path, run_dir: Path, line: str) -> None:
+    """Start the card's session; a live one is left alone. Raises RuntimeError when tmux refuses."""
+    ensure_server()
+    if alive(card):
+        return
+    if exists(card):  # a dead pane (claude ended): run the new line in it
+        done = run("respawn-pane", "-k", "-t", pane(card), "-c", str(cwd), f"zsh -ic {shlex.quote(line)}")
+    else:
+        done = run(*start_argv(card, cwd, run_dir, line))
+    if done.returncode != 0:
+        msg = f"tmux could not start {name(card)}: {done.stderr.strip()[:300]}"
+        raise RuntimeError(msg)
+
+
+def exists(card: str) -> bool:
+    """Say whether the card has a tmux session (its pane may be dead)."""
+    return run("has-session", "-t", f"={name(card)}").returncode == 0
+
+
+def alive(card: str) -> bool:
+    """Say whether the card's session runs: it exists and its pane has not exited."""
+    done = run("display-message", "-p", "-t", pane(card), "#{pane_dead}")
+    return done.returncode == 0 and done.stdout.strip() == "0"
+
+
+def sessions() -> list[str]:
+    """Return the cards that have a session on the board's socket."""
+    done = run("list-sessions", "-F", "#{session_name}")
+    if done.returncode != 0:
+        return []
+    return [line.removeprefix(PREFIX) for line in done.stdout.split() if line.startswith(PREFIX)]
+
+
+def kill(card: str) -> None:
+    """End the card's session (and the `claude` in it)."""
+    run("kill-session", "-t", f"={name(card)}")
+
+
+def attach_command(card: str, *, ssh: str | None = None) -> str:
+    """Return the shell command that opens the card's session in a terminal; `ssh` = over ssh to that host."""
+    inner = f"tmux -L {SOCKET} attach -t ={name(card)}"
+    return f"ssh -t {ssh} {inner}" if ssh else inner
