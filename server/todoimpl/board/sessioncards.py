@@ -3,7 +3,7 @@
 Each session the sessions list shows open (`sessions/api.open_sessions`) becomes a small card in the same
 columns, by the terminal-card rules (`term/status.py`): its claude busy is Working (Running); a turn that
 ended and hands him work (`term/needs.py`) or carries an `A:`/`Q:` tag is Needs you; one that ended with
-nothing for him is Finished, in the Needs you column too. A board card's own session (its run folder, its
+nothing for him is Finished, in the Finished column. A board card's own session (its run folder, its
 `ti-<card>` pane) never shows here. The answer never breaks the board: a failure is an empty list.
 """
 
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 CURRENT = 200  # characters of the card's line
+ASKS = 1000  # characters of what a resting session hands him: a heading and the steps under it
 ASKING = frozenset({"needs_action", "question"})  # the old status tags that wait for him
 
 
@@ -49,7 +50,7 @@ def kind(session: Session, found: Live | None) -> tuple[str, str]:
         return "working", _last_line(session.last_user)
     asks = needs.lines(session.last_assistant)
     if asks or session.status in ASKING:
-        return "needs", (asks[0] if asks else _last_line(session.last_assistant))[:CURRENT]
+        return "needs", ("\n".join(asks) if asks else _last_line(session.last_assistant))[:ASKS]
     return "finished", _last_line(session.last_assistant)
 
 
@@ -65,7 +66,7 @@ def card(session: Session, found: Live | None, chains: Chains) -> dict[str, Any]
         "project": api.project_of(session.cwd),
         "cwd": session.cwd,
         "kind": what,
-        "column": "running" if what == "working" else "needs_you",
+        "column": {"working": "running", "finished": "finished"}.get(what, "needs_you"),
         "current": line,
         "updated": _epoch(session),
         "model": session.model,

@@ -11,8 +11,8 @@ import 'package:todo_implementer/model/repo_part.dart';
 export 'package:todo_implementer/model/card_parts.dart';
 export 'package:todo_implementer/model/repo_part.dart';
 
-/// The four board columns, in board order.
-const columnIds = ['backlog', 'running', 'needs_you', 'done'];
+/// The five board columns, in board order.
+const columnIds = ['backlog', 'running', 'needs_you', 'finished', 'done'];
 
 /// One board card (`common.schema.json#/$defs/task_card`).
 @immutable

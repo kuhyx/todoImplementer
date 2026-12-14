@@ -19,7 +19,7 @@ const keyState = z.enum(["ok", "expiring", "expired", "invalid", "missing", "che
 /** One of kuhy's own Claude Code sessions, a card in the same columns (DOCS-term.md, His own sessions). */
 export const sessionCard = z.strictObject({
   attach_command: z.string().min(1).nullable(),
-  column: z.enum(["running", "needs_you"]),
+  column: z.enum(["running", "needs_you", "finished"]),
   current: z.string(),
   cwd: z.string(),
   id: z.uuid(),
@@ -49,7 +49,7 @@ export const board = z.strictObject({
   build: z.string().min(1),
   columns: z
     .array(z.strictObject({ count: z.number().int().min(0), id: column, label: z.string().min(1) }))
-    .length(4),
+    .length(5),
   error: apiError.nullable().optional(),
   generated_at: epoch,
   limit,

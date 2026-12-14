@@ -59,7 +59,7 @@ describe("ti-app", () => {
     expect(q(".toolbar").hidden).toBe(true);
     app.remove();
     await mountApp();
-    expect(document.querySelectorAll(".col")).toHaveLength(4);
+    expect(document.querySelectorAll(".col")).toHaveLength(5);
     expect(q(".toolbar").hidden).toBe(true);
     expect(q(".usage").textContent).toContain("abc1234");
   });

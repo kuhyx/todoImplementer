@@ -77,7 +77,7 @@ def test_disabled_action_needs_a_reason() -> None:
     validate("common", {**action, "reason": "not at the gate"}, "action")
 
 
-def test_board_has_four_columns() -> None:
+def test_board_has_five_columns() -> None:
     board = fixture("board")
     board["columns"] = board["columns"][:3]
     with pytest.raises(ValidationError):

@@ -59,6 +59,7 @@ class Column(StrEnum):
     BACKLOG = "backlog"
     RUNNING = "running"
     NEEDS_YOU = "needs_you"
+    FINISHED = "finished"  # terminal sessions at rest with nothing for him: his to read, then Done
     DONE = "done"
 
 
@@ -72,7 +73,7 @@ _COLUMNS = {
     Status.SHIPPING: Column.RUNNING,
     Status.WAITING_PHONE_UPDATE: Column.RUNNING,
     Status.NEEDS_YOU: Column.NEEDS_YOU,
-    Status.FINISHED: Column.NEEDS_YOU,
+    Status.FINISHED: Column.FINISHED,
     Status.DONE: Column.DONE,
     Status.DONE_MANUALLY: Column.DONE,
 }

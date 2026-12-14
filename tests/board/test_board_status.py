@@ -135,7 +135,7 @@ def test_columns() -> None:
         Status.SHIPPING: "running",
         Status.NEEDS_YOU: "needs_you",
         Status.WAITING_PHONE_UPDATE: "running",
-        Status.FINISHED: "needs_you",
+        Status.FINISHED: "finished",  # its own column, not Needs you (kuhy, live on 7ea3770e-0)
         Status.DONE: "done",
         Status.DONE_MANUALLY: "done",
     }

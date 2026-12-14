@@ -26,6 +26,7 @@ def _no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
         (board(ASKING), board(ASKING), False),  # still there: no second ping
         (board(card("b")), board(AUTO), False),  # the server heals auto itself
         (board(card("c", "running", "working")), board(SHIPPING), False),  # T2060: no ready ping
+        (board(card("d", "running", "working")), board(card("d", "finished", "finished")), True),  # he waits on it
         (
             board(ASKING),
             board(card("a", "needs_you", "needs_you", needs("run_failed", "action")), FAILED),
