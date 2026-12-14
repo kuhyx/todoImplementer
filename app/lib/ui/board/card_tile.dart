@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
-import 'package:todo_implementer/ui/board/note_images.dart';
 
 /// The grid cell of one card.
 class CardTile extends StatelessWidget {
@@ -73,16 +72,6 @@ class CardTile extends StatelessWidget {
                             color: AppPalette.mutedOnDark,
                           ),
                         ),
-                      if ((relay, card.images.firstOrNull) case (
-                        final r?,
-                        final first?,
-                      ))
-                        NoteThumb(
-                          image: first,
-                          relay: r,
-                          size: 48,
-                          zoom: false,
-                        ),
                     ],
                   ),
                 ),
@@ -107,6 +96,17 @@ class CardTile extends StatelessWidget {
   }
 }
 
+/// Glyph of a card's status, as a session card's kind glyph (kuhy,
+/// 2026-12-14: every card in one format).
+IconData cardStatusIcon(String status) => switch (status) {
+  'working' || 'shipping' || 'queued' || 'waiting_phone_update' =>
+    Icons.autorenew,
+  'needs_you' || 'paused_limit' => Icons.priority_high,
+  'backlog' || 'yours' || 'unsent' => Icons.radio_button_unchecked,
+  _ => Icons.check_circle_outline,
+};
+
+/// The session tile's bottom row: the status glyph, then the terminal glyph.
 class _Badges extends StatelessWidget {
   const new({required this.card, required this.color});
 
@@ -115,31 +115,20 @@ class _Badges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final needs = card.needs;
-    const size = AppTextSize.body;
     return Row(
       children: [
-        Icon(Icons.circle, size: AppSpacing.sm, color: color),
-        const SizedBox(width: AppSpacing.xs),
-        if (needs != null) Icon(needsIcon(needs.category), size: size),
-        if (card.route == 'credits')
-          const Icon(
-            Icons.savings_outlined,
-            key: Key('route-credits'),
-            size: size,
-          ),
-        if (card.cheap) const Icon(Icons.eco_outlined, size: size),
-        if (card.free) const Icon(Icons.money_off, size: size),
-        if (card.escalated) const Icon(Icons.trending_up, size: size),
+        Icon(
+          cardStatusIcon(card.status),
+          key: ValueKey('card-status-${card.status}'),
+          size: AppTextSize.body,
+          color: color,
+        ),
         const Spacer(),
-        if (card.costUsd > 0)
-          Text(
-            '\$${card.costUsd.toStringAsFixed(2)}',
-            style: const TextStyle(
-              color: AppPalette.mutedOnDark,
-              fontSize: AppTextSize.caption,
-            ),
-          ),
+        const Icon(
+          Icons.terminal,
+          size: AppTextSize.body,
+          color: AppPalette.mutedOnDark,
+        ),
       ],
     );
   }
