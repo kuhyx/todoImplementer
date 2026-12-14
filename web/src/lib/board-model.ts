@@ -5,7 +5,7 @@
  */
 import { fuzzyMatch } from "@kuhyx/web-ui";
 
-import type { Board } from "@/lib/schemas";
+import type { Board, SessionCard } from "@/lib/schemas";
 import type { ColumnId, TaskCard } from "@/lib/schemas-common";
 
 import { type Sort, type ViewState, YOURS } from "@/lib/hash-state";
@@ -21,6 +21,8 @@ export interface ColumnView {
   groups: Group[];
   id: ColumnId;
   label: string;
+  /** kuhy's own sessions in this column, above the cards (DOCS-term.md, His own sessions). */
+  sessions: SessionCard[];
   shown: number;
   total: number;
 }
@@ -96,9 +98,18 @@ function group(cards: TaskCard[], sort: Sort): Group[] {
     .toSorted(compareGroups);
 }
 
+/** A session matches with no repo filter (it has no note) and when every search word is in its title, folder or line. */
+function sessionMatches(session: SessionCard, state: ViewState): boolean {
+  if (state.repo !== "") return false;
+  const text = `${session.title} ${session.project} ${session.current}`;
+  return state.q.split(/\s+/v).filter(Boolean).every((word) => fuzzyMatch(word, text));
+}
+
 export function buildView(board: Board, state: ViewState): ColumnView[] {
   const visible = board.tasks.filter((card) => matchesRepository(card, state.repo) && matchesQuery(card, state.q));
+  const sessions = (board.sessions ?? []).filter((session) => sessionMatches(session, state));
   return board.columns.map((column) => {
+    const own = sessions.filter((session) => session.column === column.id);
     return {
       groups: (column.id === "backlog" ? backlogGroups : group)(
         visible.filter((card) => card.column === column.id),
@@ -106,8 +117,9 @@ export function buildView(board: Board, state: ViewState): ColumnView[] {
       ),
       id: column.id,
       label: column.label,
-      shown: visible.filter((card) => card.column === column.id).length,
-      total: column.count,
+      sessions: own,
+      shown: visible.filter((card) => card.column === column.id).length + own.length,
+      total: column.count + (board.sessions ?? []).filter((session) => session.column === column.id).length,
     };
   });
 }

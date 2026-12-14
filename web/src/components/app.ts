@@ -4,6 +4,7 @@ import { defineDrawer, TiDrawer } from "@/components/drawer";
 import { loader } from "@/components/feedback";
 import { iconButton } from "@/components/icons";
 import { defineNewTask, TiNewTask } from "@/components/new-task";
+import { defineSession, TiSession } from "@/components/session-drawer";
 import { createToolbar, type Toolbar } from "@/components/toolbar";
 import { renderUsage } from "@/components/usage-strip";
 import { buildView } from "@/lib/board-model";
@@ -32,6 +33,7 @@ export class TiApp extends HTMLElement {
   #boardError: null | string = null;
   #boardHost = h("main", { attrs: { "aria-live": "off" }, class: "board-host" }, loader(`Loading the board from ${routes.board}…`));
   readonly #drawer = new TiDrawer();
+  readonly #session = new TiSession();
   readonly #newTask = new TiNewTask();
   #phone: null | PhoneTools = null;
   readonly #track = new TiTrack();
@@ -96,6 +98,16 @@ export class TiApp extends HTMLElement {
     this.#paintUsage();
     this.#paintBoard(false);
     if (this.#drawer.hidden) this.#syncDrawer(null);
+    this.#syncSession(null);
+  }
+
+  /** Show the session `id` (a board click), or refresh the open one from the new board; gone from it, it closes. */
+  #syncSession(id: null | string): void {
+    const wanted = id ?? this.#session.sessionId;
+    if (wanted === null) return;
+    const found = this.#board?.sessions?.find((session) => session.id === wanted);
+    if (found === undefined) this.#session.hide();
+    else this.#session.show(found);
   }
 
   async #loadUsage(): Promise<void> {
@@ -137,6 +149,7 @@ export class TiApp extends HTMLElement {
       renderBoard(buildView(board, this.#state), this.#state, now, {
         onColumn: (col) => { this.#setState({ ...this.#state, col }, "replace"); },
         onOpen: (id) => { this.#setState({ ...this.#state, task: id }, "push", this.#boardHost.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)); },
+        onSession: (id) => { this.#syncSession(id); },
       }),
     );
     for (const [index, body] of this.#bodies().entries()) body.scrollTop = scrolls[index] ?? 0;
@@ -161,6 +174,9 @@ export class TiApp extends HTMLElement {
       this.#setState({ ...this.#state, task: null }, "replace");
     });
     this.#drawer.addEventListener("task-changed", () => void this.#loadBoard());
+    this.#session.hidden = true;
+    this.#session.onClose = () => { this.#session.hide(); };
+    this.#session.onChanged = () => void this.#loadBoard();
     this.addEventListener("credits-changed", () => void this.#loadBoard());
     this.#newTask.addEventListener("task-created", (event) => {
       this.#setState({ ...this.#state, task: (event as CustomEvent<{ id: string }>).detail.id }, "push");
@@ -171,7 +187,7 @@ export class TiApp extends HTMLElement {
     });
     this.#phone = createPhoneTools();
     this.#usageHost.replaceChildren(this.#usageBody, this.#advanced, this.#newTask, this.#phone.el);
-    this.append(this.#usageHost, this.#toolbar.el, this.#boardHost, this.#track, this.#drawer);
+    this.append(this.#usageHost, this.#toolbar.el, this.#boardHost, this.#track, this.#drawer, this.#session);
     this.#syncView();
     this.#paintUsage();
     this.#toolbar.el.hidden = true;
@@ -190,6 +206,7 @@ export class TiApp extends HTMLElement {
 
 export function defineApp(): void {
   defineDrawer();
+  defineSession();
   defineNewTask();
   defineTrack();
   if (!customElements.get("ti-app")) customElements.define("ti-app", TiApp);

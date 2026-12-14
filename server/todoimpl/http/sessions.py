@@ -21,7 +21,7 @@ from urllib.parse import parse_qs
 
 from todoimpl import modelpick
 from todoimpl.newtask import noteimages
-from todoimpl.sessions import api, phonestore, phoneturn, router, transcript
+from todoimpl.sessions import api, phonestore, phoneturn, router, termsession, transcript
 from todoimpl.sessions.handoff import NOT_STARTED, STARTED, WAITS
 from todoimpl.sessions.result import to_payload
 
@@ -36,9 +36,10 @@ if TYPE_CHECKING:
 
 GET_PATH = "/api/sessions"
 STATE_PATH = "/api/sessions/state"
-POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff|send|new|stop)")
+POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff|send|new|stop|term|open|end)")
 TRANSCRIPT_PATH = re.compile(r"/api/sessions/([^/]+)/transcript")
 TURN_VERBS = frozenset({"send", "new", "stop"})
+TERM_VERBS = frozenset({"term", "open", "end"})  # the board's session cards (sessions/termsession.py)
 MAX_TEXT = 100_000
 MAX_IMAGES = 20
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -192,6 +193,31 @@ def _turn(verb: str, body: object) -> dict[str, Any] | str:
     return to_payload(phoneturn.new(body["repo"], body["model"], body["text"], images))
 
 
+def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - one return per refusal
+    """Run term (Send), open or end (Done) on a session card; return the payload, or why the body is bad."""
+    if not isinstance(body, dict):
+        return "body must be a JSON object"
+    required = {"id", "text"} if verb == "term" else {"id"}
+    bad = _keys(body, required, {"images"} if verb == "term" else set())
+    if bad is not None or (verb == "term" and (bad := _text(body)) is not None):
+        return bad
+    sid = api.canonical_id(body["id"])
+    if sid is None:
+        return "id must be a session id"
+    if verb == "open":
+        return to_payload(termsession.open_window(sid))
+    if verb == "end":
+        return to_payload(termsession.done(sid))
+    images = _images(body)
+    if isinstance(images, str):
+        return images
+    try:
+        prompt, _ = phoneturn.prompt_of(body["text"], images, phoneturn.run_dir_of(sid))
+    except noteimages.ImageError as exc:
+        return str(exc)
+    return to_payload(termsession.send(sid, prompt))
+
+
 def transcript_page(session_id: str, query: str) -> Reply:
     """Serve one page of a session's transcript; opening it clears the session's `waiting`."""
     if api.canonical_id(session_id) is None:
@@ -223,8 +249,8 @@ def handle_post(host: Host, found: re.Match[str], raw: bytes) -> Reply:
         body = json.loads(raw) if raw else {}
     except ValueError:
         return error_reply("bad_request", "body is not valid JSON")
-    if found.group(1) in TURN_VERBS:
-        answer = _turn(found.group(1), body)
+    if found.group(1) in TURN_VERBS | TERM_VERBS:
+        answer = (_turn if found.group(1) in TURN_VERBS else _term)(found.group(1), body)
         return error_reply("bad_request", answer) if isinstance(answer, str) else json_reply(answer)
     board = _board(host) if found.group(1) == "handoff" else None
     payload = router.mutate(host.sessions_runner, found.group(1), body, board)

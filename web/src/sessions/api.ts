@@ -6,7 +6,7 @@ import { routes } from "@/lib/routes";
 import { apiError } from "@/lib/schemas-common";
 import { type MutationResult, mutationResult, type SessionList, sessionList, type Transcript, transcript } from "@/sessions/schemas";
 
-export type Action = "delete" | "handoff" | "mark" | "new" | "resume" | "send" | "stop";
+export type Action = "delete" | "end" | "handoff" | "mark" | "new" | "open" | "resume" | "send" | "stop" | "term";
 export const LIST_URL = "/api/sessions";
 export const actionUrl = (action: Action): string => `${LIST_URL}/${action}`;
 

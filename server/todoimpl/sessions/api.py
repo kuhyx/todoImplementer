@@ -39,6 +39,8 @@ __all__ = [
     "listing",
     "live_state",
     "marks_path",
+    "open_sessions",
+    "project_of",
     "projects_dir",
     "scan_all",
     "state_listing",
@@ -206,6 +208,9 @@ def _project(cwd: str) -> str:
     return PurePosixPath(cwd.rstrip("/")).name
 
 
+project_of = _project  # the board's session cards (board/sessioncards.py)
+
+
 def _row(
     runner: CommandRunner,
     session: Session,
@@ -283,3 +288,18 @@ def state_listing(runner: CommandRunner) -> dict[str, Any]:
         and s.mtime_ns >= horizon_ns
     ]
     return STATE.compute(runner, open_ones)
+
+
+def open_sessions() -> tuple[list[Session], Chains]:
+    """Return the sessions the board shows as cards (the ones the list shows open) and their chains."""
+    view = _view()
+    marks = read_marks(marks_path())
+    shown = [
+        s
+        for s in view.sessions.values()
+        if not (
+            (s.status in _DONE_STATUSES or (marks.get(s.id) or {}).get("mark") == "done")
+            and not phonestore.waiting(view.rows.get(s.id))
+        )
+    ]
+    return shown, Chains(view.sessions)

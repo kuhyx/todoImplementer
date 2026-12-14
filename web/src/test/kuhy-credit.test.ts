@@ -6,7 +6,6 @@ const pages = [
   "gateway.astro",
   "index.astro",
   "issues.astro",
-  "sessions.astro",
   "usage.astro",
 ];
 

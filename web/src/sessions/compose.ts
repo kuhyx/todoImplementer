@@ -1,5 +1,5 @@
 /**
- * Talking to a session from the page (DOCS-sessions.md, "Talk to a session from the phone or the page").
+ * Talking to a session from the page (DOCS-sessions-talk.md).
  * `Compose`, in an expanded row: a prompt box with the Send to Claude image strip (POST /api/upload, `{upload}`
  * refs), send (disabled with the server's `send_reason` as its title), stop while a page or phone turn runs, the
  * session's last model as a read-only chip, and the link to the session it went on in. `NewSession`: the page's

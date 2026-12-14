@@ -157,7 +157,6 @@
   text-underline-offset: var(--space-1);
 }
 
-.sessions-link,
 .gateway-link {
   color: var(--text);
   text-decoration: none;

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.apikey.keystatus import board_field
+from todoimpl.board import sessioncards
 from todoimpl.board.board import build_board, build_task, repo_checker
 from todoimpl.board.card import Context
 from todoimpl.board.diff import worktree_diff
@@ -154,6 +155,7 @@ class ServiceBackend:
         ctx = self._context()  # once per board: each umbrella run built its own (limit, credits, checks)
         extended = {key: self._with_extras(run, lambda: ctx, skills=False) for key, run in runs.items()}
         board = build_board(tasks, extended, ctx, self.build, self.known_repos())  # type: ignore[arg-type]
+        board["sessions"] = sessioncards.cards()  # kuhy's own sessions, in the same columns (DOCS-term.md)
         if snap.error:  # stale cards plus a banner, never an empty board that looks healthy
             board["error"] = {"code": UPSTREAM, "message": upstream_text(snap.error)}
         if (alert := marks.active_alert(self.root, self._clock())) is not None:

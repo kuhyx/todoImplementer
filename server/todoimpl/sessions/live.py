@@ -69,11 +69,16 @@ def _start_time(pid: int, proc: Path) -> str | None:
 
 def running(folder: Path | None = None, proc: Path | None = None) -> dict[str, str]:
     """Return {session id: busy|idle} of each live interactive claude (one in a terminal, not `claude -p`)."""
+    return {sid: state for sid, (_, state) in processes(folder, proc).items()}
+
+
+def processes(folder: Path | None = None, proc: Path | None = None) -> dict[str, tuple[int, str]]:
+    """Return {session id: (pid, busy|idle)} of each live interactive claude (one in a terminal)."""
     from pathlib import Path  # noqa: PLC0415 - runtime only here
 
     folder = folder or sessions_dir()
     proc = proc or Path("/proc")
-    found: dict[str, str] = {}
+    found: dict[str, tuple[int, str]] = {}
     try:
         files = list(folder.glob("*.json"))
     except OSError:
@@ -93,7 +98,7 @@ def running(folder: Path | None = None, proc: Path | None = None) -> dict[str, s
             continue
         if _headless(pid, proc):
             continue
-        found[sid] = "busy" if data.get("status") == "busy" else "idle"
+        found[sid] = (pid, "busy" if data.get("status") == "busy" else "idle")
     return found
 
 

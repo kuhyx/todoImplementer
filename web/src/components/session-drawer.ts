@@ -1,0 +1,141 @@
+/**
+ * <ti-session>: one of kuhy's own sessions opened from the board (DOCS-term.md, His own sessions). The feed is
+ * its transcript, as the terminal shows it; the compose box is always there. Send types into a session the
+ * board hosts or resumes a quit one in the board's tmux; Open shows a board-hosted one in Terminator; Done
+ * marks it done (and ends it when the board hosts it). Every refusal reason comes from the server.
+ */
+import type { SessionCard } from "@/lib/schemas";
+
+import { iconButton } from "@/components/icons";
+import { KIND_LABEL, whereLine } from "@/components/session-card";
+import { csrfToken } from "@/lib/boot";
+import { h } from "@/lib/dom";
+import { errorText } from "@/lib/http";
+import { type Action, postSessions } from "@/sessions/api";
+import { Transcript } from "@/sessions/transcript";
+
+function disabledWhy(button: HTMLButtonElement, reason: null | string): HTMLButtonElement {
+  button.disabled = reason !== null;
+  if (reason !== null) button.title = reason;
+  return button;
+}
+
+export class TiSession extends HTMLElement {
+  #session: null | SessionCard = null;
+  #transcript: null | Transcript = null;
+  readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
+  readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
+  #isBusy = false;
+  onClose: () => void = () => undefined;
+  onChanged: () => void = () => undefined;
+
+  get sessionId(): null | string {
+    return this.#session?.id ?? null;
+  }
+
+  /** Show `session`; the same id again only repaints the head and buttons (the board polled). */
+  show(session: SessionCard): void {
+    const isNew = this.#session?.id !== session.id;
+    this.#session = session;
+    if (isNew) {
+      this.#transcript?.close();
+      this.#transcript = new Transcript(session.id);
+      this.#box.value = "";
+      this.#note.textContent = "";
+    }
+    this.hidden = false;
+    this.#paint();
+    this.#transcript?.open();
+  }
+
+  hide(): void {
+    this.#transcript?.close();
+    this.#transcript = null;
+    this.#session = null;
+    this.hidden = true;
+  }
+
+  async #post(action: Action, body: Record<string, unknown>): Promise<void> {
+    const csrf = csrfToken();
+    if (csrf === null || this.#session === null || this.#isBusy) return;
+    this.#isBusy = true;
+    this.#note.textContent = "…";
+    try {
+      const result = await postSessions(action, { id: this.#session.id, ...body }, csrf);
+      this.#note.textContent = result.summary;
+      if (result.ok && action === "term") {
+        this.#box.value = "";
+        this.#transcript?.kick();
+      }
+      if (result.ok && action === "end") this.onClose();
+      this.onChanged();
+    } catch (error) {
+      this.#note.textContent = errorText(error);
+    } finally {
+      this.#isBusy = false;
+    }
+  }
+
+  #send(): void {
+    const text = this.#box.value.trim();
+    if (text !== "") void this.#post("term", { text });
+  }
+
+  #copy(text: string): void {
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        this.#note.textContent = "Copied.";
+      },
+      () => {
+        this.#note.textContent = text;
+      },
+    );
+  }
+
+  readonly #bar = h("div", { class: "drawer-bar" });
+  readonly #head = h("div", { class: "drawer-head" });
+  readonly #sendSlot = h("span");
+
+  /** The skeleton, once per element: a board poll repaints only the head and the buttons, so typing keeps focus. */
+  #build(): void {
+    if (this.childElementCount > 0 || this.#transcript === null) return;
+    this.#box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) this.#send();
+    });
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") this.onClose();
+    };
+    const aside = h(
+      "aside",
+      { attrs: { "aria-labelledby": "session-title", "aria-modal": "true", role: "dialog", tabindex: -1 }, class: "drawer session-drawer", on: { keydown: onKey } },
+      this.#bar,
+      h("div", { class: "drawer-scroll" }, this.#head, h("div", { attrs: { "data-slot": "feed" } })),
+      h("footer", { class: "drawer-send" }, this.#box, h("div", { class: "send-row" }, this.#note, this.#sendSlot)),
+    );
+    this.replaceChildren(h("div", { class: "scrim", on: { click: () => { this.onClose(); } } }), aside);
+  }
+
+  #paint(): void {
+    const session = this.#session;
+    if (session === null || this.#transcript === null) return;
+    this.#build();
+    const feed = this.querySelector<HTMLElement>('[data-slot="feed"]');
+    if (feed !== null && feed.firstElementChild !== this.#transcript.element) feed.replaceChildren(this.#transcript.element);
+    const open = disabledWhy(iconButton("terminal", "Open in terminal", {}, () => void this.#post("open", {})), session.open_reason);
+    const command = session.attach_command ?? session.resume_command;
+    const copy = iconButton("copy", session.attach_command === null ? "Copy resume command" : "Copy attach command", {}, () => { this.#copy(command); });
+    const done = h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => void this.#post("end", {}) }, text: "Done" });
+    const close = iconButton("close", "Close", { "data-close": true }, () => { this.onClose(); });
+    this.#bar.replaceChildren(open, copy, done, close);
+    const model = session.model === null ? "" : ` · ${session.model}`;
+    this.#head.replaceChildren(
+      h("h2", { attrs: { id: "session-title" }, class: "drawer-title", text: session.title }),
+      h("p", { class: "card-meta", text: `${KIND_LABEL[session.kind]} · ${session.project} · ${whereLine(session)}${model}` }),
+    );
+    this.#sendSlot.replaceChildren(disabledWhy(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), session.send_reason));
+  }
+}
+
+export function defineSession(): void {
+  if (customElements.get("ti-session") === undefined) customElements.define("ti-session", TiSession);
+}

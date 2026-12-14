@@ -44,6 +44,11 @@
       "type": "array",
       "items": {"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/task_card"}
     },
+    "sessions": {
+      "type": "array",
+      "description": "kuhy's own Claude Code sessions (sessions/api.open_sessions) as cards in the same columns, newest first (DOCS-term.md, His own sessions). Omitted by a board that predates them.",
+      "items": {"$ref": "#/$defs/session_card"}
+    },
     "error": {
       "anyOf": [{"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/error"}, {"type": "null"}],
       "description": "Board-level banner (e.g. the todo MCP is unreachable): cards shown are the last known ones and stale. Omitted or null when healthy."
@@ -73,5 +78,29 @@
     }
   },
   "required": ["build", "generated_at", "slots", "limit", "auto_close", "columns", "repos", "tasks"],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "session_card": {
+      "type": "object",
+      "description": "One of kuhy's sessions. kind: working (its claude is busy; Running), needs (the turn ended and hands him work), finished (ended with nothing for him); both sit in Needs you. terminal: where its claude runs (tmux = the board's own), null when it is not running. send_reason / open_reason: why Send / Open cannot act now, null when they can.",
+      "properties": {
+        "id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+        "title": {"type": "string"},
+        "project": {"type": "string"},
+        "cwd": {"type": "string"},
+        "kind": {"enum": ["working", "needs", "finished"]},
+        "column": {"enum": ["running", "needs_you"]},
+        "current": {"type": "string"},
+        "updated": {"type": "number"},
+        "model": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "terminal": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "attach_command": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "resume_command": {"type": "string", "minLength": 1},
+        "send_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "open_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "required": ["id", "title", "project", "cwd", "kind", "column", "current", "updated", "model", "terminal", "attach_command", "resume_command", "send_reason", "open_reason"],
+      "additionalProperties": false
+    }
+  }
 }

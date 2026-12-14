@@ -1,0 +1,96 @@
+"""kuhy's own Claude Code sessions as board cards (DOCS-term.md, "His own sessions"; plan Step 2: one view).
+
+Each session the sessions list shows open (`sessions/api.open_sessions`) becomes a small card in the same
+columns, by the terminal-card rules (`term/status.py`): its claude busy is Working (Running); a turn that
+ended and hands him work (`term/needs.py`) or carries an `A:`/`Q:` tag is Needs you; one that ended with
+nothing for him is Finished, in the Needs you column too. A board card's own session (its run folder, its
+`ti-<card>` pane) never shows here. The answer never breaks the board: a failure is an empty list.
+"""
+
+from __future__ import annotations
+
+import logging
+import shlex
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from todoimpl.sessions import api, termsession
+from todoimpl.term import host, needs
+
+if TYPE_CHECKING:
+    from todoimpl.sessions.chain import Chains
+    from todoimpl.sessions.parse import Session
+    from todoimpl.sessions.termsession import Live
+
+log = logging.getLogger(__name__)
+CURRENT = 200  # characters of the card's line
+ASKING = frozenset({"needs_action", "question"})  # the old status tags that wait for him
+
+
+def _epoch(session: Session) -> float:
+    """Return when the session last wrote: its last record's time, else the transcript's mtime."""
+    if session.last_ts:
+        try:
+            return datetime.fromisoformat(session.last_ts).timestamp()
+        except ValueError:
+            pass
+    return session.mtime_ns / 1e9
+
+
+def _last_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[-1][:CURRENT] if lines else ""
+
+
+def kind(session: Session, found: Live | None) -> tuple[str, str]:
+    """Return (kind, card line): working, needs or finished, as a terminal card reads."""
+    busy = found.state == "busy" if found is not None else session.status == "running"
+    if busy:
+        return "working", _last_line(session.last_user)
+    asks = needs.lines(session.last_assistant)
+    if asks or session.status in ASKING:
+        return "needs", (asks[0] if asks else _last_line(session.last_assistant))[:CURRENT]
+    return "finished", _last_line(session.last_assistant)
+
+
+def card(session: Session, found: Live | None, chains: Chains) -> dict[str, Any]:
+    """Return the session_card object of one session."""
+    what, line = kind(session, found)
+    place = found.place if found is not None else None
+    hosted = place is not None and place.card is not None and termsession.own(place.card)
+    continued = chains.continued_by(session.id)
+    return {
+        "id": session.id,
+        "title": chains.title(session.id) or session.title or session.id,
+        "project": api.project_of(session.cwd),
+        "cwd": session.cwd,
+        "kind": what,
+        "column": "running" if what == "working" else "needs_you",
+        "current": line,
+        "updated": _epoch(session),
+        "model": session.model,
+        "terminal": found.place.terminal if found is not None else None,
+        "attach_command": host.attach_command(found.place.card)
+        if hosted and found and found.place.card
+        else None,
+        "resume_command": f"cd {shlex.quote(session.cwd)} && claude --resume {session.id}",
+        "send_reason": termsession.send_reason(session, found, continued["title"] if continued else None),
+        "open_reason": termsession.open_reason(found),
+    }
+
+
+def cards() -> list[dict[str, Any]]:
+    """Return the session cards, newest first; [] when anything fails (the board must still answer)."""
+    try:
+        sessions, chains = api.open_sessions()
+        if not sessions:
+            return []
+        found = termsession.lives()
+        shown = [
+            s for s in sessions if not termsession.board_card(s, found[s.id].place if s.id in found else None)
+        ]
+        built = [card(s, found.get(s.id), chains) for s in shown]
+    except Exception:
+        log.exception("session cards failed")
+        return []
+    return sorted(built, key=lambda c: -c["updated"])
