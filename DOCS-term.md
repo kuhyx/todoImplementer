@@ -85,7 +85,11 @@ same transcript goes on:
 - So does a handoff in the same pane.
 - `term/needs.py` reads his work out of the last words.
 - It comes from `~/.claude/hooks/manual_steps_stop.py`.
-- A Finished card sits in the Needs you list.
+- A Finished card has its own column, Finished, between Needs you and Done.
+  - kuhy reads it there, then marks it Done or sends it more.
+  - It still pings the phone like a Needs you card: he waits on either.
+- A heading that hands him work, such as "**Manual steps (only one):**", brings the lines under it.
+  - So the card shows the step itself, not only the heading.
 - Its card line shows the last line that Claude wrote.
 
 ## Trust
@@ -100,7 +104,7 @@ same transcript goes on:
 - They sit above the note cards, in a "Your sessions" group, by the same rules:
   - its claude is busy: Working, in Running;
   - its turn is over and hands him work, or has an `A:` or `Q:` tag: Needs you;
-  - its turn is over with nothing for him: Finished, in Needs you too.
+  - its turn is over with nothing for him: Finished, in the Finished column.
 - A board card's own session never shows here: its cwd is in the run root, or it runs in a `ti-<card>` pane.
 - `board/sessioncards.py` builds them into `sessions` of `/api/board` (`$defs/session_card`).
 - `sessions/where.py` tells where each claude runs from its parent chain in `/proc`:

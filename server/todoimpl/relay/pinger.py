@@ -61,7 +61,8 @@ def marks(card: dict[str, Any]) -> set[str]:
     raw = card.get("needs")
     needs: dict[str, Any] = raw if isinstance(raw, dict) else {}
     out: set[str] = set()
-    if card.get("column") == "needs_you" and needs.get("category") != "auto":
+    # A finished session pings like one that needs him: he waits for either (DOCS-term.md).
+    if card.get("column") in ("needs_you", "finished") and needs.get("category") != "auto":
         out.add("needs_you")
     if needs.get("kind") in FAILED:
         out.add("failed")

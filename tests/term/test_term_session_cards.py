@@ -132,7 +132,7 @@ def test_a_card_carries_where_it_runs_and_the_attach_line(
     assert card["open_reason"] is None
     his = termsession.Live("idle", where.Place("Terminator"))
     card = sessioncards.card(_session(str(tmp_path)), his, _Chains())  # type: ignore[arg-type]
-    assert (card["column"], card["kind"], card["attach_command"]) == ("needs_you", "finished", None)
+    assert (card["column"], card["kind"], card["attach_command"]) == ("finished", "finished", None)
 
 
 def test_term_routes_check_their_bodies_exactly(monkeypatch: pytest.MonkeyPatch) -> None:

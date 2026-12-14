@@ -51,6 +51,11 @@
       "count": 0
     },
     {
+      "id": "finished",
+      "label": "Finished",
+      "count": 0
+    },
+    {
       "id": "done",
       "label": "Done",
       "count": 0

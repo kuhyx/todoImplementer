@@ -22,7 +22,7 @@ def needs(kind: str = "claude_question", category: str = "questions") -> dict[st
 
 
 def board(*cards: dict[str, Any]) -> dict[str, Any]:
-    columns = ("backlog", "running", "needs_you", "done")
+    columns = ("backlog", "running", "needs_you", "finished", "done")
     return {"columns": [{"id": c, "items": [x for x in cards if x["column"] == c]} for c in columns]}
 
 

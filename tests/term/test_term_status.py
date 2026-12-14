@@ -97,6 +97,21 @@ def test_needs_ignores_quoted_and_fenced_text() -> None:
     assert needs.lines("Manual steps already minimal.")
 
 
+def test_a_heading_brings_the_steps_under_it_as_written() -> None:
+    """Seen live on a5f05d17-0: the card showed only "**Manual steps (only one):**", not the step."""
+    reply = (
+        "C7 is done.\n\n**Manual steps (only one):**\n"
+        '1. Add the screen-locker todo note. Text: "Screen locker: grace +3 h."\n```\nmake x\n```\n\nBye.'
+    )
+    assert needs.lines(reply) == [
+        "**Manual steps (only one):**",
+        '1. Add the screen-locker todo note. Text: "Screen locker: grace +3 h."',
+        "```",
+        "make x",
+        "```",
+    ]
+
+
 def test_the_hook_writes_term_json_and_follows_a_handoff(tmp_path: Path) -> None:
     env = {**os.environ, "TODOIMPL_RUN_DIR": str(tmp_path)}
     for event in (

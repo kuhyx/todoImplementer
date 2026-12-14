@@ -35,6 +35,7 @@ IconData columnIcon(String id) => switch (id) {
   'backlog' => Icons.inbox_outlined,
   'running' => Icons.autorenew,
   'needs_you' => Icons.front_hand_outlined,
+  'finished' => Icons.flag_outlined,
   'done' => Icons.check_circle_outline,
   _ => Icons.view_column_outlined,
 };
@@ -44,6 +45,7 @@ String columnTooltip(String id) => switch (id) {
   'backlog' => 'backlog',
   'running' => 'running',
   'needs_you' => 'needs',
+  'finished' => 'finished',
   'done' => 'done',
   _ => 'column',
 };

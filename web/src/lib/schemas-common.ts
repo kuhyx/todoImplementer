@@ -18,7 +18,7 @@ export const STATUSES = [
   "backlog", "yours", "cancelled", "queued", "working", "paused_limit", "shipping", "waiting_phone_update", "needs_you",
   "finished", "done", "done_manually",
 ] as const;
-export const COLUMN_IDS = ["backlog", "running", "needs_you", "done"] as const;
+export const COLUMN_IDS = ["backlog", "running", "needs_you", "finished", "done"] as const;
 export const NEEDS_KINDS = [
   "spec_questions", "spec_ok", "claude_question", "claude_action", "phone", "checks_failed", "run_failed", "handed_to_you", "permission",
 ] as const;

@@ -11,6 +11,7 @@ import re
 IC = re.IGNORECASE
 M = re.IGNORECASE | re.MULTILINE
 STEPS = 2  # this many step lines make a list of steps for him
+BLOCK = 8  # at most this many lines under a heading that hands him work
 
 HEADER = re.compile(
     r"\bwhat you (?:need|have) to do\b"
@@ -44,26 +45,47 @@ INLINE_QUOTE = re.compile(r"\"[^\"\n]{1,120}\"|“[^”\n]{1,120}”")  # quoted
 ALREADY = re.compile(r"manual steps already minimal", IC)
 
 
+def _blank(match: re.Match[str]) -> str:
+    """Blank a match but keep its line breaks, so line numbers of the cleaned text match the reply's."""
+    return "\n" * match.group(0).count("\n")
+
+
 def _clean(reply: str) -> str:
-    return INLINE_QUOTE.sub('""', QUOTE.sub("", FENCE.sub("", reply)))
+    return INLINE_QUOTE.sub('""', QUOTE.sub("", FENCE.sub(_blank, reply)))
 
 
-def _line_at(text: str, pos: int) -> str:
-    start = text.rfind("\n", 0, pos) + 1
-    end = text.find("\n", pos)
-    return text[start : end if end >= 0 else len(text)]
+def _row(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos)
+
+
+def _under(rows: list[str], row: int) -> list[int]:
+    """Return the heading row and, when it ends in a colon, the rows under it up to a blank line."""
+    if not rows[row].strip(" \t*_").endswith(":"):
+        return [row]
+    block = [row]
+    for under in range(row + 1, min(row + 1 + BLOCK, len(rows))):
+        if not rows[under].strip():
+            break
+        block.append(under)
+    return block
 
 
 def lines(reply: str) -> list[str]:
-    """Return the lines of `reply` that hand kuhy work or ask him something; empty when none do."""
+    """Return the lines of `reply` that hand kuhy work or ask him something; empty when none do.
+
+    They are read in the cleaned text and returned as he wrote them, quotes kept. A heading such as
+    "**Manual steps (only one):**" brings the lines under it, so the step itself shows.
+    """
     text = _clean(reply)
     if not text.strip():
         return []
-    found = [_line_at(text, m.start()) for m in HEADER.finditer(text)]
-    found += [m.group(0) for m in TAG.finditer(text)]
-    steps = [_line_at(text, m.start()) for m in STEP.finditer(text)]
-    if len(steps) >= STEPS or (steps and ALREADY.search(text)):
+    rows = reply.split("\n")
+    found = [row for m in HEADER.finditer(text) for row in _under(rows, _row(text, m.start()))]
+    found += [_row(text, m.start("body")) for m in TAG.finditer(text)]
+    steps = [_row(text, m.start()) for m in STEP.finditer(text)]
+    already = ALREADY.search(text)
+    if len(steps) >= STEPS or (steps and already):
         found += steps
-    if not found and ALREADY.search(text):
-        found.append(_line_at(text, ALREADY.search(text).start()))  # type: ignore[union-attr]
-    return list(dict.fromkeys(line.strip() for line in found if line.strip()))
+    if not found and already:
+        found.append(_row(text, already.start()))
+    return [rows[row].strip() for row in dict.fromkeys(found) if rows[row].strip()]

@@ -16,7 +16,7 @@
       "enum": ["backlog", "yours", "cancelled", "queued", "working", "paused_limit", "shipping", "waiting_phone_update", "needs_you", "finished", "done", "done_manually"],
       "description": "THE single status, computed on the server by board.status.compute. Never recomputed in the page."
     },
-    "column": {"enum": ["backlog", "running", "needs_you", "done"]},
+    "column": {"enum": ["backlog", "running", "needs_you", "finished", "done"]},
     "needs_kind": {
       "enum": [
         "spec_questions",
