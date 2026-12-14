@@ -139,4 +139,6 @@ same transcript goes on:
   - Move to board (`/handoff`) makes it a todo task and starts its card, as the old `/sessions` page did.
     The server says no to a session it cannot move, and the drawer shows why.
   - Delete (`/delete`) moves its transcript to the trash. The first click arms it; the second sends it.
+- New session (the terminal icon in the top bar, next to the + of New task) starts one: one repo, a model,
+  a first prompt (`POST /api/sessions/new`, DOCS-sessions-talk.md). Its drawer opens once the board lists it.
 - The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.
