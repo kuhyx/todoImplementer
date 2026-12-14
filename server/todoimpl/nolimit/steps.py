@@ -5,10 +5,15 @@ group, the build lock or light slot first): `timeout` cuts it at 60 s even if th
 `run_capped`'s own wait (10 s later) kills the tree as a backstop. A cut step is `slow`, never red.
 Steps run at a board gate step's cap (`gatehost.STEP_ENV`: 4 GiB, 20 % CPU, T2618): at capped.sh's 10 % a
 kcd2 visit with a bump ran past 60 s.
+A step's PATH is the server's own plus, at its end, the dirs of the tools the runner names (ruff, uv, flutter
+in ~/.local/bin from the passwd home; fvm, pnpm, git in /usr/bin): a runner started by hand from a shell
+without ~/.local/bin found `ruff` missing (exit 127, tickets 1a1eba56, 301ada93).
 """
 
 from __future__ import annotations
 
+import os
+import pwd
 import shlex
 import tempfile
 import time
@@ -16,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl.runner import venvless
 from todoimpl.runner.checks import run_capped
 from todoimpl.runner.gatehost import STEP_ENV
 
@@ -27,6 +33,15 @@ KILL_AFTER = 5
 BACKSTOP = 10.0
 TIMEOUT_EXITS = (124, 137)  # `timeout`'s own exit when it cut the command (TERM, then KILL)
 TAIL_LINES = 40
+SYSTEM_DIRS = ("/usr/local/bin", "/usr/bin")
+
+
+def tool_path(path: str) -> str:
+    """Return `path` plus ~/.local/bin (passwd home) and the system bins at its end when missing."""
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    have = [p for p in path.split(os.pathsep) if p]
+    wanted = (str(home / ".local" / "bin"), *SYSTEM_DIRS)
+    return os.pathsep.join([*have, *(d for d in wanted if d not in {h.rstrip("/") for h in have})])
 
 
 @dataclass(frozen=True)
@@ -66,13 +81,19 @@ def run(  # noqa: PLR0913 - one step's knobs
     """Run `command` in `cwd` and return its step (the last `keep` lines); a cut or outlived run is slow."""
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
         began = time.monotonic()
-        code = run_capped(wrapped(command, limit), cwd, limit + BACKSTOP, out, {**STEP_ENV, **(env or {})})
+        code = run_capped(wrapped(command, limit), cwd, limit + BACKSTOP, out, step_env(env))
         seconds = time.monotonic() - began
         out.seek(0)
         lines = out.read().splitlines()
     if code in TIMEOUT_EXITS and seconds >= limit - 1:
         code = None
     return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1))
+
+
+def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return a step's env: the gate step cap, the tool PATH (the server's minus its venv), the caller's."""
+    path = tool_path(venvless.strip(os.environ)["PATH"])
+    return {**STEP_ENV, "PATH": path, **(env or {})}
 
 
 def failed(name: str, command: str, why: str) -> Step:
