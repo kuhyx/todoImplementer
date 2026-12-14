@@ -118,3 +118,15 @@ def test_a_dead_old_turn_does_not_run(tmp_path: Path) -> None:
     assert not cutover.old_turn_runs(tmp_path)
     assert not cutover.old_turn_runs(tmp_path / "none")
 
+
+
+def test_an_umbrella_childs_turn_counts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    child = tmp_path / "children" / "7ea3770e-2"
+    child.mkdir(parents=True)
+    orphans.write(child, stem="implement-1", role="implement", host_pid=1, host_start="x")
+    monkeypatch.setattr(orphans, "alive", lambda _pid, _start: True)
+    assert cutover.old_turn_runs(tmp_path)  # a child's turn edits a worktree the resumed manager works in
+    stopped: list[Path] = []
+    monkeypatch.setattr(cutover.adopt, "abandon", stopped.append)
+    assert not cutover.wait_old_turn(tmp_path, lambda: True)
+    assert stopped == [tmp_path, child]
