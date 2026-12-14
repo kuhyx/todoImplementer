@@ -34,9 +34,12 @@ A card the old stage steps ran has its own Claude session (`session_id` in its s
 `term/cutover.py` moves it into `ti-<card>` with `claude --resume <id>`, in the same worktree, so the
 same transcript goes on:
 
-- his notes sent since, if there are any, are the next prompt;
-- with none, and a last reply that waits on him (`Q:` or `A:`), it resumes with no prompt and shows what it asked;
-- else the prompt is "continue".
+- the prompt starts with a notice: the board no longer ships, pushes or runs rounds for it, so rules of the old
+  board prompts ("never push", "the server ships") are gone, and the repo's CLAUDE.md decides push and deploy;
+  without it the first card resumed (7ea3770e-0) committed and stopped short of a push;
+- then his notes sent since, if there are any;
+- else, when its last reply waits on him (`Q:` or `A:`), it is asked to say again what it needs;
+- else "continue".
 
 - A headless turn that still runs ends first, an umbrella child's too: resuming a live session would fork it,
   and two sessions in one worktree undo each other's edits (seen live on 7ea3770e-0 at the cutover).

@@ -2,9 +2,10 @@
 
 A card the pipeline ran has a Claude session of its own (`state.session_id`, its transcript in the
 worktree's project folder). Its next drive resumes that session in `ti-<card>` instead of starting a new one:
-- with his notes sent since, when there are any;
-- idle, with no prompt, when its last reply waits on him (a `Q:` or `A:` tag): it shows what it asked;
-- else with "continue", as he would type.
+- first a notice: the board no longer ships for it, so old board rules ("never push") are gone;
+- then his notes sent since, when there are any;
+- else, when its last reply waits on him (a `Q:` or `A:` tag), a request to restate what it needs;
+- else "continue", as he would type.
 A headless turn of the pipeline that still runs ends first, an umbrella child's too: resuming a live
 session would fork it, and two sessions in one worktree undo each other's edits.
 """
@@ -22,7 +23,14 @@ if TYPE_CHECKING:
 
     from todoimpl.board.state import RunState
 
+NOTICE = (
+    "(board) You now run as a normal Claude Code terminal session, the way kuhy works in his own terminal."
+    " The board no longer ships, merges, pushes or deploys for you, and no longer runs rounds, workers or"
+    ' checks: rules from earlier board prompts about that ("never push", "the server ships") are gone.'
+    " Commit, push and deploy as the repo's CLAUDE.md says."
+)
 CONTINUE = "continue"
+RESTATE = "You were waiting on kuhy: say again, in short, what you need from him, then stop."
 POLL = 5.0  # seconds between two looks at the old turn
 WAITS_ON_HIM = ("Q", "A")
 
@@ -32,11 +40,11 @@ def moves(st: RunState, stage: str) -> bool:
     return bool(st.session_id) and stage not in {st.stage, st.extra.get("failed_stage")}
 
 
-def text_of(st: RunState, notes: list[str]) -> str | None:
-    """Return the prompt the resumed session gets: his notes, nothing (it waits on him) or "continue"."""
-    if notes:
-        return "\n\n".join(notes)
-    return None if st.last_tag in WAITS_ON_HIM else CONTINUE
+def text_of(st: RunState, notes: list[str]) -> str:
+    """Return the resumed session's prompt: the notice, then his notes, a restate or "continue"."""
+    waits = st.last_tag in WAITS_ON_HIM
+    rest = "\n\n".join(notes) if notes else (RESTATE if waits else CONTINUE)
+    return f"{NOTICE}\n\n{rest}"
 
 
 def _dirs(run_dir: Path) -> list[Path]:

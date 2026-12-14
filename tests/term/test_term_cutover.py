@@ -50,11 +50,16 @@ def test_moves_only_a_pipeline_card_with_a_session() -> None:
     assert not cutover.moves(failed, term_driver.STAGE)  # its terminal start failed: Retry starts it again
 
 
-def test_the_prompt_is_his_notes_nothing_when_it_waits_on_him_else_continue() -> None:
-    assert cutover.text_of(RunState("c-0", "implement", last_tag="A"), ["use the API"]) == "use the API"
-    assert cutover.text_of(RunState("c-0", "implement", last_tag="A"), []) is None
-    assert cutover.text_of(RunState("c-0", "implement", last_tag="Q"), []) is None
-    assert cutover.text_of(RunState("c-0", "implement"), []) == "continue"
+def test_the_prompt_is_the_notice_then_his_notes_a_restate_or_continue() -> None:
+    def rest(st: RunState, notes: list[str]) -> str:
+        text = cutover.text_of(st, notes)
+        assert text.startswith(cutover.NOTICE)  # old board rules ("never push") no longer hold
+        return text.removeprefix(cutover.NOTICE).strip()
+
+    assert rest(RunState("c-0", "implement", last_tag="A"), ["use the API"]) == "use the API"
+    assert rest(RunState("c-0", "implement", last_tag="A"), []) == cutover.RESTATE
+    assert rest(RunState("c-0", "implement", last_tag="Q"), []) == cutover.RESTATE
+    assert rest(RunState("c-0", "implement"), []) == "continue"
 
 
 def test_a_working_card_resumes_its_own_session_with_continue(tmp_path: Path, started: list) -> None:
@@ -63,19 +68,22 @@ def test_a_working_card_resumes_its_own_session_with_continue(tmp_path: Path, st
     st = RunState("7ea3770e-0", "implement", session_id=SID, worktree=str(run_dir))
     ctx, seen = _ctx(tmp_path, run_dir)
     term_driver.TermDriver(ctx, st, _item()).run()
-    assert started == [("7ea3770e-0", f"claude --resume {SID} continue")]
+    assert len(started) == 1
+    assert started[0][1].startswith(f"claude --resume {SID} ")
+    assert started[0][1].endswith("continue'")
     saved = store.load(run_dir)
     assert saved is not None
     assert saved.stage == "term"
     assert any(e.get("type") == "activity" for e in seen)
 
 
-def test_a_card_waiting_on_him_resumes_idle(tmp_path: Path, started: list) -> None:
+def test_a_card_waiting_on_him_restates_its_ask(tmp_path: Path, started: list) -> None:
     run_dir = tmp_path / "a5f05d17-0"
     run_dir.mkdir()
     st = RunState("a5f05d17-0", "implement", session_id=SID, worktree=str(run_dir), last_tag="A")
     term_driver.TermDriver(_ctx(tmp_path, run_dir)[0], st, _item()).run()
-    assert started == [("a5f05d17-0", f"claude --resume {SID}")]
+    assert len(started) == 1
+    assert "say again" in started[0][1]
 
 
 def test_a_new_card_starts_fresh_from_its_note(tmp_path: Path, started: list) -> None:
