@@ -67,13 +67,15 @@ the "session already pushed" path) and before the note closes, Ship runs the rep
   kuhy, 2026-12-07: "for me done means installed and deployed on phone/target device". diet-guard's deploy updates
   only the PC; its APK comes from CI, so its card read done while the Pixel kept an old build. When a workflow in
   `.github/workflows/` names an `.apk`, publishes a release (`gh release create`/`upload`, `action-gh-release`) and
-  its `on: push` filter (branches, `paths`, `paths-ignore`) takes the shipped commit's files, Ship adds a step after
-  the deploy: the unit `todoimpl-apk-<card>` (outside the gate lock: it mostly waits on GitHub) waits for that
+  its `on: push` filter (`branches`, `branches-ignore`, `paths`, `paths-ignore`; a trigger with only `tags` / `tags-ignore`
+  does not take a branch push, as on GitHub: signal-bot's `app-release.yml`, 0aa74ed) takes the shipped commit's files,
+  Ship adds a step after the deploy: the unit `todoimpl-apk-<card>` (outside the gate lock: it mostly waits on GitHub) waits for that
   workflow's run of the commit (15 min to show up, 1 h to finish), takes the release whose target is the commit,
   downloads its `.apk` and, holding the app's package lease (`python_pkg.phone_lease`, as phone_deploy does), checks
   its signer with apksigner (the installed app's, or kuhy's release key for a first install), runs `adb install -r`
   and reads the version back (`dumpsys package`) against `<app>-<x.y.z>-build.<code>.apk` (`runner/apkguard.py`).
-  A Pixel already on that build or newer is left alone. Meanwhile the card reads
+  A Pixel already on that build or newer is left alone. A green run that skipped jobs (its own change filter, e.g. signal-bot `ci.yml`'s job-level `if`) and published no
+  release owes the Pixel nothing: the step passes without an install. Meanwhile the card reads
   "shipping: waiting for CI run <link> (in_progress)", then "downloading ...", "installing ..."; its parts read built.
   The note closes and the run is `shipped` only after the check. The Pixel not in adb (exit 30) rests the card as
   "wait for phone to connect, then update the app" (`appfix.phone_wait`), and the phone watcher ships it again when
