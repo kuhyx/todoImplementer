@@ -33,7 +33,6 @@ GOOD_REQUESTS = [
     req("umbrella_log", {"card": CARD, "log": "3"}),
     req("tokens", {"path": "/panel/spend", "query": "days=7"}),
     req("tokens", {"path": "", "query": ""}),
-    req("live_watch", {"card": None}),
     req("snapshot_refresh", {}),
 ]
 
@@ -100,7 +99,6 @@ def test_relay_tree_snapshot_nodes_reuse_the_http_shapes() -> None:
         "rev": {"board": 1, "usage": 0, "sessions": 0, "merges": 0},
         "snap": {"board": fixture("board"), "usage": fixture("usage"), "sessions": fixture("sessions")},
         "presence": {"workers": {DEV: worker}, "clients": {DEV: client}},
-        "watch": {DEV: {"card": CARD, "until": 9}},
     }
     validate("relay-nodes", tree)
     with pytest.raises(ValidationError):

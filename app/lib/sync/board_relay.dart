@@ -73,12 +73,6 @@ abstract interface class BoardRelay {
   /// Every new `snap/merges` the worker publishes.
   Stream<List<MergeSuggestion>> merges();
 
-  /// [card]'s live feed (`live/{card}`), oldest first, while listened to:
-  /// listening sends `live_watch` and renews it while listened to (the
-  /// worker drops a watch 120 s after its last renewal); cancelling releases
-  /// it.
-  Stream<List<Json>> liveFeed(String card);
-
   /// [card]'s last kept `task_detail` data, shown before the live answer.
   Json? cachedDetail(String card);
 }

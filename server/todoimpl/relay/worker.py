@@ -24,7 +24,6 @@ from todoimpl.version import __version__
 
 from . import bridge, connect, fcm, imageupload, kinds
 from .layout import E2E, LAYOUT
-from .live import Live
 from .pinger import Pinger
 from .presence import Heart
 from .publisher import Publisher
@@ -60,7 +59,7 @@ def sources(router: Router) -> dict[str, Source]:
     return {name: read(path) for name, path in SNAP_PATHS.items()}
 
 
-def handlers(router: Router, publisher: Publisher, live: Live, notify: Handler) -> dict[str, Handler]:
+def handlers(router: Router, publisher: Publisher, notify: Handler) -> dict[str, Handler]:
     """Build one handler per allowlisted kind; routed kinds go through the Router like a click."""
 
     def routed(kind: kinds.Kind) -> Handler:
@@ -75,12 +74,8 @@ def handlers(router: Router, publisher: Publisher, live: Live, notify: Handler) 
         await publisher.refresh_all()
         return {}
 
-    async def watch(body: dict[str, Any]) -> dict[str, Any]:
-        return await live.watch(str(CURRENT.get()["dev"]), body["card"])
-
     table: dict[str, Handler] = {name: routed(kind) for name, kind in kinds.ROUTED.items()}
     local = {
-        "live_watch": watch,
         "snapshot_refresh": refresh,
         "notify_test": notify,
         "image_upload": imageupload.handle,
@@ -127,8 +122,7 @@ async def serve(
         pinger = Pinger(rtdb, wiring.sender(http))
         pinger.check()
         publisher = Publisher(rtdb, sources(wiring.router), on_board=pinger.on_board)
-        live = Live(rtdb, wiring.router)
-        table = handlers(wiring.router, publisher, live, pinger.notify_test)
+        table = handlers(wiring.router, publisher, pinger.notify_test)
         server = RelayServer(rtdb, worker, table, done=wiring.root / "relay" / "done.jsonl")
 
         def lanes() -> dict[str, Any]:

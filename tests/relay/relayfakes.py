@@ -11,7 +11,6 @@ from todoimpl.http.routes import Router
 from todoimpl.relay import worker
 from todoimpl.relay.fcm import BadKeyError
 from todoimpl.relay.layout import LAYOUT
-from todoimpl.relay.live import Live
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.publisher import Publisher
 from todoimpl.relay.server import RelayServer
@@ -72,7 +71,7 @@ class NoKeySender:
 def board_handlers(router: Router) -> Callable[[Rtdb], dict[str, Any]]:
     """Build the real handler table (worker.handlers) on the server's client."""
     return lambda db: worker.handlers(
-        router, Publisher(db, worker.sources(router)), Live(db, router), Pinger(db, NoKeySender()).notify_test
+        router, Publisher(db, worker.sources(router)), Pinger(db, NoKeySender()).notify_test
     )
 
 

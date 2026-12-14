@@ -16,8 +16,6 @@ LAYOUT: Final = Layout(
         "snap/*": frozenset(),
         "presence/workers/*": frozenset({"beat"}),
         "presence/clients/*": frozenset({"seen"}),
-        "watch/*": frozenset(),
-        "live/*/*": frozenset(),
         "requests/*/req": frozenset({"created"}),
         "requests/*/result": frozenset({"at"}),
     },

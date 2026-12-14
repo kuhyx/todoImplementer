@@ -149,13 +149,6 @@ class FakeRelay implements BoardRelay {
   @override
   Stream<List<MergeSuggestion>> merges() => mergesOut.stream;
 
-  /// Live feeds handed out, per card.
-  final Map<String, StreamController<List<Json>>> feeds = {};
-
-  @override
-  Stream<List<Json>> liveFeed(String card) =>
-      (feeds[card] = StreamController<List<Json>>.broadcast()).stream;
-
   /// Kept details, per card.
   final Map<String, Json> kept = {};
 

@@ -237,7 +237,4 @@ class OfflineRelay implements BoardRelay {
 
   @override
   Stream<List<MergeSuggestion>> merges() => inner.merges();
-
-  @override
-  Stream<List<Json>> liveFeed(String card) => inner.liveFeed(card);
 }

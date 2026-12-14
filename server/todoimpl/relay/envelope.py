@@ -54,7 +54,6 @@ def _shape(kind: str) -> tuple[frozenset[str], dict[str, Any]]:
             frozenset({"folder", "file"}),
             {"folder": lambda v: _text(v, IMAGE_FOLDER), "file": lambda v: _text(v, IMAGE_FILE)},
         ),
-        "live_watch": (frozenset({"card"}), {"card": lambda v: v is None or _text(v, CARD_ID)}),
         "snapshot_refresh": (frozenset(), {}),
         "notify_test": (frozenset(), {}),
         "image_upload": (frozenset({"data_b64"}), {"data_b64": lambda v: isinstance(v, str) and len(v) > 0}),
@@ -77,12 +76,10 @@ def _query(value: object) -> bool:
 
 
 def normalized(req: dict[str, Any]) -> dict[str, Any]:
-    """Undo RTDB's pruning: missing body/args read as {}; live_watch's card, session_mark's mark as null."""
+    """Undo RTDB's pruning: missing body/args read as {}; session_mark's mark as null."""
     body = req.get("body", {})
     if isinstance(body, dict) and "args" in _shape(str(req.get("kind")))[0] and "args" not in body:
         body = {**body, "args": {}}
-    if isinstance(body, dict) and req.get("kind") == "live_watch" and "card" not in body:
-        body = {**body, "card": None}
     args = body.get("args") if isinstance(body, dict) else None
     if req.get("kind") == "session_mark" and isinstance(args, dict) and "mark" not in args:
         body = {**body, "args": {**args, "mark": None}}  # unmark: the sealer pruned `mark: null` (T2041)

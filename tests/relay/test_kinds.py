@@ -25,14 +25,14 @@ def schema_kinds() -> set[str]:
 
 def test_the_allowlist_is_the_contracts() -> None:
     assert set(kinds.ALL) == schema_kinds()
-    assert len(kinds.ALL) == len(set(kinds.ALL)) == 43
+    assert len(kinds.ALL) == len(set(kinds.ALL)) == 42
 
 
 def test_lanes() -> None:
     assert kinds.lane_of("task_go") == "act"
     assert kinds.lane_of("session_delete") == "act"
     assert kinds.lane_of("task_detail") == "read"
-    assert kinds.lane_of("live_watch") == "read"
+    assert kinds.lane_of("snapshot_refresh") == "read"
 
 
 @pytest.mark.parametrize("kind", sorted(k for k, v in kinds.ROUTED.items() if v.lane == "act"))
@@ -71,7 +71,7 @@ VALID_ARGS: dict[str, dict[str, Any]] = {
 }
 SKIP = {"new_task", "session_resume"}  # their args need more than this test builds; the route checks them
 GOOD = [req(k, VALID_ARGS.get(k, b)) for k, b in bodies(CARD).items() if k not in SKIP]
-GOOD += [req("live_watch", {"card": None}), req("live_watch", {"card": CARD}), req("snapshot_refresh", {})]
+GOOD += [req("snapshot_refresh", {})]
 BAD = [
     req("task_start", {"args": {}}),
     req("task_start", {"card": "nope", "args": {}}),
@@ -86,7 +86,7 @@ BAD = [
     req("image_get", {"folder": "a", "file": "../1.jpg"}),
     req("image_get", {"folder": "a", "file": "1.jpg", "x": 1}),
     req("umbrella_log", {"card": CARD, "log": "a/b"}),
-    req("live_watch", {"card": 7}),
+    req("live_watch", {"card": CARD}),  # the phone's live feed mirror is gone
     req("notify_test", {"x": 1}),
     req("session_transcript", {"id": SID, "before": 1, "after": 2}),
     req("session_transcript", {"id": "x"}),

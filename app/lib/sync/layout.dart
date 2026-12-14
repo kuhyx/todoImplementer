@@ -17,8 +17,6 @@ final RelayLayout kTodoImplLayout = RelayLayout(
     ...kRelayUnits,
     'snap/*': {},
     'presence/clients/*': {'seen'},
-    'watch/*': {},
-    'live/*/*': {},
   },
 );
 
