@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Protocol
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import Status, compute
+from todoimpl.term import cutover
+from todoimpl.term import driver as term_driver
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import revive
 
@@ -39,7 +41,9 @@ def interrupted(root: Path, notes: Notes) -> list[str]:
         if st is None:  # pragma: no cover - the file was just globbed
             continue
         reparse.questions(path.parent, st)
-        if st.stage == "shipping":  # Ship is idempotent: it goes on by itself, no click, no Needs you (T1988)
+        if moves_now(root, notes, st):  # the cutover: it goes on in its own terminal session (DOCS-term.md)
+            queue.append(st.task_id)
+        elif st.stage == "shipping":  # Ship is idempotent: it goes on by itself, no click or Needs you (T1988)
             if "umbrella" not in st.extra:  # the umbrella's children count their own resumes
                 resume_ship(st, time.time())  # past the cap it waits on the ladder (T2510)
             queue.append(st.task_id)
@@ -59,6 +63,23 @@ def interrupted(root: Path, notes: Notes) -> list[str]:
         ):  # a turn still recorded means last_tag is stale: it is running or its result waits
             queue.append(st.task_id)
     return queue
+
+
+RESTING_OPEN = frozenset({Status.NEEDS_YOU, Status.PAUSED_LIMIT, Status.WAITING_PHONE_UPDATE})
+
+
+def moves_now(root: Path, notes: Notes, st: RunState) -> bool:
+    """Say whether an open card the pipeline left resting moves to its terminal session at this start.
+
+    A working or queued one is queued by the rules below anyway; the terminal driver moves it then.
+    """
+    if not (term_driver.enabled(root, st.task_id) and cutover.moves(st, term_driver.STAGE)):
+        return False
+    try:
+        task = notes.get_task(st.task_id)
+    except TodoError:
+        return False
+    return compute(task, st, live=False, limit_until=None) in RESTING_OPEN
 
 
 def parked(notes: Notes, st: RunState, *, phone: bool = False) -> bool:

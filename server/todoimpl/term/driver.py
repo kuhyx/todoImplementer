@@ -2,7 +2,8 @@
 
 The drive gives the card its worktree, writes the note as the first prompt and starts `ti-<card>`; then it
 ends. The session works on in tmux; `term/watch.py` reads it from then on. `<root>/term.on` switches new
-drives to this driver (Step 1 of the move; the old stage pipeline runs while the file is absent).
+drives to this driver (the old stage pipeline runs while the file is absent). A card the pipeline ran goes
+on in its own Claude session (`term/cutover.py`).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from todoimpl.atomic import write_text
 from todoimpl.board import state as store
 from todoimpl.runner import worktree
 
-from . import host
+from . import cutover, host
 
 if TYPE_CHECKING:
     from todoimpl.board.state import RunState
@@ -65,7 +66,17 @@ class TermDriver:
         try:
             if self.item.repo and not st.worktree:
                 worktree.attach(st, self.item.repo, self.ctx.root, body=self.item.body)
-            if not host.alive(card):
+            if not host.alive(card) and cutover.moves(st, STAGE):
+                moving = "Moving to a terminal session: its headless turn ends first"
+                self.ctx.publish({"type": "activity", "at": self.ctx.now(), "kind": "system", "text": moving,
+                                  "tool": None})  # fmt: skip
+                if not cutover.wait_old_turn(run_dir, self.ctx.cancelled):
+                    st.stage, st.updated = "cancelled", self.ctx.now()
+                    store.save(run_dir, st)
+                    self.ctx.publish({"type": "stage", "stage": st.stage})
+                    return
+                resume(st, run_dir, str(st.session_id), cutover.text_of(st, self.ctx.inbox()))
+            elif not host.alive(card):
                 path = run_dir / host.PROMPT
                 write_text(path, "\n\n".join([prompt(self.item, run_dir), *self.ctx.inbox()]))
                 host.start(card, cwd_of(st, run_dir), run_dir, host.claude_line(path, model=pinned(st)))
@@ -85,7 +96,7 @@ def pinned(st: RunState) -> str | None:
     return pin if isinstance(pin, str) and pin and pin != modelpick.DEFAULT else None
 
 
-def resume(st: RunState, run_dir: Path, session_id: str, text: str) -> None:
-    """Start an ended session again with `text` as its next prompt (`claude --resume`)."""
+def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:
+    """Start an ended session again with `text` as its next prompt (`claude --resume`); None: idle."""
     line = host.claude_line(None, model=pinned(st), resume=session_id, text=text)
     host.start(st.task_id, cwd_of(st, run_dir), run_dir, line)
