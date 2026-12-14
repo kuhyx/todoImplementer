@@ -8,8 +8,10 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
+import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 import '../support/fakes.dart';
+import '../support/session_fakes.dart';
 
 void _sent((String, Json) got, String kind, Json body) {
   expect(got.$1, kind);
@@ -24,10 +26,12 @@ Json _needs(String category, {String? command}) => {
   'command': ?command,
 };
 
-/// Pumps a board with one card [c] in Needs you and opens its sheet.
-Future<FakeRelay> _open(WidgetTester tester, Json c) async {
+/// Pumps a board with one card [c] in Needs you and opens its sheet; the
+/// sheet reads [detail] (an empty answer by default).
+Future<FakeRelay> _open(WidgetTester tester, Json c, {Json? detail}) async {
   pixel6a(tester);
   final relay = FakeRelay();
+  if (detail != null) relay.outcomes['task_detail'] = RelayOk(detail);
   await tester.pumpWidget(
     MaterialApp(
       theme: buildDarkTheme(),
@@ -55,21 +59,105 @@ void main() {
     expect(kindOf('lesson-approve'), 'task_lesson_approve');
   });
 
-  testWidgets('start sends auto_ship and closes on success', (tester) async {
-    final relay = await _open(
-      tester,
-      _card([action('start', option: action('auto_ship'))]),
-    );
-    expect(find.text('needs it'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('auto-ship')));
-    await tester.pump();
+  testWidgets('start sends no args and closes on success', (tester) async {
+    final relay = await _open(tester, _card([action('start')]));
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await tester.pumpAndSettle();
-    _sent(relay.sent.single, 'task_start', {
-      'card': 'c1',
-      'args': {'auto_ship': true},
-    });
+    _sent(relay.acts.single, 'task_start', {'card': 'c1', 'args': {}});
     expect(find.byKey(const ValueKey('action-start')), findsNothing);
+  });
+
+  testWidgets('a card with a session shows its transcript, as a session '
+      'sheet does', (tester) async {
+    final c = _card([action('send')]);
+    final relay = FakeRelay();
+    relay.outcomes['session_transcript'] = RelayOk(
+      pageJson('s1', [entryJson('reply', text: 'all green')]),
+    );
+    pixel6a(tester);
+    relay.outcomes['task_detail'] = RelayOk({
+      'card': c,
+      'session_id': 's1',
+      'body': 'the note',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(body: BoardPage(relay: relay)),
+      ),
+    );
+    relay.push(boardJson([c]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('card-c1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TranscriptView), findsOneWidget);
+    expect(find.textContaining('all green'), findsOneWidget);
+    expect(find.text('the note'), findsNothing);
+    expect(find.byKey(const ValueKey('sheet-status-needs_you')), findsOne);
+    final read = relay.sent.firstWhere((s) => s.$1 == 'session_transcript');
+    expect(read.$2['id'], 's1');
+  });
+
+  testWidgets('a card with no session yet shows its note', (tester) async {
+    final relay = await _open(
+      tester,
+      _card([action('start')]),
+      detail: {'session_id': null, 'body': 'the note'},
+    );
+    expect(find.text('the note'), findsOneWidget);
+    expect(find.byType(TranscriptView), findsNothing);
+    expect(relay.sent.map((s) => s.$1), ['task_detail']);
+  });
+
+  testWidgets('[T2314] a task_detail with no answer ends in the glyph', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    final relay = FakeRelay()..gate = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(body: BoardPage(relay: relay)),
+      ),
+    );
+    relay.push(
+      boardJson([
+        _card([action('start')]),
+      ]),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('card-c1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(kDetailPatience + const Duration(seconds: 1));
+    final glyph = tester.widget<Icon>(find.byKey(const Key('sheet-failure')));
+    expect(glyph.icon, Icons.timer_off_outlined);
+    relay.gate!.complete();
+  });
+
+  testWidgets('a detail the PC does not send shows the glyph', (tester) async {
+    pixel6a(tester);
+    final relay = FakeRelay()
+      ..outcomes['task_detail'] = const RelayFailed(
+        code: 'not_found',
+        error: 'gone',
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(body: BoardPage(relay: relay)),
+      ),
+    );
+    relay.push(
+      boardJson([
+        _card([action('start')]),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('card-c1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sheet-failure')), findsOneWidget);
+    expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
   });
 
   testWidgets('start without the option sends no args; spinner while busy', (
@@ -86,17 +174,17 @@ void main() {
     expect(spinner, findsOneWidget);
     relay.gate!.complete();
     await tester.pumpAndSettle();
-    expect(relay.sent.single.$2['args'], <String, dynamic>{});
+    expect(relay.acts.single.$2['args'], <String, dynamic>{});
   });
 
   testWidgets('confirm actions fire on hold only', (tester) async {
     final relay = await _open(tester, _card([action('ship', confirm: true)]));
     await tester.tap(find.byKey(const ValueKey('action-ship')));
     await tester.pump();
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
     await tester.longPress(find.byKey(const ValueKey('action-ship')));
     await tester.pumpAndSettle();
-    expect(relay.sent.single.$1, 'task_ship');
+    expect(relay.acts.single.$1, 'task_ship');
   });
 
   testWidgets('a refusal shows its glyph and stays open', (tester) async {
@@ -107,7 +195,6 @@ void main() {
         action('rerun', enabled: false),
       ], needs: _needs('permission', command: 'grant me')),
     );
-    expect(find.text('grant me'), findsOneWidget);
     relay.outcomes['task_cancel'] = const RelayFailed(
       code: 'disabled',
       error: 'no',
@@ -118,7 +205,7 @@ void main() {
     // The disabled action carries its block badge and cannot be pressed.
     await tester.tap(find.byKey(const ValueKey('action-rerun')));
     await tester.pump();
-    expect(relay.sent.length, 1);
+    expect(relay.acts.length, 1);
     expect(find.byIcon(Icons.block), findsWidgets);
   });
 
@@ -143,82 +230,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('action-copy-fix')));
     await tester.pumpAndSettle();
     expect(copied, '');
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
   });
 
   testWidgets('send needs text, then sends it', (tester) async {
     final relay = await _open(tester, _card([action('send')]));
     await tester.tap(find.byKey(const ValueKey('action-send')));
     await tester.pump();
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
     await tester.enterText(find.byKey(const Key('send-text')), ' hi ');
     await tester.tap(find.byKey(const ValueKey('action-send')));
     await tester.pumpAndSettle();
-    _sent(relay.sent.single, 'task_send', {
+    _sent(relay.acts.single, 'task_send', {
       'card': 'c1',
       'args': {'text': 'hi'},
     });
-  });
-
-  testWidgets('spec answers: load questions, prefill, send', (tester) async {
-    final relay =
-        await _open(
-            tester,
-            _card([action('spec-answers')], needs: _needs('questions')),
-          )
-          ..outcomes['task_detail'] = const RelayOk({
-            'questions': [
-              {
-                'id': 'Q1',
-                'title': 'Which?',
-                'body': 'Pick one',
-                'recommendation': 'A',
-                'answer': null,
-              },
-              {
-                'id': 'Q2',
-                'title': 'Done?',
-                'body': '',
-                'recommendation': 'B',
-                'answer': 'B',
-              },
-              {
-                'id': 'Q3',
-                'title': 'Blank',
-                'body': '',
-                'recommendation': '',
-                'answer': null,
-              },
-            ],
-          });
-    await tester.tap(find.byKey(const ValueKey('action-spec-answers')));
-    await tester.pumpAndSettle();
-    expect(find.text('Which?'), findsOneWidget);
-    expect(find.text('Done?'), findsNothing);
-    relay.gate = Completer<void>();
-    await tester.tap(find.byKey(const Key('answers-send')));
-    await tester.pump();
-    relay.gate!.complete();
-    await tester.pumpAndSettle();
-    _sent(relay.sent.last, 'task_spec_answers', {
-      'card': 'c1',
-      'args': {
-        'answers': {'Q1': 'A'},
-      },
-    });
-  });
-
-  testWidgets('spec answers: a failed detail load shows the glyph', (
-    tester,
-  ) async {
-    final relay = await _open(tester, _card([action('spec-answers')]))
-      ..outcomes['task_detail'] = const RelayFailed(
-        code: 'not_found',
-        error: 'gone',
-      );
-    await tester.tap(find.byKey(const ValueKey('action-spec-answers')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('sheet-failure')), findsOneWidget);
-    expect(relay.sent.single.$1, 'task_detail');
   });
 }

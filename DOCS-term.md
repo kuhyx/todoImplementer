@@ -132,6 +132,12 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
   - Message to Claude and Send type into the session, as the card's `send` action does.
 - The old tabs (Plan, Diff, Live check, Checks, Details), the ask buttons, the part editor and the umbrella block are gone.
   - The tracking view still opens at `#umbrella=<id>`.
+- The phone app follows (`app/lib/ui/board/card_tile.dart`, `card_sheet.dart`).
+  - A task tile is a session tile: title, repo, the status glyph and the terminal glyph.
+  - The task sheet is a session sheet: title, a meta line (status glyph, repo, model), the session's transcript
+    (`TranscriptView`, read through the relay's `session_transcript`), the message box with send, and a row of the card's actions.
+  - A card with no session yet shows its note, and the model and priority pickers in place of the message box.
+  - The full-screen detail page and its tabs, asks, part editor, spec answers and umbrella view are gone.
 
 ## Trust
 

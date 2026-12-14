@@ -44,12 +44,6 @@ List<(PickFrom, int)> _fakePicker(List<Uint8List> Function() out) {
 Finder _key(String k) => find.byKey(Key(k));
 Finder _chip(String prefix, int n) => find.byKey(ValueKey('$prefix-image-$n'));
 
-Json _sendDetail() => {
-  ...richDetail(),
-  'ask_items': <Json>[],
-  'card': card('c1', status: 'working', actions: [action('send')]),
-};
-
 Future<FakeRelay> _board(WidgetTester tester, Json c, {double kb = 0}) async {
   pixel6a(tester, keyboard: kb);
   final relay = FakeRelay();
@@ -74,48 +68,6 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
-  testWidgets('[T2332] note box: pick, remove renumbers, send clears', (
-    tester,
-  ) async {
-    final calls = _fakePicker(() => [_png, _png2]);
-    final relay = await pumpDetail(tester, detail: _sendDetail());
-    await seek(tester, _key('detail-gallery'), 300);
-    await hit(tester, _key('detail-gallery'));
-    expect(calls.single, (PickFrom.gallery, kPickAll));
-    expect(_chip('detail', 2), findsOneWidget);
-    final box = _key('detail-send-text');
-    expect(
-      tester.widget<TextField>(box).controller!.text,
-      '[Image #1] [Image #2] ',
-    );
-    await hit(
-      tester,
-      find.descendant(
-        of: _chip('detail', 1),
-        matching: find.byIcon(Icons.close),
-      ),
-    );
-    expect(_chip('detail', 2), findsNothing);
-    expect(tester.widget<TextField>(box).controller!.text, '[Image #1] ');
-    relay.outcomes['task_send'] = const RelayFailed(
-      code: 'disabled',
-      error: 'x',
-    );
-    await hit(tester, _key('detail-send'));
-    expect(_chip('detail', 1), findsOneWidget);
-    relay.outcomes.remove('task_send');
-    await hit(tester, _key('detail-send'));
-    expect(relay.sent.lastWhere((s) => s.$1 == 'task_send').$2, {
-      'card': 'c1',
-      'args': {
-        'text': '[Image #1]',
-        'images': [_ref(_png2)],
-      },
-    });
-    expect(_chip('detail', 1), findsNothing);
-    expect(tester.widget<TextField>(box).controller!.text, isEmpty);
-  });
-
   testWidgets('[T2333] card sheet: a photo goes with the note', (tester) async {
     final calls = _fakePicker(() => [_png]);
     final relay = await _board(
@@ -134,7 +86,7 @@ void main() {
     expect(calls.single, (PickFrom.camera, kPickAll));
     expect(_chip('sheet', 1), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('action-send')));
-    expect(relay.sent.lastWhere((s) => s.$1 != 'image_upload').$2, {
+    expect(relay.acts.lastWhere((s) => s.$1 != 'image_upload').$2, {
       'card': 'c1',
       'args': {
         'text': 'see [Image #1]',
@@ -155,7 +107,7 @@ void main() {
     await tester.enterText(_key('nt-body'), 'Logo\nlike this');
     await _tap(tester, _key('nt-gallery'));
     await _tap(tester, _key('nt-send'));
-    expect(relay.sent.lastWhere((s) => s.$1 != 'image_upload').$2, {
+    expect(relay.acts.lastWhere((s) => s.$1 != 'image_upload').$2, {
       'args': {
         'repo': 'kuhyx/demo',
         'title': 'Logo',

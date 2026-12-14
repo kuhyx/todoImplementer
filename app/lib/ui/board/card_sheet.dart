@@ -1,32 +1,46 @@
-/// The card sheet: the card's content, its offered actions, and the inputs
-/// some actions need (a message and images for `send`, answers for
-/// `spec-answers`, the auto-ship option for `start`). Results come back over
-/// the relay; a refusal shows as its code glyph in red.
+/// The card sheet, in the same format as a session's sheet (kuhy,
+/// 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format";
+/// DOCS-term.md, "Every card in one format"): the title and one meta line
+/// (status glyph, repo, model), the transcript of the card's Claude Code
+/// session (the note's own text until it has one), the message box with
+/// send, and a row of the card's server actions. A card with no session yet
+/// (Backlog) has its model and priority pickers where the message box goes.
+/// Results come back over the relay; a refusal shows as its code glyph in
+/// red.
 library;
+
+import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
-import 'package:todo_implementer/ui/board/auto_ship_chip.dart';
-import 'package:todo_implementer/ui/board/detail_page.dart'
-    show kDetailPatience;
+import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
-import 'package:todo_implementer/ui/board/needs_line.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
-import 'package:todo_implementer/ui/board/part_edit.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
-import 'package:todo_implementer/ui/board/spec_answers.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
+import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
 String kindOf(String actionId) => 'task_${actionId.replaceAll('-', '_')}';
+
+/// How long the sheet waits for the PC to answer `task_detail` (T2314): a
+/// dead worker ends in the failure glyph instead of a spinner forever.
+const kDetailPatience = Duration(seconds: 15);
+
+/// Actions drawn in their own place (the message box's send, the pickers)
+/// or not at all (`open` is a window on the PC: no relay kind; the spec
+/// answers form went with the old drawer, as on the web).
+const _placed = {'model', 'priority', 'open', 'send', 'spec-answers'};
 
 /// The sheet body for [card].
 class CardSheet extends StatefulWidget {
@@ -35,14 +49,10 @@ class CardSheet extends StatefulWidget {
     required this.card,
     required this.relay,
     required this.onError,
-    this.onDetail,
     super.key,
   });
 
-  /// Opens the card's full drawer page.
-  final VoidCallback? onDetail;
-
-  /// The card.
+  /// The card as the board drew it.
   final TaskCard card;
 
   /// Where actions go.
@@ -56,18 +66,57 @@ class CardSheet extends StatefulWidget {
 }
 
 class _CardSheetState extends State<CardSheet> {
-  final _parts = GlobalKey<PartEditsState>();
   final _message = TextEditingController();
   late final _images = ImageAttach(_message);
-  bool _autoShip = false;
-  List<SpecQuestion>? _questions;
+  TaskDetail? _detail;
+  TranscriptFeed? _feed;
   RelayFailed? _failure;
+
+  /// The card as the detail read it (fresher than the board's), once read.
+  TaskCard? _fresh;
+
+  TaskCard get _card => _fresh ?? widget.card;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
 
   @override
   void dispose() {
+    _feed?.dispose(); // stops the poll: nothing is read after the close
     _images.dispose();
     _message.dispose();
     super.dispose();
+  }
+
+  /// Reads the card's detail: its session (for the transcript) and note.
+  Future<void> _load() async {
+    final out = await widget.relay.send('task_detail', {
+      'card': widget.card.id,
+    }, timeout: kDetailPatience);
+    if (!mounted) return;
+    switch (out) {
+      case RelayOk(:final data):
+        final detail = TaskDetail.fromJson(data);
+        setState(() {
+          _detail = detail;
+          if (objOr(data, 'card') != null) _fresh = detail.card;
+          _follow(detail.sessionId);
+        });
+      case final RelayFailed f:
+        setState(() => _failure = f);
+    }
+  }
+
+  /// Shows session [id]'s transcript; a new id swaps the feed.
+  void _follow(String? id) {
+    if (id == null || _feed?.id == id) return;
+    _feed?.dispose();
+    final feed = TranscriptFeed(id, widget.relay.send);
+    _feed = feed;
+    unawaited(feed.open());
   }
 
   Future<RelayOutcome> _send(String kind, Json args) =>
@@ -88,174 +137,164 @@ class _CardSheetState extends State<CardSheet> {
       case 'copy-resume' || 'copy-fix':
         await Clipboard.setData(ClipboardData(text: a.value ?? ''));
         await HapticFeedback.selectionClick();
-      case 'spec-answers':
-        // Same patience as the detail page (T2314): a dead worker ends in
-        // the failure glyph and a re-enabled action, which is the retry.
-        final out = await widget.relay.send('task_detail', {
-          'card': widget.card.id,
-        }, timeout: kDetailPatience);
-        if (out is RelayOk) {
-          setState(() => _questions = openQuestions(out.data));
-        } else {
-          await _settle(out);
-        }
       case 'send':
-        final text = _message.text.trim();
-        if (text.isEmpty) return await HapticFeedback.heavyImpact();
-        final (images, failed) = await _images.upload(
-          (kind, body) => widget.relay.send(kind, body),
-        );
-        if (failed != null) return await _settle(failed);
-        await _settle(
-          await _send(kindOf(a.id), {
-            'text': text,
-            if (images.isNotEmpty) 'images': images,
-          }),
-        );
+        await _sendMessage(a);
       case 'start':
         if (a.waits case final w? when !await confirmStart(context, w)) return;
-        final args = a.option?.enabled ?? false
-            ? <String, dynamic>{'auto_ship': _autoShip}
-            : <String, dynamic>{};
-        await _settle(await _send(kindOf(a.id), args));
+        await _settle(await _send(kindOf(a.id), const {}));
       default:
         await _settle(await _send(kindOf(a.id), const {}));
     }
   }
 
+  /// Sends the message: the sheet stays open and reads the turn it started,
+  /// as a session's sheet does.
+  Future<void> _sendMessage(CardAction a) async {
+    final text = _message.text.trim();
+    if (text.isEmpty) return await HapticFeedback.heavyImpact();
+    final (images, failed) = await _images.upload(
+      (kind, body) => widget.relay.send(kind, body),
+    );
+    if (failed != null) return await _settle(failed);
+    final out = await _send(kindOf(a.id), {
+      'text': text,
+      if (images.isNotEmpty) 'images': images,
+    });
+    if (out is RelayFailed) return await _settle(out);
+    if (!mounted) return;
+    _message.clear();
+    _images.clear();
+    _feed?.follow();
+    await _load();
+  }
+
+  /// The model the card runs on: the picker's label for its value.
+  String? _model(CardAction? pick) {
+    final value = pick?.value;
+    if (pick == null || value == null) return null;
+    return pick.choices.where((c) => c.id == value).firstOrNull?.label ?? value;
+  }
+
+  Widget _meta(TaskCard card, CardAction? pick) {
+    const muted = TextStyle(color: AppPalette.mutedOnDark);
+    final model = _model(pick);
+    return Row(
+      children: [
+        Icon(
+          cardStatusIcon(card.status),
+          key: ValueKey('sheet-status-${card.status}'),
+          size: AppTextSize.body,
+          color: statusColor(card.status),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        if (card.repo case final repo?)
+          Flexible(
+            child: Text(repo, style: muted, overflow: TextOverflow.ellipsis),
+          ),
+        if (model != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Text(model, key: const Key('sheet-model'), style: muted),
+        ],
+      ],
+    );
+  }
+
+  /// The transcript, or the note (and its images) while there is no session.
+  Widget _feedView(TaskCard card) {
+    final detail = _detail;
+    if (_feed case final feed?) return TranscriptView(feed: feed);
+    if (detail == null) {
+      return _failure == null
+          ? const Center(
+              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+            )
+          : const SizedBox.shrink();
+    }
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NoteImages(images: card.images, relay: widget.relay),
+          SelectableText(
+            detail.body.isEmpty ? card.current : detail.body,
+            key: const Key('sheet-note'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final card = widget.card;
-    final needs = card.needs;
-    final specOk = inlineSpecOk(card);
+    final card = _card;
     final offers = {for (final a in card.actions) a.id: a};
-    final questions = _questions;
     final failure = _failure;
-    const muted = TextStyle(color: AppPalette.mutedOnDark);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    card.title,
-                    style: Theme.of(context).textTheme.titleMedium,
+    final size = MediaQuery.sizeOf(context);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md + inset,
+        ),
+        child: SizedBox(
+          height: (size.height - inset) * 0.85,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(card.title, style: Theme.of(context).textTheme.titleMedium),
+              _meta(
+                card,
+                // T2477: the model shows in one place, so not here while the
+                // picker (its pressed button) is drawn below
+                offers.containsKey('send') ? offers['model'] : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(child: _feedView(card)),
+              if (offers['send'] case final send?)
+                ImageStrip(
+                  attach: _images,
+                  prefix: 'sheet',
+                  field: TextField(
+                    key: const Key('send-text'),
+                    controller: _message,
+                    contentInsertionConfiguration: _images.paste,
+                    minLines: 1,
+                    maxLines: 5,
                   ),
-                ),
-                if (widget.onDetail case final open?)
-                  IconButton(
-                    key: const Key('open-detail'),
-                    tooltip: 'detail',
-                    icon: const Icon(Icons.open_in_full, semanticLabel: 'Open'),
-                    onPressed: open,
+                  trailing: ActionBar(actions: [send], onRun: _run),
+                )
+              else ...[
+                if (offers['model'] case final pick?)
+                  ModelPicker(
+                    action: pick,
+                    onPick: (id) async =>
+                        await _settle(await _send('task_model', {'model': id})),
                   ),
+                ?priorityRow(offers['priority'], (p) async {
+                  await _settle(await _send('task_priority', {'priority': p}));
+                }),
               ],
-            ),
-            if (card.repo case final repo?) Text(repo, style: muted),
-            NoteImages(images: card.images, relay: widget.relay),
-            if (card.parts.isNotEmpty)
-              PartEdits(
-                key: _parts,
-                card: card,
-                relay: widget.relay,
-                onError: widget.onError,
-              ),
-            if (card.current.isNotEmpty) Text(card.current),
-            if (needs != null)
-              Row(
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(needsIcon(needs.category), color: AppPalette.warning),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: specOk == null
-                        ? SelectableText(needs.command ?? needs.text)
-                        : specOkButton(specOk, _run),
-                  ),
-                ],
-              ),
-            const SizedBox(height: AppSpacing.md),
-            if (offers.containsKey('send')) ...[
-              ImageStrip(
-                attach: _images,
-                prefix: 'sheet',
-                field: TextField(
-                  key: const Key('send-text'),
-                  controller: _message,
-                  contentInsertionConfiguration: _images.paste,
-                  minLines: 1,
-                  maxLines: 5,
-                ),
-              ),
-            ],
-            if (offers['start']?.option case final opt?)
-              AutoShipChip(
-                opt,
-                selected: _autoShip,
-                onChanged: (v) => setState(() => _autoShip = v),
-              ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: ActionBar(
+                  ActionBar(
                     actions: [
                       for (final a in card.actions)
-                        if (a.id != 'model' &&
-                            a.id != 'priority' &&
-                            // `open` is a window on the PC: no relay kind
-                            a.id != 'open' &&
-                            a != specOk)
-                          a,
+                        if (!_placed.contains(a.id)) a,
                     ],
                     onRun: _run,
                   ),
-                ),
-                if (doneLinePart(card) case final part?)
-                  IconButton.filled(
-                    key: const Key('add-done-line'),
-                    tooltip: 'add done line',
-                    icon: const Icon(
-                      Icons.playlist_add_check,
-                      semanticLabel: 'Add done line',
-                    ),
-                    onPressed: () => _parts.currentState?.addDoneLine(part),
-                  ),
-              ],
-            ),
-            if (offers['model'] case final pick?)
-              ModelPicker(
-                action: pick,
-                onPick: (id) async =>
-                    await _settle(await _send('task_model', {'model': id})),
-              ),
-            ?priorityRow(offers['priority'], (p) async {
-              await _settle(await _send('task_priority', {'priority': p}));
-            }),
-            if (questions != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              SpecAnswers(
-                questions: questions,
-                onSend: (answers) async => await _settle(
-                  await _send('task_spec_answers', {'answers': answers}),
-                ),
+                  if (failure != null)
+                    failureGlyph(failure, key: const Key('sheet-failure')),
+                ],
               ),
             ],
-            if (failure != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: failureGlyph(failure, key: const Key('sheet-failure')),
-              ),
-          ],
+          ),
         ),
       ),
     );

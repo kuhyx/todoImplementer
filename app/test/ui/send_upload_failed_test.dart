@@ -52,7 +52,7 @@ void main() {
     await tester.enterText(_key('send-text'), 'see');
     await _tap(tester, _key('sheet-gallery'));
     await _tap(tester, find.byKey(const ValueKey('action-send')));
-    expect(relay.sent.map((s) => s.$1), ['image_upload']);
+    expect(relay.acts.map((s) => s.$1), ['image_upload']);
   });
 
   testWidgets('[T2472] new task: a failed upload sends no note', (
@@ -66,7 +66,7 @@ void main() {
     await tester.enterText(_key('nt-body'), 'Logo');
     await _tap(tester, _key('nt-gallery'));
     await _tap(tester, _key('nt-send'));
-    expect(relay.sent.map((s) => s.$1), ['image_upload']);
+    expect(relay.acts.map((s) => s.$1), ['image_upload']);
     expect(_key('nt-send'), findsOneWidget);
   });
 }

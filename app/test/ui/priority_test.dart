@@ -59,8 +59,8 @@ void main() {
     expect(_chip(tester, 'medium').onSelected, isNull);
     await tester.tap(find.byKey(const ValueKey('priority-high')));
     await tester.pumpAndSettle();
-    expect(relay.sent.single.$1, 'task_priority');
-    expect(relay.sent.single.$2, {
+    expect(relay.acts.single.$1, 'task_priority');
+    expect(relay.acts.single.$2, {
       'card': 'c1',
       'args': {'priority': 'high'},
     });
@@ -71,7 +71,7 @@ void main() {
     expect(_chip(tester, 'high').onSelected, isNull);
     await tester.tap(find.byKey(const ValueKey('priority-high')));
     await tester.pumpAndSettle();
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
   });
 
   testWidgets('[T2583] Start while a higher card waits asks; back sends '
@@ -85,17 +85,17 @@ void main() {
     expect(find.byIcon(Icons.keyboard_double_arrow_up), findsOneWidget);
     await tester.tap(find.byKey(const Key('start-confirm-back')));
     await _settle(tester);
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await _settle(tester);
     await tester.tapAt(const Offset(4, 4)); // outside: the same as back
     await _settle(tester);
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await _settle(tester);
     await tester.tap(find.byKey(const Key('start-confirm-go')));
     await _settle(tester);
-    expect(relay.sent.single.$1, 'task_start');
+    expect(relay.acts.single.$1, 'task_start');
   });
 
   test('[T2583] glyphs per level and the waits field', () {

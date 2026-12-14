@@ -61,8 +61,8 @@ void main() {
       expect(pinned.selected, isTrue);
       await tester.tap(find.byKey(const ValueKey('model-claude-fable-5-2')));
       await tester.pumpAndSettle();
-      expect(relay.sent.single.$1, 'task_model');
-      expect(relay.sent.single.$2, {
+      expect(relay.acts.single.$1, 'task_model');
+      expect(relay.acts.single.$2, {
         'card': 'c1',
         'args': {'model': 'claude-fable-5-2'},
       });
@@ -86,17 +86,6 @@ void main() {
     expect(sonnet.selected, isTrue);
   });
 
-  testWidgets('[T2477] the detail overview shows no model', (tester) async {
-    await pumpDetail(
-      tester,
-      detail: {
-        'card': {...card('c1'), 'model': 'claude-fable-5-2'},
-      },
-    );
-    expect(find.byKey(const Key('detail-model')), findsNothing);
-    expect(find.text('claude-fable-5-2'), findsNothing);
-  });
-
   testWidgets('[T2478] a Backlog card offers the picker beside Start', (
     tester,
   ) async {
@@ -110,13 +99,13 @@ void main() {
     expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('model-claude-sonnet-5-5')));
     await tester.pumpAndSettle();
-    expect(relay.sent.single.$1, 'task_model');
+    expect(relay.acts.single.$1, 'task_model');
   });
 
   testWidgets('[T2220] a disabled picker sends nothing', (tester) async {
     final relay = await _open(tester, _picker(enabled: false));
     await tester.tap(find.byKey(const ValueKey('model-claude-opus-5-5')));
     await tester.pumpAndSettle();
-    expect(relay.sent, isEmpty);
+    expect(relay.acts, isEmpty);
   });
 }

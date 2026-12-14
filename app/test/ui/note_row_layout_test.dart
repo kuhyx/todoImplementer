@@ -42,36 +42,6 @@ void _expectRow(WidgetTester tester, String prefix, String field) {
 }
 
 void main() {
-  testWidgets('[T2339] DetailPage: buttons visible, no scrolling', (
-    tester,
-  ) async {
-    _phone(tester);
-    imagePicker = (from, room) async => [_png, _png];
-    addTearDown(() => imagePicker = pickImages);
-    await pumpDetail(
-      tester,
-      detail: {
-        ...richDetail(),
-        'card': card('c1', status: 'working', actions: [action('send')]),
-      },
-    );
-    await settle(tester);
-    // Not seek/ensureVisible: the buttons must already be on screen.
-    _expectRow(tester, 'detail', 'detail-send-text');
-    final send = tester.getRect(_key('detail-send'));
-    final box = tester.getRect(_key('detail-send-text'));
-    expect(send.left, greaterThanOrEqualTo(box.right));
-    expect(_screen.contains(send.bottomRight), isTrue);
-    await tester.tap(_key('detail-gallery'));
-    await settle(tester);
-    final chip = tester.getRect(find.byKey(const ValueKey('detail-image-1')));
-    expect(
-      chip.bottom,
-      lessThanOrEqualTo(tester.getRect(_key('detail-gallery')).top),
-    );
-    _expectRow(tester, 'detail', 'detail-send-text');
-  });
-
   testWidgets('[T2339] card sheet: buttons share the text field row', (
     tester,
   ) async {
