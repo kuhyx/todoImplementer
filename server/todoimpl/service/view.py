@@ -7,12 +7,14 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from todoimpl.errors import shipmark
+from todoimpl.errors.marks import signatures
 from todoimpl.repotask import files, ledger, legacy
 from todoimpl.repotask.legacy import Older
 from todoimpl.runner.parsing import for_part
 from todoimpl.todo_mcp.items import Item
 from todoimpl.todo_mcp.model import Task, TodoError
-from todoimpl.umbrella.note import is_umbrella
+from todoimpl.umbrella.note import children, is_umbrella, tick
 
 from .cards import CardTask, card_tasks
 from .repocards import group_cards, released_in
@@ -171,17 +173,48 @@ class ItemView:
         self._cache.poke()
 
     def done_manually(self, card: str, evidence: str) -> CardTask:
-        """Close every note behind the card as done (T2064): its parts but a held one, or its section."""
+        """Close every note behind the card as done (T2064): its parts but a held one, or its section.
+
+        An umbrella's open children are ticked first, so its note keeps no open box. The tickets closed so
+        are marked shipped (`errors/shipmark.py`) on a thread of their own: it fetches each repo.
+        """
         found = next((t for t in self._cache.snapshot().tasks if t.id == card), None)
         if found is None:
             msg = f"unknown task {card}"
             raise TodoError(msg)
         parts = [p for p in found.item.parts if not p.held]  # a held part still runs on its own card
         items = [Item(p.note_id, p.index, p.title, p.body, found.repo, "todo", p.done_check) for p in parts]
+        texts = [p.body for p in parts] or [found.body]
+        if not items and is_umbrella(found.body):
+            texts = self._tick_open(found.item.note_id)
         for item in items or [found.item]:
             self._client.close_item(item, evidence)
         self._ledger(card, [(p.key, p.title) for p in parts] or [(card, found.title)], "done_manually")
+        self._shipped(texts)
         return found
+
+    def _tick_open(self, note_id: str) -> list[str]:
+        """Tick every open child box of an umbrella note in one write; return those children's texts."""
+        opened: list[str] = []
+
+        def change(body: str) -> str:
+            kids = [kid for kid in children(body) if not kid.done]
+            opened[:] = [kid.text for kid in kids]
+            for kid in kids:
+                body = tick(body, kid.label)
+            return body
+
+        with self._tick:
+            self._client.edit_body(note_id, change)
+        return opened
+
+    def _shipped(self, texts: list[str]) -> None:
+        """Mark the closed tickets' errors shipped off the click's thread (each repo is fetched first)."""
+        if self._root is None or not any(signatures(text) for text in texts):
+            return
+        threading.Thread(
+            target=shipmark.mark_quietly, args=(self._root, texts, time.time()), name="shipmark", daemon=True
+        ).start()
 
     def add_task(self, repo: str, title: str, body: str = "") -> Task:
         """Add a section to the repo's open note (a follow-up) and refresh the cached cards.

@@ -144,6 +144,8 @@ run) waiting. Parts of one repo are one run; a part added while it works rides a
 
 ## After a Ship: resolve, fixed build, reopen (`errors/settle.py`, `loop.py`)
 
+`errors/shipmark.py` marks a closed `ticket` as `shipped` now (see DOCS-term.md).
+
 1. `settle` runs the source's `resolve` hook for each `shipped` entry (a failing hook is retried next tick), then
    stores `state: fixed`, `fixed_build` (the `build` hook on the pushed commit; 0 when unknown or the repo is not
    cloned) and `installed_at` (the ship time: the deploy passed before the note closed).

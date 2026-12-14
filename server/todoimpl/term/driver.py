@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from todoimpl import modelpick
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
+from todoimpl.errors import close as errors_close
 from todoimpl.runner import worktree
 
 from . import cutover, host
@@ -41,11 +42,17 @@ def enabled(root: Path, card: str) -> bool:
 
 
 def prompt(item: Item, run_dir: Path) -> str:
-    """Return the first prompt: the note as kuhy wrote it, its title, body and attached files."""
+    """Return the first prompt: the note as kuhy wrote it, its title, body and attached files.
+
+    A card that holds tickets ends with the command that closes them (`errors/close.py`): the board no
+    longer closes a finished ticket or marks its error shipped.
+    """
     files = sorted(str(p) for p in (run_dir / "attachments").glob("*/*") if p.is_file())
     parts = [item.title.strip(), item.body.strip()]
     if files:
         parts.append("Attached files:\n" + "\n".join(files))
+    if errors_close.has_tickets([item.body, *(p.body for p in item.parts)]):
+        parts.append(errors_close.hint(run_dir.name, run_dir.parent))
     return "\n\n".join(p for p in parts if p)
 
 
