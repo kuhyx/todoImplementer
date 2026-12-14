@@ -31,8 +31,13 @@ class SessionsPage extends StatefulWidget {
     required this.relay,
     this.clock = DateTime.now,
     this.queued,
+    this.jump,
     super.key,
   });
+
+  /// A session to open (a board session card's tap): the page opens its
+  /// sheet once its list has the session, then clears it.
+  final ValueNotifier<String?>? jump;
 
   /// The outbox as it is now (unsent prompts and new sessions); null when
   /// the relay keeps none.
@@ -69,10 +74,27 @@ class _SessionsPageState extends State<SessionsPage> {
   void initState() {
     super.initState();
     _sub = widget.feed().listen((l) => _list.value = l);
+    widget.jump?.addListener(_follow);
+    _list.addListener(_follow);
+    _follow();
+  }
+
+  /// Opens the session the board asked for, once the list has it (after
+  /// the frame: the page may be building for the first time).
+  void _follow() {
+    final id = widget.jump?.value;
+    if (id == null) return;
+    final found = _list.value?.sessions.where((x) => x.id == id).firstOrNull;
+    if (found == null) return;
+    widget.jump?.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _open(found);
+    });
   }
 
   @override
   void dispose() {
+    widget.jump?.removeListener(_follow);
     unawaited(_sub?.cancel());
     _list.dispose();
     super.dispose();

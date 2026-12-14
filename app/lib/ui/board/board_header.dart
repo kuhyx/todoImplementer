@@ -221,8 +221,8 @@ class ColumnTabs extends StatelessWidget {
               tooltip: columnTooltip(v.column.id),
               onPressed: () => onPick(v.column.id),
               icon: Badge.count(
-                count: v.cards.length,
-                isLabelVisible: v.cards.isNotEmpty,
+                count: v.total,
+                isLabelVisible: v.total > 0,
                 backgroundColor: v.column.id == 'needs_you'
                     ? AppPalette.warning
                     : AppPalette.inkRaised2,

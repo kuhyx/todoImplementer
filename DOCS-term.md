@@ -142,3 +142,6 @@ same transcript goes on:
 - New session (the terminal icon in the top bar, next to the + of New task) starts one: one repo, a model,
   a first prompt (`POST /api/sessions/new`, DOCS-sessions-talk.md). Its drawer opens once the board lists it.
 - The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.
+- The phone app's board shows them too, in the same columns before the cards (`ui/board/session_card_tile.dart`).
+  A tap turns to its Sessions page and opens the session's sheet there: Send, Move to board, Delete;
+  that page's + is New session.

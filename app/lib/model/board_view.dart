@@ -150,27 +150,52 @@ List<TaskCard> sortCards(List<TaskCard> cards, BoardSort sort) {
 @immutable
 class ColumnView {
   /// Creates the view.
-  const new(this.column, this.cards);
+  const new(this.column, this.cards, [this.sessions = const []]);
 
   /// The column header.
   final BoardColumn column;
 
   /// Visible cards, sorted.
   final List<TaskCard> cards;
+
+  /// His own sessions in this column, shown before the cards.
+  final List<BoardSession> sessions;
+
+  /// Cards and sessions together (the tab's badge).
+  int get total => cards.length + sessions.length;
+}
+
+/// A session shows only with no repo filter (it has no note), and matches
+/// the search over its title, project and last words (web `sessionMatches`).
+bool _sessionMatches(BoardSession x, ViewState s) {
+  if (s.repo.isNotEmpty) return false;
+  final text = '${x.title} ${x.project} ${x.current}';
+  return s.query
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .every((w) => fuzzyMatch(w, text));
 }
 
 /// Every column with its filtered, sorted cards.
 List<ColumnView> buildView(Board board, ViewState s) {
   final visible = board.tasks.where((c) => _matches(c, s)).toList();
+  final sessions = board.sessions.where((x) => _sessionMatches(x, s));
   return [
     for (final col in board.columns)
-      ColumnView(col, switch (sortCards(
-        visible.where((c) => c.column == col.id).toList(),
-        s.sort,
-      )) {
-        final sorted when col.id == 'backlog' => backlogOrder(sorted),
-        final sorted => sorted,
-      }),
+      ColumnView(
+        col,
+        switch (sortCards(
+          visible.where((c) => c.column == col.id).toList(),
+          s.sort,
+        )) {
+          final sorted when col.id == 'backlog' => backlogOrder(sorted),
+          final sorted => sorted,
+        },
+        [
+          for (final x in sessions)
+            if (x.column == col.id) x,
+        ],
+      ),
   ];
 }
 
@@ -179,10 +204,10 @@ List<ColumnView> buildView(Board board, ViewState s) {
 String activeColumn(List<ColumnView> view, ViewState s) {
   if (s.column != null) return s.column!;
   for (final v in view) {
-    if (v.column.id == 'needs_you' && v.cards.isNotEmpty) return v.column.id;
+    if (v.column.id == 'needs_you' && v.total > 0) return v.column.id;
   }
   for (final v in view) {
-    if (v.cards.isNotEmpty) return v.column.id;
+    if (v.total > 0) return v.column.id;
   }
   return 'backlog';
 }

@@ -48,9 +48,14 @@ class _AppGateState extends State<AppGate> {
   Timer? _keyRetry;
   Duration _keyWait = kKeyRetryFirst;
 
+  /// A session card tapped on the board: the shell shows the Sessions page,
+  /// which opens that session's sheet and clears it.
+  final _jump = ValueNotifier<String?>(null);
+
   @override
   void dispose() {
     _keyRetry?.cancel();
+    _jump.dispose();
     super.dispose();
   }
 
@@ -143,12 +148,18 @@ class _AppGateState extends State<AppGate> {
               final sessions = s.sessions;
               final usage = s.usage;
               return Shell(
-                board: BoardPage(relay: s.relay, usage: usage?.usage()),
+                jump: sessions == null ? null : _jump,
+                board: BoardPage(
+                  relay: s.relay,
+                  usage: usage?.usage(),
+                  onSession: sessions == null ? null : (id) => _jump.value = id,
+                ),
                 sessions: sessions == null
                     ? null
                     : SessionsPage(
                         feed: sessions,
                         relay: s.relay,
+                        jump: _jump,
                         queued: switch (s.relay) {
                           final OfflineRelay r => r.queued,
                           _ => null,
