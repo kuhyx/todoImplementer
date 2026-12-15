@@ -197,6 +197,15 @@ def test_task_payload_uses_recorded_stage_history_and_without_start_time(tmp_pat
     assert board.build_task(Note(), run(), tmp_path, ctx())["stages"][0]["started"] == NOW
 
 
+def test_terminal_card_drawer_gets_its_term_session() -> None:
+    """A terminal card has no run session_id; its drawer reads the tmux session's transcript (kuhy, 2026-12-15)."""
+    term = run(stage="term", extra={"term": {"kind": "finished", "session_id": "e897", "text": "done"}})
+    assert board.session_of(term) == "e897"
+    assert board.session_of(run(session_id="5f0e", extra={"term": {"session_id": "e897"}})) == "5f0e"
+    assert board.session_of(run(stage="term", extra={"term": {"kind": "working"}})) is None
+    assert board.session_of(None) is None
+
+
 def test_resume_command_needs_session_and_worktree() -> None:
     assert board.resume_command(None) is None
     assert board.resume_command(run(session_id="s")) is None

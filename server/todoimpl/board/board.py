@@ -15,6 +15,7 @@ from . import cyclefloor, outrank
 from .askfallback import fallback
 from .card import Context, build_card, cycle_end
 from .partedit import with_bodies
+from .status import TERM
 from .umbrella import detail
 
 if TYPE_CHECKING:
@@ -102,6 +103,21 @@ def resume_command(run: RunState | None) -> str | None:
     return f"cd {shlex.quote(run.worktree)} && claude --resume {shlex.quote(run.session_id)}"
 
 
+def session_of(run: RunState | None) -> str | None:
+    """Return the card's Claude Code session id: the headless one, else its terminal session's (`term`).
+
+    A terminal card keeps no `session_id` of its own: term/watch.py records its tmux session under `term`, so
+    without this its drawer showed only the note's text and never the session's work (kuhy, 2026-12-15).
+    """
+    if run is None:
+        return None
+    if run.session_id:
+        return run.session_id
+    view = run.extra.get(TERM)
+    sid = view.get("session_id") if isinstance(view, dict) else None
+    return sid if isinstance(sid, str) and sid else None
+
+
 def _stages(run: RunState | None) -> list[dict[str, Any]]:
     """Return the stage history of the current cycle; a run that recorded none gets its current stage."""
     if run is None:
@@ -155,7 +171,7 @@ def build_task(
         "branch": run.branch if run is not None else None,
         "resume_command": resume_command(run),
         # the card's Claude Code session: its drawer shows that session's transcript, as a session card's does
-        "session_id": (run.session_id or None) if run is not None else None,
+        "session_id": session_of(run),
         "lesson": run.lesson if run is not None else None,
         "error": run.error if run is not None else None,
         **({"umbrella": umbrella} if umbrella is not None else {}),
