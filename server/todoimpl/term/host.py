@@ -1,8 +1,8 @@
 """The tmux server the card sessions live in: `tmux -L todoimpl`, one session `ti-<card>` per card.
 
 The server runs from the `todoimpl-tmux.service` user unit, so it outlives board restarts, deploys and the
-night lockdown (the GUI going away only ends attached clients). The board never reads a pane: it starts,
-types, kills, and says whether the session's `claude` still runs.
+night lockdown (the GUI going away only ends attached clients). The board starts, types, kills, says whether
+the session's `claude` still runs, and reads the pane only of a session that never reached its first hook.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ from __future__ import annotations
 import shlex
 import subprocess
 from typing import TYPE_CHECKING
+
+from . import trust
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -88,10 +90,14 @@ def start_argv(card: str, cwd: Path, run_dir: Path | None, line: str) -> list[st
 
 
 def start(card: str, cwd: Path, run_dir: Path | None, line: str) -> None:
-    """Start the card's session; a live one is left alone. Raises RuntimeError when tmux refuses."""
+    """Start the card's session; a live one is left alone. Raises RuntimeError when tmux refuses.
+
+    `cwd` is trusted for Claude Code first: its "trust this folder?" dialog would hold the session (`trust.py`).
+    """
     ensure_server()
     if alive(card):
         return
+    trust.ensure(cwd)
     if exists(card):  # a dead pane (claude ended): run the new line in it
         done = run("respawn-pane", "-k", "-t", pane(card), "-c", str(cwd), f"zsh -ic {shlex.quote(line)}")
     else:
@@ -99,6 +105,12 @@ def start(card: str, cwd: Path, run_dir: Path | None, line: str) -> None:
     if done.returncode != 0:
         msg = f"tmux could not start {name(card)}: {done.stderr.strip()[:300]}"
         raise RuntimeError(msg)
+
+
+def screen(card: str) -> str:
+    """Return what the card's pane shows now ("" when tmux cannot say)."""
+    done = run("capture-pane", "-p", "-t", pane(card))
+    return done.stdout if done.returncode == 0 else ""
 
 
 def exists(card: str) -> bool:

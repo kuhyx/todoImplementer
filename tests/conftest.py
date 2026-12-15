@@ -11,6 +11,7 @@ import home_guard
 import pytest
 import test_parallel
 import test_shard
+from tmux_guard import _no_real_tmux  # noqa: F401 - an autouse fixture, collected from here
 from todoimpl.apikey import cache
 from todoimpl.apikey.monitor import KeyMonitor
 from todoimpl.board import clone as clones

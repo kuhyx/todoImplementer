@@ -2,6 +2,9 @@
 
 Kinds, the first that fits wins:
 - `ended`: the session's `claude` exited (the pane is dead); Send resumes it.
+- `blocked`: `STARTUP` s after the start no hook has run: Claude Code waits at a dialog of its own (trust,
+  login, an API key) that nobody in the pane answers; the text is what the pane shows (7d988c9f-0 sat 5 h
+  as Working at "trust this folder?").
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
@@ -15,14 +18,19 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import needs
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 FILE = "term.json"
 FRESH = 10.0
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 TEXT = 1500
+STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hook
+PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
 
 
 @dataclass(frozen=True)
@@ -116,14 +124,19 @@ def _last_reply(records: list[dict[str, Any]]) -> str:
     return ""
 
 
-def read(run_dir: Path, *, alive: bool, now: float) -> View:
-    """Return what the card's session does now; `alive` = its tmux pane still runs `claude`."""
+def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | None = None) -> View:
+    """Return what the card's session does now; `alive` = its tmux pane still runs `claude`.
+
+    `screen` reads the pane; it is called only for a session that has had no hook for `STARTUP` seconds.
+    """
     term = read_term(run_dir)
     sid, path = term.get("session_id"), term.get("transcript")
     if not alive:
         return View("ended", str(term.get("last_message") or "")[-TEXT:], sid, path)
     transcript = Path(path) if isinstance(path, str) else None
     if transcript is None or not transcript.is_file():
+        if not term and screen is not None and now - _started(run_dir, now) > STARTUP:
+            return View("blocked", shown(screen()), sid, path)
         return View("working", "", sid, path)  # just started: no SessionStart yet
     mtime = transcript.stat().st_mtime
     state, reply = _turn(_records(transcript))
@@ -135,6 +148,20 @@ def read(run_dir: Path, *, alive: bool, now: float) -> View:
     if state == "working" or now - mtime < FRESH:
         return View("working", "", sid, path)
     return settled(reply, sid, path)
+
+
+def _started(run_dir: Path, now: float) -> float:
+    try:
+        return (run_dir / PROMPT).stat().st_mtime
+    except OSError:
+        return now  # not a fresh start of the board's: never call it blocked
+
+
+def shown(screen: str) -> str:
+    """Return the pane's text without blank lines and rules, its end when long."""
+    lines = [ln.strip() for ln in screen.splitlines()]
+    kept = [ln for ln in lines if ln and set(ln) - set("─━-═ ")]
+    return "\n".join(kept)[-TEXT:]
 
 
 def settled(reply: str, sid: str | None, path: str | None) -> View:

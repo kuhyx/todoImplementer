@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from todoimpl.term import driver, host, needs, status
 
 HOOK = str(Path(status.__file__).parent / "hooks" / "ti_status.py")
@@ -143,7 +144,8 @@ def test_the_hook_does_nothing_outside_a_card(tmp_path: Path) -> None:
     assert list(tmp_path.iterdir()) == []
 
 
-def test_the_start_line_is_his_wrapper(tmp_path: Path) -> None:
+def test_the_start_line_is_his_wrapper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(host, "SOCKET", "todoimpl")  # the live name; the tests' guard gives each its own
     line = host.claude_line(tmp_path / "p.md", model="claude-opus-5-5")
     assert line == f'claude --model claude-opus-5-5 "$(<{tmp_path / "p.md"})"'
     argv = host.start_argv("abc-0", tmp_path, tmp_path, line)

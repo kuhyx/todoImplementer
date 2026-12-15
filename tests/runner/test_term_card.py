@@ -127,6 +127,7 @@ def test_a_model_pick_types_slash_model_and_cancel_kills_the_session(world: Env,
     try:
         sched.start(CARD)
         wait(lambda: state(world).stage == driver.STAGE)
+        _session(world.root / CARD, _settled("Hi"))  # its SessionStart hook ran
         sched.set_model(CARD, "claude-opus-5-5")
         assert tmux.typed == [(CARD, "/model claude-opus-5-5")]
         assert state(world).extra["model_pin"] == "claude-opus-5-5"
@@ -155,5 +156,21 @@ def test_a_session_tmux_refuses_fails_with_the_reason(
             st.error == "The terminal session could not start: tmux could not start ti-abcd1234-0: no server"
         )
         assert st.extra["failed_stage"] == driver.STAGE
+    finally:
+        sched.close()
+
+
+def test_a_model_pick_before_the_first_hook_starts_the_session_again_on_it(world: Env, tmux: Tmux) -> None:
+    """7d988c9f-0: the session sat at Claude Code's trust dialog; `/model` + Enter there means "No, exit"."""
+    sched, _ = boot(world)
+    try:
+        sched.start(CARD)
+        wait(lambda: state(world).stage == driver.STAGE)
+        sched.set_model(CARD, "claude-opus-5-5")
+        assert tmux.typed == []
+        assert tmux.killed == [CARD]
+        assert len(tmux.started) == 2
+        assert tmux.started[-1][2] == f'claude --model claude-opus-5-5 "$(<{world.root / CARD / host.PROMPT})"'
+        assert state(world).extra["model_pin"] == "claude-opus-5-5"
     finally:
         sched.close()

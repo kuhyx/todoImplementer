@@ -25,6 +25,10 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
   - The session works in the card's worktree.
   - A note with no repo works in its run folder.
   - A model pin adds `--model`. With no pin, his own model runs.
+  - Before the start the board trusts the folder for Claude Code (`term/trust.py`).
+    - Claude Code asks "trust this folder?" the first time it opens a repo, and its first choice is "No, exit".
+    - Nobody answers it in the pane: 7d988c9f-0 (a repo triage had just made) sat there 5 h as Working.
+    - So `~/.claude.json` gets `projects[<path>].hasTrustDialogAccepted`, for the repo root and the folder.
 - `term/driver.py` starts the session. The card then rests at stage `term`.
 - If tmux says no, the card fails and shows why. Retry starts it again.
 
@@ -62,6 +66,9 @@ same transcript goes on:
 - In the midst of a turn, Claude Code queues the text, as when he types.
 - Send on a dead session runs `claude --resume <id> <text>` in the same tmux session.
 - A model pick types `/model <id>` in the session.
+- A session that has not reached its first hook (no `term.json`) is started again on the new pin instead.
+  `/model` and Enter would land in whatever dialog holds it.
+- The drawer of a running card has the model and priority pickers beside Send.
 - If Claude Code asks "Switch model?", the pick says yes with Enter.
 - `/model` also saves the pick in `~/.claude/settings.json` as the default for each new session.
 - So the pick then puts his old default back.
@@ -86,31 +93,7 @@ same transcript goes on:
 
 ## The automatic note runs on its own
 
-kuhy (2026-12-14), on the automatic note resting in Finished with 30 open tickets:
-"they should work like 'dark software factory': completely without me interfering with them".
-It stays a terminal session ("it is ok that they are a terminal session, I asked for it").
-
-- `term/autopilot.py` (the overseer) looks at each open automatic note every 30 s.
-  - `board/autorun.py` says which note that is: an umbrella with the header line `Automatic: all`.
-- Its session works, or it or a subagent wrote in the last 3 min: the overseer waits.
-  - A background agent writes only `<session>/subagents/*.jsonl` (`status.last_write`).
-- Its session rests (finished, needs or ended) and a box is open: Opus writes the next message.
-  - It is a tool-less one-shot (`runner/oneshot.py`, kind `autopilot`).
-  - It reads the open tickets, the session's last reply and its own last message.
-  - The board types the message in, as Send does. An ended session resumes with it.
-  - `WAIT` sends nothing: a job of the session still runs.
-  - `KUHY: <what>` makes the card Needs you with that one thing. Once the session works again, the mark goes.
-- A nudge after which no box closed makes the next one wait longer: 10 min, 30 min, 1 h, 3 h, then 6 h.
-  - It never gives up: the card is always running or done.
-- No box is open: the overseer closes the note.
-  - It reads the note fresh first, so a ticket filed since is never swept up.
-  - It closes only the section, then rests the card as Done does. That ends the session.
-  - The next ticket starts a new note.
-- Status (`board/status.py`): a resting session of the note with an open box is Working, in Running.
-  - Its card line says the overseer is writing the next step, or when it sends it.
-  - Permission and plan-limit waits show as for any card.
-- The record lives in `extra["autopilot"]` of the run: `at`, `next`, `open`, `fruitless`, `said`, `kuhy`.
-  - `Scheduler.mark` writes it under the lock the term watch writes under.
+Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 ## `errors/close.py`
 
@@ -138,6 +121,7 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
 | Kind | When | Card state |
 |---|---|---|
 | ended | the `claude` in the pane has quit | Says done (Needs you) |
+| blocked | no hook ran 30 s after a fresh start: a dialog of Claude Code's holds it; the text is the pane | Needs you |
 | permission | a `permission_prompt` came after the last transcript write | Needs you |
 | limit | the turn hit the plan limit | Paused: plan limit |
 | working | no `turn_duration` came since the last prompt | Working |

@@ -24,6 +24,7 @@ from todoimpl.board import state as store
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
+from todoimpl.term import status as term_status
 
 from . import adopt, prepin
 from .files import read_json, write_json
@@ -112,12 +113,30 @@ def _term_pick(sched: Scheduler, card: str, model: str, note: str) -> None:
     from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
 
     try:
-        if term_host.alive(card):
+        if term_host.alive(card) and not term_status.read_term(sched.root / card):
+            _restart_fresh(sched, card)
+        elif term_host.alive(card):
             term_keys.model(card, model)
     except RuntimeError as exc:
         raise RunnerError(str(exc), "conflict") from exc
     if note:
         sched.send(card, note)
+
+
+def _restart_fresh(sched: Scheduler, card: str) -> None:
+    """Start again, on the new pin, a session that never reached its first hook.
+
+    It has done nothing yet, and `/model` typed into it would land in whatever dialog holds it (7d988c9f-0:
+    Claude Code's "trust this folder?", whose Enter is "No, exit").
+    """
+    run_dir = sched.root / card
+    st = store.load(run_dir)
+    prompt = run_dir / term_host.PROMPT
+    if st is None or not prompt.is_file():
+        return
+    term_host.kill(card)
+    line = term_host.claude_line(prompt, model=term_driver.pinned(st))
+    term_host.start(card, term_driver.cwd_of(st, run_dir), run_dir, line)
 
 
 def _saved(sched: Scheduler, card: str, model: str) -> bool:

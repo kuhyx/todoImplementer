@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from dataclasses import replace
@@ -17,13 +18,14 @@ from todoimpl.todo_mcp.model import TodoError, upstream_text
 from . import images, noteimages, uploads
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from todoimpl.http.newtask import NewTask
     from todoimpl.service.cache import TaskCache
     from todoimpl.service.cards import CardTask
     from todoimpl.todo_mcp.client import TodoClient
 
+log = logging.getLogger("todoimpl.newtask")
 UPSTREAM, NOT_FOUND, BAD = "upstream_unavailable", "not_found", "bad_request"
 
 # The lookup forces a fetch that starts after the add (T2046); a few more tries cover a todo app that lists
@@ -58,6 +60,34 @@ def _holds(card: CardTask, note8: str, title: str) -> bool:
     return (note8, title) in found
 
 
+TWIN_MIN = 40  # characters of title and shared body that make a repeat a twin, not a short common title
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def twin(cards: Iterable[CardTask], title: str, body: str) -> str | None:
+    """Return the note id8 of an open note this new one repeats: the same title, one body the start of the other.
+
+    kuhy's note made in the todo app at 13:41 came in again as a board New task at 13:49 (2026-12-15,
+    c3b64c37 and f8c35a27): two cards, one ran on Sonnet while the Opus pick sat on the other. The longer
+    body is kept (he kept typing in the first one).
+    """
+    want, text = _flat(title), _flat(body)
+    for card in cards:
+        if card.status == "done":
+            continue
+        sections = [(p.note_id, p.title, p.body) for p in card.parts] or [(card.item.note_id, card.title, card.body)]
+        for note, other_title, other_body in sections:
+            other = _flat(other_body)
+            short = min(text, other, key=len)
+            related = other.startswith(text) or text.startswith(other)
+            if _flat(other_title) == want and related and len(want) + len(short) >= TWIN_MIN:
+                return note[:8]
+    return None
+
+
 class NewTaskService:
     """Implements todoimpl.http.newtask.NewTaskApi over the todo client and the board cache."""
 
@@ -82,6 +112,9 @@ class NewTaskService:
 
     def _loose(self, task: NewTask) -> str:
         """Add a repo-less note through the todo CLI (MCP add_task needs a repo); triage files it (T2347)."""
+        if not task.images and not task.files and (same := twin(self._cache.snapshot().tasks, task.title, task.body)):
+            log.info("new task %r repeats open note %s: not added again", task.title[:80], same)
+            return same
         body = self._linked(task)
         try:
             return create_umbrella("\n\n".join([f"# {task.title}", body]).strip(), by="kuhy")[:8]

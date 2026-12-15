@@ -39,3 +39,7 @@ Sessions cannot log in to dufs, so every stage prompt rewrites those links to th
 asking the session to open each with Read (`prompts/texts.py`, `newtask/images.localize`); this covers files
 attached in the todo app too. Each file found on this PC is first copied to `<run dir>/attachments/<folder>/<file>`
 and the line names the copy (`images.copy_into`). Every turn gets the images root as an extra `--add-dir` when it exists.
+
+A repo-less New task that repeats an open note (the same title, one body the start of the other, no files) adds
+nothing and answers with that note (`newtask/service.twin`). kuhy's note from the todo app came in again from the
+board 8 minutes later (c3b64c37 and f8c35a27, 2026-12-15): two cards, and his Opus pick sat on the one not running.
