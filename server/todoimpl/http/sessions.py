@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -207,11 +208,39 @@ def _board_hosted(session_id: str) -> Path | None:
     return next(iter(sorted(api.projects_dir().glob(f"*/{session_id}.jsonl"))), None)
 
 
+WAIT_S = 20.0  # the longest a ?wait=1 read holds its request open
+WATCH_S = 0.1  # how often it looks at the transcript's size meanwhile
+
+
+def grown(path: Path, end: int, limit: float = WAIT_S, step: float = WATCH_S) -> bool:
+    """Wait until a whole line is written past `end` bytes, at most `limit` s; True when one was.
+
+    kuhy, 2026-12-15: "why read every n seconds? Just watch it and once claude posts something ... show it".
+    The page asks again at once after each answer, so a new line shows within `step` s of being written.
+    """
+    deadline, seen = time.monotonic() + limit, end
+    while True:
+        try:
+            size = path.stat().st_size
+            if size > seen:  # a whole new line: a line still being written is not served yet
+                with path.open("rb") as handle:
+                    handle.seek(end)
+                    if b"\n" in handle.read(size - end):
+                        return True
+                seen = size
+        except OSError:
+            return False
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(step)
+
+
 def transcript_page(session_id: str, query: str) -> Reply:
     """Serve one page of a session's transcript; opening it clears the session's `waiting`."""
     if api.canonical_id(session_id) is None:
         return error_reply("bad_request", "id must be a lowercase hyphenated UUID")
     params = parse_qs(query, keep_blank_values=True)
+    wait = params.pop("wait", None) == ["1"]  # ?after=<end>&wait=1: answer once the transcript grows (long poll)
     if not set(params) <= {"before", "after"} or len(params) > 1 or any(len(v) != 1 for v in params.values()):
         return error_reply("bad_request", "at most one of ?before=<start> or ?after=<end>")
     offsets = {k: v[0] for k, v in params.items()}
@@ -222,6 +251,8 @@ def transcript_page(session_id: str, query: str) -> Reply:
     if session is None and path is None:
         return error_reply("not_found", "no such session")
     before, after = (int(offsets[k]) if k in offsets else None for k in ("before", "after"))
+    if wait and after is not None and path is not None:
+        grown(path, after)
     try:
         found = transcript.page(path, before, after)
     except transcript.OffsetError as exc:

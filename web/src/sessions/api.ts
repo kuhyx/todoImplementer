@@ -16,7 +16,7 @@ export type Page = null | { after: number } | { before: number };
 export function transcriptUrl(id: string, page: Page = null): string {
   const base = `${LIST_URL}/${encodeURIComponent(id)}/transcript`;
   if (page === null) return base;
-  return "after" in page ? `${base}?after=${String(page.after)}` : `${base}?before=${String(page.before)}`;
+  return "after" in page ? `${base}?after=${String(page.after)}&wait=1` : `${base}?before=${String(page.before)}`;
 }
 
 export const loadTranscript = (id: string, page: Page = null): Promise<Transcript> => getJson(transcriptUrl(id, page), transcript);
