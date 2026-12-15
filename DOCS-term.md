@@ -154,6 +154,7 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
     user should check it out ... and either say a magic word 'yes we are done' or click on 'Done'".
   - The drawer shows the session's transcript: its last prompts, replies and tool calls, not the note text.
     `/api/task/<id>` gives the terminal session's id as `session_id` (`board.session_of`).
+    After a handoff, `previous_session_id` (`chain.previous`) is shown above it.
   - He checks it, then clicks Done manually, or sends it more.
   - Or he types `yes we are done` into the session (`term/doneword.py`; "Yes, we're done!" counts too).
     The status hook stamps `done_word_at` in `term.json`. `term/doneclose.py` sees it within 3 s

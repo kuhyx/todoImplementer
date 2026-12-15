@@ -80,6 +80,8 @@ export const taskDetail = z.strictObject({
   live_check: liveCheck.nullable(),
   peer: peerThread.optional(),
   plan_md: z.string().nullable(),
+  /** The session `session_id` continues after a handoff: the drawer shows its transcript above. */
+  previous_session_id: z.string().nullable(),
   questions: z.array(question),
   resume_command: z.string().nullable(),
   self_check: selfCheck,

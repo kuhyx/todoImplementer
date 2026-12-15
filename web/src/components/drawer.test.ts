@@ -1,5 +1,5 @@
 /** The task drawer in the session drawer's format (kuhy, 2026-12-14: every card in one format). */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Action } from "@/lib/schemas-common";
 
@@ -82,5 +82,28 @@ describe("task drawer", () => {
     await open(card("working"), TRANSCRIPT);
     q(".drawer").dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
     expect(env.drawer.hidden).toBe(true);
+  });
+
+  it("after a handoff it shows the session the card's one continues above it, on a fresh open and on a swap", async () => {
+    const EARLIER = "0b1c2d3e-0000-4000-8000-00000000000e";
+    const NEXT = "0b1c2d3e-0000-4000-8000-00000000000f";
+    const page = (id: string, text: string) => () => ({ end: 10, entries: [{ ...REPLY, text }], id, more: false, running: false, start: 0 });
+    const c = card("working");
+    let detail = { ...makeDetail(c), previous_session_id: EARLIER };
+    await open(c, {
+      ...TRANSCRIPT,
+      [`GET /api/sessions/${EARLIER}/transcript`]: page(EARLIER, "sent just before the handoff"),
+      [`GET /api/sessions/${NEXT}/transcript`]: page(NEXT, "the next one"),
+      [`GET /api/task/${c.id}`]: () => detail,
+    });
+    await settle(0);
+    const shown = (): string[] => [...document.querySelectorAll<HTMLElement>("[data-transcript]")].filter((t) => !t.hidden).map((t) => t.dataset.transcript ?? "");
+    expect(shown()).toEqual([EARLIER, SESSION]);
+    expect(q(`[data-transcript="${EARLIER}"]`).textContent).toContain("sent just before the handoff");
+    detail = { ...detail, previous_session_id: SESSION, session_id: NEXT };
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle(0);
+    expect(shown()).toEqual([SESSION, NEXT]);
+    expect(q(`[data-transcript="${SESSION}"]`).textContent).toContain("All four steps are in.");
   });
 });
