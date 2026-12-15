@@ -3,7 +3,7 @@
  * 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). An icon bar (Open in terminal, Copy
  * attach command, Start, Done, Delete, Close), the title and one meta line, the transcript of the card's Claude
  * Code session (the note's own text until it has one), and Message to Claude with Send. A card with no session
- * yet (Backlog) has its model and priority pickers where the message box goes. Every button is one of the card's
+ * yet (Backlog) has its model and priority pickers where the message box goes; a running one has them beside Send. Every button is one of the card's
  * server actions, so it is offered only when it can succeed and a disabled one carries the server's reason.
  */
 import type { Action, ActionId } from "@/lib/schemas-common";
@@ -49,6 +49,7 @@ export class TiDrawer extends HTMLElement {
   #stops: (() => void)[] = [];
   #transcript: null | Transcript = null;
   #transcriptOf: null | string = null;
+  readonly #pickerCache = new Map<string, { element: HTMLElement; key: string }>();
   /** The session the card's one continues after a handoff, shown above it. */
   #earlier: null | Transcript = null;
   #isBusy = false;
@@ -193,20 +194,41 @@ export class TiDrawer extends HTMLElement {
 
   #paintFooter(): void {
     const send = this.#action("send");
+    const pickers = this.#pickers();
     if (send !== undefined) {
+      // A running card keeps its model and priority pickers beside Send (kuhy, 2026-12-15, 7d988c9f-0: "I cannot change model of this task").
       const button = withReason(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), send);
-      if (this.#footer.firstElementChild !== this.#box) this.#footer.replaceChildren(this.#box, h("div", { class: "send-row" }, this.#note, h("span", { attrs: { "data-slot": "send" } })));
+      if (this.#footer.firstElementChild !== this.#box) this.#footer.replaceChildren(this.#box, h("div", { class: "send-row" }, this.#note, h("span", { attrs: { "data-slot": "pickers" } }), h("span", { attrs: { "data-slot": "send" } })));
+      this.#slot("pickers", pickers);
       this.#footer.querySelector('[data-slot="send"]')?.replaceChildren(button);
       return;
     }
-    const pickers = (["model", "priority"] as const).flatMap((id) => {
-      const action = this.#action(id);
-      return action?.choices === undefined ? [] : [this.#picker(action)];
-    });
     this.#footer.replaceChildren(h("div", { class: "send-row" }, this.#note, ...pickers));
   }
 
-  /** The model or priority a card starts with: a select of the server's choices, posted on change. */
+  /** The model and priority pickers the card offers; one whose action did not change is the same element, so an open select stays open. */
+  #pickers(): HTMLElement[] {
+    return (["model", "priority"] as const).flatMap((id) => {
+      const action = this.#action(id);
+      if (action?.choices === undefined) return [];
+      const key = JSON.stringify(action);
+      const kept = this.#pickerCache.get(id);
+      if (kept?.key === key) return [kept.element];
+      const element = this.#picker(action);
+      this.#pickerCache.set(id, { element, key });
+      return [element];
+    });
+  }
+
+  /** Puts `children` in the footer slot unless they are there already. */
+  #slot(name: string, children: readonly HTMLElement[]): void {
+    const slot = this.#footer.querySelector(`[data-slot="${name}"]`);
+    if (slot === null) return;
+    const same = slot.children.length === children.length && children.every((child, index) => slot.children[index] === child);
+    if (!same) slot.replaceChildren(...children);
+  }
+
+  /** The model or priority of a card: a select of the server's choices, posted on change. */
   #picker(action: Action): HTMLElement {
     const select = h(
       "select",

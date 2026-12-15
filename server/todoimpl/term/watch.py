@@ -41,7 +41,7 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
             lock: threading.Condition | None = None) -> bool:  # fmt: skip
     """Read one card's session (tmux and files, outside `lock`) and store its view; True when it changed."""
     run_dir = root / card
-    view = status.read(run_dir, alive=host.alive(card), now=now).as_dict()
+    view = status.read(run_dir, alive=host.alive(card), now=now, screen=lambda: host.screen(card)).as_dict()
     with lock or threading.Lock():
         st = store.load(run_dir)
         if st is None or st.stage != STAGE or st.extra.get(KEY) == view:

@@ -18,6 +18,11 @@
   gap: var(--space-2);
 }
 
+/* A running card's model and priority pickers sit in the row as its own items. */
+.send-row > [data-slot="pickers"] {
+  display: contents;
+}
+
 .send-images:empty {
   display: none;
 }

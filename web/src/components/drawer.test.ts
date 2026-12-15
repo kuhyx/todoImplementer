@@ -38,6 +38,21 @@ describe("task drawer", () => {
     expect(posts()).toEqual([`/api/task/${c.id}/start`]);
   });
 
+  it("a running card keeps its model picker beside Send, and a pick posts it (7d988c9f-0)", async () => {
+    const model: Action = { choices: [{ id: "claude-opus-5-5", label: "Opus" }, { id: "claude-sonnet-5-5", label: "Sonnet" }], enabled: true, id: "model", label: "Model", reason: null, value: "claude-sonnet-5-5" };
+    const send: Action = { enabled: true, id: "send", label: "Send to Claude", reason: null };
+    const c = { ...card("working"), actions: [send, model] };
+    await open(c, TRANSCRIPT);
+    await settle(0);
+    expect(q("textarea[name=send]")).not.toBeNull();
+    const select = q<HTMLSelectElement>('.drawer-send select[data-action="model"]');
+    expect(select.value).toBe("claude-sonnet-5-5");
+    select.value = "claude-opus-5-5";
+    select.dispatchEvent(new Event("change"));
+    await settle(0);
+    expect(posts()).toEqual([`/api/task/${c.id}/model`]);
+  });
+
   it("draws every action in the bar and a disabled one carries the server's reason", async () => {
     const c = { ...card("working"), actions: [...card("working").actions, { enabled: true, id: "wont", label: "Won't do", reason: null } as Action, { enabled: false, id: "open", label: "Open in terminal", reason: "it has no terminal" } as Action] };
     await open(c, TRANSCRIPT);
