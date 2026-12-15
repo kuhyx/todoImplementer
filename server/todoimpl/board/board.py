@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.asks.view import items as ask_items
 from todoimpl.peer.book import thread_of
 from todoimpl.runner.parsing import parse_questions
+from todoimpl.sessions import chain
+from todoimpl.sessions.api import projects_dir
 
 from . import cyclefloor, outrank
 from .askfallback import fallback
@@ -117,6 +119,11 @@ def session_of(run: RunState | None) -> str | None:
     return sid if isinstance(sid, str) and sid else None
 
 
+def previous_of(session_id: str | None) -> str | None:
+    """Return the session the card's session continues after a handoff (the context gate), else None."""
+    return chain.previous(session_id, projects_dir()) if session_id else None
+
+
 def _stages(run: RunState | None) -> list[dict[str, Any]]:
     """Return the stage history of the current cycle; a run that recorded none gets its current stage."""
     if run is None:
@@ -171,6 +178,7 @@ def build_task(
         "resume_command": resume_command(run),
         # the card's Claude Code session: its drawer shows that session's transcript, as a session card's does
         "session_id": session_of(run),
+        "previous_session_id": previous_of(session_of(run)),
         "lesson": run.lesson if run is not None else None,
         "error": run.error if run is not None else None,
         **({"umbrella": umbrella} if umbrella is not None else {}),

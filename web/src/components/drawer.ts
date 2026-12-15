@@ -49,6 +49,8 @@ export class TiDrawer extends HTMLElement {
   #stops: (() => void)[] = [];
   #transcript: null | Transcript = null;
   #transcriptOf: null | string = null;
+  /** The session the card's one continues after a handoff, shown above it. */
+  #earlier: null | Transcript = null;
   #isBusy = false;
   /** The action whose first click armed it (Done, Delete): the second click within ARMED_MS posts it. */
   #armed: ActionId | null = null;
@@ -97,30 +99,42 @@ export class TiDrawer extends HTMLElement {
     }
   }
 
-  /** The transcript of the card's session, or the note's text while it has none; a new session id swaps it. */
+  /**
+   * The transcript of the card's session, or the note's text while it has none; a new session id swaps it.
+   * After a handoff (the 150k context gate) the session it continues shows above it, from the server's
+   * `previous_session_id` on a fresh open or the transcript already shown on a swap, so what kuhy sent just
+   * before the handoff does not vanish (kuhy, 2026-12-15, on 1a0b134a-0: "I send the message ... it did not appear").
+   */
   #paintFeed(detail: TaskDetail): void {
     const sessionId = detail.session_id;
     if (sessionId === null) {
-      this.#transcript?.close();
-      this.#transcript = null;
-      this.#transcriptOf = null;
+      this.#dropTranscripts();
       this.#feed.replaceChildren(h("div", { class: "note-body" }, renderMarkdown(detail.body)));
       return;
     }
-    if (this.#transcriptOf !== sessionId) {
-      // A handoff (the 150k context gate) moves the card to a new session: the earlier one stays above it, so
-      // what kuhy sent just before the handoff does not vanish (kuhy, 2026-12-15, on 1a0b134a-0).
-      const earlier = this.#transcript;
-      earlier?.close();
-      this.#transcript = new Transcript(sessionId);
-      this.#transcriptOf = sessionId;
-      if (earlier === null) {
-        this.#feed.replaceChildren(this.#transcript.element);
-      } else {
-        this.#feed.replaceChildren(earlier.element, h("p", { class: "card-meta", text: "Continued in a new session (handoff):" }), this.#transcript.element);
-      }
-      this.#transcript.open();
+    if (this.#transcriptOf === sessionId) return;
+    const previousId = detail.previous_session_id;
+    const earlier = this.#transcript ?? (previousId === null ? null : new Transcript(previousId));
+    if (this.#earlier !== earlier) this.#earlier?.close();
+    this.#earlier = earlier;
+    this.#transcript = new Transcript(sessionId);
+    this.#transcriptOf = sessionId;
+    if (earlier === null) {
+      this.#feed.replaceChildren(this.#transcript.element);
+    } else {
+      // left open: it stops asking on its own once its turn is over, and the drawer's close closes it
+      this.#feed.replaceChildren(earlier.element, h("p", { class: "card-meta handoff-note", text: "Continued in a new session (handoff):" }), this.#transcript.element);
+      earlier.open();
     }
+    this.#transcript.open();
+  }
+
+  #dropTranscripts(): void {
+    this.#earlier?.close();
+    this.#earlier = null;
+    this.#transcript?.close();
+    this.#transcript = null;
+    this.#transcriptOf = null;
   }
 
   #paint(): void {
@@ -275,9 +289,7 @@ export class TiDrawer extends HTMLElement {
     for (const stop of this.#stops) stop();
     this.#stops = [];
     clearTimeout(this.#armTimer);
-    this.#transcript?.close();
-    this.#transcript = null;
-    this.#transcriptOf = null;
+    this.#dropTranscripts();
     const opener = this.#opener;
     this.#id = null;
     this.#detail = null;
