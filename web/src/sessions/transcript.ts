@@ -3,7 +3,8 @@
  * row that expands on click to its input in full and its output (a "cut" glyph when the server cut it at 4,000
  * characters), a sub-agent call as one row that expands to its prompt and final result. Newest at the bottom;
  * scrolling up (or the button at the top) loads the page before `start`. While the server says `running`, it reads
- * `?after=end` every 3 s, and stops when the turn ends or the transcript is closed. A late `result` entry fills the
+ * `?after=end&wait=1` (the server answers once the transcript grows, at most 20 s on) and asks again
+ * at once, so a new line shows as soon as Claude writes it; it stops when the turn ends or the transcript is closed. A late `result` entry fills the
  * tool row with the same id.
  */
 import type { Page } from "@/sessions/api";
@@ -17,7 +18,9 @@ import { renderMarkdown } from "@/lib/markdown";
 import { loadTranscript, transcriptUrl } from "@/sessions/api";
 import { talk } from "@/sessions/labels";
 
-export const TRANSCRIPT_POLL_MS = 3000;
+export const TRANSCRIPT_POLL_MS = 100; // the gap between two long-poll reads (kuhy: "just watch it")
+/** After a failed read, the next one waits this long, so a down server is not asked ten times a second. */
+export const TRANSCRIPT_RETRY_MS = 3000;
 /** Scrolled this close to the top, the older page loads. */
 const NEAR_TOP_PX = 48;
 const NEAR_BOTTOM_PX = 48;
@@ -114,7 +117,8 @@ export class Transcript {
 
   #schedule(): void {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => { this.#timer = undefined; void this.#load("poll"); }, TRANSCRIPT_POLL_MS);
+    const gap = this.#error === null ? TRANSCRIPT_POLL_MS : TRANSCRIPT_RETRY_MS;
+    this.#timer = setTimeout(() => { this.#timer = undefined; void this.#load("poll"); }, gap);
   }
 
   #page(kind: Load): Page {

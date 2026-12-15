@@ -4,7 +4,7 @@ import { entry, sid, tool, transcriptPage } from "#fixtures/fixture-sessions";
 import { stubFetch } from "#fixtures/net";
 import { flush } from "#fixtures/sessions-harness";
 import { transcriptUrl } from "@/sessions/api";
-import { Transcript, TRANSCRIPT_POLL_MS } from "@/sessions/transcript";
+import { Transcript, TRANSCRIPT_POLL_MS, TRANSCRIPT_RETRY_MS } from "@/sessions/transcript";
 
 const ID = sid(1);
 const URL_ = `/api/sessions/${ID}/transcript`;
@@ -80,7 +80,7 @@ describe("the transcript", () => {
     expect(q(view, ".tx-error").title).toBe("the tool answered an error");
   });
 
-  it("polls ?after=end every 3 s while running, appends, fills a late result into its tool row, and stops when the turn ends", async () => {
+  it("long-polls ?after=end while running, appends, fills a late result into its tool row, and stops when the turn ends", async () => {
     const pages = [
       transcriptPage(1, { end: 900, entries: [entry({ text: "go" }), tool("t9", { output: null })], running: true }),
       transcriptPage(1, { end: 1200, entries: [entry({ id: "t9", kind: "result", output: "done 9", text: "" }), entry({ kind: "reply", text: "pong" })], running: true, start: 900 }),
@@ -90,16 +90,16 @@ describe("the transcript", () => {
     const { onIdle, stub, view } = mountTranscript(() => pages[Math.min(index++, pages.length - 1)]);
     view.open();
     await flush();
-    expect(q(view, ".tx-status .loader").textContent).toContain("every 3 s");
+    expect(q(view, ".tx-status .loader").textContent).toContain("Watching");
     await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
     await flush();
-    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900`]);
+    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900&wait=1`]);
     expect(qa(view, ".tx-list > li").map((row) => row.dataset.kind)).toEqual(["prompt", "tool", "reply"]);
     q(view, ".tx-tool-head").click();
     expect(q(view, ".tx-output").textContent).toBe("done 9");
     await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
     await flush();
-    expect(urls(stub).at(-1)).toBe(`${URL_}?after=1200`);
+    expect(urls(stub).at(-1)).toBe(`${URL_}?after=1200&wait=1`);
     expect(onIdle).toHaveBeenCalledOnce();
     expect(view.element.querySelector(".tx-status .loader")).toBeNull();
     await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS * 3);
@@ -117,7 +117,24 @@ describe("the transcript", () => {
     view.open();
     await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
     await flush();
-    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900`]);
+    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900&wait=1`]);
+  });
+
+  it("after a failed long poll, waits TRANSCRIPT_RETRY_MS before asking again, not TRANSCRIPT_POLL_MS", async () => {
+    let isFail = false;
+    const { stub, view } = mountTranscript(() => (isFail ? new Error("down") : transcriptPage(1, { running: true })));
+    view.open();
+    await flush();
+    isFail = true;
+    await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
+    await flush();
+    expect(stub.calls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(TRANSCRIPT_RETRY_MS - TRANSCRIPT_POLL_MS);
+    expect(stub.calls).toHaveLength(2);
+    isFail = false;
+    await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
+    await flush();
+    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900&wait=1`, `${URL_}?after=900&wait=1`]);
   });
 
   it("follows a turn a send just started (kick), though the last read said it was idle", async () => {
@@ -130,7 +147,7 @@ describe("the transcript", () => {
     view.kick();
     await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS);
     await flush();
-    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900`]);
+    expect(urls(stub)).toEqual([URL_, `${URL_}?after=900&wait=1`]);
   });
 
   it("loads the page before `start` on scrolling up (or its button) and puts it above", async () => {

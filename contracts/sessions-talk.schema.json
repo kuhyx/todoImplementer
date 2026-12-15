@@ -69,7 +69,7 @@
     },
     "transcript": {
       "type": "object",
-      "description": "GET /api/sessions/<id>/transcript: one page. No query: the newest entries (up to 60). `?before=<start>`: the page before an earlier answer's `start` (scrolling up). `?after=<end>`: everything written after an earlier answer's `end` (the 3 s poll while `running`). Offsets are byte offsets into the transcript. Opening it also clears `waiting`.",
+      "description": "GET /api/sessions/<id>/transcript: one page. No query: the newest entries (up to 60). `?before=<start>`: the page before an earlier answer's `start` (scrolling up). `?after=<end>`: everything written after an earlier answer's `end` (read while `running`); `&wait=1` holds the answer until a whole new line is written or 20 s pass (the page's long poll). Offsets are byte offsets into the transcript. Opening it also clears `waiting`.",
       "properties": {
         "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
         "entries": {"type": "array", "items": {"$ref": "#/$defs/transcript_entry"}},

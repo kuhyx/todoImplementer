@@ -117,5 +117,5 @@ export const talk = {
   tooManyImages: "at most 20 images",
   transcript: "transcript",
   waiting: "waiting for you: the turn ended and its transcript is unread",
-  waitPoll: "Waiting for Claude's next lines (read every 3 s)…",
+  waitPoll: "Watching for Claude's next lines…",
 } as const;

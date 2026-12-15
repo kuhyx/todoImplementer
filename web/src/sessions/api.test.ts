@@ -62,16 +62,16 @@ describe("postSessions", () => {
 describe("the transcript and the repos", () => {
   const url = `/api/sessions/${sid(1)}/transcript`;
 
-  it("pages back with ?before=start and polls on with ?after=end", () => {
+  it("pages back with ?before=start and polls on with ?after=end&wait=1 (a long poll)", () => {
     expect(transcriptUrl(sid(1))).toBe(url);
     expect(transcriptUrl(sid(1), { before: 400 })).toBe(`${url}?before=400`);
-    expect(transcriptUrl(sid(1), { after: 900 })).toBe(`${url}?after=900`);
+    expect(transcriptUrl(sid(1), { after: 900 })).toBe(`${url}?after=900&wait=1`);
   });
 
   it("parses a page and rejects one the contract does not allow", async () => {
     const stub = stubFetch({ [`GET ${url}`]: transcriptPage(1) });
     expect((await loadTranscript(sid(1), { after: 900 })).end).toBe(900);
-    expect(stub.calls[0]?.url).toBe(`${url}?after=900`);
+    expect(stub.calls[0]?.url).toBe(`${url}?after=900&wait=1`);
     stubFetch({ [`GET ${url}`]: { ...transcriptPage(1), extra: 1 } });
     await expect(loadTranscript(sid(1))).rejects.toThrow(/unexpected shape/v);
   });

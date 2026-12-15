@@ -103,7 +103,7 @@
     "args_only_stop": {"$ref": "#/$defs/args_wrapper", "properties": {"args": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/stop_body"}}},
     "transcript_body": {
       "type": "object",
-      "description": "GET /api/sessions/<id>/transcript[?before=<start>|?after=<end>]: result data is sessions.schema.json#/$defs/transcript.",
+      "description": "GET /api/sessions/<id>/transcript[?before=<start>|?after=<end>[&wait=1]]: result data is sessions.schema.json#/$defs/transcript.",
       "properties": {
         "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
         "before": {"type": "integer", "minimum": 0},

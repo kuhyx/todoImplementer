@@ -19,8 +19,10 @@ the same routes, so the two stay in step.
   message only in a `queued_command` attachment or a `queue-operation` enqueue, and these count the same. The
   launch notice itself is never shown: until a result comes (the agent still runs, or was killed before it
   answered), the row reads "Running in the background: no report from this agent yet." Thinking blocks and
-  hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
-  the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
+  hook, meta and system records are dropped. The app polls `after` every 3 s; the page long-polls
+  `after=<end>&wait=1`, which the server holds until a whole new line is written (it stats the file every
+  100 ms, at most 20 s) and asks again at once, so a new line shows as soon as Claude writes it (kuhy,
+  2026-12-15: "just watch it"). Both read only while the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
 - **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
   <id>` in the session's own cwd. A session whose interactive claude runs in a pane of the board's tmux (a card's
   `ti-<card>`, or `ti-s-<id8>`) starts no turn: the text (and the image paths) is typed into that pane as a paste and
