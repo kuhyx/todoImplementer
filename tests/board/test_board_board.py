@@ -44,7 +44,6 @@ def test_board_groups_validates_and_counts() -> None:
         ("backlog", 2),
         ("running", 2),  # T2060: the card at the gate is shipping, not in a Ready column
         ("needs_you", 1),
-        ("finished", 0),
         ("done", 1),
     ]
     assert out["repos"] == ["alpha", "beta"]

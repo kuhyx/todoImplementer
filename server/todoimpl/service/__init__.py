@@ -120,9 +120,10 @@ def build_backend(
     from todoimpl.runner.limitprobe import LimitProbe  # noqa: PLC0415 - runner imports the service view
     from todoimpl.stall.watch import StallWatch  # noqa: PLC0415 - runner imports the service view
     from todoimpl.term.autopilot import Autopilot  # noqa: PLC0415 - runner imports the service view
+    from todoimpl.term.doneclose import DoneWords  # noqa: PLC0415 - kept with the autopilot it sits beside
     from todoimpl.triage.service import TriageService  # noqa: PLC0415 - it imports service.cards
 
-    from .dropping import close_empty  # noqa: PLC0415 - it imports the runner
+    from .dropping import close_empty, done_manually  # noqa: PLC0415 - it imports the runner
 
     monitor = KeyMonitor(client, after_write=cache.poke)
     probe = LimitProbe(root)
@@ -169,6 +170,8 @@ def build_backend(
             mark=lambda card, key, value: scheduler.mark(card, key, value),
             close=lambda card: close_empty(backend, card),
         ).start()  # fmt: skip
+        # "yes we are done" typed into a card's session closes it as Done manually (term/doneword.py).
+        DoneWords(root, close=lambda card: done_manually(backend, card)).start()
         _start_upkeep(backend, root, cache, new_tasks, scheduler)
         # A running card quiet over 60 s is logged and filed (DOCS-errors-stalls.md, "Stalls").
         StallWatch(root).start()

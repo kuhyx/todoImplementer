@@ -27,7 +27,8 @@ Color sessionKindTone(String kind) => switch (kind) {
 String sessionKindName(String kind) => switch (kind) {
   'working' => 'working',
   'needs' => 'needs you',
-  _ => 'finished',
+  'done' => 'done',
+  _ => 'says done',
 };
 
 /// The grid cell of one session card.

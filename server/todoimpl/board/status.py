@@ -49,7 +49,7 @@ class Status(StrEnum):
     SHIPPING = "shipping"
     WAITING_PHONE_UPDATE = "waiting_phone_update"
     NEEDS_YOU = "needs_you"
-    FINISHED = "finished"  # a terminal session stopped with nothing for kuhy (DOCS-term.md)
+    FINISHED = "finished"  # a terminal session stopped saying it is done: in Needs you until he confirms (DOCS-term.md)
     DONE = "done"
     DONE_MANUALLY = "done_manually"
 
@@ -60,7 +60,6 @@ class Column(StrEnum):
     BACKLOG = "backlog"
     RUNNING = "running"
     NEEDS_YOU = "needs_you"
-    FINISHED = "finished"  # terminal sessions at rest with nothing for him: his to read, then Done
     DONE = "done"
 
 
@@ -74,7 +73,7 @@ _COLUMNS = {
     Status.SHIPPING: Column.RUNNING,
     Status.WAITING_PHONE_UPDATE: Column.RUNNING,
     Status.NEEDS_YOU: Column.NEEDS_YOU,
-    Status.FINISHED: Column.FINISHED,
+    Status.FINISHED: Column.NEEDS_YOU,  # its claim is his to check: Done or "yes we are done" (kuhy, 2026-12-15)
     Status.DONE: Column.DONE,
     Status.DONE_MANUALLY: Column.DONE,
 }

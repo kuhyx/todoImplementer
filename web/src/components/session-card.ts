@@ -5,8 +5,8 @@ import { icon } from "@/components/icons";
 import { h } from "@/lib/dom";
 import { formatAgo } from "@/lib/format";
 
-export const KIND_LABEL: Record<SessionCard["kind"], string> = { finished: "Finished", needs: "Needs you", working: "Working" };
-const KIND_TONE: Record<SessionCard["kind"], string> = { finished: "ok", needs: "warn", working: "accent" };
+export const KIND_LABEL: Record<SessionCard["kind"], string> = { done: "Done", finished: "Says done", needs: "Needs you", working: "Working" };
+const KIND_TONE: Record<SessionCard["kind"], string> = { done: "muted", finished: "ok", needs: "warn", working: "accent" };
 
 /** "Terminator", "tmux" (the board's own) or "not running": where the session's claude is now. */
 export function whereLine(session: SessionCard): string {

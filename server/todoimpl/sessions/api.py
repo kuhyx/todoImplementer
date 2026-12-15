@@ -23,6 +23,7 @@ from todoimpl.sessions.markstore import read_marks
 from todoimpl.sessions.parse import USER_CHARS, Session
 from todoimpl.sessions.scan import Scanner
 from todoimpl.sessions.state import WINDOW_DAYS, StateCache
+from todoimpl.term import doneword
 from todoimpl.tokens_api import paths
 
 if TYPE_CHECKING:
@@ -58,6 +59,12 @@ _GROUP = {"needs_action": 0, "question": 1, "untagged": 2, "running": 3}
 _DONE_GROUP = len(_GROUP)
 # `abandoned`: its claude is gone and its last turn never finished (sessions/live.py)
 _DONE_STATUSES = frozenset({"done", "continuing", live.ABANDONED})
+
+
+def _closed(session: Session, mark: dict[str, Any] | None) -> bool:
+    """Say whether a session is done: its tag, his Done mark, or his "yes we are done" as its last prompt."""
+    manual = mark.get("mark") if mark else None
+    return session.status in _DONE_STATUSES or manual == "done" or doneword.said(session.last_user)
 
 
 def projects_dir() -> Path:
@@ -222,7 +229,7 @@ def _row(
     manual = mark.get("mark") if mark else None
     row = ctx.rows.get(session.id)
     waiting = phonestore.waiting(row)
-    done = (session.status in _DONE_STATUSES or manual == "done") and not waiting
+    done = _closed(session, mark) and not waiting
     _, move_reason = movable.verdict(runner, session, manual)
     continued_by = chains.continued_by(session.id)
     send_reason = sendguard.reason(session, ctx, continued_by["title"] if continued_by else None)
@@ -283,23 +290,39 @@ def state_listing(runner: CommandRunner) -> dict[str, Any]:
     open_ones = [
         s
         for s in sessions.values()
-        if s.status not in _DONE_STATUSES
-        and (marks.get(s.id) or {}).get("mark") != "done"
+        if not _closed(s, marks.get(s.id))
         and s.mtime_ns >= horizon_ns
     ]
     return STATE.compute(runner, open_ones)
 
 
-def open_sessions() -> tuple[list[Session], Chains]:
-    """Return the sessions the board shows as cards (the ones the list shows open) and their chains."""
+DONE_DAYS = 7  # a done session shows in the board's Done column this long after its last write
+DONE_MAX = 100  # and at most this many of them, newest first
+
+
+def board_sessions() -> tuple[list[Session], list[Session], Chains]:
+    """Return the sessions the board shows: the open ones, the recently done ones, and their chains.
+
+    Done holds the ones written in the last DONE_DAYS days, newest first, at most DONE_MAX, but no session a
+    newer one continues (`cont-auto-` chains): the chain shows once, as its newest session (kuhy, 2026-12-15:
+    "I cannot find yesterday's done cs2 session"; a done session used to leave the board altogether).
+    """
     view = _view()
     marks = read_marks(marks_path())
-    shown = [
-        s
-        for s in view.sessions.values()
-        if not (
-            (s.status in _DONE_STATUSES or (marks.get(s.id) or {}).get("mark") == "done")
-            and not phonestore.waiting(view.rows.get(s.id))
-        )
-    ]
-    return shown, Chains(view.sessions)
+    chains = Chains(view.sessions)
+    shown: list[Session] = []
+    done: list[Session] = []
+    horizon_ns = time.time_ns() - DONE_DAYS * 86_400 * 1_000_000_000
+    for s in view.sessions.values():
+        if not _closed(s, marks.get(s.id)) or phonestore.waiting(view.rows.get(s.id)):
+            shown.append(s)
+        elif s.mtime_ns >= horizon_ns and chains.continued_by(s.id) is None:
+            done.append(s)
+    done.sort(key=lambda s: -s.mtime_ns)
+    return shown, done[:DONE_MAX], chains
+
+
+def open_sessions() -> tuple[list[Session], Chains]:
+    """Return the sessions the board shows as cards (the ones the list shows open) and their chains."""
+    shown, _, chains = board_sessions()
+    return shown, chains

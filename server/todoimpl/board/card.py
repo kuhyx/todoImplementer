@@ -98,7 +98,7 @@ def _finished(run: RunState) -> str:
     if term_kind(run) == "ended":
         return "the session ended: Send resumes it"
     lines = [line.strip() for line in term_text(run).splitlines() if line.strip()]
-    return f"finished: {lines[-1][:300]}" if lines else "finished"
+    return f"says done: {lines[-1][:300]}" if lines else "says done"
 
 
 def _working(run: RunState) -> str:
