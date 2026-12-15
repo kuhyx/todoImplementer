@@ -10,7 +10,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   cancelled: "Abandoned",
   done: "Done",
   done_manually: "Done manually",
-  finished: "Finished",
+  finished: "Says done",
   needs_you: "Needs you",
   paused_limit: "Paused: plan limit",
   queued: "Queued",

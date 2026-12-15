@@ -100,8 +100,8 @@ def test_the_watch_reads_finished_and_needs_and_send_resumes_an_ended_session(wo
         st = state(world)
         status = compute(task(), st, live=False, limit_until=None)
         assert status == Status.FINISHED
-        assert column(status) == Column.FINISHED
-        assert current_line(status, st, None, time.time()) == "finished: All done: hello.txt says hi."
+        assert column(status) == Column.NEEDS_YOU  # its claim is kuhy's to check (2026-12-15)
+        assert current_line(status, st, None, time.time()) == "says done: All done: hello.txt says hi."
         assert published == [{"type": "stage", "stage": "term", "term": "finished"}]
         assert not watch.refresh(
             world.root, CARD, time.time(), lambda _c, e: published.append(e)

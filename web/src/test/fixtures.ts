@@ -100,13 +100,12 @@ export function makeCards(): TaskCard[] {
 const LABELS = {
   backlog: "Backlog",
   done: "Done",
-  finished: "Finished",
   needs_you: "Needs you",
   running: "Running",
 };
 
 export function makeBoard(cards: TaskCard[] = makeCards()): Board {
-  const ids = ["backlog", "running", "needs_you", "finished", "done"] as const;
+  const ids = ["backlog", "running", "needs_you", "done"] as const;
   const names = cards.map((card) => card.repo).filter((repo) => repo !== null);
   const repos = [...new Set(names)].toSorted((a, b) => a.localeCompare(b));
   return {

@@ -11,8 +11,9 @@ import 'package:todo_implementer/model/repo_part.dart';
 export 'package:todo_implementer/model/card_parts.dart';
 export 'package:todo_implementer/model/repo_part.dart';
 
-/// The five board columns, in board order.
-const columnIds = ['backlog', 'running', 'needs_you', 'finished', 'done'];
+/// The four board columns, in board order (Finished went, 2026-12-15: a
+/// session that says it is done waits in Needs you for kuhy's Done).
+const columnIds = ['backlog', 'running', 'needs_you', 'done'];
 
 /// One board card (`common.schema.json#/$defs/task_card`).
 @immutable
@@ -175,10 +176,10 @@ class BoardSession {
   /// The session id (its transcript's uuid).
   final String id;
 
-  /// `running`, `needs_you` or `finished`.
+  /// `running`, `needs_you` or `done`.
   final String column;
 
-  /// `working`, `needs` or `finished`.
+  /// `working`, `needs`, `finished` (says it is done) or `done`.
   final String kind;
 
   /// Its title (kuhy's own words).
@@ -254,7 +255,7 @@ class Board {
   /// Server build id.
   final String build;
 
-  /// The five columns.
+  /// The four columns.
   final List<BoardColumn> columns;
 
   /// Known repos.

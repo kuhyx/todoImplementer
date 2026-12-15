@@ -137,21 +137,28 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
 
 | Kind | When | Card state |
 |---|---|---|
-| ended | the `claude` in the pane has quit | Finished |
+| ended | the `claude` in the pane has quit | Says done (Needs you) |
 | permission | a `permission_prompt` came after the last transcript write | Needs you |
 | limit | the turn hit the plan limit | Paused: plan limit |
 | working | no `turn_duration` came since the last prompt | Working |
 | working | the transcript grew in the last 10 s | Working |
 | needs | the turn is over, and its last words give him work | Needs you |
-| finished | the turn is over, with no work for him | Finished |
+| finished | the turn is over, with no work for him | Says done (Needs you) |
 
 - A Stop hook that makes the turn go on keeps the card at Working.
 - So does a handoff in the same pane.
 - `term/needs.py` reads his work out of the last words.
 - It comes from `~/.claude/hooks/manual_steps_stop.py`.
-- A Finished card has its own column, Finished, between Needs you and Done.
-  - kuhy reads it there, then marks it Done or sends it more.
-  - It still pings the phone like a Needs you card: he waits on either.
+- A session that says it is done only claims it: its card is "Says done", in Needs you.
+  - kuhy, 2026-12-15: "I think 'Finished' column is stupid, instead when session CLAIMS it is done/finished
+    user should check it out ... and either say a magic word 'yes we are done' or click on 'Done'".
+  - The drawer shows the session's transcript: its last prompts, replies and tool calls, not the note text.
+    `/api/task/<id>` gives the terminal session's id as `session_id` (`board.session_of`).
+  - He checks it, then clicks Done manually, or sends it more.
+  - Or he types `yes we are done` into the session (`term/doneword.py`; "Yes, we're done!" counts too).
+    The status hook stamps `done_word_at` in `term.json`. `term/doneclose.py` sees it within 3 s
+    and runs Done manually, as his click does. Any other prompt clears the stamp.
+  - It pings the phone like any Needs you card.
 - A heading that hands him work, such as "**Manual steps (only one):**", brings the lines under it.
   - So the card shows the step itself, not only the heading.
 - Its card line shows the last line that Claude wrote.
@@ -188,11 +195,13 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
 
 ## His own sessions (one view)
 
-- The board shows each of his own open sessions as a card: the ones the sessions list calls open.
+- The board shows each of his own open sessions as a card, and his recently done ones (`sessions/api.board_sessions`).
 - They sit above the note cards, in a "Your sessions" group, by the same rules:
   - its claude is busy: Working, in Running;
   - its turn is over and hands him work, or has an `A:` or `Q:` tag: Needs you;
-  - its turn is over with nothing for him: Finished, in the Finished column.
+  - its turn is over with nothing for him: Says done, in Needs you, for him to check;
+  - he closed it (Done, a `done` tag, or `yes we are done` as its last prompt): Done, in the Done column.
+    Done shows the ones of the last 7 days, at most 100. A chain of handoffs shows once, as its newest session.
 - A board card's own session never shows here: its cwd is in the run root, or it runs in a `ti-<card>` pane.
 - `board/sessioncards.py` builds them into `sessions` of `/api/board` (`$defs/session_card`).
 - `sessions/where.py` tells where each claude runs from its parent chain in `/proc`:

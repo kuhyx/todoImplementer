@@ -28,7 +28,6 @@ COLUMNS = (
     ("backlog", "Backlog"),
     ("running", "Running"),
     ("needs_you", "Needs you"),
-    ("finished", "Finished"),
     ("done", "Done"),
 )
 
@@ -61,7 +60,7 @@ def _ask_order(card: dict[str, Any]) -> tuple[int, int, float]:
 def build_board(
     tasks: Sequence[TaskLike], runs: dict[str, RunState], ctx: Context, build: str, known: Sequence[str] = ()
 ) -> dict[str, Any]:
-    """Return the /api/board object: every note as a card, grouped by the five fixed columns.
+    """Return the /api/board object: every note as a card, grouped by the four fixed columns.
 
     `repos` is the cards' repos plus `known` (GitHub repos with no note yet, T2413), so the filter and the
     new-task picker list a brand-new repo too.

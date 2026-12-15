@@ -17,9 +17,9 @@
     "limit": {"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/limit"},
     "columns": {
       "type": "array",
-      "description": "Always the five columns in this order: backlog, running, needs_you, finished, done.",
-      "minItems": 5,
-      "maxItems": 5,
+      "description": "Always the four columns in this order: backlog, running, needs_you, done.",
+      "minItems": 4,
+      "maxItems": 4,
       "items": {
         "type": "object",
         "properties": {
@@ -78,14 +78,14 @@
   "$defs": {
     "session_card": {
       "type": "object",
-      "description": "One of kuhy's sessions. kind: working (its claude is busy; Running), needs (the turn ended and hands him work), finished (ended with nothing for him); both sit in Needs you. terminal: where its claude runs (tmux = the board's own), null when it is not running. send_reason / open_reason: why Send / Open cannot act now, null when they can.",
+      "description": "One of kuhy's sessions. kind: working (its claude is busy; Running), needs (the turn ended and hands him work), finished (ended saying it is done; his to check, then Done or \"yes we are done\"); both sit in Needs you. done: one he closed in the last days, in Done. terminal: where its claude runs (tmux = the board's own), null when it is not running. send_reason / open_reason: why Send / Open cannot act now, null when they can.",
       "properties": {
         "id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
         "title": {"type": "string"},
         "project": {"type": "string"},
         "cwd": {"type": "string"},
-        "kind": {"enum": ["working", "needs", "finished"]},
-        "column": {"enum": ["running", "needs_you", "finished"]},
+        "kind": {"enum": ["working", "needs", "finished", "done"]},
+        "column": {"enum": ["running", "needs_you", "done"]},
         "current": {"type": "string"},
         "updated": {"type": "number"},
         "model": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},

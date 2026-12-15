@@ -57,7 +57,7 @@ describe("renderCard", () => {
 describe("renderBoard", () => {
   it("draws five columns with counts and groups by repo", () => {
     const root = mount(renderBoard(buildView(board, DEFAULT_STATE), DEFAULT_STATE, NOW, handlers()));
-    expect([...root.querySelectorAll(".col")].map((c) => c.getAttribute("data-col"))).toEqual(["backlog", "running", "needs_you", "finished", "done"]);
+    expect([...root.querySelectorAll(".col")].map((c) => c.getAttribute("data-col"))).toEqual(["backlog", "running", "needs_you", "done"]);
     expect(root.querySelectorAll(".card")).toHaveLength(38);
     expect(root.querySelector('.col[data-col="backlog"] .group-name')).toBeNull();
     expect(root.querySelector('.col[data-col="needs_you"] .card-meta')?.textContent).toMatch(/ · /v);

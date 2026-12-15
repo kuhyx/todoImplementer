@@ -36,15 +36,17 @@ afterEach(() => {
 
 describe("session cards on the board", () => {
   it("the board contract takes them, and each sits in its column above the cards", () => {
-    const board = boardSchema.parse({ ...makeBoard(), sessions: [session(), session({ column: "running", id: "21111111-2222-4333-8444-555555555555", kind: "working" })] });
+    const done = session({ column: "done", id: "31111111-2222-4333-8444-555555555555", kind: "done" });
+    const board = boardSchema.parse({ ...makeBoard(), sessions: [session(), session({ column: "running", id: "21111111-2222-4333-8444-555555555555", kind: "working" }), done] });
     const view = buildView(board, DEFAULT_STATE);
     expect(view.find((c) => c.id === "needs_you")?.sessions.map((s) => s.kind)).toEqual(["finished"]);
     expect(view.find((c) => c.id === "running")?.sessions.map((s) => s.kind)).toEqual(["working"]);
+    expect(view.find((c) => c.id === "done")?.sessions.map((s) => s.kind)).toEqual(["done"]);
     const onSession = vi.fn();
     const root = renderBoard(view, DEFAULT_STATE, NOW, { onColumn: vi.fn(), onOpen: vi.fn(), onSession });
     const card = root.querySelector<HTMLButtonElement>(`[data-session="${ID}"]`);
     expect(card?.textContent).toContain("Terminator");
-    expect(card?.textContent).toContain("Finished");
+    expect(card?.textContent).toContain("Says done");
     card?.click();
     expect(onSession).toHaveBeenCalledWith(ID);
   });

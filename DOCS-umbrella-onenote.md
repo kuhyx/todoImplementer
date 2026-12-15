@@ -34,7 +34,7 @@ picker (`model_pin`) still wins over Sonnet; the babysitter is exempt from the o
   manual task is committed, pushed and deployed first. A file older than 10 min blocks nothing.
 - Babysitter: the Opus session that retried a stuck run went with Step 3 (`DOCS-term.md` "Cutover").
   The note is now one terminal session, and its overseer keeps it going (`DOCS-term.md`, "The automatic
-  note runs on its own"). The session never rests in Finished while a box is open.
+  note runs on its own"). The session never rests on "Says done" while a box is open.
 - Phone waits are not stuck (live 3443110d-0, 2026-12-11: 18 of 38 children waited for the Pixel, and each
   retry ran the kartka children's turns again). When every open child waits only for the Pixel
   (`revive.phone_only`: a deploy or release install the phone was away for, reships left, or an `A:` with an

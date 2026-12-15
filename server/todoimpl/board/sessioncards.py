@@ -1,10 +1,12 @@
 """kuhy's own Claude Code sessions as board cards (DOCS-term.md, "His own sessions"; plan Step 2: one view).
 
-Each session the sessions list shows open (`sessions/api.open_sessions`) becomes a small card in the same
+Each session the sessions list shows open (`sessions/api.board_sessions`) becomes a small card in the same
 columns, by the terminal-card rules (`term/status.py`): its claude busy is Working (Running); a turn that
 ended and hands him work (`term/needs.py`) or carries an `A:`/`Q:` tag is Needs you; one that ended with
-nothing for him is Finished, in the Finished column. A board card's own session (its run folder, its
-`ti-<card>` pane) never shows here. The answer never breaks the board: a failure is an empty list.
+nothing for him says it is done (kind `finished`), and that too is Needs you: kuhy reads its last turns,
+then clicks Done or types "yes we are done" (term/doneword.py; kuhy, 2026-12-15: "I think 'Finished' column
+is stupid"). A done session of the last days is kind `done`, in Done. A board card's own session (its run
+folder, its `ti-<card>` pane) never shows here. The answer never breaks the board: a failure is an empty list.
 """
 
 from __future__ import annotations
@@ -54,9 +56,9 @@ def kind(session: Session, found: Live | None) -> tuple[str, str]:
     return "finished", _last_line(session.last_assistant)
 
 
-def card(session: Session, found: Live | None, chains: Chains) -> dict[str, Any]:
-    """Return the session_card object of one session."""
-    what, line = kind(session, found)
+def card(session: Session, found: Live | None, chains: Chains, *, done: bool = False) -> dict[str, Any]:
+    """Return the session_card object of one session; `done` is one he closed (Done, or the magic words)."""
+    what, line = ("done", _last_line(session.last_assistant)) if done else kind(session, found)
     place = found.place if found is not None else None
     hosted = place is not None and place.card is not None and termsession.own(place.card)
     continued = chains.continued_by(session.id)
@@ -66,7 +68,7 @@ def card(session: Session, found: Live | None, chains: Chains) -> dict[str, Any]
         "project": api.project_of(session.cwd),
         "cwd": session.cwd,
         "kind": what,
-        "column": {"working": "running", "finished": "finished"}.get(what, "needs_you"),
+        "column": {"working": "running", "done": "done"}.get(what, "needs_you"),
         "current": line,
         "updated": _epoch(session),
         "model": session.model,
@@ -83,14 +85,16 @@ def card(session: Session, found: Live | None, chains: Chains) -> dict[str, Any]
 def cards() -> list[dict[str, Any]]:
     """Return the session cards, newest first; [] when anything fails (the board must still answer)."""
     try:
-        sessions, chains = api.open_sessions()
-        if not sessions:
+        sessions, done, chains = api.board_sessions()
+        if not sessions and not done:
             return []
         found = termsession.lives()
-        shown = [
-            s for s in sessions if not termsession.board_card(s, found[s.id].place if s.id in found else None)
-        ]
-        built = [card(s, found.get(s.id), chains) for s in shown]
+
+        def own(group: list[Session]) -> list[Session]:
+            return [s for s in group if not termsession.board_card(s, found[s.id].place if s.id in found else None)]
+
+        built = [card(s, found.get(s.id), chains) for s in own(sessions)]
+        built += [card(s, found.get(s.id), chains, done=True) for s in own(done)]
     except Exception:
         log.exception("session cards failed")
         return []

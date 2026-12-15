@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
 FILE = "term.json"
+DONE_KEY = "done_word_at"  # term/doneword.py KEY: kuhy typed "yes we are done"; the board closes the card
+DONE = re.compile(r"^\W*yes\W+we(?:'re|\W+are)\W+done\W*$", re.IGNORECASE)  # term/doneword.py PHRASE
 
 
 def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str, Any]:
@@ -30,6 +33,11 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
     elif kind == "UserPromptSubmit":
         data.update(prompt_at=now)
         data.pop("notification", None)
+        prompt = event.get("prompt")
+        if isinstance(prompt, str) and DONE.match(prompt.strip()):
+            data[DONE_KEY] = now
+        else:
+            data.pop(DONE_KEY, None)
     elif kind == "Stop":
         data.update(stop_at=now, last_message=str(event.get("last_assistant_message") or "")[-4000:])
     elif kind == "Notification":
