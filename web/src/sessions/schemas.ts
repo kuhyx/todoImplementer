@@ -1,4 +1,4 @@
-/** Zod mirror of contracts/sessions.schema.json: the shape is checked once, at the fetch boundary. */
+/** Zod mirror of contracts/sessions.schema.json (and sessions-talk.schema.json): the shape is checked once, at the fetch boundary. */
 import { z } from "zod";
 
 export const STATUSES = ["needs_action", "question", "untagged", "running", "done", "continuing", "abandoned"] as const;

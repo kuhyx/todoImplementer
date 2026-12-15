@@ -214,3 +214,5 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
 - The phone app's board shows them too, in the same columns before the cards (`ui/board/session_card_tile.dart`).
   A tap turns to its Sessions page and opens the session's sheet there: Send, Move to board, Delete;
   that page's + is New session.
+- The app's Sessions sheet talks to a session in a board pane, a card's too: its Send is typed into the pane
+  (DOCS-sessions-talk.md, Send). Only a claude in his own terminal stays grey there.

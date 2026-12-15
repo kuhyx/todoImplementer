@@ -150,7 +150,7 @@ void main() {
         continues: {'id': 'r', 'title': 'root title'},
         continuedBy: {'id': 'n', 'title': 'next'},
         sendOk: false,
-        sendReason: 'open in a terminal on the PC',
+        sendReason: 'it runs in Terminator on the PC: type there',
         turn: {
           'state': 'failed',
           'reason': 'Prompt is too long',
@@ -167,7 +167,7 @@ void main() {
     expect(s.continuedBy?.id, 'n');
     expect(s.model, 'claude-opus-5-5');
     expect(s.sendOk, isFalse);
-    expect(s.sendReason, 'open in a terminal on the PC');
+    expect(s.sendReason, 'it runs in Terminator on the PC: type there');
     expect(s.turnFailed, isTrue);
     expect(s.turn?.reason, 'Prompt is too long');
     expect(s.turnRuns, isFalse);
@@ -182,6 +182,10 @@ void main() {
       Session.fromJson(sessionJson(stopOk: true, turn: null)).turnRuns,
       isTrue,
     );
+    // Its own claude busy (a pane takes send typed in): the sheet reads on.
+    final busy = Session.fromJson(sessionJson(status: 'running'));
+    expect((busy.turnRuns, busy.works), (false, true));
+    expect(s.works, isFalse);
     expect(TurnState.of('odd'), TurnState.ended);
     // The cont-auto name is searchable.
     final all = _parse([sessionJson(title: 'a', name: 'cont-auto-77')]);

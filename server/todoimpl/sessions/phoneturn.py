@@ -12,6 +12,10 @@ slice through the board's own launcher (`runner/launch.start`, the turn host). I
 Images are checked and copied to `<run dir>/inbox/` like Send to Claude's, and their paths follow kuhy's
 text (`noteimages.legend`). The guard (`sendguard.py`) is asked again under one lock right before the
 launch, so two sends can never both pass the cap.
+
+A session whose interactive claude runs in a pane of the board's tmux (a card's `ti-<card>`, or `ti-s-<id8>`)
+starts no turn: the text is typed into that pane as kuhy types (`term/keys.send`: a paste, then Enter; mid-turn
+Claude Code queues it), so the app talks to it as to any other session (kuhy, 2026-12-14).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from todoimpl.board.state import run_root
 from todoimpl.newtask import noteimages, uploads
 from todoimpl.runner import claude, launch, orphans, policy
 from todoimpl.runner.files import NeedsYouError
+from todoimpl.term import keys
 
 from . import api, live, mark, markstore, phonestore, sendguard
 from .chain import Chains
@@ -142,9 +147,33 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
         if reason is not None:
             _note_refused(session_id, reason, ctx.rows.get(session_id))
             return _refused(reason, session_id)
+        if (pane := ctx.pane(session_id)) is not None:
+            return _type(session_id, pane, text, images, ctx.rows.get(session_id))
         return _run(
             session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False
         )
+
+
+def _type(
+    session_id: str, pane: str, text: str, images: tuple[noteimages.Ref, ...], row: dict[str, Any] | None
+) -> MutationResult:
+    """Type the prompt into the board pane the session's claude runs in; the caller holds LOCK."""
+    try:
+        prompt, pictures = prompt_of(text, images, run_dir_of(session_id))
+    except noteimages.ImageError as exc:
+        return MutationResult(False, False, str(exc), session=session_id)
+    try:
+        keys.send(pane, prompt)
+    except (RuntimeError, OSError) as exc:
+        return MutationResult(
+            False, False, "Could not type into its terminal.", stderr=str(exc), session=session_id
+        )
+    noteimages.release(pictures)
+    if row is not None and row.get("state") == phonestore.FAILED:  # an old refusal no longer marks its tile
+        row.update(state=phonestore.ENDED, reason=None, seen=True)
+        phonestore.put(session_id, row)
+    _unmark(session_id)
+    return MutationResult(True, False, "Sent.", session=session_id)
 
 
 def _note_refused(session_id: str, reason: str, row: dict[str, Any] | None) -> None:

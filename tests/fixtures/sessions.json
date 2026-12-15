@@ -21,7 +21,7 @@
       "continued_by": null,
       "model": "claude-opus-5-5",
       "send_ok": false,
-      "send_reason": "open in a terminal on the PC",
+      "send_reason": "it runs in Terminator on the PC: type there",
       "stop_ok": false,
       "turn": null,
       "waiting": false

@@ -1,6 +1,7 @@
 /// A session's sheet: its details (name, cwd, id, the continuation link),
 /// its transcript (polled while a turn runs, never after the sheet closes),
-/// the prompt box with send or stop, and its actions. Resume opens a
+/// the prompt box with send or stop (a session whose claude runs in a board
+/// tmux pane takes send typed into that pane), and its actions. Resume opens a
 /// terminal on the PC, so only a wide (desktop) window offers it, as the
 /// web page hides it on a phone. Delete fires on a long press only
 /// (hold-to-confirm, as the board's confirm actions).
@@ -98,7 +99,7 @@ class _SessionSheetState extends State<SessionSheet> {
     super.initState();
     widget.lists?.addListener(_moved);
     unawaited(_feed.open());
-    if (widget.session.turnRuns) _feed.follow();
+    if (widget.session.works) _feed.follow();
     _watchUnsent();
   }
 
@@ -113,7 +114,7 @@ class _SessionSheetState extends State<SessionSheet> {
   }
 
   void _moved() {
-    if (_s.turnRuns) _feed.follow();
+    if (_s.works) _feed.follow();
     setState(() => _sent = false);
   }
 
