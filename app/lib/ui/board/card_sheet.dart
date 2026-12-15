@@ -26,6 +26,7 @@ import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
+import 'package:todo_implementer/ui/board/part_edit.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
@@ -275,6 +276,18 @@ class _CardSheetState extends State<CardSheet> {
                 // picker (its pressed button) is drawn below
                 offers.containsKey('send') ? offers['model'] : null,
               ),
+              if (card.parts.isNotEmpty)
+                ConstrainedBox(
+                  // the parts and their pens (856c0f0a) above the feed
+                  constraints: BoxConstraints(maxHeight: size.height * 0.3),
+                  child: SingleChildScrollView(
+                    child: PartEdits(
+                      card: card,
+                      relay: widget.relay,
+                      onError: widget.onError,
+                    ),
+                  ),
+                ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(child: _feedView(card)),
               if (offers['send'] case final send?)

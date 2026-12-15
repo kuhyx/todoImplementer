@@ -11,7 +11,8 @@ import type { Action, ActionId } from "@/lib/schemas-common";
 import { STATUS_LABEL } from "@/components/card";
 import { copyText } from "@/components/drawer-answers";
 import { doneField } from "@/components/drawer-done";
-import { trapTab } from "@/components/drawer-shell";
+import { PartsPanel } from "@/components/drawer-parts";
+import { modelLabel, trapTab, withReason } from "@/components/drawer-shell";
 import { loader, showToast } from "@/components/feedback";
 import { iconButton, setIcon } from "@/components/icons";
 import { isStartConfirmed } from "@/components/start-confirm";
@@ -30,19 +31,6 @@ const ARMED_MS = 5000;
 /** Actions drawn in their own place (bar icons, footer): the rest are plain bar buttons. */
 const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "done-when", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
 
-function withReason(button: HTMLButtonElement, action: Action): HTMLButtonElement {
-  button.disabled = !action.enabled;
-  if (action.reason !== null) button.title = action.reason;
-  button.dataset.action = action.id;
-  return button;
-}
-
-/** The model name a meta line shows: the picker's label for the card's model. */
-function modelLabel(action: Action | undefined): null | string {
-  if (action?.value === undefined) return null;
-  return action.choices?.find((choice) => choice.id === action.value)?.label ?? action.value;
-}
-
 export class TiDrawer extends HTMLElement {
   #detail: null | TaskDetail = null;
   #id: null | string = null;
@@ -59,6 +47,7 @@ export class TiDrawer extends HTMLElement {
   #armTimer: ReturnType<typeof setTimeout> | undefined;
   #signature = "";
   #done: HTMLElement | null = null;
+  readonly #parts = new PartsPanel(async () => { if (this.#id !== null) await this.#refresh(this.#id); });
   readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", name: "send", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
   readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
   readonly #bar = h("div", { class: "drawer-bar" });
@@ -152,6 +141,7 @@ export class TiDrawer extends HTMLElement {
     this.#head.replaceChildren(
       h("h2", { attrs: { id: "drawer-title" }, class: "drawer-title", text: card.title }),
       h("p", { class: "card-meta", text: meta.join(" · ") }),
+      this.#parts.render(card),
     );
     this.#bar.replaceChildren(...this.#barButtons(detail));
     this.#paintFooter();
@@ -302,6 +292,7 @@ export class TiDrawer extends HTMLElement {
     this.#detail = null;
     this.#signature = "";
     this.#done = null;
+    this.#parts.reset();
     this.#armed = null;
     this.#box.value = "";
     this.#note.textContent = "";
