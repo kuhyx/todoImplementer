@@ -132,6 +132,16 @@ run) waiting. Parts of one repo are one run; a part added while it works rides a
 
 **Marker.** The mark is `state.extra.app_error`. `contracts/state.schema.json` documents `app_error`, `phone_update` and `phone_tries`.
 
+## request.app: a change asked for from inside an app
+
+kuhy, 2026-12-15 (tutor feedback `...4X9F`): "Make the tutor be able to replace how app works too". The tutor
+writes each change its learner asks for as one record of `~/.local/state/app-errors/tutor-requests.json`, kind
+`request.app` (tutor `tutor/app_change.py`): the change in `message`, his own words in `detail`. The loop files it
+like any other report, and kuhy chose that it also runs, ships and deploys itself. Its part says `Build`, not
+`Fix`, and gets its own goal and done line (`ticket.REQUEST_GOAL`, `REQUEST_DONE`): no "fix only this error"
+scope, and the session acts on his words only as a change to that app. The record never changes after, so a
+shipped request is never reopened.
+
 ## Ship policy: error runs ship and deploy themselves
 
 - They answer to no one like an umbrella child (`umbrella/bounce.py`, `runner/grant.py`: `marks.unattended`): a
