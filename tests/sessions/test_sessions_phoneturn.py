@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import sessfix as fx
 from todoimpl.runner import launch, orphans
-from todoimpl.sessions import live, phonestore, phoneturn, sendguard
+from todoimpl.sessions import live, phonestore, phoneturn, sendguard, where
 from todoimpl.sessions.parse import Session
+from todoimpl.term import keys
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -18,12 +19,13 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A sandbox run root, no live claude and an open allowance gate."""
+    """A sandbox run root, no live claude (none in a board pane) and an open allowance gate."""
     root = tmp_path / "board"
     root.mkdir()
     monkeypatch.setenv("TODOIMPL_HOME", str(root))
     monkeypatch.setattr(live, "running", lambda *_a: {})
     monkeypatch.setattr(sendguard, "gate", lambda *_a: None)
+    monkeypatch.setattr(sendguard, "places", lambda *_a: {})
     return root
 
 
@@ -36,8 +38,17 @@ def _row(state: str = phonestore.RUNNING, **extra: Any) -> dict[str, Any]:
     return {"state": state, "started": 1.0, "run_dir": "", "stem": "s", "seen": False, **extra}
 
 
-def _ctx(live_ids: dict[str, str] | None = None, rows: dict[str, Any] | None = None, gate: str | None = None):
-    return sendguard.Context(live_ids or {}, rows or {}, gate)
+def _ctx(
+    live_ids: dict[str, str] | None = None,
+    rows: dict[str, Any] | None = None,
+    gate: str | None = None,
+    places: dict[str, where.Place] | None = None,
+):
+    return sendguard.Context(live_ids or {}, rows or {}, gate, places or {})
+
+
+TERMINATOR = "it runs in Terminator on the PC: type there"
+PANE = where.Place("tmux", "ti-1a0b134a-0")  # a card's session, as in kuhy's screenshot (2026-12-14)
 
 
 def test_the_guard_names_each_refusal_in_order(sysroot: Path) -> None:
@@ -45,7 +56,9 @@ def test_the_guard_names_each_refusal_in_order(sysroot: Path) -> None:
     own = {fx.SID: _row()}
     # its own turn first: a headless turn's claude must never read as a terminal
     assert sendguard.reason(session, _ctx({fx.SID: "busy"}, own), None) == sendguard.RUNNING
-    assert sendguard.reason(session, _ctx({fx.SID: "idle"}), None) == "open in a terminal on the PC"
+    terminator = {fx.SID: where.Place("Terminator")}
+    assert sendguard.reason(session, _ctx({fx.SID: "idle"}, places=terminator), None) == TERMINATOR
+    assert sendguard.reason(session, _ctx({fx.SID: "idle"}), None) == "it runs in a terminal on the PC: type there"
     gone = Session(fx.SID, "/home/tester/src/gone", "t", "done", None, "", "", 0, "")
     assert sendguard.reason(gone, _ctx(), None) == "its folder /home/tester/src/gone no longer exists"
     assert sendguard.reason(session, _ctx(), "the next part") == "it went on in the next part"
@@ -55,6 +68,17 @@ def test_the_guard_names_each_refusal_in_order(sysroot: Path) -> None:
         "over today's allowance until Mon 08:00"
     )
     assert sendguard.reason(session, _ctx(rows={fx.SID: _row(phonestore.ENDED)}), None) is None
+
+
+def test_a_claude_in_a_board_pane_takes_a_send_whatever_holds_a_new_turn(sysroot: Path) -> None:
+    """Typing into a pane starts no turn: the cap, the plan limit and a continuation do not hold it."""
+    session = _session(sysroot)
+    three = {f"x{i}": _row() for i in range(3)}
+    busy = _ctx({fx.SID: "busy"}, three, "the plan limit holds turns until Mon 08:00", {fx.SID: PANE})
+    assert sendguard.reason(session, busy, "the next part") is None
+    assert busy.pane(fx.SID) == "1a0b134a-0"
+    assert _ctx(places={fx.SID: PANE}).pane(fx.SID) is None  # its claude quit: a turn resumes it
+    assert _ctx({fx.SID: "idle"}, places={fx.SID: where.Place("Terminator")}).pane(fx.SID) is None
 
 
 def _exit(run_dir: Path, stem: str, code: int, result: dict[str, Any] | None) -> None:
@@ -187,19 +211,50 @@ def test_a_refused_send_is_the_tiles_failed_turn_unless_one_runs(
     (sysroot / fx.CWD.lstrip("/")).mkdir(parents=True)
     fx.write(fx.projects_dir(sysroot), fx.session("DONE: ok"))
     monkeypatch.setattr(live, "running", lambda *_a: {fx.SID: "idle"})
+    monkeypatch.setattr(sendguard, "places", lambda *_a: {fx.SID: where.Place("Terminator")})
     refused = phoneturn.send(fx.SID, "queued while offline")
-    assert (refused.refused, refused.summary) == (True, sendguard.TERMINAL)
+    assert (refused.refused, refused.summary) == (True, TERMINATOR)
     assert not launches.calls
     row = phonestore.load()[fx.SID]
     assert phonestore.turn(row) == {
         "state": phonestore.FAILED,
-        "reason": sendguard.TERMINAL,
+        "reason": TERMINATOR,
         "origin": "web",
         "started": row["started"],
         "ended": row["started"],
     }
     assert not phonestore.waiting(row)
     monkeypatch.setattr(live, "running", lambda *_a: {})
+    monkeypatch.setattr(sendguard, "places", lambda *_a: {})
     assert phoneturn.send(fx.SID, "now from the phone").ok
     assert phoneturn.send(fx.SID, "a second one").summary == sendguard.RUNNING
     assert phonestore.load()[fx.SID]["state"] == phonestore.RUNNING
+
+
+def test_a_send_to_a_claude_in_a_board_pane_is_typed_into_it(
+    sysroot: Path, launches: _Launches, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kuhy (2026-12-14): "i would like those sessions to be runnable and interactable through the app"."""
+    (sysroot / fx.CWD.lstrip("/")).mkdir(parents=True)
+    fx.write(fx.projects_dir(sysroot), fx.session("DONE: ok"))
+    typed: list[tuple[str, str]] = []
+    monkeypatch.setattr(keys, "send", lambda pane, text: typed.append((pane, text)))
+    monkeypatch.setattr(live, "running", lambda *_a: {fx.SID: "busy"})
+    monkeypatch.setattr(sendguard, "places", lambda *_a: {fx.SID: PANE})
+    phonestore.put(fx.SID, _row(phonestore.FAILED, reason="open in a terminal on the PC", ended=1.0, seen=True))
+    sent = phoneturn.send(fx.SID, "this task does not seem to be doing anything")
+    assert (sent.ok, sent.summary) == (True, "Sent.")
+    assert typed == [("1a0b134a-0", "this task does not seem to be doing anything")]
+    assert not launches.calls  # no headless turn: the pane's own claude takes it
+    row = phonestore.load()[fx.SID]
+    assert (row["state"], row["reason"]) == (phonestore.ENDED, None)  # the old refusal leaves its tile
+
+    def refuse(pane: str, text: str) -> None:
+        del pane, text
+        msg = "tmux paste-buffer failed: no such pane"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(keys, "send", refuse)
+    failed = phoneturn.send(fx.SID, "again")
+    assert (failed.ok, failed.refused, failed.summary) == (False, False, "Could not type into its terminal.")
+    assert not launches.calls

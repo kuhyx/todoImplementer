@@ -22,7 +22,11 @@ the same routes, so the two stay in step.
   hook, meta and system records are dropped. The app and the page poll `after` every 3 s, and only while
   the view is open and the session's turn runs. Opening it marks a finished phone or page turn as seen.
 - **Send** (`POST /api/sessions/send`, `{id, text, images?}`, kind `session_send`) runs `claude -p <text> --resume
-  <id>` in the session's own cwd. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind
+  <id>` in the session's own cwd. A session whose interactive claude runs in a pane of the board's tmux (a card's
+  `ti-<card>`, or `ti-s-<id8>`) starts no turn: the text (and the image paths) is typed into that pane as a paste and
+  Enter (`term/keys.send`), and mid-turn Claude Code queues it, as when kuhy types (kuhy, 2026-12-14: "i would like
+  those sessions to be runnable and interactable through the app"). The sheet then reads the transcript on while
+  that claude is busy. **New** (`POST /api/sessions/new`, `{repo, model, text, images?}`, kind
   `session_new`) runs `--session-id <fresh uuid>` in the repo's own checkout `~/src/<name>`, never a board worktree.
   **Stop** (`POST /api/sessions/stop`, `{id}`, kind `session_stop`) stops the turn's unit, and the transcript keeps
   what was written. Every POST passes `check_post`. Contract: `contracts/sessions.schema.json`.
@@ -34,7 +38,8 @@ the same routes, so the two stay in step.
   `<run root>/sess-<id8>/`, so the usage page counts its cost like a board turn's. These turns run outside the
   board's slot count.
 - **Guard** (`sessions/sendguard.py`). The list's `send_ok`/`send_reason` and the route ask the same guard, in order:
-  "open in a terminal on the PC", "its folder <path> no longer exists", "it went on in <continuation title>" (the row
+  a live claude outside the board's tmux ("it runs in Terminator on the PC: type there"; one in a board pane passes
+  at once, as a paste starts no turn), "its folder <path> no longer exists", "it went on in <continuation title>" (the row
   links to the continuation), "a turn is already running", "3 phone turns already running", and then the allowance
   gate a high-priority card meets (`usage/hold`, the plan limit), with its own reason. The night refusal stays in the
   relay worker, so it applies to the phone only. A send the phone queued offline keeps its phone-made id, so it is

@@ -196,6 +196,10 @@ class Session {
   /// A phone or page turn runs in it.
   bool get turnRuns => stopOk || turn?.state == TurnState.running;
 
+  /// A turn runs in it, the phone's or its own claude's (busy in a terminal
+  /// or a board pane, where a send is typed in): the sheet reads on.
+  bool get works => turnRuns || status == SessionStatus.running;
+
   /// Its last phone or page turn failed (the reason is [SessionTurn.reason]).
   bool get turnFailed => turn?.state == TurnState.failed;
 

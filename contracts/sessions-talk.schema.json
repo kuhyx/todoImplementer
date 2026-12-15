@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://todoimplementer.local/contracts/sessions-talk.schema.json",
+  "title": "Talking to a session (split out of sessions.schema.json, which keeps a $ref under each name): a phone or page turn (`turn`), POST /api/sessions/<send|new|stop> bodies and GET /api/sessions/<id>/transcript (`transcript`)",
+  "description": "DOCS-sessions-talk.md. A send to a session whose interactive claude runs in a pane of the board's tmux is typed into that pane and starts no turn.",
+  "$defs": {
+    "turn": {
+      "type": ["object", "null"],
+      "description": "The last turn a phone or the page sent to this session (null for every other session). `running` while its unit runs; `ended` finished well; `failed` ended in an error (`reason`: the error, e.g. \"Prompt is too long\"); `stopped` kuhy pressed stop.",
+      "properties": {
+        "state": {"enum": ["running", "ended", "failed", "stopped"]},
+        "reason": {"type": ["string", "null"]},
+        "origin": {"enum": ["phone", "web"]},
+        "started": {"type": "number"},
+        "ended": {"type": ["number", "null"]}
+      },
+      "required": ["state", "reason", "origin", "started", "ended"],
+      "additionalProperties": false
+    },
+    "send_body": {
+      "type": "object",
+      "description": "Send a prompt into a listed session: `claude -p <text> --resume <id>` in its own folder, on its last model, outside the board's slots (at most 3 phone or page turns at once). Refused (result.refused, nothing sent) for the `send_reason`s; the server checks again at delivery.",
+      "properties": {
+        "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 100000},
+        "images": {"type": "array", "maxItems": 20, "description": "Numbered images, `[Image #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64}` (the phone through the relay), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 1, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}}, "additionalProperties": false}}
+      },
+      "required": ["id", "text"],
+      "additionalProperties": false
+    },
+    "new_body": {
+      "type": "object",
+      "description": "Start a new session in the repo's own checkout (`~/src/<name>`, never a board worktree) on `model`, with `text` as its first prompt.",
+      "properties": {
+        "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+        "model": {"enum": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]},
+        "text": {"type": "string", "minLength": 1, "maxLength": 100000},
+        "images": {"type": "array", "maxItems": 20, "description": "Numbered images, `[Image #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64}` (the phone through the relay), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 1, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}}, "additionalProperties": false}}
+      },
+      "required": ["repo", "model", "text"],
+      "additionalProperties": false
+    },
+    "stop_body": {
+      "type": "object",
+      "description": "Stop the phone or page turn running in the session; its transcript keeps everything written so far.",
+      "properties": {
+        "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"}
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "transcript_entry": {
+      "type": "object",
+      "description": "`prompt` what kuhy typed (full), `reply` Claude's text (full), `tool` one tool call (`text` its one-line summary, `input` its input in full as JSON text, or a sub-agent's prompt, `output` its result cut at 4,000 characters with `cut`, null while it has none), `result` a tool's output that arrived after its call was served (an `after` page): the client fills the row with the same `id`. Thinking, hook, system and sub-agent inner records are never sent.",
+      "properties": {
+        "kind": {"enum": ["prompt", "reply", "tool", "result"]},
+        "id": {"type": ["string", "null"], "description": "tool and result: the tool_use id."},
+        "ts": {"type": ["string", "null"]},
+        "text": {"type": "string"},
+        "name": {"type": ["string", "null"], "description": "tool: the tool's name."},
+        "agent": {"type": "boolean", "description": "tool: a sub-agent call (Agent/Task): input is its prompt, output its final result."},
+        "input": {"type": ["string", "null"]},
+        "output": {"type": ["string", "null"]},
+        "cut": {"type": "boolean"},
+        "error": {"type": "boolean"}
+      },
+      "required": ["kind", "id", "ts", "text", "name", "agent", "input", "output", "cut", "error"],
+      "additionalProperties": false
+    },
+    "transcript": {
+      "type": "object",
+      "description": "GET /api/sessions/<id>/transcript: one page. No query: the newest entries (up to 60). `?before=<start>`: the page before an earlier answer's `start` (scrolling up). `?after=<end>`: everything written after an earlier answer's `end` (the 3 s poll while `running`). Offsets are byte offsets into the transcript. Opening it also clears `waiting`.",
+      "properties": {
+        "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/transcript_entry"}},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 0},
+        "more": {"type": "boolean", "description": "Older entries exist before `start`."},
+        "running": {"type": "boolean", "description": "A turn runs in it (phone, page or a busy terminal): keep polling."}
+      },
+      "required": ["id", "entries", "start", "end", "more", "running"],
+      "additionalProperties": false
+    }
+  }
+}
