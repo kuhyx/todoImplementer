@@ -50,7 +50,7 @@
         "id": {
           "enum": [
             "start", "spec-answers", "spec-ok", "send", "ship", "cancel", "lesson-approve",
-            "copy-resume", "go", "copy-fix", "rerun", "wont", "done-manually", "model", "priority", "open"
+            "copy-resume", "go", "copy-fix", "rerun", "wont", "done-manually", "model", "priority", "open", "done-when"
           ]
         },
         "label": {"type": "string", "minLength": 1},

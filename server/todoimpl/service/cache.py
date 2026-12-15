@@ -137,6 +137,16 @@ class TaskCache:
             self._snap = replace(self._snap, tasks=tasks)
         self.poke()
 
+    def set_body(self, card_id: str, body: str) -> None:
+        """Show a repo-less card's new text now (the Done when input); the poked fetch reads the same note."""
+        with self._lock:
+            tasks = tuple(
+                replace(t, body=body, item=replace(t.item, body=body)) if t.id == card_id else t
+                for t in self._snap.tasks
+            )
+            self._snap = replace(self._snap, tasks=tasks)
+        self.poke()
+
     def poke(self) -> None:
         """Refresh as soon as possible (after an action changed a note)."""
         self._wake.set()

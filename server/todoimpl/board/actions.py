@@ -16,7 +16,7 @@ from .button import Action
 from .needs import needs
 from .norepo import is_yours
 from .parts import kuhys
-from .precheck import note_block
+from .precheck import NO_DONE, note_block
 from .status import MANUAL_STAGE, TERM_STAGE, Status
 from .types import MANUAL_REASON, fmt_when
 
@@ -81,6 +81,8 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     free = limit.holds and may_go_free(task.repo, "\n".join([task.body or "", *parts]))
     block = launch_block(limit, clock, free=free)
     out = _primary(task, run, status, block, repo_missing)
+    if any(a.id == "start" and a.reason == NO_DONE for a in out):  # the missing thing's own input (56478566)
+        out.append(Action("done-when", "Done when"))
     if status in WONT:  # T2045: abandons every note behind the card
         out.append(Action("wont", "Won't do", confirm=True))
     if status not in DONE:  # T2064: kuhy did it himself; the one thing a push in flight cannot take

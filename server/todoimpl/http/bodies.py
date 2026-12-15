@@ -13,6 +13,7 @@ from todoimpl.newtask import noteimages
 
 QUESTION_ID = re.compile(r"Q[0-9]+")
 MAX_TEXT = 20000
+MAX_DONE = 2000  # the Done when input: how kuhy tells the work is done (56478566)
 NO_ANSWERS = "answer at least one question"
 ACTIONS = (
     "start",
@@ -29,6 +30,7 @@ ACTIONS = (
     "model",
     "priority",
     "open",
+    "done-when",
 )
 # Clicks that act on the PC's own screen, so the phone relay never offers them (term/opener.py).
 PC_ONLY = frozenset({"open"})
@@ -104,6 +106,14 @@ def _priority(body: dict[str, Any]) -> str | None:
     return None if body["priority"] in LEVELS else f"priority must be one of {', '.join(LEVELS)}"
 
 
+def _done(body: dict[str, Any]) -> str | None:
+    if (bad := _only(body, "text")) is not None:
+        return bad
+    text = body["text"]
+    ok = isinstance(text, str) and text.strip() and len(text) <= MAX_DONE
+    return None if ok else f"text must be 1..{MAX_DONE} characters"
+
+
 CHECKS: dict[str, Callable[[dict[str, Any]], str | None]] = {
     "start": _start,
     "spec-answers": _answers,
@@ -111,6 +121,7 @@ CHECKS: dict[str, Callable[[dict[str, Any]], str | None]] = {
     "lesson-approve": _lesson,
     "model": _model,
     "priority": _priority,
+    "done-when": _done,
 }
 
 

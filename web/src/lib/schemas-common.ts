@@ -24,7 +24,7 @@ export const NEEDS_KINDS = [
 ] as const;
 export const ACTION_IDS = [
   "start", "spec-answers", "spec-ok", "send", "ship", "cancel", "lesson-approve", "copy-resume", "go", "copy-fix",
-  "rerun", "wont", "done-manually", "model", "priority", "open",
+  "rerun", "wont", "done-manually", "model", "priority", "open", "done-when",
 ] as const;
 export const LANES = ["kuhy", "board", "app"] as const; // who asked: kuhy, the board, other apps' reports (T2580)
 

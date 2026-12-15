@@ -93,6 +93,13 @@
       "required": ["part", "title", "body"],
       "additionalProperties": false
     },
+    "done_when": {
+      "type": "object",
+      "description": "Done when (56478566): offered only while Start is refused for a note with no done line. Adds `Done: <text>` to the card's text (a repo card: its first open part), so Start can go.",
+      "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S"}},
+      "required": ["text"],
+      "additionalProperties": false
+    },
     "priority": {
       "type": "object",
       "description": "Priority picker (T2583): set the card's priority on every note behind it (a repo card: the notes of its open parts that are not other apps' reports).",

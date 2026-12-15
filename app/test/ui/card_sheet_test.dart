@@ -246,4 +246,27 @@ void main() {
       'args': {'text': 'hi'},
     });
   });
+
+  testWidgets('[56478566] done when needs text, sends it and stays open', (
+    tester,
+  ) async {
+    final relay = await _open(
+      tester,
+      _card([action('start', enabled: false), action('done-when')]),
+    );
+    await tester.tap(find.byKey(const ValueKey('action-done-when')));
+    await tester.pump();
+    expect(relay.acts, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('done-when-text')),
+      ' it works ',
+    );
+    await tester.tap(find.byKey(const ValueKey('action-done-when')));
+    await tester.pumpAndSettle();
+    _sent(relay.acts.single, 'task_done_when', {
+      'card': 'c1',
+      'args': {'text': 'it works'},
+    });
+    expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
+  });
 }

@@ -27,5 +27,11 @@ A first Start (not Restart, Retry or Hand back) is disabled with the reason when
 The repo check is the existing one (`repo ... not found`); a repo-less note passes it because Start routes it to triage.
 Exempt from the done-line rule: `created_by` claude, umbrellas, error tickets and token optimizations
 (`Error-Signature:`, `Reset-Key:`) and repo-less notes labelled `research`. Size applies to every card.
-When only the done line blocks it and a part is still editable, "Add done line" sits next to the disabled Start
-(web drawer, app sheet): it opens that part's editor with `Done: ` appended and the cursor after it (T2647).
+When the done line is what blocks Start, the card also offers `done-when` ("Done when"; kuhy, 2026-12-15,
+56478566-0: "if the card is missing something it should show me the input for this something first"). The web
+drawer shows it as an input above the pickers, and the app sheet shows it as a text field. Save posts
+`{text}` to `POST /api/task/<card>/done-when` (relay kind `task_done_when`). The server adds `Done: <text>` to the
+card's text, or to its first open part on a repo card, through `TodoClient.edit_section`
+(`PartEditService.add_done`). The card shows the change at once, so Start is enabled in the same reply.
+This replaces T2647's "Add done line" button, which the 2026-12-14 drawer rewrite dropped. That button also
+needed an editable part, which a repo-less note does not have.
