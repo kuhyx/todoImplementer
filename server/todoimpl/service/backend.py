@@ -221,6 +221,12 @@ class ServiceBackend:
         """Spec OK click."""
         self._click(id8, "spec_ok", lambda: self.scheduler.spec_ok(id8))
 
+    def done_when(self, id8: str, *, text: str) -> None:
+        """The Done when input: add a `Done:` line to a card Start refuses for lacking one (56478566)."""
+        if self.part_service is None:
+            raise BackendError("not_found", "no such route")
+        self._act(lambda: self.part_service.add_done(id8, text))  # type: ignore[attr-defined]
+
     send = notes.send  # Send to Claude; a model note pins it (modelpick), a gate note drafts a lesson
     model = notes.model  # the model picker
 

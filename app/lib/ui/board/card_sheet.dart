@@ -39,8 +39,16 @@ const kDetailPatience = Duration(seconds: 15);
 
 /// Actions drawn in their own place (the message box's send, the pickers)
 /// or not at all (`open` is a window on the PC: no relay kind; the spec
-/// answers form went with the old drawer, as on the web).
-const _placed = {'model', 'priority', 'open', 'send', 'spec-answers'};
+/// answers form went with the old drawer, as on the web; `done-when` is
+/// its own field).
+const _placed = {
+  'model',
+  'priority',
+  'open',
+  'send',
+  'spec-answers',
+  'done-when',
+};
 
 /// The sheet body for [card].
 class CardSheet extends StatefulWidget {
@@ -67,6 +75,7 @@ class CardSheet extends StatefulWidget {
 
 class _CardSheetState extends State<CardSheet> {
   final _message = TextEditingController();
+  final _doneWhen = TextEditingController();
   late final _images = ImageAttach(_message);
   TaskDetail? _detail;
   TranscriptFeed? _feed;
@@ -88,6 +97,7 @@ class _CardSheetState extends State<CardSheet> {
     _feed?.dispose(); // stops the poll: nothing is read after the close
     _images.dispose();
     _message.dispose();
+    _doneWhen.dispose();
     super.dispose();
   }
 
@@ -139,6 +149,8 @@ class _CardSheetState extends State<CardSheet> {
         await HapticFeedback.selectionClick();
       case 'send':
         await _sendMessage(a);
+      case 'done-when':
+        await _saveDone(a);
       case 'start':
         if (a.waits case final w? when !await confirmStart(context, w)) return;
         await _settle(await _send(kindOf(a.id), const {}));
@@ -165,6 +177,18 @@ class _CardSheetState extends State<CardSheet> {
     _message.clear();
     _images.clear();
     _feed?.follow();
+    await _load();
+  }
+
+  /// Saves the Done when input (56478566): the note gains a `Done:` line, so
+  /// Start, which waited for it, goes; the sheet stays open to press it.
+  Future<void> _saveDone(CardAction a) async {
+    final text = _doneWhen.text.trim();
+    if (text.isEmpty) return await HapticFeedback.heavyImpact();
+    final out = await _send(kindOf(a.id), {'text': text});
+    if (out is RelayFailed) return await _settle(out);
+    if (!mounted) return;
+    _doneWhen.clear();
     await _load();
   }
 
@@ -267,6 +291,23 @@ class _CardSheetState extends State<CardSheet> {
                   trailing: ActionBar(actions: [send], onRun: _run),
                 )
               else ...[
+                if (offers['done-when'] case final done?)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('done-when-text'),
+                          controller: _doneWhen,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            prefixIcon: Icon(actionIcon(done.id)),
+                          ),
+                        ),
+                      ),
+                      ActionBar(actions: [done], onRun: _run),
+                    ],
+                  ),
                 if (offers['model'] case final pick?)
                   ModelPicker(
                     action: pick,

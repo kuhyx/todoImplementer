@@ -75,3 +75,22 @@
   color: inherit;
   opacity: 0.8;
 }
+
+/* Done when (56478566): the input Start waits for, above the pickers while the note has no done line. */
+.done-when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+
+.done-when > textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}

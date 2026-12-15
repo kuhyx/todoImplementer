@@ -3,13 +3,14 @@
  * 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). An icon bar (Open in terminal, Copy
  * attach command, Start, Done, Delete, Close), the title and one meta line, the transcript of the card's Claude
  * Code session (the note's own text until it has one), and Message to Claude with Send. A card with no session
- * yet (Backlog) has its model and priority pickers where the message box goes; a running one has them beside Send. Every button is one of the card's
- * server actions, so it is offered only when it can succeed and a disabled one carries the server's reason.
+ * yet (Backlog) has its pickers where the message box goes (Done when above them while Start lacks a done
+ * line); a running one has them beside Send. Every button is a server action; a disabled one carries its reason.
  */
 import type { Action, ActionId } from "@/lib/schemas-common";
 
 import { STATUS_LABEL } from "@/components/card";
 import { copyText } from "@/components/drawer-answers";
+import { doneField } from "@/components/drawer-done";
 import { trapTab } from "@/components/drawer-shell";
 import { loader, showToast } from "@/components/feedback";
 import { iconButton, setIcon } from "@/components/icons";
@@ -24,10 +25,10 @@ import { type TaskDetail, taskDetail } from "@/lib/schemas";
 import { Transcript } from "@/sessions/transcript";
 
 const DETAIL_POLL_MS = 5000;
-/** An armed Done or Delete forgets its first click after this long. */
+/** An armed Done or Delete forgets its first click after this. */
 const ARMED_MS = 5000;
-/** Actions drawn in their own place (the bar's icons, the footer) or not at all: the rest are plain bar buttons. */
-const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
+/** Actions drawn in their own place (bar icons, footer): the rest are plain bar buttons. */
+const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "done-when", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
 
 function withReason(button: HTMLButtonElement, action: Action): HTMLButtonElement {
   button.disabled = !action.enabled;
@@ -50,13 +51,14 @@ export class TiDrawer extends HTMLElement {
   #transcript: null | Transcript = null;
   #transcriptOf: null | string = null;
   readonly #pickerCache = new Map<string, { element: HTMLElement; key: string }>();
-  /** The session the card's one continues after a handoff, shown above it. */
+  /** The session the card's continues after a handoff, shown above. */
   #earlier: null | Transcript = null;
   #isBusy = false;
   /** The action whose first click armed it (Done, Delete): the second click within ARMED_MS posts it. */
   #armed: ActionId | null = null;
   #armTimer: ReturnType<typeof setTimeout> | undefined;
   #signature = "";
+  #done: HTMLElement | null = null;
   readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", name: "send", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
   readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
   readonly #bar = h("div", { class: "drawer-bar" });
@@ -101,10 +103,9 @@ export class TiDrawer extends HTMLElement {
   }
 
   /**
-   * The transcript of the card's session, or the note's text while it has none; a new session id swaps it.
-   * After a handoff (the 150k context gate) the session it continues shows above it, from the server's
-   * `previous_session_id` on a fresh open or the transcript already shown on a swap, so what kuhy sent just
-   * before the handoff does not vanish (kuhy, 2026-12-15, on 1a0b134a-0: "I send the message ... it did not appear").
+   * The transcript of the card's session, or the note's text while it has none. After a handoff the session it
+   * continues shows above it (`previous_session_id`, or the one shown on a swap), so what kuhy sent just before
+   * it does not vanish (1a0b134a-0: "I send the message ... it did not appear").
    */
   #paintFeed(detail: TaskDetail): void {
     const sessionId = detail.session_id;
@@ -123,7 +124,7 @@ export class TiDrawer extends HTMLElement {
     if (earlier === null) {
       this.#feed.replaceChildren(this.#transcript.element);
     } else {
-      // left open: it stops asking on its own once its turn is over, and the drawer's close closes it
+      // left open: it stops asking once its turn is over; the drawer's close closes it
       this.#feed.replaceChildren(earlier.element, h("p", { class: "card-meta handoff-note", text: "Continued in a new session (handoff):" }), this.#transcript.element);
       earlier.open();
     }
@@ -182,7 +183,7 @@ export class TiDrawer extends HTMLElement {
     return h("button", { attrs: { "data-armed": this.#armed === action.id ? "true" : null, type: "button" }, class: "btn", on: { click: () => void this.#activate(action) }, text });
   }
 
-  /** Cancel and Won't do: the session drawer's trash icon, armed by the first click as Delete is there. */
+  /** Cancel and Won't do: a trash icon, armed by the first click. */
   #trash(action: Action): HTMLButtonElement {
     const button = iconButton("trash", action.label, {}, () => void this.#activate(action));
     if (this.#armed === action.id) {
@@ -196,17 +197,20 @@ export class TiDrawer extends HTMLElement {
     const send = this.#action("send");
     const pickers = this.#pickers();
     if (send !== undefined) {
-      // A running card keeps its model and priority pickers beside Send (kuhy, 2026-12-15, 7d988c9f-0: "I cannot change model of this task").
+      // a running card keeps its pickers beside Send (7d988c9f-0: "I cannot change model of this task")
       const button = withReason(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), send);
       if (this.#footer.firstElementChild !== this.#box) this.#footer.replaceChildren(this.#box, h("div", { class: "send-row" }, this.#note, h("span", { attrs: { "data-slot": "pickers" } }), h("span", { attrs: { "data-slot": "send" } })));
       this.#slot("pickers", pickers);
       this.#footer.querySelector('[data-slot="send"]')?.replaceChildren(button);
       return;
     }
-    this.#footer.replaceChildren(h("div", { class: "send-row" }, this.#note, ...pickers));
+    const done = this.#action("done-when");
+    if (done === undefined) this.#done = null;
+    else this.#done ??= doneField(done, (text) => void this.#post(done, text));
+    this.#footer.replaceChildren(...(this.#done === null ? [] : [this.#done]), h("div", { class: "send-row" }, this.#note, ...pickers));
   }
 
-  /** The model and priority pickers the card offers; one whose action did not change is the same element, so an open select stays open. */
+  /** The card's pickers; an unchanged one is the same element, so an open select stays open. */
   #pickers(): HTMLElement[] {
     return (["model", "priority"] as const).flatMap((id) => {
       const action = this.#action(id);
@@ -297,6 +301,7 @@ export class TiDrawer extends HTMLElement {
     this.#opener = opener;
     this.#detail = null;
     this.#signature = "";
+    this.#done = null;
     this.#armed = null;
     this.#box.value = "";
     this.#note.textContent = "";

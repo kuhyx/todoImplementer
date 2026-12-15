@@ -36,6 +36,9 @@ export interface Payload {
 /** The request body for one action; actions without input send `{}`. */
 export function bodyFor(action: ActionId, payload: Payload): Record<string, unknown> {
   switch (action) {
+    case "done-when": {
+      return { text: payload.model ?? "" }; // the drawer sends the Done when input as `model`, as a picker's value
+    }
     case "lesson-approve": {
       return { lesson_id: payload.lessonId ?? "" };
     }
