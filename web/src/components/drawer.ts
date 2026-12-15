@@ -108,10 +108,17 @@ export class TiDrawer extends HTMLElement {
       return;
     }
     if (this.#transcriptOf !== sessionId) {
-      this.#transcript?.close();
+      // A handoff (the 150k context gate) moves the card to a new session: the earlier one stays above it, so
+      // what kuhy sent just before the handoff does not vanish (kuhy, 2026-12-15, on 1a0b134a-0).
+      const earlier = this.#transcript;
+      earlier?.close();
       this.#transcript = new Transcript(sessionId);
       this.#transcriptOf = sessionId;
-      this.#feed.replaceChildren(this.#transcript.element);
+      if (earlier === null) {
+        this.#feed.replaceChildren(this.#transcript.element);
+      } else {
+        this.#feed.replaceChildren(earlier.element, h("p", { class: "card-meta", text: "Continued in a new session (handoff):" }), this.#transcript.element);
+      }
       this.#transcript.open();
     }
   }
