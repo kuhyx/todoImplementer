@@ -5,7 +5,8 @@
  * scrolling up (or the button at the top) loads the page before `start`. While the server says `running`, it reads
  * `?after=end&wait=1` (the server answers once the transcript grows, at most 20 s on) and asks again
  * at once, so a new line shows as soon as Claude writes it; it stops when the turn ends or the transcript is closed. A late `result` entry fills the
- * tool row with the same id.
+ * tool row with the same id. A message just sent shows at the bottom as sent until the prompt holding it is read: Claude
+ * Code takes a message typed mid-turn in only at its next step (kuhy, 2026-12-16: "it usually does NOT show what I send").
  */
 import type { Page } from "@/sessions/api";
 import type { TranscriptEntry, Transcript as TranscriptPage } from "@/sessions/schemas";
@@ -24,6 +25,12 @@ export const TRANSCRIPT_RETRY_MS = 3000;
 /** Scrolled this close to the top, the older page loads. */
 const NEAR_TOP_PX = 48;
 const NEAR_BOTTOM_PX = 48;
+/** A sent message is matched to the prompt that took it in by this much of its start (the paste may add image paths). */
+const SENT_MATCH_CHARS = 200;
+
+function squash(text: string): string {
+  return text.replaceAll(/\s+/gu, " ").trim();
+}
 
 type Load = "first" | "older" | "poll";
 type Fetch = (id: string, page: Page) => Promise<TranscriptPage>;
@@ -48,6 +55,7 @@ export class Transcript {
   readonly #top = h("div", { class: "tx-top" });
   readonly #scroll: HTMLElement;
   #entries: TranscriptEntry[] = [];
+  #sent: string[] = [];
   readonly #expanded = new WeakSet<TranscriptEntry>();
   #start = 0;
   #end = 0;
@@ -104,9 +112,15 @@ export class Transcript {
     this.#timer = undefined;
   }
 
-  /** A send or new session just started a turn: open (if closed) and follow it. */
-  kick(): void {
+  /** The messages sent from here that no prompt read since holds yet. */
+  get sent(): readonly string[] {
+    return this.#sent;
+  }
+
+  /** A send or new session just started a turn: open (if closed) and follow it; `text` shows as sent until it is read. */
+  kick(text = ""): void {
     this.#running = true;
+    if (squash(text) !== "") this.#sent = [...this.#sent, squash(text)];
     if (!this.#isOpen) {
       this.open();
       return;
@@ -152,6 +166,7 @@ export class Transcript {
 
   #take(kind: Load, page: TranscriptPage): void {
     this.#running = page.running;
+    if (kind !== "older") this.#arrived(page.entries);
     if (kind === "older") {
       this.#entries = [...this.#merge([], page.entries), ...this.#entries];
       this.#start = page.start;
@@ -165,6 +180,16 @@ export class Transcript {
       this.#isLoaded = true;
     } else this.#entries = this.#merge(this.#entries, page.entries);
     this.#end = page.end;
+  }
+
+  /** Each newly read prompt takes the first sent message it holds off the sent list. */
+  #arrived(fresh: readonly TranscriptEntry[]): void {
+    for (const entry of fresh) {
+      if (entry.kind !== "prompt") continue;
+      const text = squash(entry.text);
+      const index = this.#sent.findIndex((sent) => text.includes(sent.slice(0, SENT_MATCH_CHARS)));
+      if (index >= 0) this.#sent = this.#sent.toSpliced(index, 1);
+    }
   }
 
   /** Appends `fresh` to `kept`; a `result` fills its tool row (in either) instead of making a row. */
@@ -233,7 +258,10 @@ export class Transcript {
       ...(isOlder ? [loader(`${talk.readingTranscript} (GET ${transcriptUrl(this.#id, { before: this.#start })})`)] : []),
       ...(this.#more && !isOlder ? [iconButton("chevron", talk.older, { "data-older": true }, () => { void this.#load("older"); }, "tx-older")] : []),
     );
-    this.#list.replaceChildren(...this.#entries.map((entry) => this.#row(entry)));
+    this.#list.replaceChildren(
+      ...this.#entries.map((entry) => this.#row(entry)),
+      ...this.#sent.map((text) => h("li", { attrs: { "aria-label": talk.sentWaiting, "data-kind": "sent", title: talk.sentWaiting }, class: "tx-prompt tx-sent" }, glyph("person", talk.prompt, "tx-who"), h("p", { class: "tx-text", text }), loader(talk.sentWaiting))),
+    );
     const isFirst = this.#loading === "first" && this.#slow;
     this.#status.replaceChildren(
       ...(isFirst ? [loader(`${talk.readingTranscript} (GET ${transcriptUrl(this.#id)})`)] : []),

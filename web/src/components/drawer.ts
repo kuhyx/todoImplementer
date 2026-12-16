@@ -270,11 +270,12 @@ export class TiDrawer extends HTMLElement {
     this.#isBusy = true;
     this.#note.textContent = "…";
     try {
-      await postAction(id, action.id, { model: value, text: this.#box.value.trim() }, csrf);
+      const text = this.#box.value.trim();
+      await postAction(id, action.id, { model: value, text }, csrf);
       this.#note.textContent = `${action.label}: done`;
       if (action.id === "send") {
         this.#box.value = "";
-        this.#transcript?.kick();
+        this.#transcript?.kick(text);
       }
     } catch (error) {
       this.#note.textContent = errorText(error);

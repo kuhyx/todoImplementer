@@ -167,7 +167,7 @@ class _SessionSheetState extends State<SessionSheet> {
       }
       if (out.kind == OutcomeKind.ok) {
         _sent = kind == kSessionSend;
-        _feed.follow();
+        _feed.follow(text: kind == kSessionSend ? prompt ?? '' : '');
       }
       if (out.kind == OutcomeKind.queued && widget.queued == null) {
         _kept.add(prompt ?? '');

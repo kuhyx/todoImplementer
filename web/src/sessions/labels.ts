@@ -118,4 +118,5 @@ export const talk = {
   transcript: "transcript",
   waiting: "waiting for you: the turn ended and its transcript is unread",
   waitPoll: "Watching for Claude's next lines…",
+  sentWaiting: "Sent: Claude takes it in at its next step",
 } as const;

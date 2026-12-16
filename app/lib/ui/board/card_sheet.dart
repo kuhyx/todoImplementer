@@ -177,7 +177,7 @@ class _CardSheetState extends State<CardSheet> {
     if (!mounted) return;
     _message.clear();
     _images.clear();
-    _feed?.follow();
+    _feed?.follow(text: text);
     await _load();
   }
 
