@@ -32,7 +32,7 @@ describe("task drawer", () => {
     expect(q(".note-body strong").textContent).toBe("height");
     expect(document.querySelector("textarea[name=send]")).toBeNull();
     expect(q<HTMLSelectElement>('select[data-action="model"]').value).toBe("b");
-    expect(q(".drawer-head .card-meta").textContent).toContain("Sonnet");
+    expect(q(".drawer-head .card-meta").textContent).not.toContain("Sonnet"); // the picker shows it (kuhy, 2026-12-16)
     q<HTMLButtonElement>('[data-action="start"]').click();
     await settle(0);
     expect(posts()).toEqual([`/api/task/${c.id}/start`]);
@@ -91,6 +91,32 @@ describe("task drawer", () => {
     await settle(0);
     expect(JSON.parse(body)).toEqual({ text: "also fix the header" });
     expect(box.value).toBe("");
+  });
+
+  it("has no top bar: title, status, repo and every action share the bottom line, Send is an arrow under it (kuhy, 2026-12-16)", async () => {
+    const c = card("working");
+    await open(c, TRANSCRIPT);
+    await settle(0);
+    const line = q(".drawer-send .drawer-bar");
+    expect(line.querySelector("#drawer-title")?.textContent).toBe(c.title);
+    expect(line.querySelector("[data-close]")).not.toBeNull();
+    expect(document.querySelector(".drawer > .drawer-bar")).toBeNull();
+    const arrow = q<HTMLButtonElement>(".send-line [data-send]");
+    expect(arrow.getAttribute("aria-label")).toBe("Send");
+    expect(arrow.textContent).toBe("");
+    expect(q<HTMLTextAreaElement>("textarea[name=send]").rows).toBe(1);
+  });
+
+  it("puts a repo card's parts behind the Details toggle", async () => {
+    const part = { edit: { enabled: true, reason: null }, id: "aaaa1111-0", state: "todo", steps: null, title: "Part one" } as const;
+    const c = { ...card("working"), parts: [part] };
+    await open(c, TRANSCRIPT);
+    await settle(0);
+    const more = q(".drawer-more");
+    expect(more.hidden).toBe(true);
+    q<HTMLButtonElement>("[data-details]").click();
+    expect(more.hidden).toBe(false);
+    expect(more.textContent).toContain("Part one");
   });
 
   it("Escape closes the drawer", async () => {

@@ -28,6 +28,10 @@ FINAL_STAGES = ("shipped", "cancelled", MANUAL_STAGE)
 DONE = (Status.DONE, Status.DONE_MANUALLY)
 PRESTART = (Status.BACKLOG, Status.CANCELLED, Status.YOURS)  # Start or Restart: a pick waits for it (T2478)
 WONT = (Status.BACKLOG, Status.CANCELLED, Status.YOURS, Status.NEEDS_YOU)  # no turn runs: Won't do drops it
+# Done manually waits until the session stops and thinks about nothing (kuhy, 2026-12-16: '"DONE" button should
+# only be clickable once session itself stops and it is NOT thinking about anything at all').
+WORKING_WHY = "Claude is still working: Done waits until it stops"
+DONE_WHY = {Status.SHIPPING: "shipping cannot be stopped", Status.WORKING: WORKING_WHY}
 
 
 def _missing(repo_missing: str | None, block: str | None) -> str | None:
@@ -86,7 +90,7 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     if status in WONT:  # T2045: abandons every note behind the card
         out.append(Action("wont", "Won't do", confirm=True))
     if status not in DONE:  # T2064: kuhy did it himself; the one thing a push in flight cannot take
-        why = "shipping cannot be stopped" if status == Status.SHIPPING else None
+        why = DONE_WHY.get(status)
         out.append(Action("done-manually", "Done manually", why is None, why, confirm=True))
     if run is not None and status not in DONE:
         out += _session(run, status) + _model(run, status)

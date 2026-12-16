@@ -1,18 +1,21 @@
 /**
- * <ti-drawer>: one board card, in the same format as a session drawer (components/session-drawer.ts; kuhy,
- * 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). An icon bar (Open in terminal, Copy
- * attach command, Start, Done, Delete, Close), the title and one meta line, the transcript of the card's Claude
- * Code session (the note's own text until it has one), and Message to Claude with Send. A card with no session
- * yet (Backlog) has its pickers where the message box goes (Done when above them while Start lacks a done
- * line); a running one has them beside Send. Every button is a server action; a disabled one carries its reason.
+ * <ti-drawer>: one board card over the whole browser, in the same format as a session drawer
+ * (components/session-drawer.ts; kuhy, 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). The
+ * transcript of the card's Claude Code session (the note's own text until it has one) takes the screen; one line
+ * at the bottom holds the title, status and repo, the Details toggle (the repo parts), the model and priority
+ * pickers and the icon actions (Open in terminal, Copy attach command, Start, Done, Delete, Close; kuhy,
+ * 2026-12-16: "the top bar could be hidden, all actions could be moved to one line"); under it the message box
+ * grows from one line, with the Send arrow at the bottom right (components/drawer-line.ts). Done when shows above
+ * the line while Start lacks a done line. Every button is a server action; a disabled one carries its reason.
  */
 import type { Action, ActionId } from "@/lib/schemas-common";
 
 import { STATUS_LABEL } from "@/components/card";
 import { copyText } from "@/components/drawer-answers";
 import { doneField } from "@/components/drawer-done";
+import { DetailsPanel, fitBox, messageBox, sendArrow } from "@/components/drawer-line";
 import { PartsPanel } from "@/components/drawer-parts";
-import { modelLabel, trapTab, withReason } from "@/components/drawer-shell";
+import { modelLabel, picker, trapTab, withReason } from "@/components/drawer-shell";
 import { loader, showToast } from "@/components/feedback";
 import { iconButton, setIcon } from "@/components/icons";
 import { isStartConfirmed } from "@/components/start-confirm";
@@ -48,12 +51,16 @@ export class TiDrawer extends HTMLElement {
   #signature = "";
   #done: HTMLElement | null = null;
   readonly #parts = new PartsPanel(async () => { if (this.#id !== null) await this.#refresh(this.#id); });
-  readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", name: "send", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
+  readonly #details = new DetailsPanel();
+  readonly #box = messageBox("send");
   readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
-  readonly #bar = h("div", { class: "drawer-bar" });
   readonly #head = h("div", { attrs: { "data-slot": "head" }, class: "drawer-head" });
+  readonly #actions = h("div", { class: "drawer-actions" }, h("span", { attrs: { "data-slot": "pickers" } }), h("span", { attrs: { "data-slot": "buttons" } }));
+  readonly #bar = h("div", { class: "drawer-bar" }, this.#head, this.#note, this.#actions);
   readonly #feed = h("div", { attrs: { "data-slot": "feed" } });
-  readonly #footer = h("footer", { class: "drawer-send" });
+  readonly #doneSlot = h("div", { class: "drawer-done-slot" });
+  readonly #sendLine = h("div", { class: "send-line" });
+  readonly #footer = h("footer", { class: "drawer-send" }, this.#details.panel, this.#doneSlot, this.#bar, this.#sendLine);
 
   #action(id: ActionId): Action | undefined {
     return this.#detail?.card.actions.find((action) => action.id === id);
@@ -72,8 +79,7 @@ export class TiDrawer extends HTMLElement {
     const aside = h(
       "aside",
       { attrs: { "aria-labelledby": "drawer-title", "aria-modal": "true", role: "dialog", tabindex: -1 }, class: "drawer session-drawer", on: { keydown: onKey } },
-      this.#bar,
-      h("div", { class: "drawer-scroll" }, this.#head, this.#feed),
+      h("div", { class: "drawer-scroll" }, this.#feed),
       this.#footer,
     );
     this.replaceChildren(h("div", { class: "scrim", on: { click: () => { this.close(); } } }), aside);
@@ -136,14 +142,17 @@ export class TiDrawer extends HTMLElement {
     this.#signature = signature;
     this.#paintFeed(detail);
     const card = detail.card;
-    const model = modelLabel(this.#action("model"));
+    const modelAction = this.#action("model");
+    // the model shows once: in its picker, or here when the card has none (kuhy, 2026-12-16)
+    const model = modelAction?.choices === undefined ? modelLabel(modelAction) : null;
     const meta = [STATUS_LABEL[card.status], card.repo ?? "no repo", ...(model === null ? [] : [model])];
     this.#head.replaceChildren(
       h("h2", { attrs: { id: "drawer-title" }, class: "drawer-title", text: card.title }),
       h("p", { class: "card-meta", text: meta.join(" · ") }),
-      this.#parts.render(card),
     );
-    this.#bar.replaceChildren(...this.#barButtons(detail));
+    const parts = this.#parts.render(card);
+    const toggle = this.#details.fill([parts.childElementCount > 0 ? parts : null]);
+    this.#slot("buttons", [...(toggle === null ? [] : [toggle]), ...this.#barButtons(detail)]);
     this.#paintFooter();
   }
 
@@ -183,21 +192,18 @@ export class TiDrawer extends HTMLElement {
     return button;
   }
 
+  /** The pickers in the bottom line (a running card keeps them, 7d988c9f-0); the box and arrow while it takes messages. */
   #paintFooter(): void {
+    this.#slot("pickers", this.#pickers());
     const send = this.#action("send");
-    const pickers = this.#pickers();
-    if (send !== undefined) {
-      // a running card keeps its pickers beside Send (7d988c9f-0: "I cannot change model of this task")
-      const button = withReason(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), send);
-      if (this.#footer.firstElementChild !== this.#box) this.#footer.replaceChildren(this.#box, h("div", { class: "send-row" }, this.#note, h("span", { attrs: { "data-slot": "pickers" } }), h("span", { attrs: { "data-slot": "send" } })));
-      this.#slot("pickers", pickers);
-      this.#footer.querySelector('[data-slot="send"]')?.replaceChildren(button);
-      return;
-    }
+    const arrow = send === undefined ? null : withReason(sendArrow(() => { this.#send(); }), send);
+    if (arrow === null) this.#sendLine.replaceChildren();
+    else if (this.#box.parentElement === this.#sendLine) this.#sendLine.lastElementChild?.replaceWith(arrow); // the box keeps focus
+    else this.#sendLine.replaceChildren(this.#box, arrow);
     const done = this.#action("done-when");
     if (done === undefined) this.#done = null;
     else this.#done ??= doneField(done, (text) => void this.#post(done, text));
-    this.#footer.replaceChildren(...(this.#done === null ? [] : [this.#done]), h("div", { class: "send-row" }, this.#note, ...pickers));
+    if (this.#doneSlot.firstElementChild !== this.#done) this.#doneSlot.replaceChildren(...(this.#done === null ? [] : [this.#done]));
   }
 
   /** The card's pickers; an unchanged one is the same element, so an open select stays open. */
@@ -208,28 +214,18 @@ export class TiDrawer extends HTMLElement {
       const key = JSON.stringify(action);
       const kept = this.#pickerCache.get(id);
       if (kept?.key === key) return [kept.element];
-      const element = this.#picker(action);
+      const element = picker(action, (value) => void this.#post(action, value));
       this.#pickerCache.set(id, { element, key });
       return [element];
     });
   }
 
-  /** Puts `children` in the footer slot unless they are there already. */
+  /** Puts `children` in a slot of the bottom line unless they are there already. */
   #slot(name: string, children: readonly HTMLElement[]): void {
-    const slot = this.#footer.querySelector(`[data-slot="${name}"]`);
+    const slot = this.#actions.querySelector(`[data-slot="${name}"]`);
     if (slot === null) return;
     const same = slot.children.length === children.length && children.every((child, index) => slot.children[index] === child);
     if (!same) slot.replaceChildren(...children);
-  }
-
-  /** The model or priority of a card: a select of the server's choices, posted on change. */
-  #picker(action: Action): HTMLElement {
-    const select = h(
-      "select",
-      { attrs: { "aria-label": action.label, "data-action": action.id, disabled: !action.enabled, title: action.reason }, on: { change: () => void this.#post(action, select.value) } },
-      ...(action.choices ?? []).map((choice) => h("option", { attrs: { selected: choice.id === action.value, value: choice.id }, text: choice.note === undefined ? choice.label : `${choice.label} (${choice.note})` })),
-    );
-    return h("label", { class: "drawer-picker" }, `${action.label} `, select);
   }
 
   #send(): void {
@@ -275,6 +271,7 @@ export class TiDrawer extends HTMLElement {
       this.#note.textContent = `${action.label}: done`;
       if (action.id === "send") {
         this.#box.value = "";
+        fitBox(this.#box);
         this.#transcript?.kick(text);
       }
     } catch (error) {
@@ -294,8 +291,10 @@ export class TiDrawer extends HTMLElement {
     this.#signature = "";
     this.#done = null;
     this.#parts.reset();
+    this.#details.reset();
     this.#armed = null;
     this.#box.value = "";
+    fitBox(this.#box);
     this.#note.textContent = "";
     this.hidden = false;
     this.#build();
@@ -315,7 +314,9 @@ export class TiDrawer extends HTMLElement {
     this.#opener = null;
     this.hidden = true;
     this.replaceChildren();
-    for (const part of [this.#bar, this.#head, this.#feed, this.#footer]) part.replaceChildren();
+    for (const part of [this.#head, this.#feed, this.#doneSlot]) part.replaceChildren();
+    for (const slot of this.#actions.children) slot.replaceChildren();
+    this.#details.reset();
     if (!shouldNotify) return;
     this.dispatchEvent(new CustomEvent("drawer-close", { bubbles: true }));
     if (opener?.isConnected === true) opener.focus();

@@ -147,6 +147,8 @@ def done(session_id: str) -> MutationResult:
     if api.find(session_id) is None:
         return _refused(f"No session {session_id}.", session_id)
     found = lives().get(session_id)
+    if found is not None and found.state == "busy":  # kuhy, 2026-12-16: Done only once it thinks about nothing
+        return _refused("Claude is still working: Done waits until it stops.", session_id)
     if found is not None and own(found.place.card) and found.place.card is not None:
         host.kill(found.place.card)
     path = api.marks_path()

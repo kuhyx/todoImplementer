@@ -58,11 +58,103 @@ ti-session {
 
 .drawer-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+/* The bottom line (kuhy, 2026-12-16): title, status and repo on the left, the actions on the right, every control
+   one height (the icon buttons'), so a text button such as Done is no taller than the icons beside it. */
+.drawer-head {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.drawer-bar .drawer-title {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.drawer-head .card-meta {
+  margin: 0;
+}
+
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   align-items: center;
-  justify-content: flex-end;
-  padding: max(var(--space-1), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right)) var(--space-1) max(var(--space-2), env(safe-area-inset-left));
-  border-bottom: 1px solid var(--border);
+  margin-left: auto;
+}
+
+.drawer-actions > [data-slot] {
+  display: contents;
+}
+
+.drawer-send {
+  --line-h: calc(var(--space-5) + var(--space-1));
+}
+
+.drawer-send .btn,
+.drawer-send select {
+  height: var(--line-h);
+  min-height: 0;
+  padding-block: 0;
+}
+
+.drawer-send .icon-btn {
+  width: var(--line-h);
+}
+
+@media (pointer: coarse) {
+  .drawer-send {
+    --line-h: calc(var(--space-5) + var(--space-2));
+  }
+}
+
+.drawer-bar .session-note {
+  flex: 0 1 auto;
+  font-size: var(--text-label);
+}
+
+.drawer-bar .session-note:empty {
+  display: none;
+}
+
+/* Details: what the line leaves out (repo parts, where a session runs), above the line while open. */
+.drawer-more {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.drawer-more[hidden] {
+  display: none;
+}
+
+/* The message box: one line that grows with each line written (drawer-line.ts fits it), the Send arrow at its
+   bottom right. */
+.send-line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.send-line:empty {
+  display: none;
+}
+
+.send-line .send-box {
+  flex: 1;
+  min-height: var(--line-h);
+  max-height: 40vh;
+  padding-block: calc((var(--line-h) - 1.5em - 2px) / 2);
+  line-height: 1.5;
+  overflow-y: auto;
+  resize: none;
 }
 
 .drawer-mode {
@@ -76,6 +168,7 @@ ti-session {
   gap: var(--space-3);
   min-height: 0;
   padding: var(--space-3);
+  padding-top: max(var(--space-3), env(safe-area-inset-top));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -246,4 +339,8 @@ ti-session[hidden] {
   flex: 1;
   margin: 0;
   color: var(--text-muted, inherit);
+}
+
+.drawer-done-slot:empty {
+  display: none;
 }

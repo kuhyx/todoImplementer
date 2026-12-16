@@ -239,3 +239,11 @@ def test_t2064_done_manually_is_offered_on_every_card_that_is_not_done() -> None
 def test_t2064_done_manually_is_disabled_while_a_push_is_in_flight() -> None:
     shipping = acts(S.SHIPPING, run(stage="shipping", worktree="/w"))["done-manually"]
     assert (shipping.enabled, shipping.reason) == (False, "shipping cannot be stopped")
+
+
+def test_done_manually_waits_until_claude_stops_working() -> None:
+    """kuhy, 2026-12-16: Done only once the session stops and thinks about nothing at all."""
+    working = acts(S.WORKING, run(worktree="/w"))["done-manually"]
+    assert (working.enabled, working.reason) == (False, "Claude is still working: Done waits until it stops")
+    for status in (S.NEEDS_YOU, S.FINISHED, S.PAUSED_LIMIT, S.CANCELLED):
+        assert acts(status, run(worktree="/w"))["done-manually"].enabled, status
