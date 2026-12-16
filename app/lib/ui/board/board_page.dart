@@ -87,6 +87,10 @@ class _BoardPageState extends State<BoardPage> {
   void _open(TaskCard card) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // full screen, not Material 3's 640 dp wide sheet: all the room goes to
+    // the session (kuhy, 2026-12-16)
+    useSafeArea: true,
+    constraints: const BoxConstraints(),
     showDragHandle: true,
     builder: (_) =>
         CardSheet(card: card, relay: widget.relay, onError: _record),

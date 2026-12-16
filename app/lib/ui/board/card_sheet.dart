@@ -265,7 +265,8 @@ class _CardSheetState extends State<CardSheet> {
           AppSpacing.md + inset,
         ),
         child: SizedBox(
-          height: (size.height - inset) * 0.85,
+          // the whole screen under the drag handle (kuhy, 2026-12-16)
+          height: double.infinity,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

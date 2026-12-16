@@ -168,6 +168,10 @@ class _SessionsPageState extends State<SessionsPage> {
   void _open(Session s) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // full screen, not Material 3's 640 dp wide sheet: all the room goes to
+    // the session (kuhy, 2026-12-16)
+    useSafeArea: true,
+    constraints: const BoxConstraints(),
     showDragHandle: true,
     builder: (sheet) => SessionSheet(
       key: ValueKey('sheet-${s.id}'),
