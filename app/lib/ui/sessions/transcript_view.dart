@@ -3,7 +3,9 @@
 /// Claude's own words); a tool call is one line that a tap opens to its
 /// input in full and its output (the "cut" glyph when the server cut it at
 /// 4,000 characters); a sub-agent call opens to its prompt and final
-/// result. Prompts still in the outbox show last, with the unsent glyph.
+/// result. Prompts still in the outbox show last, with the unsent glyph;
+/// before them, messages sent that no prompt read holds yet, with the sent
+/// glyph (Claude Code takes one typed mid-turn in at its next step).
 library;
 
 import 'dart:async';
@@ -52,7 +54,8 @@ class _TranscriptViewState extends State<TranscriptView> {
             semanticsLabel: spoken['wait'],
           ),
         };
-        if (unsent.isEmpty) return Center(child: head);
+        final sent = feed.sent;
+        if (unsent.isEmpty && sent.isEmpty) return Center(child: head);
         // Offline, the transcript cannot be read, but the prompts kept for
         // the next sync still show: the sheet says they are unsent.
         return ListView(
@@ -61,6 +64,7 @@ class _TranscriptViewState extends State<TranscriptView> {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           children: [
             for (var n = unsent.length - 1; n >= 0; n--) _unsent(n, unsent),
+            for (var n = sent.length - 1; n >= 0; n--) _sent(n, sent),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Center(child: head),
@@ -69,8 +73,9 @@ class _TranscriptViewState extends State<TranscriptView> {
         );
       }
       final entries = feed.entries;
+      final sent = feed.sent;
       final older = feed.more ? 1 : 0;
-      final count = unsent.length + entries.length + older;
+      final count = unsent.length + sent.length + entries.length + older;
       // Reversed: index 0 is the newest, so the list opens at the bottom
       // and grows upwards as older pages arrive.
       return ListView.builder(
@@ -82,7 +87,11 @@ class _TranscriptViewState extends State<TranscriptView> {
           if (i < unsent.length) {
             return _unsent(unsent.length - 1 - i, unsent);
           }
-          final at = entries.length - 1 - (i - unsent.length);
+          final waiting = i - unsent.length;
+          if (waiting < sent.length) {
+            return _sent(sent.length - 1 - waiting, sent);
+          }
+          final at = entries.length - 1 - (waiting - sent.length);
           if (at < 0) {
             return _Older(key: ValueKey('older-${entries.length}'), feed: feed);
           }
@@ -106,6 +115,24 @@ class _TranscriptViewState extends State<TranscriptView> {
         ),
         const SizedBox(width: AppSpacing.xs),
         Expanded(child: _bubble(unsent[n], mine: true, muted: true)),
+      ],
+    ),
+  );
+
+  Widget _sent(int n, List<String> sent) => Padding(
+    key: ValueKey('transcript-sent-$n'),
+    padding: const EdgeInsets.only(top: AppSpacing.xs),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.schedule_send_outlined,
+          size: AppTextSize.body,
+          color: AppPalette.mutedOnDark,
+          semanticLabel: spoken['sent'],
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(child: _bubble(sent[n], mine: true, muted: true)),
       ],
     ),
   );

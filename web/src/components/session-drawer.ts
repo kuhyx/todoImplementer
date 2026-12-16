@@ -69,7 +69,7 @@ export class TiSession extends HTMLElement {
       this.#note.textContent = result.summary;
       if (result.ok && action === "term") {
         this.#box.value = "";
-        this.#transcript?.kick();
+        this.#transcript?.kick(typeof body.text === "string" ? body.text : "");
       }
       if (result.ok && CLOSES.has(action)) this.onClose();
       this.onChanged();

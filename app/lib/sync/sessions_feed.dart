@@ -203,10 +203,33 @@ const kTranscriptPoll = Duration(seconds: 3);
 /// How long one transcript read waits for the PC worker.
 const kTranscriptPatience = Duration(seconds: 15);
 
+/// A sent message is matched to the prompt that took it in by this much of
+/// its longest stretch outside `[Image #N]` tags (the PC may swap a tag for
+/// the image's path).
+const kSentMatchChars = 200;
+
+final _imageTag = RegExp(r'\[Image #\d+\]');
+final _spaces = RegExp(r'\s+');
+
+String _squash(String text) => text.replaceAll(_spaces, ' ').trim();
+
+/// The part of a sent [text] its prompt must hold.
+String sentKey(String text) {
+  final parts = text.split(_imageTag).map(_squash).toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  final longest = parts.firstOrNull ?? '';
+  return longest.length > kSentMatchChars
+      ? longest.substring(0, kSentMatchChars)
+      : longest;
+}
+
 /// Session [id]'s transcript as the sheet shows it. [open] reads the newest
 /// page, [older] the page before it, and while a turn runs a poll every
 /// [every] reads what came after; [close] (the sheet closing) and a page
-/// saying the turn ended stop it.
+/// saying the turn ended stop it. A message sent from the sheet stays in
+/// [sent] until a newly read prompt holds it: Claude Code takes a message
+/// typed mid-turn in only at its next step (kuhy, 2026-12-16: "it usually
+/// does NOT show what I send").
 class TranscriptFeed extends ChangeNotifier {
   /// Creates the feed; nothing is read before [open].
   new(this.id, this.send, {this.every = kTranscriptPoll});
@@ -238,6 +261,10 @@ class TranscriptFeed extends ChangeNotifier {
   /// An older page is being read.
   bool loadingOlder = false;
 
+  /// Messages sent from the sheet that no prompt read since holds yet,
+  /// oldest first.
+  List<String> sent = const [];
+
   int _start = 0;
   int _end = 0;
   bool _closed = false;
@@ -267,6 +294,7 @@ class TranscriptFeed extends ChangeNotifier {
   Future<void> open() async {
     final page = await _read(const {});
     if (page == null) return;
+    _arrived(page.entries);
     entries = foldEntries(const [], page.entries);
     _start = page.start;
     _end = page.end;
@@ -292,10 +320,15 @@ class TranscriptFeed extends ChangeNotifier {
   }
 
   /// A turn was sent, stopped or seen running: poll until a page says it
-  /// ended (a stop gets one more read, which shows where it ended).
-  void follow() {
+  /// ended (a stop gets one more read, which shows where it ended). A sent
+  /// [text] shows as sent until a prompt holding it is read.
+  void follow({String text = ''}) {
     if (_closed) return;
     running = true;
+    if (text.trim().isNotEmpty) {
+      sent = [...sent, _squash(text)];
+      notifyListeners();
+    }
     if (!loaded) return;
     _arm();
   }
@@ -312,10 +345,21 @@ class TranscriptFeed extends ChangeNotifier {
   Future<void> _poll() async {
     final page = await _read({'after': _end});
     if (page == null) return; // offline or refused: try again next tick
+    _arrived(page.entries);
     entries = foldEntries(entries, page.entries);
     _end = page.end;
     running = page.running;
     notifyListeners();
+  }
+
+  /// Each newly read prompt takes the first sent message it holds off [sent].
+  void _arrived(List<TranscriptEntry> fresh) {
+    for (final e in fresh) {
+      if (e.kind != EntryKind.prompt) continue;
+      final text = _squash(e.text);
+      final at = sent.indexWhere((m) => text.contains(sentKey(m)));
+      if (at >= 0) sent = [...sent]..removeAt(at);
+    }
   }
 
   /// The sheet closed: no more reads.

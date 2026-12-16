@@ -18,7 +18,11 @@ the same routes, so the two stay in step.
   shows its summary. A notice that only points to the hand-back counts for nothing. The session may hold such a
   message only in a `queued_command` attachment or a `queue-operation` enqueue, and these count the same. The
   launch notice itself is never shown: until a result comes (the agent still runs, or was killed before it
-  answered), the row reads "Running in the background: no report from this agent yet." Thinking blocks and
+  answered), the row reads "Running in the background: no report from this agent yet." A message kuhy typed while a turn ran is
+  only a human's `queued_command` attachment, written when the turn takes it in at its next step, and shows as his
+  prompt (kuhy, 2026-12-16: "it usually does NOT show what I send"; read in `sessions/transcript_records.py`).
+  Until then the page and the app show the message just sent last, dashed, "Sent: Claude takes it in at its next
+  step", and a newly read prompt holding it takes it off. Thinking blocks and
   hook, meta and system records are dropped. The app polls `after` every 3 s; the page long-polls
   `after=<end>&wait=1`, which the server holds until a whole new line is written (it stats the file every
   100 ms, at most 20 s) and asks again at once, so a new line shows as soon as Claude writes it (kuhy,
