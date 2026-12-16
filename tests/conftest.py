@@ -261,6 +261,7 @@ def _no_real_archived(monkeypatch: pytest.MonkeyPatch) -> None:
     retired.forget()
     monkeypatch.setattr(retired, "ask", lambda _archive: frozenset())
     monkeypatch.setenv("TODOIMPL_RETIRED", "/nonexistent/todoimpl-retired-repos")
+    monkeypatch.setenv("TODOIMPL_RETIRED_CACHE", "/nonexistent/todoimpl-archive-folders.json")
     monkeypatch.setattr(archive, "listing", dict)
     monkeypatch.setattr(archive, "ask_one", lambda _repo: False)
 
