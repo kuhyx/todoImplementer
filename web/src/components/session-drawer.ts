@@ -2,10 +2,14 @@
  * <ti-session>: one of kuhy's own sessions opened from the board (DOCS-term.md, His own sessions). The feed is
  * its transcript, as the terminal shows it; the compose box is always there. Send types into a session the
  * board hosts or resumes a quit one in the board's tmux; Open shows a board-hosted one in Terminator; Done
- * marks it done (and ends it when the board hosts it). Every refusal reason comes from the server.
+ * marks it done (and ends it when the board hosts it), not while Claude is working in it (kuhy, 2026-12-16). Every
+ * refusal reason comes from the server. Same layout as a card's drawer (components/drawer-line.ts): the
+ * transcript takes the screen; title, status, project and the actions share one line at the bottom, where it runs
+ * and its model are in Details, and the message box under it grows from one line, the Send arrow at its right.
  */
 import type { SessionCard } from "@/lib/schemas";
 
+import { DetailsPanel, fitBox, messageBox, sendArrow } from "@/components/drawer-line";
 import { iconButton } from "@/components/icons";
 import { KIND_LABEL, whereLine } from "@/components/session-card";
 import { csrfToken } from "@/lib/boot";
@@ -27,7 +31,7 @@ function disabledWhy(button: HTMLButtonElement, reason: null | string): HTMLButt
 export class TiSession extends HTMLElement {
   #session: null | SessionCard = null;
   #transcript: null | Transcript = null;
-  readonly #box = h("textarea", { attrs: { "aria-label": "Message to Claude", placeholder: "Message to Claude", rows: 3 }, class: "send-box" });
+  readonly #box = messageBox(null);
   readonly #note = h("p", { attrs: { "aria-live": "polite", role: "status" }, class: "session-note" });
   #isBusy = false;
   onClose: () => void = () => undefined;
@@ -45,7 +49,9 @@ export class TiSession extends HTMLElement {
       this.#transcript?.close();
       this.#transcript = new Transcript(session.id);
       this.#box.value = "";
+      fitBox(this.#box);
       this.#note.textContent = "";
+      this.#details.reset();
     }
     this.hidden = false;
     this.#paint();
@@ -69,6 +75,7 @@ export class TiSession extends HTMLElement {
       this.#note.textContent = result.summary;
       if (result.ok && action === "term") {
         this.#box.value = "";
+        fitBox(this.#box);
         this.#transcript?.kick(typeof body.text === "string" ? body.text : "");
       }
       if (result.ok && CLOSES.has(action)) this.onClose();
@@ -96,9 +103,11 @@ export class TiSession extends HTMLElement {
     );
   }
 
-  readonly #bar = h("div", { class: "drawer-bar" });
+  readonly #details = new DetailsPanel();
   readonly #head = h("div", { class: "drawer-head" });
-  readonly #sendSlot = h("span");
+  readonly #buttons = h("span", { attrs: { "data-slot": "buttons" } });
+  readonly #bar = h("div", { class: "drawer-bar" }, this.#head, this.#note, h("div", { class: "drawer-actions" }, this.#buttons));
+  readonly #sendSlot = h("span", { class: "send-slot" });
 
   /** The skeleton, once per element: a board poll repaints only the head and the buttons, so typing keeps focus. */
   #build(): void {
@@ -112,9 +121,8 @@ export class TiSession extends HTMLElement {
     const aside = h(
       "aside",
       { attrs: { "aria-labelledby": "session-title", "aria-modal": "true", role: "dialog", tabindex: -1 }, class: "drawer session-drawer", on: { keydown: onKey } },
-      this.#bar,
-      h("div", { class: "drawer-scroll" }, this.#head, h("div", { attrs: { "data-slot": "feed" } })),
-      h("footer", { class: "drawer-send" }, this.#box, h("div", { class: "send-row" }, this.#note, this.#sendSlot)),
+      h("div", { class: "drawer-scroll" }, h("div", { attrs: { "data-slot": "feed" } })),
+      h("footer", { class: "drawer-send" }, this.#details.panel, this.#bar, h("div", { class: "send-line" }, this.#box, this.#sendSlot)),
     );
     this.replaceChildren(h("div", { class: "scrim", on: { click: () => { this.onClose(); } } }), aside);
   }
@@ -129,17 +137,20 @@ export class TiSession extends HTMLElement {
     const command = session.attach_command ?? session.resume_command;
     const copy = iconButton("copy", session.attach_command === null ? "Copy resume command" : "Copy attach command", {}, () => { this.#copy(command); });
     const done = h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => void this.#post("end", {}) }, text: "Done" });
+    // the server refuses Done while its claude is busy (sessions/termsession.done); a live one in kind working is
+    if (session.kind === "working" && session.terminal !== null) disabledWhy(done, "Claude is still working: Done waits until it stops");
     // Move to board and Delete, as the old /sessions page had them; the server refuses a session it cannot move.
     const move = iconButton("robot", "Move to board", { "data-action": "handoff" }, () => void this.#post("handoff", {}));
     const remove = deleteButton(1, false, () => void this.#post("delete", {}));
     const close = iconButton("close", "Close", { "data-close": true }, () => { this.onClose(); });
-    this.#bar.replaceChildren(open, copy, move, done, remove, close);
-    const model = session.model === null ? "" : ` · ${session.model}`;
+    const where = [`Runs in: ${whereLine(session)}`, ...(session.model === null ? [] : [`Model: ${session.model}`]), `Folder: ${session.cwd}`];
+    const toggle = this.#details.fill([h("p", { class: "card-meta", text: where.join(" · ") })]);
+    this.#buttons.replaceChildren(...(toggle === null ? [] : [toggle]), open, copy, move, done, remove, close);
     this.#head.replaceChildren(
       h("h2", { attrs: { id: "session-title" }, class: "drawer-title", text: session.title }),
-      h("p", { class: "card-meta", text: `${KIND_LABEL[session.kind]} · ${session.project} · ${whereLine(session)}${model}` }),
+      h("p", { class: "card-meta", text: `${KIND_LABEL[session.kind]} · ${session.project}` }),
     );
-    this.#sendSlot.replaceChildren(disabledWhy(h("button", { attrs: { type: "button" }, class: "btn", on: { click: () => { this.#send(); } }, text: "Send" }), session.send_reason));
+    this.#sendSlot.replaceChildren(disabledWhy(sendArrow(() => { this.#send(); }), session.send_reason));
   }
 }
 

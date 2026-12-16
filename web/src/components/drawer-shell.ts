@@ -1,6 +1,8 @@
 /** The keyboard trap of a modal drawer (the task drawer, New task), and the task drawer's small helpers. */
 import type { Action } from "@/lib/schemas-common";
 
+import { h } from "@/lib/dom";
+
 /** A button of a server action: disabled with its reason. */
 export function withReason(button: HTMLButtonElement, action: Action): HTMLButtonElement {
   button.disabled = !action.enabled;
@@ -28,4 +30,14 @@ export function trapTab(event: KeyboardEvent, root: HTMLElement): void {
     event.preventDefault();
     items[0]?.focus();
   }
+}
+
+/** The model or priority of a card: a select of the server's choices, `post`ed on change; no visible label, the line is short. */
+export function picker(action: Action, post: (value: string) => void): HTMLElement {
+  const select = h(
+    "select",
+    { attrs: { "aria-label": action.label, "data-action": action.id, disabled: !action.enabled, title: action.reason ?? action.label }, on: { change: () => { post(select.value); } } },
+    ...(action.choices ?? []).map((choice) => h("option", { attrs: { selected: choice.id === action.value, value: choice.id }, text: choice.note === undefined ? choice.label : `${choice.label} (${choice.note})` })),
+  );
+  return h("label", { class: "drawer-picker" }, select);
 }

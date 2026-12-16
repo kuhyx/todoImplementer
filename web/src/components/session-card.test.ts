@@ -65,7 +65,7 @@ describe("<ti-session>", () => {
     const drawer = new TiSession();
     document.body.append(drawer);
     drawer.show(session());
-    const send = [...drawer.querySelectorAll("button")].find((b) => b.textContent === "Send");
+    const send = drawer.querySelector<HTMLButtonElement>("[data-send]");
     expect(send?.disabled).toBe(true);
     expect(send?.title).toBe("it runs in Terminator on the PC: type there");
     const open = drawer.querySelector<HTMLButtonElement>('[aria-label="Open in terminal"]');
@@ -74,7 +74,7 @@ describe("<ti-session>", () => {
     box?.focus();
     drawer.show(session({ send_reason: null }));  // a board poll: same session, new reasons
     expect(drawer.querySelector("textarea")).toBe(box);
-    expect([...drawer.querySelectorAll("button")].find((b) => b.textContent === "Send")?.disabled).toBe(false);
+    expect(drawer.querySelector<HTMLButtonElement>("[data-send]")?.disabled).toBe(false);
   });
   it("moves a session to the board and deletes it only on a second click, as the old /sessions page did", async () => {
     document.head.innerHTML = '<meta name="todoimpl-csrf" content="tok123">';

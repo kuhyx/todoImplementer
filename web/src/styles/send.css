@@ -3,10 +3,9 @@
 .drawer-send {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3);
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-3);
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
 }
 
@@ -16,11 +15,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* A running card's model and priority pickers sit in the row as its own items. */
-.send-row > [data-slot="pickers"] {
-  display: contents;
 }
 
 .send-images:empty {

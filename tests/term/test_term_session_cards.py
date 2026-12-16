@@ -160,3 +160,14 @@ def test_term_routes_check_their_bodies_exactly(monkeypatch: pytest.MonkeyPatch)
     assert isinstance(route._term("end", {"id": SID}), dict)
     assert calls == [("send", SID, "go on"), ("open", SID), ("end", SID)]
     assert route.POST_PATH.fullmatch("/api/sessions/term")
+
+
+def test_done_refuses_a_session_whose_claude_is_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy, 2026-12-16: Done waits until the session stops; nothing is marked or killed meanwhile."""
+    monkeypatch.setattr(termsession.api, "find", lambda _sid: object())
+    monkeypatch.setattr(termsession, "lives", lambda: {SID: termsession.Live("busy", where.Place("tmux", "ti-s-11111111"))})
+    kills: list[str] = []
+    monkeypatch.setattr(termsession.host, "kill", kills.append)
+    got = termsession.done(SID)
+    assert (got.ok, got.refused, got.summary) == (False, True, "Claude is still working: Done waits until it stops.")
+    assert kills == []
