@@ -12,19 +12,29 @@ A kuhyx repo is retired when
 
 `runner/worktree.py` refuses to create a listed repo (an archived one is refused by `clone.archived_in`).
 `errors/archive.py` and `umbrella/archived.py` treat a retired repo as archived: its error tickets are not
-filed, and its open umbrella children are dropped. The archive folder listing is cached; if gh does not
-answer, the repo reads as live and is asked again after `RETRY`. A hit on a listing older than `RECHECK` is
-asked again first: kuhy took testsAndMisc and pacman-yay-gui back out of the archive the same evening, and a
-6-hour-old listing would have kept them retired.
+filed, and its open umbrella children are dropped. The archive folder listing is cached. A hit on a listing
+older than `RECHECK` is asked again first: kuhy took testsAndMisc and pacman-yay-gui back out of the archive
+the same evening, and a 6-hour-old listing would have kept them retired.
+
+When gh does not answer, the last listing it gave stays (in memory, else the copy on disk at `cache_path`), and
+gh is asked again after `RETRY` (T2690). Before, a failed ask erased the listing, every retired repo read as
+live for `RETRY`, and the errors loop filed all their open no-limit reds again onto a new automatic note: 28
+tickets of 20 archived repos at 2026-12-14 21:13, two minutes after a boot with no network yet, and again at
+2026-12-16 10:50 while sessions rewrote the hosts file. With no listing ever kept, a repo still reads as live.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import threading
 import time
 from pathlib import Path
+
+from todoimpl import atomic
+
+from .state import run_root
 
 OWNER = "kuhyx"
 GH = "gh"
@@ -33,7 +43,7 @@ TTL = 6 * 3600.0  # seconds a folder listing holds: archiving is rare and kuhy's
 RETRY = 600.0  # seconds before a failed listing is asked again
 RECHECK = 300.0  # seconds a listing may be old and still retire a repo without being asked again
 TIMEOUT = 30.0
-_folders: dict[str, tuple[float, frozenset[str] | None]] = {}
+_folders: dict[str, tuple[float, float, frozenset[str] | None]] = {}  # archive -> (answered, asked, names)
 _lock = threading.Lock()
 
 
@@ -91,17 +101,63 @@ def ask(archive: str) -> frozenset[str] | None:
     return frozenset(line.strip().lower() for line in done.stdout.splitlines() if line.strip())
 
 
+def cache_path() -> Path:
+    """Return the on-disk copy of the last listings: `$TODOIMPL_RETIRED_CACHE`, else `<run root>/archive-folders.json`."""
+    given = os.environ.get("TODOIMPL_RETIRED_CACHE")
+    return Path(given) if given else run_root() / "archive-folders.json"
+
+
+def _kept(archive: str) -> frozenset[str] | None:
+    """Return the archive's listing kept on disk, None when there is none (or it cannot be read)."""
+    try:
+        data = json.loads(cache_path().read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    names = data.get(archive) if isinstance(data, dict) else None
+    return frozenset(str(n).lower() for n in names) if isinstance(names, list) else None
+
+
+def _keep(archive: str, names: frozenset[str]) -> None:
+    """Write the archive's listing to disk (best effort: a failed write keeps only the memory copy)."""
+    path = cache_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    if data.get(archive) == sorted(names):
+        return  # unchanged: no write each TTL
+    data[archive] = sorted(names)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.write_text(path, json.dumps(data, indent=1) + "\n", durable=False)
+    except OSError:
+        pass
+
+
 def folders(archive: str, *, now: float | None = None, within: float = TTL) -> frozenset[str] | None:
-    """Return an archive's folder names, cached for `within`; a failed ask is retried after `RETRY`."""
+    """Return an archive's folder names, asked again once older than `within`.
+
+    A failed ask keeps the last listing (memory, else disk) and is not repeated before `RETRY` has passed.
+    """
     at = time.monotonic() if now is None else now
     with _lock:
         hit = _folders.get(archive)
-        if hit is not None and at - hit[0] <= within:
-            return hit[1]
+    if hit is not None:
+        answered, asked, held = hit
+        if at - answered <= within or (asked > answered and at - asked <= RETRY):
+            return held
     names = ask(archive)
+    if names is not None:
+        _keep(archive, names)
+        with _lock:
+            _folders[archive] = (at, at, names)
+        return names
+    held = hit[2] if hit is not None and hit[2] is not None else _kept(archive)
     with _lock:
-        _folders[archive] = (at if names is not None else at - TTL + RETRY, names)
-    return names
+        _folders[archive] = (hit[0] if hit is not None else float("-inf"), at, held)
+    return held
 
 
 def reason(repo: str | None, *, now: float | None = None) -> str | None:
