@@ -79,6 +79,10 @@
       "type": ["string", "null"],
       "description": "The session session_id continues after a handoff (its title is cont-auto-<id>): the drawer shows its transcript above; null when it continues none."
     },
+    "effort": {
+      "type": ["string", "null"],
+      "description": "The reasoning effort the card's Claude Code session runs at for the card's model (~/.claude/settings.json modelSettings.<model>.effortLevel, else effortLevel; term/effort.py), shown beside the model picker; null when the settings name none."
+    },
     "lesson": {
       "anyOf": [{"$ref": "https://todoimplementer.local/contracts/common.schema.json#/$defs/lesson"}, {"type": "null"}]
     },
@@ -112,6 +116,7 @@
     "resume_command",
     "session_id",
     "previous_session_id",
+    "effort",
     "lesson",
     "error",
     "live_check",

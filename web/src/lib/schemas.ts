@@ -75,6 +75,8 @@ export const taskDetail = z.strictObject({
     })
     .nullable(),
   done_check: z.string().nullable(),
+  /** The effort the card's session runs at for its model (kuhy's Claude Code settings), beside the model picker. */
+  effort: z.string().nullable(),
   error: z.string().nullable(),
   lesson: lesson.nullable(),
   live_check: liveCheck.nullable(),
