@@ -4,7 +4,7 @@ ti-session {
   inset: 0;
   z-index: 10;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .scrim {
@@ -13,15 +13,43 @@ ti-session {
   background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
+/* A card or session opens centred over the whole browser, so its session has all the room there is (kuhy,
+   2026-12-16: "opening a session/notes should centre it, and take up full screen"). */
 .drawer {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(48rem, 100%);
+  width: 100%;
   height: 100%;
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface-1);
-  border-left: 1px solid var(--border);
+}
+
+/* The transcript fills the room under the head and scrolls by itself (its own 60vh cap is for the sessions
+   page); after a handoff the current session gets twice the room of the one it continues. */
+.drawer-scroll > [data-slot="feed"]:has(> .transcript:not([hidden])) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 20rem;
+}
+
+.drawer-scroll .transcript:not([hidden]) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 8rem;
+}
+
+.drawer-scroll .transcript:last-child {
+  flex-grow: 2;
+}
+
+.drawer-scroll .tx-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
 }
 
 .drawer:focus {
