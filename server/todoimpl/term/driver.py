@@ -17,7 +17,7 @@ from todoimpl.board import state as store
 from todoimpl.errors import close as errors_close
 from todoimpl.runner import worktree
 
-from . import cutover, host
+from . import appstore, cutover, host
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -41,11 +41,12 @@ def enabled(root: Path, card: str) -> bool:
     return not listed or card in listed
 
 
-def prompt(item: Item, run_dir: Path) -> str:
+def prompt(item: Item, run_dir: Path, cwd: Path | None = None) -> str:
     """Return the first prompt: the note as kuhy wrote it, its title, body and attached files.
 
     A card that holds tickets ends with the command that closes them (`errors/close.py`): the board no
-    longer closes a finished ticket or marks its error shipped.
+    longer closes a finished ticket or marks its error shipped. A session whose `cwd` holds one of kuhy's
+    Android apps is told how to put its build on his app store (`term/appstore.py`).
     """
     files = sorted(str(p) for p in (run_dir / "attachments").glob("*/*") if p.is_file())
     parts = [item.title.strip(), item.body.strip()]
@@ -53,6 +54,8 @@ def prompt(item: Item, run_dir: Path) -> str:
         parts.append("Attached files:\n" + "\n".join(files))
     if errors_close.has_tickets([item.body, *(p.body for p in item.parts)]):
         parts.append(errors_close.hint(run_dir.name, run_dir.parent))
+    if cwd is not None:
+        parts.append(appstore.hint(cwd) or "")
     return "\n\n".join(p for p in parts if p)
 
 
@@ -86,9 +89,9 @@ class TermDriver:
                 resume(st, run_dir, str(st.session_id), cutover.text_of(st, self.ctx.inbox()))
                 term_parts.mark(st, run_dir, [p.key for p in term_parts.work(self.item)])
             elif not host.alive(card):
-                path = run_dir / host.PROMPT
-                write_text(path, "\n\n".join([prompt(self.item, run_dir), *self.ctx.inbox()]))
-                host.start(card, cwd_of(st, run_dir), run_dir, host.claude_line(path, model=pinned(st)))
+                path, cwd = run_dir / host.PROMPT, cwd_of(st, run_dir)
+                write_text(path, "\n\n".join([prompt(self.item, run_dir, cwd), *self.ctx.inbox()]))
+                host.start(card, cwd, run_dir, host.claude_line(path, model=pinned(st)))
                 st.extra[term_parts.SEEN] = [p.key for p in term_parts.work(self.item)]  # a new session
         except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
             st.stage, st.error = "failed", f"The terminal session could not start: {exc}"
