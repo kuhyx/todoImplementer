@@ -74,6 +74,7 @@ export function makeDetail(card: TaskCard): TaskDetail {
       : [],
     resume_command: isWorked ? `cd /tmp/wt/${card.id} && claude --resume 0b1c2d3e` : null,
     session_id: isWorked ? "0b1c2d3e-0000-4000-8000-000000000000" : null,
+    effort: null,
     previous_session_id: null,
     self_check: isWorked
       ? [

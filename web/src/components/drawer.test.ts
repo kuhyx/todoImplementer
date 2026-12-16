@@ -38,6 +38,15 @@ describe("task drawer", () => {
     expect(posts()).toEqual([`/api/task/${c.id}/start`]);
   });
 
+  it("the model picker shows the effort its session runs at, the priority picker none (kuhy, 2026-12-16)", async () => {
+    const model: Action = { choices: [{ id: "a", label: "Opus" }], enabled: true, id: "model", label: "Model", reason: null, value: "a" };
+    const priority: Action = { choices: [{ id: "1", label: "P1" }], enabled: true, id: "priority", label: "Priority", reason: null, value: "1" };
+    const c = { ...card("backlog"), actions: [model, priority] };
+    await open(c, { [`GET /api/task/${c.id}`]: () => ({ ...makeDetail(c), effort: "xhigh" }) });
+    expect(document.querySelectorAll(".drawer-effort")).toHaveLength(1);
+    expect(q('select[data-action="model"]').parentElement?.querySelector(".drawer-effort")?.textContent).toBe("xhigh effort");
+  });
+
   it("a running card keeps its model picker beside Send, and a pick posts it (7d988c9f-0)", async () => {
     const model: Action = { choices: [{ id: "claude-opus-5-5", label: "Opus" }, { id: "claude-sonnet-5-5", label: "Sonnet" }], enabled: true, id: "model", label: "Model", reason: null, value: "claude-sonnet-5-5" };
     const send: Action = { enabled: true, id: "send", label: "Send to Claude", reason: null };

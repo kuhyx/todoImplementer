@@ -106,6 +106,19 @@ ti-session {
   padding-block: 0;
 }
 
+/* The model's effort beside its picker (kuhy's Claude Code settings). */
+.drawer-picker {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.drawer-effort {
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+
 .drawer-send .icon-btn {
   width: var(--line-h);
 }

@@ -12,6 +12,7 @@ from todoimpl.peer.book import thread_of
 from todoimpl.runner.parsing import parse_questions
 from todoimpl.sessions import chain
 from todoimpl.sessions.api import projects_dir
+from todoimpl.term.effort import effort_of
 
 from . import cyclefloor, outrank
 from .askfallback import fallback
@@ -179,6 +180,7 @@ def build_task(
         # the card's Claude Code session: its drawer shows that session's transcript, as a session card's does
         "session_id": session_of(run),
         "previous_session_id": previous_of(session_of(run)),
+        "effort": effort_of(next((str(a["value"]) for a in card["actions"] if a["id"] == "model" and "value" in a), None)),
         "lesson": run.lesson if run is not None else None,
         "error": run.error if run is not None else None,
         **({"umbrella": umbrella} if umbrella is not None else {}),

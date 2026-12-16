@@ -32,12 +32,16 @@ export function trapTab(event: KeyboardEvent, root: HTMLElement): void {
   }
 }
 
-/** The model or priority of a card: a select of the server's choices, `post`ed on change; no visible label, the line is short. */
-export function picker(action: Action, post: (value: string) => void): HTMLElement {
+/**
+ * The model or priority of a card: a select of the server's choices, `post`ed on change; no visible label, the line
+ * is short. `effort` (the model's, from kuhy's Claude Code settings) shows after it (kuhy, 2026-12-16).
+ */
+export function picker(action: Action, post: (value: string) => void, effort: null | string = null): HTMLElement {
   const select = h(
     "select",
     { attrs: { "aria-label": action.label, "data-action": action.id, disabled: !action.enabled, title: action.reason ?? action.label }, on: { change: () => { post(select.value); } } },
     ...(action.choices ?? []).map((choice) => h("option", { attrs: { selected: choice.id === action.value, value: choice.id }, text: choice.note === undefined ? choice.label : `${choice.label} (${choice.note})` })),
   );
-  return h("label", { class: "drawer-picker" }, select);
+  const note = effort === null ? null : h("span", { attrs: { title: "Effort (Claude Code settings)" }, class: "drawer-effort", text: `${effort} effort` });
+  return h("label", { class: "drawer-picker" }, select, note);
 }

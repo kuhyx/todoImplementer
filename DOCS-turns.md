@@ -44,6 +44,11 @@ kuhy can pin a card to a model (2026-11-19, "run it on claude fable 5.2"): a Sen
 model command, or the task detail's model picker (`POST /api/task/<id>/model {model}`, relay kind `task_model`).
 Code: `server/todoimpl/modelpick.py` (names, plain regex, no LLM), `runner/modelswitch.py`.
 
+The drawer shows the effort beside the picker (kuhy, 2026-12-16: "I do not see info about what effort the model is
+using"): `/api/task` `effort`, read by `term/effort.py` from kuhy's `~/.claude/settings.json`, which is where a
+card's `claude` (started with no `--effort`) takes it: `modelSettings.<model>.effortLevel`, else `effortLevel`;
+null when neither is set.
+
 - Names: Fable 5.2 `claude-fable-5-2`, Opus 5.5 `claude-opus-5-5`, Sonnet 5.5 `claude-sonnet-5-5`, Haiku 5.5
   `claude-haiku-5-5`, with or without `claude` and the version ("fable", "rerun on opus", "use sonnet 5.5", "on
   haiku"); `default` drops the pin. A note with any other words or version is an ordinary note, except one that

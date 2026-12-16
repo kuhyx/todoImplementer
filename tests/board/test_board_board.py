@@ -221,3 +221,12 @@ def test_repo_checker(tmp_path: Path) -> None:
     assert check(str(tmp_path / "nope")) == str(tmp_path / "nope")
     home = Path.home()
     assert check(str(home / "zzz-not-a-repo-xyz")) == "~/zzz-not-a-repo-xyz"
+
+
+def test_task_payload_carries_the_effort_of_the_cards_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The drawer shows the effort beside the model picker (kuhy, 2026-12-16: 'I do not see info about what effort')."""
+    (tmp_path / "settings.json").write_text(json.dumps({"effortLevel": "medium"}), encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    out = board.build_task(Note(), None, tmp_path / "none", ctx())
+    validate("task", out)
+    assert out["effort"] == "medium"

@@ -1,12 +1,10 @@
 /**
- * <ti-drawer>: one board card over the whole browser, in the same format as a session drawer
- * (components/session-drawer.ts; kuhy, 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). The
- * transcript of the card's Claude Code session (the note's own text until it has one) takes the screen; one line
- * at the bottom holds the title, status and repo, the Details toggle (the repo parts), the model and priority
- * pickers and the icon actions (Open in terminal, Copy attach command, Start, Done, Delete, Close; kuhy,
- * 2026-12-16: "the top bar could be hidden, all actions could be moved to one line"); under it the message box
- * grows from one line, with the Send arrow at the bottom right (components/drawer-line.ts). Done when shows above
- * the line while Start lacks a done line. Every button is a server action; a disabled one carries its reason.
+ * <ti-drawer>: one board card over the whole browser, in a session drawer's format (components/session-drawer.ts;
+ * kuhy, 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). The transcript of the card's session
+ * (the note's text until it has one) takes the screen; one line at the bottom holds the title, status and repo, the
+ * Details toggle (repo parts), the model (its effort beside it) and priority pickers and the icon actions; under it
+ * the growing message box and the Send arrow (components/drawer-line.ts). Done when shows above the line while Start
+ * lacks a done line. Every button is a server action; a disabled one carries its reason.
  */
 import type { Action, ActionId } from "@/lib/schemas-common";
 
@@ -211,10 +209,11 @@ export class TiDrawer extends HTMLElement {
     return (["model", "priority"] as const).flatMap((id) => {
       const action = this.#action(id);
       if (action?.choices === undefined) return [];
-      const key = JSON.stringify(action);
+      const effort = id === "model" ? this.#detail?.effort ?? null : null;
+      const key = JSON.stringify([action, effort]);
       const kept = this.#pickerCache.get(id);
       if (kept?.key === key) return [kept.element];
-      const element = picker(action, (value) => void this.#post(action, value));
+      const element = picker(action, (value) => void this.#post(action, value), effort);
       this.#pickerCache.set(id, { element, key });
       return [element];
     });
