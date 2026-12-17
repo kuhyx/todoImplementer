@@ -106,3 +106,15 @@ def test_the_server_knows_what_it_answered(fake: FakeRtdb, tmp_path: Path) -> No
 
     assert server.answered(rid)
     assert not server.answered(rid_at(NOW, 9))
+
+
+def test_a_request_with_a_result_goes_even_when_the_done_log_forgot_it(fake: FakeRtdb) -> None:
+    hour_old = NOW - sweep.ANSWERED_KEEP_S - 60
+    spent, waiting = rid_at(hour_old, 1), rid_at(hour_old, 2)
+    fake.set(f"{ROOT}/requests/{spent}/req", req("task_detail", {"card": "c1"}))
+    fake.set(f"{ROOT}/requests/{spent}/result", {"ok": True, "kind": "task_detail", "at": 1})
+    fake.set(f"{ROOT}/requests/{waiting}/req", req("task_detail", {"card": "c2"}))
+
+    assert asyncio.run(sweep.sweep(fake.rtdb(), NOW)) == 1  # a restart: the done-log knows nothing
+    assert fake.get(f"{ROOT}/requests/{spent}") is None
+    assert fake.get(f"{ROOT}/requests/{waiting}/req") is not None
