@@ -1,12 +1,14 @@
-"""Requests older than 24 h leave requests/ (sweep.py): what goes, what stays, and in batches."""
+"""Old requests leave requests/ (sweep.py): what goes, what stays, and in batches."""
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 import pytest
 from relayfakes import ROOT, req
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.relay import sweep
+from todoimpl.relay.server import RelayServer
 
 NOW = 1_800_000_000.0
 B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -80,3 +82,27 @@ def test_the_sweeper_sweeps_after_each_hour(fake: FakeRtdb) -> None:
 
     assert slept == [sweep.EVERY_S, sweep.EVERY_S]
     assert fake.raw_get(f"{ROOT}/requests") is None
+
+
+def test_an_answered_request_goes_after_an_hour_an_open_one_waits(fake: FakeRtdb) -> None:
+    spent = rid_at(NOW - sweep.ANSWERED_KEEP_S - 60, 1)
+    waiting = rid_at(NOW - sweep.ANSWERED_KEEP_S - 60, 2)
+    fresh = rid_at(NOW - 60, 3)
+    for rid in (spent, waiting, fresh):
+        fake.set(f"{ROOT}/requests/{rid}/claim", {"lease": 1})
+
+    gone = asyncio.run(sweep.sweep(fake.rtdb(), NOW, answered=lambda rid: rid in {spent, fresh}))
+
+    assert gone == 1
+    assert fake.get(f"{ROOT}/requests/{spent}") is None
+    assert fake.get(f"{ROOT}/requests/{waiting}/claim") is not None  # no answer yet: kept for 24 h
+    assert fake.get(f"{ROOT}/requests/{fresh}/claim") is not None  # answered just now: the phone may still read it
+
+
+def test_the_server_knows_what_it_answered(fake: FakeRtdb, tmp_path: Path) -> None:
+    server = RelayServer(fake.rtdb(), "w1", {}, done=tmp_path / "done.jsonl")
+    rid = rid_at(NOW, 7)
+    server._done.add(rid, {"ok": True}, durable=False)  # noqa: SLF001 - the done-log the server keeps
+
+    assert server.answered(rid)
+    assert not server.answered(rid_at(NOW, 9))

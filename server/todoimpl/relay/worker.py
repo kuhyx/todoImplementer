@@ -140,7 +140,7 @@ async def serve(
             group.create_task(server.run())
             group.create_task(publisher.run())
             group.create_task(heart.run())
-            group.create_task(Sweeper(rtdb).run())
+            group.create_task(Sweeper(rtdb, answered=server.answered).run())
     finally:
         await http.aclose()
         await rtdb.aclose()

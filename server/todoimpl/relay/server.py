@@ -83,6 +83,10 @@ class RelayServer(RequestServer):
             self._writes.append(now)
         return None
 
+    def answered(self, rid: str) -> bool:
+        """Whether this worker answered `rid` (reads: the last 1024 in memory; writes: the file too)."""
+        return self._done.get(rid) is not None
+
     async def _run(self, lease: Lease, kind: str, req: dict[str, Any]) -> dict[str, Any]:
         if (seen := self._done.get(lease.rid)) is not None:  # guard 5: a replayed rid gets its old answer
             return seen
