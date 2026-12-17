@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -29,6 +30,7 @@ from .presence import Heart
 from .publisher import Publisher
 from .server import CURRENT, RelayServer
 from .status import STATUS
+from .sweep import Sweeper, sweep
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -129,6 +131,7 @@ async def serve(
             return {"act": server.act, "read": server.reads}
 
         heart = Heart(rtdb, worker, lanes, release=(__version__, wiring.build))
+        await sweep(rtdb, time.time())  # before the stream: a requests/ too big to send cancels it
         await publisher.start()
         STATUS.ok()
         ready.set()
@@ -137,6 +140,7 @@ async def serve(
             group.create_task(server.run())
             group.create_task(publisher.run())
             group.create_task(heart.run())
+            group.create_task(Sweeper(rtdb).run())
     finally:
         await http.aclose()
         await rtdb.aclose()

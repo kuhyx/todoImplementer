@@ -40,6 +40,12 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 | `requests/{rid}/claim` (clear) | worker | lease, attempt and phase, as the tutor |
 | `requests/{rid}/result` | worker | the answer (`relay-result.schema.json`) |
 
+A sweep drops each `requests/` rid that is a day old (`relay/sweep.py`).
+The board runs the sweep at start, then runs it each hour.
+The board runs the first sweep, then it starts the stream on `requests/`.
+On 2026-12-16 the node held 19,492 rids, since no code dropped them.
+The huge node broke the stream, so the phone got no card text.
+
 Publishing: the worker writes a `snap` node when its JSON changes, at most every 250 ms per node, then bumps
 `rev`. The app streams `rev` and `presence/workers`; it GETs a `snap` node
 when its counter moves (the live feed mirror, `watch/{dev}` and `live/{card}`, went in 2026-12: the phone's card sheet
