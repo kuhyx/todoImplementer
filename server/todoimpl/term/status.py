@@ -98,8 +98,12 @@ def _prompt(rec: dict[str, Any]) -> bool:
 
 
 def _turn(records: list[dict[str, Any]]) -> tuple[str, str]:
-    """Return (state, last reply) of the newest turn: state is working, settled or limit."""
-    reply = ""
+    """Return (state, last reply) of the newest turn: state is working, settled or limit.
+
+    A limit with a model reply after it is over: the reset's auto-continue is a meta prompt, not a typed one,
+    so the walk would reach the old `rate_limit` record (1a0b134a-0 read "plan limit" for hours, working).
+    """
+    reply, answered = "", False
     for rec in records:
         kind = rec.get("type")
         if kind == "system" and rec.get("subtype") == "turn_duration":
@@ -107,7 +111,8 @@ def _turn(records: list[dict[str, Any]]) -> tuple[str, str]:
         if kind == "assistant" and not rec.get("isSidechain"):
             text = _text((rec.get("message") or {}).get("content"))
             if rec.get("isApiErrorMessage") and rec.get("error") == "rate_limit":
-                return "limit", text
+                return ("working", reply) if answered else ("limit", text)
+            answered = answered or not rec.get("isApiErrorMessage")
             reply = reply or text
         if _prompt(rec):
             return "working", reply

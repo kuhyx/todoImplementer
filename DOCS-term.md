@@ -129,6 +129,9 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | needs | the turn is over, and its last words give him work | Needs you |
 | finished | the turn is over, with no work for him | Says done (Needs you) |
 
+- A limit is over once the session replies after it.
+  - The reset's auto-continue is a meta prompt, not a typed one, so only the reply shows it.
+  - Before, 1a0b134a-0 kept "Paused: plan limit" while it worked (2026-12-18).
 - A Stop hook that makes the turn go on keeps the card at Working.
 - So does a handoff in the same pane.
 - `term/needs.py` reads his work out of the last words.
