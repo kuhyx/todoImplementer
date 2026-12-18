@@ -14,35 +14,3 @@ exceptions:
       every deploy. Move the pin when a uv release lists 3.15.3. 2026-12-10.
     blocked_by: "github:astral-sh/uv"
     expires: "2027-01-15"
-  - ecosystem: pub
-    package: material_ui
-    pinned: "1.13.0"
-    latest_known: "1.13.0"
-    reason: >-
-      pubspec.yaml overrides material_ui to 1.13.0: crdt_sync_flutter 0.10.0
-      needs it, while design_system 0.5.1 (kuhyx/utils, itself the latest tag
-      and main) pins `material_ui: 1.11.1` exactly. The override goes when
-      design_system releases against 1.13.0 (a change in the utils repo, not
-      here).
-    blocked_by: "transitive:design_system@0.5.1"
-  - ecosystem: pub
-    package: uuid
-    pinned: "4.6.0"
-    latest_known: "4.7.0"
-    reason: >-
-      crdt_sync_flutter 0.10.0 (kuhyx/utils, itself the latest tag) pins
-      `uuid: 4.6.0` exactly, so pub cannot resolve 4.7.0 beside it. The pin
-      moves when crdt_sync_flutter releases against 4.7.0 (a change in the
-      utils repo, not here).
-    blocked_by: "transitive:crdt_sync_flutter@0.10.0"
-  - ecosystem: pub
-    package: http
-    pinned: "1.6.0"
-    latest_known: "1.7.0"
-    reason: >-
-      rtdb_relay 0.2.4 (kuhyx/utils tag rtdb-relay-v0.2.4, itself the latest
-      tag) pins `http: 1.6.0` exactly, so pub cannot resolve 1.7.0 beside it
-      ("every version of rtdb_relay from git depends on http 1.6.0",
-      2026-12-12). The pin moves when rtdb_relay releases against 1.7.0 (a
-      change in the utils repo, not here).
-    blocked_by: "transitive:rtdb_relay@0.2.4"
