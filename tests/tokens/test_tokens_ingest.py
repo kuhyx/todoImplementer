@@ -168,3 +168,24 @@ def test_session_with_no_prompts_and_no_main_file(
     usd, prompts = db().execute("SELECT usd, prompts FROM session_summary WHERE key='gone'").fetchone()
     assert usd == pytest.approx(usd_opus_output(1000) * 2)
     assert prompts == 0
+
+
+def test_a_dangling_or_vanished_transcript_is_skipped(
+    tmp_path: Path, db: Callable[[], sqlite3.Connection], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-14..18: one dangling `agent-gone.jsonl` symlink failed every ingest pass for four days."""
+    _tree(tmp_path / "projects")
+    subdir = tmp_path / "projects" / "proj" / "s1" / "subagents"
+    (subdir / "agent-gone.jsonl").symlink_to(tmp_path / "nowhere")
+    assert _run(tmp_path).complete
+    assert db().execute("SELECT COUNT(*) FROM turns").fetchone()[0] == 5
+    real = ingest.walk.walk_file
+
+    def vanish(path: Path, root: Path) -> object:
+        if path.name == "agent-late.jsonl":
+            raise FileNotFoundError(path)
+        return real(path, root)
+
+    write(subdir / "agent-late.jsonl", [prompt("late", 50), assistant("l1", 60)])
+    monkeypatch.setattr(ingest.walk, "walk_file", vanish)
+    assert _run(tmp_path).complete
