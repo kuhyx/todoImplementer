@@ -55,7 +55,10 @@ def _changed(conn: sqlite3.Connection, root: Path) -> list[tuple[Path, tuple[int
     out = []
     for pattern in discover.PATTERNS:
         for path in root.glob(pattern):
-            stat = path.stat()
+            try:
+                stat = path.stat()
+            except OSError:  # gone since the glob, or a dangling symlink: it was a 4-day outage (2026-12-14)
+                continue
             now = (stat.st_size, stat.st_mtime)
             if seen.get(str(path)) != now:
                 out.append((path, now))
@@ -79,18 +82,22 @@ def run(
     try:
         todo = _changed(conn, root)
         mains: set[str] = set()
-        parsed = 0
+        parsed = gone = 0
         for path, stat in todo:
             if parsed and time.monotonic() > deadline:
                 break
-            facts = walk.walk_file(path, root)
+            try:
+                facts = walk.walk_file(path, root)
+            except FileNotFoundError:  # deleted between the listing and the read
+                gone += 1
+                continue
             store.write(conn, facts, str(path), stat)
             mains.add(facts.parent_session or facts.key)
             parsed += 1
         for main_key in sorted(mains):
             finalize.refresh(conn, main_key)
         conn.commit()
-        complete = parsed == len(todo)
+        complete = parsed + gone == len(todo)
         if complete:
             aux.snapshots(conn, report_dir)
             aux.lever_rows(conn, report_dir)
