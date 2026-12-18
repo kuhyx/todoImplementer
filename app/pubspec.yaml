@@ -14,19 +14,19 @@ dependencies:
   crdt_sync:
     git:
       url: https://github.com/kuhyx/utils
-      ref: crdt_sync_dart-v0.14.2
+      ref: crdt_sync_dart-v0.14.3
       path: crdt_sync_dart
   # The crdt-sync password in the OS keystore and the text-free lock button.
   crdt_sync_flutter:
     git:
       url: https://github.com/kuhyx/utils
-      ref: crdt_sync_flutter-v0.10.0
+      ref: crdt_sync_flutter-v0.10.2
       path: crdt_sync_flutter
   # The shared palette, spacing and type scale. No local theme to drift from.
   design_system:
     git:
       url: https://github.com/kuhyx/utils
-      ref: design_system-v0.5.1
+      ref: design_system-v0.5.3
       path: design_system
   flutter:
     sdk: flutter
@@ -36,14 +36,14 @@ dependencies:
       url: https://github.com/kuhyx/utils
       ref: google_account_token-v0.1.0
       path: google_account_token
-  http: 1.6.0
+  http: 1.7.0
   # Gallery and camera for the note and new-task images; it downscales and
   # re-encodes on the platform side, so no Dart image encoder is needed.
   image_picker: 1.2.4
   # Its MaterialLocalizations for crdt_sync_flutter's material_ui dialogs.
-  material_ui: 1.13.0
+  material_ui: 1.14.0
   # The add-task draft's images as files (T2493).
-  path_provider: 2.1.6
+  path_provider: 2.1.7
   # The "All files access" grant behind the /sdcard outbox and draft backup
   # (ac034412-0), pinned as the workout app's.
   permission_handler: 13.1.1
@@ -52,18 +52,11 @@ dependencies:
   rtdb_relay:
     git:
       url: https://github.com/kuhyx/utils
-      ref: rtdb-relay-v0.2.4
+      ref: rtdb-relay-v0.2.5
       path: rtdb_relay/dart
   # This install's device id; the add-task draft's text.
   shared_preferences: 2.5.6
-  uuid: 4.6.0
-
-# crdt_sync_flutter 0.10.0 needs material_ui 1.13.0; design_system 0.5.1 still
-# pins 1.11.1 (no tag on 1.13.0 yet). Drop this once design_system is released
-# against 1.13.0.
-dependency_overrides:
-  material_ui: 1.13.0
-
+  uuid: 4.7.0
 dev_dependencies:
   flutter_launcher_icons: 0.14.4
   flutter_test:
