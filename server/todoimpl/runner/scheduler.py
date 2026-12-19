@@ -17,6 +17,7 @@ from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
 from todoimpl.term import parts as term_parts
+from todoimpl.term import revive as term_revive
 from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
@@ -118,9 +119,13 @@ class Scheduler(Engine):
             self.save(card, st)  # it announces the change: the page refreshes
 
     def after_recover(self) -> None:
-        """Settle a Done manually click or a model pick a restart cut; start reading the terminal sessions."""
+        """Settle a Done manually click or a model pick a restart cut; start reading the terminal sessions.
+
+        Terminal cards whose tmux session a reboot ended resume first (`term/revive.py`).
+        """
         stopping.recover(self)
         modelswitch.recover(self)
+        term_revive.revive(self.root, self.bus.publish, self.clock())  # only starts tmux: no state written
         term_watch.start(self.root, self.clock, self.bus.publish, lambda: self._closed, self._cv)
 
     def start(self, card: str, *, auto_ship: bool | None = None, extra: dict[str, Any] | None = None) -> None:
