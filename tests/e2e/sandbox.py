@@ -2,7 +2,7 @@
 """Sandbox board: the real server on a scratch HOME and root, for live checks that must not touch the board.
 
     sandbox.py up [idea] scratch world: public repo kuhyx/e2e-demo, private kuhyx/e2e-private, fake todo MCP
-                         (one note each), the fake `claude`, the REAL `claude-free` (OmniRoute, free models),
+                         (one note each), the fake `claude`, the REAL pi harness (OmniRoute, free models),
                          the fake Anthropic API (fake_batches.py); `idea` adds a repo-less note (triage)
     sandbox.py credits on [purchased usd]|off   scratch key for the free credits (only the fake API takes it)
     sandbox.py serve [relay sandbox/slotN]   start `python -m todoimpl.http.main` on a free port; prints the
@@ -38,7 +38,6 @@ HERE = Path(__file__).resolve().parent
 POINTER = SCRATCH / "sandbox"
 REPOS = {"e2e-demo": "PUBLIC", "e2e-private": "PRIVATE"}
 PRIORITY = {"e2e-demo": "low", "e2e-private": "high"}  # the weekly reserve checks (T2533)
-FREE = Path.home() / ".local" / "bin" / "claude-free"
 KEY = Path.home() / ".config" / "omniroute" / "api_key"
 
 
@@ -60,18 +59,6 @@ def _repo(state: State, name: str) -> None:
     _git(repo, "commit", "-q", "-m", "init")
     _git(repo, "remote", "add", "origin", str(bare))
     _git(repo, "push", "-q", "-u", "origin", "main")
-
-
-def _free_shim(state: State) -> None:
-    """bin/claude-free: the real wrapper, with bin/ (the fake claude) off PATH so it reaches real claude.
-
-    `--force`: the origins are local bare repos, so the wrapper's own GitHub check cannot see the slug; the
-    server already checked it in the scratch visibility cache (`freeroute.public`).
-    """
-    clean = ":".join(p for p in server_env(state)["PATH"].split(":") if p != str(state.path / "bin"))
-    shim = state.path / "bin" / "claude-free"
-    shim.write_text(f'#!/bin/sh\nPATH="{clean}" exec "{FREE}" --force "$@"\n', encoding="utf-8")
-    shim.chmod(0o755)
 
 
 def _policy(work: Path) -> None:
@@ -99,7 +86,6 @@ def up(idea: str = "") -> None:
     for name in ("home", "bin", "src", "fake", "root", "artifacts"):
         (work / name).mkdir(exist_ok=True)
     write_shims(state)
-    _free_shim(state)
     for name in REPOS:
         _repo(state, name)
     cache = work / "home" / ".cache" / "omniroute_offload" / "visibility.json"

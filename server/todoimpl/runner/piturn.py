@@ -1,7 +1,7 @@
-"""A board turn on the free models through pi instead of `claude-free` (kuhy, 2026-11-29, T2624).
+"""A board turn on the free models through pi, the free harness (kuhy, 2026-11-29, T2624).
 
-`claude-free` (Claude Code pointed at OmniRoute) was uninstalled from this machine, while pi is installed and
-speaks OpenAI-style to OmniRoute too; `freegate.harness` picks this script when `claude-free` is absent.
+`claude-free` (Claude Code pointed at OmniRoute) is gone (utils 241f84c); pi speaks OpenAI-style to OmniRoute,
+and `freegate.harness` picks this script unless `$TODOIMPL_FREE_CLAUDE` (a test seam) names another binary.
 The free route (`freeroute.py`) and the umbrella's `freeworker.py` still build their `claude` argv and run
 this script in its place: `python piturn.py <claude args>`. It runs `pi --mode rpc` on OmniRoute's
 `free-best` and speaks Claude Code's side of every contract the board reads, so streams, sessions, tags,
@@ -171,7 +171,7 @@ def session_file(sessions: Path, sid: str) -> Path | None:
 
 
 def public(cwd: Path) -> bool:
-    """Say whether the free models may see this directory (as `claude-free` asked before it started)."""
+    """Say whether the free models may see this directory (the public-repo check every free turn makes first)."""
     checker = shutil.which(CHECKER) or str(Path.home() / ".local" / "bin" / CHECKER)
     if not os.access(checker, os.X_OK):
         return True  # no checker here: the board's own check (freeok.public) already passed the repo

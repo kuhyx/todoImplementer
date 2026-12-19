@@ -1,4 +1,4 @@
-"""The cheap tier's outside world: a fake OmniRoute gateway, free-llm-check-dir and claude-free shims."""
+"""The cheap tier's outside world: a fake OmniRoute gateway, and a free-llm-check-dir shim."""
 
 from __future__ import annotations
 
@@ -43,7 +43,6 @@ class Free:
         self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
         script = f'#!/bin/sh\necho "$1" >> "{self._log}"\n[ ! -e "{self._flag}" ]\n'
         executable(world.bin / "free-llm-check-dir", script)
-        executable(world.bin / "claude-free", "#!/bin/sh\nexit 0\n")
         key = world.home / ".config" / "omniroute" / "api_key"
         key.parent.mkdir(parents=True)
         key.write_text(KEY + "\n", encoding="utf-8")
@@ -65,8 +64,7 @@ class Free:
         return self._log.read_text(encoding="utf-8").split() if self._log.exists() else []
 
     def remove_tools(self) -> None:
-        """Make claude-free and free-llm-check-dir vanish from the shim dir."""
-        (self._world.bin / "claude-free").unlink()
+        """Make free-llm-check-dir vanish from the shim dir."""
         (self._world.bin / "free-llm-check-dir").unlink()
 
     def stop(self) -> None:
