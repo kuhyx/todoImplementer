@@ -33,7 +33,7 @@ from todoimpl.runner import claude, launch, orphans, policy
 from todoimpl.runner.files import NeedsYouError
 from todoimpl.term import keys
 
-from . import api, live, mark, markstore, phonestore, sendguard
+from . import api, live, mark, markstore, phonestore, sendguard, takeover, where
 from .chain import Chains
 from .result import MutationResult
 
@@ -149,6 +149,8 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
             return _refused(reason, session_id)
         if (pane := ctx.pane(session_id)) is not None:
             return _type(session_id, pane, text, images, ctx.rows.get(session_id))
+        if session_id in ctx.live:  # in his own terminal, doing nothing: the board takes it over (takeover.py)
+            return _take(session, ctx, text, images)
         return _run(
             session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False
         )
@@ -174,6 +176,29 @@ def _type(
         phonestore.put(session_id, row)
     _unmark(session_id)
     return MutationResult(True, False, "Sent.", session=session_id)
+
+
+def _take(session: Session, ctx: sendguard.Context, text: str, images: tuple[noteimages.Ref, ...]) -> MutationResult:
+    """Take the claude in his own terminal over into the board's tmux with the prompt; the caller holds LOCK."""
+    place = ctx.places.get(session.id)
+    terminal = place.terminal if place is not None else where.OTHER
+    try:
+        prompt, pictures = prompt_of(text, images, run_dir_of(session.id))
+    except noteimages.ImageError as exc:
+        return MutationResult(False, False, str(exc), session=session.id)
+    try:
+        done = takeover.move(session.id, session.cwd, ctx.pids[session.id], terminal, prompt)
+    except (RuntimeError, OSError, KeyError) as exc:
+        reason = str(exc) or f"it runs in {terminal} on the PC: type there"
+        _note_refused(session.id, reason, ctx.rows.get(session.id))
+        return _refused(reason, session.id)
+    noteimages.release(pictures)
+    row = ctx.rows.get(session.id)
+    if row is not None and row.get("state") == phonestore.FAILED:
+        row.update(state=phonestore.ENDED, reason=None, seen=True)
+        phonestore.put(session.id, row)
+    _unmark(session.id)
+    return MutationResult(True, False, done, session=session.id)
 
 
 def _note_refused(session_id: str, reason: str, row: dict[str, Any] | None) -> None:

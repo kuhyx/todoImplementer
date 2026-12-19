@@ -43,9 +43,20 @@ the same routes, so the two stay in step.
   queue), the board's permission mode, and a transient unit in the capped board slice. Its files go to
   `<run root>/sess-<id8>/`, so the usage page counts its cost like a board turn's. These turns run outside the
   board's slot count.
+- **In his own terminal** (`sessions/takeover.py`; kuhy, 2026-12-19: "i dont care that session started or is running
+  in terminator on pc, todo implementer from phone should be able to access it and send stuff to it"). The board
+  cannot type into a terminal it does not own: the kernel's TIOCSTI is off and ptrace is scoped. So Send moves it:
+  - Only a claude doing nothing moves. Its session file says `idle`, and only its MCP servers run under it: no Bash
+    tool shell, no background command, no `agent_watchdog` of a running subagent. While it works, Send is grey with
+    "Claude is working in Terminator on the PC: Send takes it over once it stops".
+  - That claude gets SIGTERM, as the context gate's in-place handoff sends. It then resumes in `ti-s-<id8>` with the
+    text: `claude --model <its model> --resume <id> <text>` through his wrapper, as a quit session does.
+  - The old terminal gets a line naming the attach command. A Terminator window opens on it on his display, as Open
+    does (not for ssh, nor in the night lockdown). From then on Send is a paste, Open shows it, and it survives a reboot.
+  - With no pid known it is only named: "it runs in <terminal> on the PC: type there".
 - **Guard** (`sessions/sendguard.py`). The list's `send_ok`/`send_reason` and the route ask the same guard, in order:
-  a live claude outside the board's tmux ("it runs in Terminator on the PC: type there"; one in a board pane passes
-  at once, as a paste starts no turn), "its folder <path> no longer exists", "it went on in <continuation title>" (the row
+  a live claude outside the board's tmux that works now (above; one in a board pane passes at once, as a paste
+  starts no turn), "its folder <path> no longer exists", "it went on in <continuation title>" (the row
   links to the continuation), "a turn is already running", "3 phone turns already running", and then the allowance
   gate a high-priority card meets (`usage/hold`, the plan limit), with its own reason. The night refusal stays in the
   relay worker, so it applies to the phone only. A send the phone queued offline keeps its phone-made id, so it is
