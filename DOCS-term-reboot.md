@@ -27,3 +27,14 @@ Board cards run in `tmux -L todoimpl` (DOCS-term.md); a reboot ends that server 
   - One the board started comes back detached as `ti-s-<id8>`. The rest open in Terminator, and the wrapper puts
     them in tmux again.
   - A session he marked Done here stays closed.
+- An old shell still runs the old `claude` code.
+  - In that shell, `PATH` puts `~/.local/share/foss-audit/shims/claude` first.
+  - That file takes the call and starts the new `claude` in a fresh `zsh`.
+  - The new `claude` puts the call in `tmux` too.
+  - `testsAndMisc` holds its source: `linux_configuration/zsh/claude-old-shell-shim.zsh`.
+  - At the next boot each shell is new, so it wipes its own file.
+- A test turns off a fake PC, not his (kuhy, 2026-12-19).
+  - `testsAndMisc` holds it: `linux_configuration/tests/test_claude_reboot_sandbox.py`.
+  - Each boot gets its own `unshare` box, `CC_TMUX_SOCKET` and `CC_REVIVE_BOOT_ID_FILE`.
+  - The test kills that box at once, so no hook runs.
+  - The next box then runs `cc_revive.py boot`, as a real boot does.
