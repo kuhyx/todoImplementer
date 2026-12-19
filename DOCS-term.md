@@ -200,7 +200,8 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
   a pane of the board's tmux, or his terminal ("Terminator", "ssh", ...).
 - The card opens a drawer: his transcript, a message box, Open, Copy, Move to board, Done, Delete.
   - Send (`POST /api/sessions/term`) never types into a terminal the board does not own.
-    - In his own terminal: grey, "it runs in Terminator on the PC: type there".
+    - In his own terminal, it takes the session over into the board's tmux (`sessions/takeover.py`).
+      Details: DOCS-sessions-talk.md, "In his own terminal".
     - In a board pane: a paste and Enter, as for a card.
     - Its claude quit: `claude --resume <id> <text>` in a new tmux session `ti-s-<id8>`, in its cwd.
       From then on the board hosts it, with no `TODOIMPL_*` env, so the status hook stays off.
@@ -217,4 +218,4 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
   A tap turns to its Sessions page and opens the session's sheet there: Send, Move to board, Delete;
   that page's + is New session.
 - The app's Sessions sheet talks to a session in a board pane, a card's too: its Send is typed into the pane
-  (DOCS-sessions-talk.md, Send). Only a claude in his own terminal stays grey there.
+  (DOCS-sessions-talk.md, Send). A claude in his own terminal is taken over first, and is grey only while it works.

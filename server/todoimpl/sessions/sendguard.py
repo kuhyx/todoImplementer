@@ -7,7 +7,9 @@ the route never disagree. In order:
 - an interactive claude holds the session (`live.running`): in a pane of the board's tmux (a card's `ti-<card>`,
   or `ti-s-<id8>`) the send may go, as the text is typed into that pane (kuhy, 2026-12-14: "i would like those
   sessions to be runnable and interactable through the app"), and none of the checks below applies, as nothing new
-  starts; in his own terminal: "it runs in Terminator on the PC: type there", as the board never types there;
+  starts; in his own terminal the board takes it over into its tmux (`takeover.py`, kuhy 2026-12-19: "i dont care
+  that session started or is running in terminator"), once it does nothing: while it works, "Claude is working in
+  Terminator on the PC: Send takes it over once it stops"; its folder must still be there;
 - its cwd is gone: "its folder <path> no longer exists";
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
 - a phone or page turn already runs in it: "a turn is already running";
@@ -29,7 +31,7 @@ from todoimpl.credits import route
 from todoimpl.tokens_api import paths
 from todoimpl.usage.limits import limit_state
 
-from . import live, phonestore, where
+from . import live, phonestore, takeover, where
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -53,6 +55,7 @@ class Context:
     rows: dict[str, dict[str, Any]]
     gate: str | None
     places: dict[str, where.Place] = field(default_factory=dict)
+    pids: dict[str, int] = field(default_factory=dict)
 
     def pane(self, session_id: str) -> str | None:
         """Return the board tmux key of the pane the session's live claude runs in, None when it runs in none."""
@@ -84,28 +87,36 @@ def gate(root: Path | None = None, now: float | None = None) -> str | None:
     return None
 
 
-def places(ids: Iterable[str]) -> dict[str, where.Place]:
-    """Return where each of these live claudes runs: a pane of the board's tmux, or a terminal of kuhy's."""
+def pids(ids: Iterable[str]) -> dict[str, int]:
+    """Return the pid of each of these live claudes."""
     wanted = set(ids)
-    if not wanted:
-        return {}
-    pids = {sid: pid for sid, (pid, _) in live.processes().items() if sid in wanted}
-    if not pids:
+    return {sid: pid for sid, (pid, _) in live.processes().items() if sid in wanted} if wanted else {}
+
+
+def places(ids: Iterable[str] | dict[str, int]) -> dict[str, where.Place]:
+    """Return where each of these live claudes runs (ids, or {id: pid}): a board tmux pane, or his terminal."""
+    found = ids if isinstance(ids, dict) else pids(ids)
+    if not found:
         return {}
     panes = where.panes()
-    return {sid: where.of(pid, panes) for sid, pid in pids.items()}
+    return {sid: where.of(pid, panes) for sid, pid in found.items()}
 
 
 def context(running: dict[str, str], rows: dict[str, dict[str, Any]] | None = None) -> Context:
     """Read the store (settling ended turns), the gate and where each live claude runs, once."""
-    return Context(running, phonestore.settle() if rows is None else rows, gate(), places(running))
+    found = pids(running)
+    return Context(running, phonestore.settle() if rows is None else rows, gate(), places(found), found)
 
 
-def held(place: where.Place | None) -> str | None:
-    """Return why a live claude cannot take a send, None when it runs in a board pane (typed into it)."""
+def held(place: where.Place | None, pid: int | None = None) -> str | None:
+    """Return why a live claude cannot take a send now, None when it can.
+
+    In a board pane the text is typed into it; in his own terminal the board takes it over once it does nothing
+    (`takeover.blocker`). With no pid known it can only be named.
+    """
     if place is not None and place.card is not None:
         return None
-    return f"it runs in {place.terminal if place is not None else where.OTHER} on the PC: type there"
+    return takeover.blocker(pid, place.terminal if place is not None else where.OTHER)
 
 
 def folder_reason(cwd: str) -> str | None:
@@ -121,7 +132,9 @@ def reason(session: Session, ctx: Context, gone_on: str | None) -> str | None:
     if own is not None and own.get("state") == phonestore.RUNNING:
         return RUNNING  # its own phone or page turn, before anything it could be mistaken for
     if session.id in ctx.live:
-        return held(ctx.places.get(session.id))
+        if (why := held(ctx.places.get(session.id), ctx.pids.get(session.id))) is not None:
+            return why
+        return None if ctx.pane(session.id) is not None else folder_reason(session.cwd)
     if (missing := folder_reason(session.cwd)) is not None:
         return missing
     if gone_on is not None:

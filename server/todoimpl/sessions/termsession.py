@@ -1,7 +1,8 @@
 """Send, Open and Done on one of kuhy's own sessions shown on the board (DOCS-term.md, "His own sessions").
 
 The board never types into a terminal it does not own. A session whose claude runs in kuhy's own terminal
-can only be named ("runs in Terminator: type there"). A session the board hosts (a pane of
+is taken over on Send once it does nothing (`takeover.py`, kuhy 2026-12-19): that claude ends and resumes with
+the text in `ti-s-<id8>`; while it works Send says so. A session the board hosts (a pane of
 `tmux -L todoimpl`) takes Send as a paste, as Claude Code queues typed text mid-turn. A session whose claude
 has quit resumes on Send in a new board tmux session `ti-s-<id8>`: `claude --resume <id> <text>` through
 his own wrapper in the session's cwd, so it is a board-hosted session from then on, with his hooks, his
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board.state import run_root
 from todoimpl.term import host, keys, opener
 
-from . import api, live, mark, markstore, phonestore, sendguard, where
+from . import api, live, mark, markstore, phonestore, sendguard, takeover, where
 from .chain import Chains
 from .result import MutationResult
 
@@ -36,6 +37,7 @@ class Live:
 
     state: str
     place: where.Place
+    pid: int | None = None
 
 
 def key(session_id: str) -> str:
@@ -59,13 +61,15 @@ def board_card(session: Session, place: where.Place | None) -> bool:
 def lives() -> dict[str, Live]:
     """Return {session id: Live} of every live interactive claude."""
     panes = where.panes()
-    return {sid: Live(state, where.of(pid, panes)) for sid, (pid, state) in live.processes().items()}
+    return {sid: Live(state, where.of(pid, panes), pid) for sid, (pid, state) in live.processes().items()}
 
 
 def send_reason(session: Session, found: Live | None, gone_on: str | None) -> str | None:
     """Return why Send cannot go into the session now, None when it can (a paste, or a resume in tmux)."""
-    if found is not None:
-        return None if own(found.place.card) else f"it runs in {found.place.terminal} on the PC: type there"
+    if found is not None and own(found.place.card):
+        return None
+    if found is not None and (why := takeover.blocker(found.pid, found.place.terminal)) is not None:
+        return why
     if (missing := sendguard.folder_reason(session.cwd)) is not None:
         return missing
     if gone_on is not None:
@@ -112,6 +116,10 @@ def send(session_id: str, text: str) -> MutationResult:
             if found is not None and found.place.card is not None:
                 keys.send(found.place.card, text)
                 return MutationResult(ok=True, refused=False, summary="Sent.", session=session_id)
+            if found is not None and found.pid is not None:  # in his own terminal, doing nothing
+                done = takeover.move(session_id, session.cwd, found.pid, found.place.terminal, text)
+                _unmark(session_id)
+                return MutationResult(ok=True, refused=False, summary=done, session=session_id)
             card = key(session_id)
             if host.alive(card):
                 return _refused(f"{host.name(card)} runs another claude", session_id)
