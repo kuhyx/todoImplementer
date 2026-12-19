@@ -34,15 +34,15 @@ role since T1896) runs on
 credit route (`credit.py`) runs the `credits_model` setting (default `claude-sonnet-5-5`) for every role and passes the effort to the SDK.
 
 1. **Free models, only when allowed.** Before each implement or fix turn the server asks `freegate.check`: the
-   a free harness (`claude-free`, else pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella-free.md`) and
+   free harness (pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella-free.md`; `claude-free` is gone) and
    `free-llm-check-dir` exist, `free-llm-check-dir <worktree>` approves (public repo only:
    free providers log prompts; the check reads the GitHub origin's visibility, so a worktree under `~/.cache`
    passes for a public repo), `~/.config/omniroute/api_key` exists and the gateway (`http://127.0.0.1:20128`,
    `$TODOIMPL_FREE_GATEWAY`) answers `GET /v1/models` within 2 s. The verdict is `state.extra.free_models`.
 2. **Allowed:** the prompt gets the manager addendum. The manager writes each bounded sub-task to a file and runs it
    through the server's worker command (`python -m todoimpl.runner.freeworker <worktree> <file> <log> --issues
-   <run dir> --child <repo>`, never raw `claude-free`: it loads kuhy's `~/.claude` and answers with a grilling
-   round instead of editing). The command runs `claude-free` with hooks off and a no-questions preamble, logs to
+   <run dir> --child <repo>`, never a raw free-model CLI: the old `claude-free` loaded kuhy's `~/.claude` and answered with a grilling
+   round instead of editing). The command runs the free harness with hooks off and a no-questions preamble, logs to
    `<log>` and exits 0 only when the worktree changed. The manager reads each diff, runs the checks itself, repairs
    permission blocks the worker hit, and **coaches** a worker that failed, declined or misread: it diagnoses why
    (log, diff), fixes the cause (clearer prompt, missing context such as the textgate rules, a smaller task) and
@@ -52,7 +52,7 @@ credit route (`credit.py`) runs the `credits_model` setting (default `claude-son
    `<run dir>/free-issues.jsonl` (format and the raw `GET /api/task/<id>/issues` in `DOCS-umbrella-free.md`); a gateway
    failure the server saw is logged there too.
 3. **Not allowed** (private repo, gateway down, tool missing): the addendum says to do the work alone, no
-   `claude-free`. The feed names the reason.
+   free worker. The feed names the reason.
 4. **Escalation, at most once per run.** A cheap implement turn that ends with a line `ESCALATE: <reason>`, or
    that fails (the existing failure path, which retries on a timer), makes the next implement-role turn run at `--effort xhigh`
    (same model, more thought) with the normal prompt plus the reason (`state.extra.escalated`, `escalate_reason`). The session is
@@ -76,7 +76,7 @@ are watched instead. Umbrella 7808ee0a-0 is why: its workers wrote a logo into n
   workers (T2464) and every board turn (T2515, `policy.src_deny_for`), whatever kuhy's policy says: his
   `add_dirs: ["~"]` covers `~/src` and `--add-dir` cannot leave it out. A turn whose cwd is there skips it.
   The worker's task file names its repo ("everywhere" means that repo) and its prompt names the worktree.
-- **The wall, free workers only** (`runner/srcwall.py`). `freeworker` runs `claude-free` under bubblewrap: the
+- **The wall, free workers only** (`runner/srcwall.py`). `freeworker` runs the free harness under bubblewrap: the
   whole filesystem as it is, the src root mounted read-only, then the worktree and its shared git dir
   (`git rev-parse --git-common-dir`, inside `~/src/<repo>/.git`) writable again, so the worker still commits. No
   network or pid namespace; `--die-with-parent`; a signal still shows as exit 128 + N. No `bwrap`, or one that

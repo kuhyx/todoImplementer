@@ -28,8 +28,8 @@ CHECKED = (
 )
 WORKERS = (
     "For each child marked free: yes, start one worker, all of them in parallel as background jobs, then "
-    "wait for all of them. Launch workers only with the worker command named above, never raw "
-    "`claude-free` (it answers a task with a grilling round):"
+    "wait for all of them. Launch workers only with the worker command named above, never "
+    "a raw free-model CLI (it answers a task with a grilling round):"
 )
 WORKER_LINE = "  <worker command> <worktree> <task file> <log> --issues <run dir> --child kuhyx/<repo>"
 WORKER_NOTE = (
@@ -69,7 +69,7 @@ def manager(ctx: PromptContext) -> str:
         WORKER_LINE,
         WORKER_NOTE,
         WAIT,
-        "Children marked free: no are not allowed to leave this machine: do them yourself, no claude-free.",
+        "Children marked free: no are not allowed to leave this machine: do them yourself, no free worker.",
         LOOK_AFTER,
         COACHING,
         f"{ISSUE_LOG} {issues}:",

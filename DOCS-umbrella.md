@@ -86,7 +86,7 @@ Round width `w` starts at 1. Each round:
 Rounds continue until every child is taken. A plan limit pauses the umbrella like any run (a child that hit the
 limit pauses it with the same `resume_at`; a child on a retry timer pauses it on that timer).
 
-Free workers (one command, hooks off), the free harness (`claude-free`, else pi), coaching and the issue log: `DOCS-umbrella-free.md`.
+Free workers (one command, hooks off), the free harness (pi), coaching and the issue log: `DOCS-umbrella-free.md`.
 
 ## State
 

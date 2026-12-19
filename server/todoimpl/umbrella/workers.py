@@ -1,4 +1,4 @@
-"""The worker attempt log: one JSON line per `claude-free` run, in `<umbrella run dir>/free-workers.jsonl`.
+"""The worker attempt log: one JSON line per free-worker run, in `<umbrella run dir>/free-workers.jsonl`.
 
 Written by `runner/freeworker.py` (start, end, exit code, whether a signal killed it, the worker log path);
 read by the tracking view (what ran, for how long, where its log is) and by the free-token view (the time

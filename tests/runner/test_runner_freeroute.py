@@ -1,4 +1,4 @@
-"""The `free` route: a public card goes on through claude-free while the plan is out (T2531)."""
+"""The `free` route: a public card goes on through the free harness while the plan is out (T2531)."""
 
 import json
 import sys
@@ -17,14 +17,14 @@ from todoimpl.runner import freeok, limits
 
 
 def free_world(world: Env, monkeypatch: pytest.MonkeyPatch, visibility: str = "PUBLIC") -> None:
-    """Plan limited, credits off, kuhyx/demo cached as `visibility`, the gateway up, a claude-free shim."""
+    """Plan limited, credits off, kuhyx/demo cached as `visibility`, the gateway up, a fake free harness."""
     limits.write_until(world.root, time.time() + 3600)
     cache = Path.home() / ".cache" / "omniroute_offload" / "visibility.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps({"kuhyx/demo": {"visibility": visibility, "at": time.time()}}), encoding="utf-8"
     )
-    shim = world.bin / "claude-free"
+    shim = world.bin / "free-harness"
     executable(shim, f'#!/bin/sh\nexec "{sys.executable}" "{SHIMS / "claude"}" "$@"\n')
     monkeypatch.setenv("TODOIMPL_FREE_CLAUDE", str(shim))
     monkeypatch.setattr(freeok, "gateway_up", lambda: True)

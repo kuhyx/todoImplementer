@@ -1,6 +1,6 @@
 """May a cheap turn use the free models? Public repo (`free-llm-check-dir`) and a gateway that answers.
 
-Free providers log prompts, so `claude-free` itself refuses non-public repos; the server asks first so the
+Free providers log prompts, so a non-public repo never goes free; the server asks first so the
 manager prompt never promises what the worker cannot do. Every failure is a plain "no": the manager then
 does the work itself. Env: `TODOIMPL_FREE_GATEWAY` (default OmniRoute on 127.0.0.1:20128).
 """
@@ -21,7 +21,6 @@ from . import piturn
 GATEWAY = "http://127.0.0.1:20128"
 CHECK_TIMEOUT = 20.0  # a cold `gh repo view` inside free-llm-check-dir may take up to 15 s
 PROBE_TIMEOUT = 2.0
-WORKER = "claude-free"
 CHECKER = "free-llm-check-dir"
 _KEY_REL = Path(".config") / "omniroute" / "api_key"
 
@@ -74,19 +73,16 @@ def _key() -> str:
 
 
 def worker() -> str | None:
-    """Return `claude-free`'s path: `$TODOIMPL_FREE_CLAUDE`, on PATH or in ~/.local/bin; None if absent.
+    """Return `$TODOIMPL_FREE_CLAUDE`: a binary that takes Claude's argv on the free models; None if unset.
 
-    Live 2026-11-29: `claude-free` was uninstalled, the gateway still answered, and every free turn died at
-    once on `execvp ... No such file or directory` (crash retries, a stuck umbrella). No harness = no route.
+    `claude-free` once filled this from PATH or ~/.local/bin; it is gone (utils 241f84c, 2026-12-19), so pi is
+    the harness and this override is only a seam (the tests point it at a fake `claude`).
     """
-    if found := os.environ.get("TODOIMPL_FREE_CLAUDE") or shutil.which(WORKER):
-        return found
-    local = Path.home() / ".local" / "bin" / WORKER
-    return str(local) if os.access(local, os.X_OK) else None
+    return os.environ.get("TODOIMPL_FREE_CLAUDE") or None
 
 
 def harness() -> list[str] | None:
-    """Return the argv prefix of a free turn: `claude-free`, else pi behind `piturn.py`; None if neither.
+    """Return the argv prefix of a free turn: `$TODOIMPL_FREE_CLAUDE`, else pi behind `piturn.py`; None if neither.
 
     Both take the same Claude argv (`-p`, `--output-format`, `--resume`, ...) and speak Claude's stream back,
     so the board's free route and the umbrella's freeworker run either unchanged (T2624).
@@ -99,9 +95,9 @@ def harness() -> list[str] | None:
 
 
 def harness_name() -> str:
-    """Name the free harness for the feed: `claude-free`, `pi` or `no free harness`."""
+    """Name the free harness for the feed: the override's name, `pi` or `no free harness`."""
     found = harness()
-    return "no free harness" if found is None else WORKER if len(found) == 1 else "pi"
+    return "no free harness" if found is None else Path(found[0]).name if len(found) == 1 else "pi"
 
 
 def check_gateway() -> bool:
@@ -113,7 +109,7 @@ def check(worktree: Path) -> Verdict:
     """Return whether the free models are allowed for this worktree right now."""
     checker = shutil.which(CHECKER)
     if harness() is None:
-        return Verdict(allowed=False, why=f"no free harness: {WORKER} and pi are not installed")
+        return Verdict(allowed=False, why="no free harness: pi is not installed")
     if checker is None:
         return Verdict(allowed=False, why=f"{CHECKER} is not installed")
     if not _public(checker, worktree):
