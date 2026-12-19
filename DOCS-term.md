@@ -32,6 +32,10 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
 - `term/driver.py` starts the session. The card then rests at stage `term`.
 - If tmux says no, the card fails and shows why. Retry starts it again.
 
+## After a reboot
+
+- Each card's session and his own come back: `DOCS-term-reboot.md`.
+
 ## Cutover
 
 A card the old stage steps ran has its own Claude session (`session_id` in its state).
@@ -205,6 +209,7 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
   - Move to board (`/handoff`) makes it a todo task and starts its card, as the old `/sessions` page did.
     The server says no to a session it cannot move, and the drawer shows why.
   - Delete (`/delete`) moves its transcript to the trash. The first click arms it; the second sends it.
+- His terminal `claude` runs in the board's tmux too, and comes back after a reboot: `DOCS-term-reboot.md`.
 - New session (the terminal icon in the top bar, next to the + of New task) starts one: one repo, a model,
   a first prompt (`POST /api/sessions/new`, DOCS-sessions-talk.md). Its drawer opens once the board lists it.
 - The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.
