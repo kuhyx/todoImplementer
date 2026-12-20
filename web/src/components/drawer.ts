@@ -10,7 +10,7 @@ import type { Action, ActionId } from "@/lib/schemas-common";
 
 import { STATUS_LABEL } from "@/components/card";
 import { copyText } from "@/components/drawer-answers";
-import { doneField } from "@/components/drawer-done";
+import { doneField, focusDone } from "@/components/drawer-done";
 import { DetailsPanel, fitBox, messageBox, sendArrow } from "@/components/drawer-line";
 import { PartsPanel } from "@/components/drawer-parts";
 import { modelLabel, picker, trapTab, trashButton, withReason } from "@/components/drawer-shell";
@@ -43,7 +43,7 @@ export class TiDrawer extends HTMLElement {
   /** The session the card's continues after a handoff, shown above. */
   #earlier: null | Transcript = null;
   #isBusy = false;
-  /** The action whose first click armed it (Done, Delete): the second click within ARMED_MS posts it. */
+  /** The action a first click armed (Done, Delete): a second one within ARMED_MS posts it. */
   #armed: ActionId | null = null;
   #armTimer: ReturnType<typeof setTimeout> | undefined;
   #signature = "";
@@ -170,7 +170,7 @@ export class TiDrawer extends HTMLElement {
       if (!PLACED.has(action.id)) buttons.push(withReason(this.#textButton(action, action.label), action));
     }
     add("done-manually", (action) => this.#textButton(action, this.#armed === action.id ? "Confirm done" : "Done"));
-    // one trash icon, as a session drawer has: Cancel stops a run, Won't do closes a card that never ran
+    // one trash icon: Cancel stops a run, Won't do closes a card that never ran
     add(this.#action("cancel") === undefined ? "wont" : "cancel", (action) => trashButton(action, this.#armed === action.id, () => void this.#activate(action)));
     buttons.push(iconButton("close", "Close", { "data-close": true }, () => { this.close(); }));
     return buttons;
@@ -180,7 +180,7 @@ export class TiDrawer extends HTMLElement {
     return h("button", { attrs: { "data-armed": this.#armed === action.id ? "true" : null, type: "button" }, class: "btn", on: { click: () => void this.#activate(action) }, text });
   }
 
-  /** The pickers in the bottom line (a running card keeps them, 7d988c9f-0); the box and arrow while it takes messages. */
+  /** The bottom line's pickers (kept while running, 7d988c9f-0); the box and arrow while it takes messages. */
   #paintFooter(): void {
     this.#slot("pickers", this.#pickers());
     const send = this.#action("send");
@@ -216,10 +216,11 @@ export class TiDrawer extends HTMLElement {
     if (!same) slot.replaceChildren(...children);
   }
 
-  /** Says why a disabled action cannot run; true when it is disabled. */
+  /** Says why a disabled action can't run; true when disabled. */
   #refused(action: Action): boolean {
     if (action.enabled) return false;
     this.#note.textContent = `${action.label}: ${action.reason ?? "not available now"}`;
+    if (action.id === "start") focusDone(this.#done);
     return true;
   }
 

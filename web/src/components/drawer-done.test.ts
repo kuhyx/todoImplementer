@@ -33,6 +33,7 @@ describe("Done when", () => {
     expect(q(".drawer-bar .session-note").textContent).toBe(`Start: ${NO_DONE}`);
     expect(document.querySelector('.drawer-bar [data-action="done-when"]')).toBeNull();
     const box = q<HTMLTextAreaElement>(".drawer-send textarea[name=done-when]");
+    expect(document.activeElement).toBe(box); // kuhy, 2026-12-20: the refused Start goes to the input
     q<HTMLButtonElement>('.drawer-send [data-action="done-when"]').click();
     await settle(0);
     expect(posts()).toEqual([]);
