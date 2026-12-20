@@ -134,9 +134,10 @@ def test_a_ticket_cards_prompt_names_the_close_command(tmp_path: Path) -> None:
     run_dir.mkdir(parents=True)
     line = close.command("abcd1234-0", tmp_path / "run")
     assert line.endswith(f"-m todoimpl.errors.close --root {tmp_path / 'run'} abcd1234-0")
-    assert line in driver.prompt(_item(BODY), run_dir)
-    assert line not in driver.prompt(_item("kuhy's own note"), run_dir)
-    assert "Closing finished tickets" not in driver.prompt(_item("kuhy's own note"), run_dir)
+    assert line in driver.system(_item(BODY), run_dir)
+    assert line not in driver.prompt(_item(BODY))
+    assert line not in driver.system(_item("kuhy's own note"), run_dir)
+    assert "Closing finished tickets" not in driver.system(_item("kuhy's own note"), run_dir)
 
 
 def test_new_ticket_parts_bring_the_close_command(tmp_path: Path) -> None:

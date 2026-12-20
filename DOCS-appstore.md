@@ -15,16 +15,20 @@ Each card's session should add the last build of its Android app.
 - It puts each app on the phone and gets each new build.
 - The `README.md` of that repo tells the rest.
 
-## The first prompt tells the session how
+## The system prompt tells the session how
 
-- `term/appstore.py` adds a short block to the first prompt of a card.
-- `term/driver.prompt` calls it with the folder the session works in.
+- `term/appstore.py` writes a short block for a card.
+- `term/driver.system` calls it with the folder the session works in.
+- The block goes to `<run dir>/term-system.md`, which the session gets as `--append-system-prompt`.
+- The first prompt holds only the note's title and body, so his transcript shows only what he wrote.
+  - kuhy (2026-12-20): "todo implementer seems to add this shit on every task, I did NOT add it".
+  - The old list of every file under `<run dir>/attachments` is gone, too.
 - The block names the command: `~/src/app-store/scripts/store.sh release <app dir> --detach`.
 - The session runs it once it has pushed a change to the app.
 - `systemd` runs the build in the back as a job.
 - The session reads its log until the log says `on the shelf`.
 
-The prompt gets the block in one case:
+The session gets the block in one case:
 
 - The disk holds `~/src/app-store/scripts/store.sh`.
 - The folder holds a `Flutter` app with an `android/` folder.

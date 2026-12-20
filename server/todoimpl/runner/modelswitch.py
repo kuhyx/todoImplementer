@@ -135,7 +135,8 @@ def _restart_fresh(sched: Scheduler, card: str) -> None:
     if st is None or not prompt.is_file():
         return
     term_host.kill(card)
-    line = term_host.claude_line(prompt, model=term_driver.pinned(st), effort=effortpick.pinned(st))
+    line = term_host.claude_line(prompt, model=term_driver.pinned(st), effort=effortpick.pinned(st),
+                                 system=term_driver.system_file(run_dir))  # fmt: skip
     term_host.start(card, term_driver.cwd_of(st, run_dir), run_dir, line)
 
 

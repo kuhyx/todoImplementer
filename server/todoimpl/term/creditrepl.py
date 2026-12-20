@@ -3,10 +3,9 @@
 kuhy (2026-12-20): the board's cards did not touch the credits since every card became a `claude` in tmux, even
 while the daily allowance held the plan ("I basically want both of those worlds"). The credits pay only for the
 Agent SDK, never for the `claude` CLI (DOCS-credits.md), so while `credits.route.choose` says credits the drive
-starts this REPL in the card's tmux session instead of his `claude` wrapper (`term/driver.py`). It runs in the
-SDK's venv: `<sdk python> -m todoimpl.term.creditrepl ...`. The SDK's CLI loads his user, project and local
-settings, so his hooks (the status hook too), model rules and permissions apply as in his shell; it writes the
-same transcript, so `claude --resume <id>` continues it on the plan.
+starts this REPL in the card's tmux session instead of his `claude` wrapper (`term/driver.py`; started by
+`creditline.line`, in the SDK's venv). The SDK's CLI loads his user, project and local settings (hooks, model
+rules, permissions) and writes the same transcript, so `claude --resume <id>` continues it on the plan.
 
 Attach and type as in Claude Code: Enter sends, a paste is one message, Escape stops the turn, `/model <id>`
 switches the model, `/effort <level>` the reasoning effort (the SDK has no setter: the client reconnects on the
@@ -32,56 +31,16 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.apikey.store import read_key
 from todoimpl.credits import errors, ledger, live, marks, pacing, route, setting
 
-from . import host
 from .creditio import PASTE_OFF, PASTE_ON, RESULT_CHARS, Keys, Meter, result_line, tool_line
+from .creditline import MODULE, line, may_start, plan_argv  # noqa: F401 - their old home
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-MODULE = "todoimpl.term.creditrepl"
 MAX_LINE = 256 * 1024 * 1024  # one big tool result must not fail the turn (T2271)
 CONTINUE = "The free API credits reached this week's cap mid-turn: you now run on the Max plan. Carry on."
 EXHAUSTED_HOURS = 3600.0
-
-
-def line(*, python: Path, root: Path, card: str, run_dir: Path, prompt_file: Path | None = None,
-         resume: str | None = None, text: str | None = None, pin: str | None = None,
-         effort: str | None = None) -> str:  # fmt: skip
-    """Return the zsh line that runs the REPL in the card's session (no key on it: the REPL reads its file)."""
-    import shlex  # noqa: PLC0415
-
-    args = [str(python), "-m", MODULE, "--root", str(root), "--card", card, "--run-dir", str(run_dir)]
-    if pin:
-        args += ["--pin", pin]
-    if effort:
-        args += ["--effort", effort]
-    if resume:
-        args += ["--resume", resume]
-    if text is not None:
-        args += ["--text", text]
-    elif prompt_file is not None:
-        args += ["--prompt-file", str(prompt_file)]
-    server = str(Path(__file__).resolve().parents[2])
-    return f"PYTHONPATH={shlex.quote(server)} " + " ".join(shlex.quote(a) for a in args)
-
-
-def may_start(root: Path, now: float) -> str | None:
-    """Return why a new credit turn may not start now (None: it may): the route, the pace, the key."""
-    if read_key() is None:
-        return "no usable API key"
-    if route.choose(root, now).route != route.CREDITS:
-        return route.state_of(root, now)[1] if route.state_of(root, now)[0] != "ready" else route.CAPPED_TEXT
-    return None
-
-
-def plan_argv(*, resume: str | None, text: str | None, prompt_file: Path | None, pin: str | None,
-              effort: str | None = None) -> list[str]:  # fmt: skip
-    """Return the argv that hands the session to his own `claude` on the plan (zsh -ic, as `term/host`)."""
-    if resume:
-        claude = host.claude_line(None, model=pin, resume=resume, text=text, effort=effort)
-    else:
-        claude = host.claude_line(prompt_file, model=pin, text=text, effort=effort)
-    return ["zsh", "-ic", claude]
+HANDOFF_DIR = "handoff"  # <run dir>/handoff: the context gate's handoffs of a credit session (CC_CONTINUE_HANDOFF_DIR)
 
 
 class Repl:
@@ -100,6 +59,7 @@ class Repl:
         self.running = False
         self.total = 0.0  # the CLI's cumulative cost in this process, to price each turn
         self.handoff: list[str] | None = None
+        self.taken: set[str] = set()  # handoffs already continued from
 
     def first_prompt(self) -> str | None:  # noqa: D102
         if self.ns.text is not None:
@@ -107,6 +67,14 @@ class Repl:
         if self.ns.prompt_file:
             return Path(self.ns.prompt_file).read_text(encoding="utf-8")
         return None
+
+    def system_prompt(self) -> dict[str, str]:
+        """Claude Code's prompt plus the board's lines for the card (`--system-file`, as `claude_line`)."""
+        out = {"type": "preset", "preset": "claude_code"}
+        path = Path(self.ns.system_file) if getattr(self.ns, "system_file", None) else None
+        if path is not None and path.is_file():
+            out["append"] = path.read_text(encoding="utf-8")
+        return out
 
     def on_input(self, data: str) -> None:
         """Fold typed bytes into the line being edited; Enter queues it, Escape stops the turn."""
@@ -129,8 +97,9 @@ class Repl:
         """Leave the credits: the session goes on in his `claude` on the plan (exec'd after the loop ends)."""
         self.write(f"\n[{why}: handing this session to claude on the plan]\n")
         prompt = None if self.session else (Path(self.ns.prompt_file) if self.ns.prompt_file else None)
+        system = Path(self.ns.system_file) if getattr(self.ns, "system_file", None) else None
         self.handoff = plan_argv(resume=self.session, text=text, prompt_file=prompt, pin=self.ns.pin,
-                                 effort=self.effort)  # fmt: skip
+                                 effort=self.effort, system=system)  # fmt: skip
 
     async def turn(self, prompt: str) -> bool:
         """Run one message as a turn; False when the session moves to the plan."""
@@ -217,6 +186,25 @@ class Repl:
             return True
         return False
 
+    def handoff_file(self) -> Path | None:
+        """The context gate's unread handoff of this session (kuhy, 2026-12-20: at the cap it opened `claude` on
+        the plan in tmux; `CC_CONTINUE_HANDOFF_DIR` makes it only write the file, continued here on the credits)."""
+        if not self.session:
+            return None
+        path = Path(self.ns.run_dir) / HANDOFF_DIR / f"auto-{self.session}.md"
+        return path if path.is_file() and str(path) not in self.taken else None
+
+    def options(self, sdk: Any, key: str) -> Any:  # noqa: ANN401 - the SDK's ClaudeAgentOptions
+        """Return the SDK options for one client: the card's session, on his settings, paid by the key."""
+        env = {"ANTHROPIC_API_KEY": key, "CC_CONTINUE_HANDOFF_DIR": str(Path(self.ns.run_dir) / HANDOFF_DIR)}
+        return sdk.ClaudeAgentOptions(
+            cwd=str(Path.cwd()), model=self.model, resume=self.session, effort=self.effort,
+            setting_sources=["user", "project", "local"],
+            system_prompt=self.system_prompt(),
+            tools={"type": "preset", "preset": "claude_code"},
+            env=env, max_buffer_size=MAX_LINE,
+        )  # fmt: skip
+
     async def run(self) -> None:
         """Connect, run the first prompt (if any), then each message he sends, until /exit or a handoff."""
         sdk = importlib.import_module("claude_agent_sdk")
@@ -226,41 +214,43 @@ class Repl:
             return
         self.write(f"Free API credits session ({self.model}). Esc stops a turn, /plan moves to the plan.\n")
         first = self.first_prompt()
-        while True:  # once more after `/effort`: the client reconnects on the session at the new level
-            self.reopen = False
-            options = sdk.ClaudeAgentOptions(
-                cwd=str(Path.cwd()), model=self.model, resume=self.session, effort=self.effort,
-                setting_sources=["user", "project", "local"],
-                system_prompt={"type": "preset", "preset": "claude_code"},
-                tools={"type": "preset", "preset": "claude_code"},
-                env={"ANTHROPIC_API_KEY": key}, max_buffer_size=MAX_LINE,
-            )  # fmt: skip
-            async with sdk.ClaudeSDKClient(options=options) as client:
-                self.client = client
-                if not await self.converse(first):
-                    return
-            first = None
+        while True:  # a new client after `/effort` (same session) or at the context cap (a fresh one)
+            first = await self.session_loop(sdk, key, first)
+            if first is None:
+                return
 
-    async def converse(self, first: str | None) -> bool:
-        """Run the first prompt, then each message he sends; True when `/effort` asks for a new client."""
-        if first is not None:
-            self.write(f"> {first.splitlines()[0][:RESULT_CHARS] if first.strip() else ''}\n")
-            if not await self.turn(first):
-                return False
-        else:
-            self.write("> ")
-        while not self.reopen:
-            text = await self.queue.get()
-            if text.strip() == "/exit" or not await self.turn(text):
-                return False
-        return True
+    async def session_loop(self, sdk: Any, key: str, first: str | None) -> str | None:  # noqa: ANN401
+        """Run one client until /exit or the plan (None), `/effort` ("": reconnect) or the cap (the next prompt)."""
+        self.reopen = False
+        async with sdk.ClaudeSDKClient(options=self.options(sdk, key)) as client:
+            self.client = client
+            pending = first or None
+            if pending is None:
+                self.write("> ")
+            while True:
+                if pending is None:
+                    pending = await self.queue.get()
+                    if pending.strip() == "/exit":
+                        return None
+                else:
+                    self.write(f"> {pending.splitlines()[0][:RESULT_CHARS] if pending.strip() else ''}\n")
+                if not await self.turn(pending):
+                    return None
+                pending = None
+                if (handoff := self.handoff_file()) is not None:
+                    self.taken.add(str(handoff))
+                    self.write(f"\n[context cap: continuing on the free credits in a new session from {handoff}]\n")
+                    self.session = None
+                    return f"Implement {handoff}"
+                if self.reopen:
+                    return ""
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:  # noqa: D103
     p = argparse.ArgumentParser(prog=MODULE)
     for name in ("--root", "--card", "--run-dir"):
         p.add_argument(name, required=True)
-    for name in ("--pin", "--effort", "--resume", "--text", "--prompt-file"):
+    for name in ("--pin", "--effort", "--resume", "--text", "--prompt-file", "--system-file"):
         p.add_argument(name)
     return p.parse_args(list(argv))
 

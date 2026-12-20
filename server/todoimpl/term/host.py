@@ -57,17 +57,21 @@ def ensure_server() -> None:
 
 
 def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: str | None = None,
-                text: str | None = None, effort: str | None = None) -> str:  # fmt: skip
+                text: str | None = None, effort: str | None = None, system: Path | None = None) -> str:  # fmt: skip
     """Return the zsh line a session runs: kuhy's `claude` wrapper, as he would type it.
 
     `prompt_file` holds the first prompt (read by the shell, so no length limit); `resume` resumes a session
-    with `text` as the next prompt; `effort` is kuhy's pick (`effortpick`), else his settings decide.
+    with `text` as the next prompt; `effort` is kuhy's pick (`effortpick`), else his settings decide. `system`:
+    the board's lines for the session (`term/driver.system`), added to the system prompt on every start and
+    resume, so his transcript shows only what he wrote.
     """
     args = ["claude"]
     if model:
         args += ["--model", shlex.quote(model)]
     if effort:
         args += ["--effort", shlex.quote(effort)]
+    if system is not None:
+        args += ["--append-system-prompt", f'"$(<{shlex.quote(str(system))})"']
     if resume:
         args += ["--resume", shlex.quote(resume)]
     if text is not None:
