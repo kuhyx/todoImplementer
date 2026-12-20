@@ -44,6 +44,7 @@ const kDetailPatience = Duration(seconds: 15);
 /// its own field).
 const _placed = {
   'model',
+  'effort',
   'priority',
   'open',
   'send',
@@ -327,6 +328,14 @@ class _CardSheetState extends State<CardSheet> {
                     action: pick,
                     onPick: (id) async =>
                         await _settle(await _send('task_model', {'model': id})),
+                  ),
+                if (offers['effort'] case final pick?)
+                  ModelPicker(
+                    action: pick,
+                    prefix: 'effort',
+                    onPick: (id) async => await _settle(
+                      await _send('task_effort', {'effort': id}),
+                    ),
                   ),
                 ?priorityRow(offers['priority'], (p) async {
                   await _settle(await _send('task_priority', {'priority': p}));

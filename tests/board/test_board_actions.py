@@ -69,13 +69,14 @@ def test_yours_offers_start_wont_and_done_nothing() -> None:
         "wont",
         "done-manually",
         "model",
+        "effort",
         "priority",
-    ]  # T2478, T2583
+    ]  # T2478, T2583, b5c887e4-0
     assert acts(S.DONE, run(stage="shipped", session_id="s", worktree="/w")) == {}
 
 
 def test_queued_and_working_can_be_cancelled() -> None:
-    assert list(acts(S.QUEUED, run())) == ["cancel", "done-manually", "send", "model", "priority"]
+    assert list(acts(S.QUEUED, run())) == ["cancel", "done-manually", "send", "model", "effort", "priority"]
     assert acts(S.QUEUED, run(session_id="s"))["send"].enabled  # T2528: the note waits for the turn
     working = acts(S.WORKING, run(session_id="s", worktree="/w"), limit=LIMITED)
     assert working["cancel"].enabled
@@ -149,7 +150,7 @@ def test_failed_run_offers_retry_and_handed_over_run_hands_back() -> None:
 
 def test_claude_question_offers_send_and_cancel_only() -> None:
     got = acts(S.NEEDS_YOU, run(last_tag="Q", session_id="s", worktree="/w"))
-    assert list(got) == ["cancel", "wont", "done-manually", "send", "copy-resume", "model", "priority"]
+    assert list(got) == ["cancel", "wont", "done-manually", "send", "copy-resume", "model", "effort", "priority"]
     assert acts(S.NEEDS_YOU, run(last_tag="A", session_id="s"))["send"].enabled
 
 

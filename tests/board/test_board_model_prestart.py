@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from board_helpers import Note, ctx, run
 from contract_lib import validate
-from todoimpl import modelpick
+from todoimpl import effortpick, modelpick
 from todoimpl.board import board
 from todoimpl.board.card import build_card
 from todoimpl.board.types import MANUAL_REASON
@@ -57,14 +57,38 @@ def test_t2478_a_yours_note_that_can_start_offers_the_picker() -> None:
     assert picker["enabled"] is True
 
 
-def test_t2478_no_picker_when_start_is_disabled() -> None:
+def test_t2478_no_picker_on_manual_work_but_one_while_start_is_refused() -> None:
     manual = build_card(Note(title="MANUAL WORK REQUIRED: plug the cable", repo=None), None, ctx())
     assert manual["actions"][0]["reason"] == MANUAL_REASON
     assert _picker(manual) is None
+    # kuhy (2026-12-20, b5c887e4-0): a refused Start (usage limit, missing repo) hid the picker: "wth is model: done"
     missing = build_card(Note(repo="/nowhere"), None, ctx(missing="/nowhere"))
     assert missing["actions"][0]["enabled"] is False
-    assert _picker(missing) is None
+    picker = _picker(missing)
+    assert picker is not None
+    assert picker["enabled"] is True
 
 
 def test_t2478_no_picker_on_a_done_card() -> None:
     assert _picker(build_card(Note(status="done"), run(stage="shipped"), ctx())) is None
+
+
+def _effort(card: dict[str, object]) -> dict[str, object] | None:
+    actions = card["actions"]
+    assert isinstance(actions, list)
+    return next((a for a in actions if a["id"] == "effort"), None)
+
+
+def test_b5c887e4_the_effort_picker_follows_the_model_one_pressed_on_the_pin() -> None:
+    plain = _effort(build_card(Note(), None, ctx()))
+    assert plain is not None
+    assert [c["id"] for c in plain["choices"]] == list(effortpick.LEVELS)
+    assert sum("note" in c for c in plain["choices"]) == 1  # his settings' level, else high
+    saved = _effort(build_card(Note(), None, replace(ctx(), effort=lambda _id: "max")))
+    assert saved is not None
+    assert saved["value"] == "max"
+    pinned = build_card(Note(), run(stage="cancelled", extra={effortpick.PIN: "low"}), ctx())
+    assert (_effort(pinned) or {})["value"] == "low"
+    validate("common", pinned, "task_card")
+    live = build_card(Note(), run(extra={effortpick.PIN: "xhigh"}), ctx())
+    assert (_effort(live) or {})["value"] == "xhigh"

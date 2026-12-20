@@ -113,12 +113,6 @@ ti-session {
   align-items: center;
 }
 
-.drawer-effort {
-  color: var(--text-muted);
-  font-size: var(--text-label);
-  white-space: nowrap;
-}
-
 .drawer-send .icon-btn {
   width: var(--line-h);
 }

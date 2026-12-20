@@ -24,8 +24,9 @@ def test_t2058_an_open_note_without_a_repo_is_a_yours_card_in_backlog(rig: Rig) 
         "wont",
         "done-manually",
         "model",
+        "effort",
         "priority",
-    ]  # T2478
+    ]  # T2478, b5c887e4-0
     assert board["repos"] == []
 
 

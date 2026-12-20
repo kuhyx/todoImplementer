@@ -57,15 +57,17 @@ def ensure_server() -> None:
 
 
 def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: str | None = None,
-                text: str | None = None) -> str:  # fmt: skip
+                text: str | None = None, effort: str | None = None) -> str:  # fmt: skip
     """Return the zsh line a session runs: kuhy's `claude` wrapper, as he would type it.
 
     `prompt_file` holds the first prompt (read by the shell, so no length limit); `resume` resumes a session
-    with `text` as the next prompt.
+    with `text` as the next prompt; `effort` is kuhy's pick (`effortpick`), else his settings decide.
     """
     args = ["claude"]
     if model:
         args += ["--model", shlex.quote(model)]
+    if effort:
+        args += ["--effort", shlex.quote(effort)]
     if resume:
         args += ["--resume", shlex.quote(resume)]
     if text is not None:

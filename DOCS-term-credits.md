@@ -37,6 +37,7 @@ The credits pay the SDK bill. They never pay the bill of the `claude` CLI (`DOCS
   - The `Enter` key sends the line.
   - A paste makes one message, so the board's Send works.
   - The `Escape` key stops the turn. `/model <id>` sets the model.
+  - `/effort <level>` sets the effort (the board's effort picker types it). The client reconnects on the session.
   - `/plan` hands the session to the plan. `/exit` ends it.
   - A message waits for the end of the turn it came in.
 - The pane shows each text that Claude writes.

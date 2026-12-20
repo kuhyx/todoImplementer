@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from runnerfakes import Env, task
 from schedfakes import CARD, boot, state, wait
+from todoimpl import effortpick
 from todoimpl.board.card import current_line
 from todoimpl.board.needs import needs
 from todoimpl.board.status import Column, Status, column, compute
@@ -135,6 +136,30 @@ def test_a_model_pick_types_slash_model_and_cancel_kills_the_session(world: Env,
         sched.cancel(CARD)
         assert tmux.killed == [CARD]
         wait(lambda: state(world).stage == "cancelled")
+    finally:
+        sched.close()
+
+
+def test_b5c887e4_an_effort_pick_types_slash_effort_and_a_restart_runs_at_it(
+    world: Env, tmux: Tmux, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(keys, "SAVE_WAIT", 0.0)  # no settings.json to put back
+    sched, _ = boot(world)
+    try:
+        sched.set_effort(CARD, "max")  # Backlog: only saved
+        assert effortpick.read(world.root / CARD) == "max"
+        sched.start(CARD)
+        wait(lambda: state(world).stage == driver.STAGE)
+        assert tmux.started[0][2] == f'claude --effort max "$(<{world.root / CARD / host.PROMPT})"'
+        assert state(world).extra[effortpick.PIN] == "max"
+        _session(world.root / CARD, _settled("Hi"))  # its SessionStart hook ran
+        sched.set_effort(CARD, "low")
+        assert tmux.typed == [(CARD, "/effort low")]
+        assert state(world).extra[effortpick.PIN] == "low"
+        assert len(tmux.started) == 1  # switched in place
+        sched.set_effort(CARD, effortpick.DEFAULT)
+        assert effortpick.PIN not in state(world).extra
+        assert tmux.typed[-1][1].startswith("/effort ")  # back to his settings' level
     finally:
         sched.close()
 

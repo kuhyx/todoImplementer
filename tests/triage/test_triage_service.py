@@ -45,8 +45,9 @@ def test_t2070_a_manual_note_stays_yours_with_start_and_the_two_hand_endings(rig
         "wont",
         "done-manually",
         "model",
+        "effort",
         "priority",
-    ]  # T2478, T2583
+    ]  # T2478, T2583, b5c887e4-0
 
 
 def test_t2070_an_existing_repo_label_sets_the_repo_and_the_card_joins_that_repos(

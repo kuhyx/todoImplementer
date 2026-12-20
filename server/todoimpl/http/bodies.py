@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from todoimpl import modelpick
+from todoimpl import effortpick, modelpick
 from todoimpl.board.prioaction import LEVELS
 from todoimpl.newtask import noteimages
 
@@ -28,6 +28,7 @@ ACTIONS = (
     "wont",
     "done-manually",
     "model",
+    "effort",
     "priority",
     "open",
     "done-when",
@@ -100,6 +101,12 @@ def _model(body: dict[str, Any]) -> str | None:
     return None if body["model"] in modelpick.IDS else f"model must be one of {', '.join(modelpick.IDS)}"
 
 
+def _effort(body: dict[str, Any]) -> str | None:
+    if (bad := _only(body, "effort")) is not None:
+        return bad
+    return None if body["effort"] in effortpick.IDS else f"effort must be one of {', '.join(effortpick.IDS)}"
+
+
 def _priority(body: dict[str, Any]) -> str | None:
     if (bad := _only(body, "priority")) is not None:
         return bad
@@ -120,6 +127,7 @@ CHECKS: dict[str, Callable[[dict[str, Any]], str | None]] = {
     "send": _text,
     "lesson-approve": _lesson,
     "model": _model,
+    "effort": _effort,
     "priority": _priority,
     "done-when": _done,
 }

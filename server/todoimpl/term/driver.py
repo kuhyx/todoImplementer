@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import time
 
-from todoimpl import modelpick
+from todoimpl import effortpick, modelpick
 from todoimpl.apikey.store import read_key
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
@@ -126,9 +126,10 @@ def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None
     if python is not None and read_key() is not None and route.choose(root, time.time()).route == route.CREDITS:
         st.extra["route"] = route.CREDITS
         return creditrepl.line(python=python, root=root, card=st.task_id, run_dir=run_dir,
-                               prompt_file=prompt_file, resume=resume, text=text, pin=pinned(st))  # fmt: skip
+                               prompt_file=prompt_file, resume=resume, text=text, pin=pinned(st),
+                               effort=effortpick.pinned(st))  # fmt: skip
     st.extra["route"] = route.PLAN
-    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text)
+    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text, effort=effortpick.pinned(st))
 
 
 def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:

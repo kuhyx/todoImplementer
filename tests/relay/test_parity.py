@@ -29,6 +29,7 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "task_wont": card_args,
         "task_done_manually": card_args,
         "task_model": {"card": card, "args": {"model": "claude-fable-5-2"}},
+        "task_effort": {"card": card, "args": {"effort": "max"}},
         "task_part_edit": {"card": card, "args": {"part": "aaaa1111-0", "title": "t", "body": ""}},
         "task_priority": {"card": card, "args": {"priority": "high"}},
         "task_done_when": {"card": card, "args": {"text": "it works"}},

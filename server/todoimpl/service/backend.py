@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import effortpick
 from todoimpl.apikey.keystatus import board_field
 from todoimpl.board import sessioncards
 from todoimpl.board.board import build_board, build_task, repo_checker
@@ -118,6 +119,7 @@ class ServiceBackend:
             repo_missing=self._repo_missing,
             activity=partial(card_activity, self.root),
             pin=partial(prepin.read_card, self.root),
+            effort=partial(effortpick.read_card, self.root),
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
         )
 
@@ -229,6 +231,10 @@ class ServiceBackend:
 
     send = notes.send  # Send to Claude; a model note pins it (modelpick), a gate note drafts a lesson
     model = notes.model  # the model picker
+
+    def effort(self, id8: str, *, effort: str) -> None:
+        """Pin the card's reasoning effort, or drop the pin with `default` (the effort picker, b5c887e4-0)."""
+        self._click(id8, "effort", lambda: self.scheduler.set_effort(id8, effort))
 
     def _draft(self, id8: str, note: str) -> None:
         directory = run_dir(self.root, id8)

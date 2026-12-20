@@ -64,6 +64,40 @@ def model(card: str, name: str, *, wait: float | None = None) -> None:
         restore_default(path, _model(before), wait=SAVE_WAIT if confirmed else 0.0)
 
 
+def effort(card: str, level: str, *, wait: float | None = None) -> None:
+    """Set the session's reasoning effort, as `/effort <level>` typed in the terminal (no dialog, b5c887e4-0).
+
+    Claude Code also saves it as his default for that model (settings.json `modelSettings.<model>.effortLevel`,
+    seen on 2.1.353): the levels he had are put back once it wrote; the card keeps its own.
+    """
+    path = settings_path()
+    before = _read(path)
+    send(card, f"/effort {level}")
+    if before is None:
+        return
+    deadline = time.monotonic() + (SAVE_WAIT if wait is None else wait)
+    while time.monotonic() < deadline:
+        now = _read(path)
+        if now is not None and _levels(now) != _levels(before):
+            _put_levels(path, now, before)
+            return
+        time.sleep(0.1)
+
+
+def _levels(data: dict[str, Any]) -> tuple[object, object]:
+    return data.get("effortLevel", ABSENT), data.get("modelSettings", ABSENT)
+
+
+def _put_levels(path: Path, now: dict[str, Any], before: dict[str, Any]) -> None:
+    """Write back his `effortLevel` and `modelSettings`, leaving every other key as Claude Code left it."""
+    for key, value in zip(("effortLevel", "modelSettings"), _levels(before), strict=True):
+        if value is ABSENT:
+            now.pop(key, None)
+        else:
+            now[key] = value
+    atomic.write_text(path, json.dumps(now, indent=2, ensure_ascii=False) + "\n")
+
+
 def settings_path() -> Path:
     """Claude Code's user settings, where `/model` saves the default."""
     root = os.environ.get("CLAUDE_CONFIG_DIR")

@@ -39,6 +39,9 @@ class SchedulerLike(Protocol):
     def set_model(self, id8: str, model: str, note: str = "") -> None:  # noqa: D102
         ...
 
+    def set_effort(self, id8: str, level: str) -> None:  # noqa: D102
+        ...
+
     def running(self) -> set[str]:  # noqa: D102
         ...
 
