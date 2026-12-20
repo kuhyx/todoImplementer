@@ -39,6 +39,9 @@ export function bodyFor(action: ActionId, payload: Payload): Record<string, unkn
     case "done-when": {
       return { text: payload.model ?? "" }; // the drawer sends the Done when input as `model`, as a picker's value
     }
+    case "effort": {
+      return { effort: payload.model ?? "default" }; // a picker's pressed value, as for priority
+    }
     case "lesson-approve": {
       return { lesson_id: payload.lessonId ?? "" };
     }

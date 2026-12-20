@@ -55,6 +55,7 @@ class Context:
     repo_missing: Callable[[str | None], str | None] = lambda _repo: None
     activity: Callable[[str], float | None] = lambda _id: None  # a card's last real activity (T2404)
     pin: Callable[[str], str | None] = lambda _id: None  # the model picked before Start (T2478)
+    effort: Callable[[str], str | None] = lambda _id: None  # the effort picked before Start (b5c887e4-0)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
 
 
@@ -203,6 +204,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         repo_missing=repo_missing,
         now=ctx.now,
         pin=pin,
+        effort=ctx.effort(tid),
     )
     card = {
         "id": tid,

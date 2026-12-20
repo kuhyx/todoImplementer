@@ -25,6 +25,7 @@ POST_ACTIONS = (
     "wont",
     "done-manually",
     "model",
+    "effort",
 )
 
 
@@ -145,6 +146,9 @@ class FakeBackend:
 
     def model(self, id8: str, *, model: str) -> None:
         self._record("model", id8, model)
+
+    def effort(self, id8: str, *, effort: str) -> None:
+        self._record("effort", id8, effort)
 
     def lesson_approve(self, id8: str, lesson_id: str) -> None:
         self._record("lesson_approve", id8, lesson_id)

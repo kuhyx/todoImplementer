@@ -17,6 +17,7 @@ def test_every_post_action_calls_the_backend_and_returns_the_card(live: Live, ac
         "send": {"text": "hello"},
         "lesson-approve": {"lesson_id": "L1"},
         "model": {"model": "claude-fable-5-2"},
+        "effort": {"effort": "max"},
     }
     r = post(live, action, bodies.get(action, {}))
     assert r.status == 200, r.body
@@ -37,6 +38,7 @@ def test_every_post_action_calls_the_backend_and_returns_the_card(live: Live, ac
         "wont": ("wont",),
         "done-manually": ("done_manually",),
         "model": ("model", "claude-fable-5-2"),
+        "effort": ("effort", "max"),
     }[action]
     assert live.backend.calls == [(expect[0], live.backend.task_id, *expect[1:])]
 

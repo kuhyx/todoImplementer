@@ -92,7 +92,7 @@ def test_a_shipped_cycle_with_parts_left_is_backlog_again_with_no_cost_yet() -> 
     card = build_card(card_of(part("aaaa1111-0")), run("shipped"), Context(now=1.0))
     validate("common", card, "task_card")
     assert (card["status"], card["stage"], card["cost_usd"]) == ("backlog", None, 0.0)  # T2480: this cycle's
-    assert [a["id"] for a in card["actions"]] == ["start", "wont", "done-manually", "model", "priority"]
+    assert [a["id"] for a in card["actions"]] == ["start", "wont", "done-manually", "model", "effort", "priority"]
     assert card["actions"][0]["enabled"] is True
 
 

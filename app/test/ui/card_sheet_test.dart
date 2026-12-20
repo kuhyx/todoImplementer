@@ -269,4 +269,25 @@ void main() {
     });
     expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
   });
+
+  testWidgets('[b5c887e4] the effort row beside a refused start sends '
+      'task_effort', (tester) async {
+    final effort = {
+      ...action('effort', value: 'high'),
+      'choices': [
+        {'id': 'high', 'label': 'high', 'note': 'default'},
+        {'id': 'max', 'label': 'max'},
+      ],
+    };
+    final relay = await _open(
+      tester,
+      _card([action('start', enabled: false), effort]),
+    );
+    await tester.tap(find.byKey(const ValueKey('effort-max')));
+    await tester.pumpAndSettle();
+    _sent(relay.acts.single, 'task_effort', {
+      'card': 'c1',
+      'args': {'effort': 'max'},
+    });
+  });
 }

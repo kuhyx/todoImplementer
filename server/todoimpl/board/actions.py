@@ -6,9 +6,10 @@ import shlex
 import time
 from typing import TYPE_CHECKING
 
-from todoimpl import modelpick
+from todoimpl import effortpick, modelpick
 from todoimpl.runner.freeok import may_go_free
 from todoimpl.term import opener
+from todoimpl.term.effort import effort_of
 from todoimpl.term.host import attach_command
 
 from . import prioaction
@@ -75,10 +76,11 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     repo_missing: str | None = None,
     now: float | None = None,
     pin: str | None = None,
+    effort: str | None = None,
 ) -> list[Action]:
     """Return the buttons of a card in display order, each enabled only if it can succeed now.
 
-    `pin` is the model kuhy picked before Start (`runner/prepin.py`).
+    `pin` is the model kuhy picked before Start (`runner/prepin.py`), `effort` the level (`effortpick`).
     """
     clock = time.time() if now is None else now
     parts = [p.body for p in getattr(task, "parts", ()) if p.actionable]  # T2622: tickets live in parts
@@ -94,7 +96,7 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
         out.append(Action("done-manually", "Done manually", why is None, why, confirm=True))
     if run is not None and status not in DONE:
         out += _session(run, status) + _model(run, status)
-    out += _prestart(out, run, status, pin) + prioaction.action(task, status)
+    out += _prestart(out, run, status, pin, effort) + prioaction.action(task, status)
     if run is not None and run.lesson and run.lesson.get("state") == "drafted":
         out.append(Action("lesson-approve", "Approve lesson"))
     return out
@@ -193,22 +195,36 @@ def current_model(run: RunState) -> str | None:
 
 
 def _model(run: RunState, status: Status) -> list[Action]:
-    """Return the model picker (modelswitch): it presses the model the card runs on and reruns on a pick."""
+    """Return the model and effort pickers (modelswitch): they press what the card runs on; a pick switches it."""
     if run.stage in FINAL_STAGES or status == Status.YOURS:
         return []
     why = "shipping is in progress" if status == Status.SHIPPING else None
     value = current_model(run) or modelpick.DEFAULT_MODEL
-    return [Action("model", "Model", why is None, why, value=value, choices=tuple(modelpick.choices()))]
+    model = Action("model", "Model", why is None, why, value=value, choices=tuple(modelpick.choices()))
+    return [model, _effort(effortpick.pinned(run), value, why)]
 
 
-def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str | None) -> list[Action]:
-    """Return the picker beside an enabled Start or Restart: a pick only saves the model Start runs on."""
+def _effort(pinned: str | None, model: str, why: str | None = None) -> Action:
+    """Return the effort picker: the pinned level, else the one his settings give `model` (b5c887e4-0)."""
+    usual = effort_of(model)
+    value = pinned or (usual if usual in effortpick.LEVELS else effortpick.FALLBACK)
+    return Action("effort", "Effort", why is None, why, value=value, choices=tuple(effortpick.choices(usual)))
+
+
+def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str | None,
+              effort: str | None) -> list[Action]:  # fmt: skip
+    """Return the pickers beside Start or Restart: a pick only saves what Start runs on.
+
+    They show while Start is refused too (a usage limit, a missing done line): kuhy saw the bar's "Model: done"
+    and no picker once Start went dashed (b5c887e4-0). Only kuhy's own manual work has none.
+    """
     start = next((a for a in out if a.id == "start"), None)
-    if status not in PRESTART or start is None or not start.enabled or any(a.id == "model" for a in out):
+    if status not in PRESTART or start is None or start.reason == MANUAL_REASON or any(a.id == "model" for a in out):
         return []
     saved = run.extra.get(modelpick.PIN) if run is not None else None
-    value = saved if isinstance(saved, str) and saved else pin or modelpick.DEFAULT_MODEL
-    return [Action("model", "Model", value=modelpick.resolve(value), choices=tuple(modelpick.choices()))]
+    value = modelpick.resolve(saved if isinstance(saved, str) and saved else pin or modelpick.DEFAULT_MODEL)
+    model = Action("model", "Model", value=value, choices=tuple(modelpick.choices()))
+    return [model, _effort(effortpick.pinned(run) or effort, value)]
 
 
 def _resume(run: RunState) -> Action:

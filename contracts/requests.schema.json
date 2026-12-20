@@ -82,6 +82,13 @@
       "required": ["model"],
       "additionalProperties": false
     },
+    "effort": {
+      "type": "object",
+      "description": "Effort picker (effortswitch, b5c887e4-0): pin the card's reasoning effort, or drop the pin with `default`. Before Start it only saves it; a live terminal session switches at once (`/effort <level>`), an ended one starts at it.",
+      "properties": {"effort": {"enum": ["low", "medium", "high", "xhigh", "max", "default"]}},
+      "required": ["effort"],
+      "additionalProperties": false
+    },
     "part_edit": {
       "type": "object",
       "description": "POST /api/task/<card>/part-edit (856c0f0a): the part's new title and text, written into its note section; refused (disabled) unless the card's parts[].edit offers it.",

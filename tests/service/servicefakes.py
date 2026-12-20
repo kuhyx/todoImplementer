@@ -44,6 +44,9 @@ class FakeScheduler:
     def set_model(self, id8: str, model: str, note: str = "") -> None:
         self._rec("set_model", id8, model, *((note,) if note else ()))
 
+    def set_effort(self, id8: str, level: str) -> None:
+        self._rec("set_effort", id8, level)
+
     def ship(self, id8: str) -> None:
         self._rec("ship", id8)
 

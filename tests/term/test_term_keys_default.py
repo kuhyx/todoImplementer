@@ -101,3 +101,37 @@ def test_restore_waits_for_a_change_and_skips_the_same_model(settings: Path) -> 
 def test_claude_config_dir_moves_the_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cfg"))
     assert keys.settings_path() == tmp_path / "cfg" / "settings.json"
+
+
+def _effort_session(monkeypatch: pytest.MonkeyPatch, path: Path) -> list[str]:
+    """Fake Claude Code: `/effort x` switches at once and saves x as the model's level (2.1.353)."""
+    sent: list[str] = []
+
+    def send(_card: str, text: str) -> None:
+        sent.append(text)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.setdefault("modelSettings", {}).setdefault("claude-opus-5-5", {})["effortLevel"] = text.split()[1]
+        data["theme"] = "dark"  # a key Claude Code changed meanwhile stays as it left it
+        _write(path, data)
+
+    monkeypatch.setattr(keys, "send", send)
+    return sent
+
+
+def test_b5c887e4_an_effort_pick_puts_his_levels_back(monkeypatch: pytest.MonkeyPatch, settings: Path) -> None:
+    _write(settings, {"effortLevel": "high", "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}})
+    sent = _effort_session(monkeypatch, settings)
+    keys.effort("c-5", "low", wait=5)
+    assert sent == ["/effort low"]
+    assert json.loads(settings.read_text(encoding="utf-8")) == {
+        "effortLevel": "high", "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}, "theme": "dark",
+    }  # fmt: skip
+
+
+def test_b5c887e4_an_effort_pick_drops_the_levels_he_never_had(
+    monkeypatch: pytest.MonkeyPatch, settings: Path
+) -> None:
+    _write(settings, {"cleanupPeriodDays": 365})
+    _effort_session(monkeypatch, settings)
+    keys.effort("c-6", "max", wait=5)
+    assert json.loads(settings.read_text(encoding="utf-8")) == {"cleanupPeriodDays": 365, "theme": "dark"}

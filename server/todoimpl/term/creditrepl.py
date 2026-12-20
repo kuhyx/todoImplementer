@@ -9,8 +9,9 @@ settings, so his hooks (the status hook too), model rules and permissions apply 
 same transcript, so `claude --resume <id>` continues it on the plan.
 
 Attach and type as in Claude Code: Enter sends, a paste is one message, Escape stops the turn, `/model <id>`
-switches the model, `/plan` hands the session to his `claude` on the plan, `/exit` ends it. A message typed
-mid-turn waits for the turn's end. Every turn writes a ledger line (route `credits`) and its live cost to
+switches the model, `/effort <level>` the reasoning effort (the SDK has no setter: the client reconnects on the
+session), `/plan` hands the session to his `claude` on the plan, `/exit` ends it. A message typed mid-turn waits
+for the turn's end. Every turn writes a ledger line (route `credits`) and its live cost to
 `<root>/credit-live/<card>.json`, so the weekly pace counts it. When the pace says no (cap, credits off or
 exhausted, no key) before a turn, or the spend reaches the cap mid-turn (the turn is interrupted), the session
 execs `claude --resume <id>` with the waiting message, or a continue note: the same session goes on on the plan.
@@ -44,13 +45,16 @@ EXHAUSTED_HOURS = 3600.0
 
 
 def line(*, python: Path, root: Path, card: str, run_dir: Path, prompt_file: Path | None = None,
-         resume: str | None = None, text: str | None = None, pin: str | None = None) -> str:  # fmt: skip
+         resume: str | None = None, text: str | None = None, pin: str | None = None,
+         effort: str | None = None) -> str:  # fmt: skip
     """Return the zsh line that runs the REPL in the card's session (no key on it: the REPL reads its file)."""
     import shlex  # noqa: PLC0415
 
     args = [str(python), "-m", MODULE, "--root", str(root), "--card", card, "--run-dir", str(run_dir)]
     if pin:
         args += ["--pin", pin]
+    if effort:
+        args += ["--effort", effort]
     if resume:
         args += ["--resume", resume]
     if text is not None:
@@ -70,12 +74,13 @@ def may_start(root: Path, now: float) -> str | None:
     return None
 
 
-def plan_argv(*, resume: str | None, text: str | None, prompt_file: Path | None, pin: str | None) -> list[str]:
+def plan_argv(*, resume: str | None, text: str | None, prompt_file: Path | None, pin: str | None,
+              effort: str | None = None) -> list[str]:  # fmt: skip
     """Return the argv that hands the session to his own `claude` on the plan (zsh -ic, as `term/host`)."""
     if resume:
-        claude = host.claude_line(None, model=pin, resume=resume, text=text)
+        claude = host.claude_line(None, model=pin, resume=resume, text=text, effort=effort)
     else:
-        claude = host.claude_line(prompt_file, model=pin, text=text)
+        claude = host.claude_line(prompt_file, model=pin, text=text, effort=effort)
     return ["zsh", "-ic", claude]
 
 
@@ -86,6 +91,8 @@ class Repl:
         self.ns, self.write = ns, write
         self.root, self.card = Path(ns.root), ns.card
         self.model = ns.pin or setting.model()
+        self.effort: str | None = getattr(ns, "effort", None)  # None: his settings decide, as in `claude`
+        self.reopen = False  # `/effort`: the SDK has no setter, so the client reconnects on the session
         self.session: str | None = ns.resume
         self.queue: asyncio.Queue[str] = asyncio.Queue()
         self.keys, self.typed = Keys(), ""
@@ -122,7 +129,8 @@ class Repl:
         """Leave the credits: the session goes on in his `claude` on the plan (exec'd after the loop ends)."""
         self.write(f"\n[{why}: handing this session to claude on the plan]\n")
         prompt = None if self.session else (Path(self.ns.prompt_file) if self.ns.prompt_file else None)
-        self.handoff = plan_argv(resume=self.session, text=text, prompt_file=prompt, pin=self.ns.pin)
+        self.handoff = plan_argv(resume=self.session, text=text, prompt_file=prompt, pin=self.ns.pin,
+                                 effort=self.effort)  # fmt: skip
 
     async def turn(self, prompt: str) -> bool:
         """Run one message as a turn; False when the session moves to the plan."""
@@ -133,6 +141,11 @@ class Repl:
             self.model = prompt.strip().split(maxsplit=1)[1]
             await self.client.set_model(self.model)
             self.write(f"[model: {self.model}]\n")
+            return True
+        if prompt.strip().startswith("/effort "):
+            self.effort = prompt.strip().split(maxsplit=1)[1]
+            self.reopen = True
+            self.write(f"[effort: {self.effort}]\n")
             return True
         if (why := may_start(self.root, time.time())) is not None:
             self.hand_to_plan(why, prompt)
@@ -211,36 +224,43 @@ class Repl:
         if key is None:
             self.hand_to_plan("no usable API key", self.ns.text)
             return
-        options = sdk.ClaudeAgentOptions(
-            cwd=str(Path.cwd()), model=self.model, resume=self.session,
-            setting_sources=["user", "project", "local"],
-            system_prompt={"type": "preset", "preset": "claude_code"},
-            tools={"type": "preset", "preset": "claude_code"},
-            env={"ANTHROPIC_API_KEY": key}, max_buffer_size=MAX_LINE,
-        )  # fmt: skip
         self.write(f"Free API credits session ({self.model}). Esc stops a turn, /plan moves to the plan.\n")
-        async with sdk.ClaudeSDKClient(options=options) as client:
-            self.client = client
-            first = self.first_prompt()
-            if first is not None:
-                self.write(f"> {first.splitlines()[0][:RESULT_CHARS] if first.strip() else ''}\n")
-                if not await self.turn(first):
+        first = self.first_prompt()
+        while True:  # once more after `/effort`: the client reconnects on the session at the new level
+            self.reopen = False
+            options = sdk.ClaudeAgentOptions(
+                cwd=str(Path.cwd()), model=self.model, resume=self.session, effort=self.effort,
+                setting_sources=["user", "project", "local"],
+                system_prompt={"type": "preset", "preset": "claude_code"},
+                tools={"type": "preset", "preset": "claude_code"},
+                env={"ANTHROPIC_API_KEY": key}, max_buffer_size=MAX_LINE,
+            )  # fmt: skip
+            async with sdk.ClaudeSDKClient(options=options) as client:
+                self.client = client
+                if not await self.converse(first):
                     return
-            else:
-                self.write("> ")
-            while True:
-                text = await self.queue.get()
-                if text.strip() == "/exit":
-                    return
-                if not await self.turn(text):
-                    return
+            first = None
+
+    async def converse(self, first: str | None) -> bool:
+        """Run the first prompt, then each message he sends; True when `/effort` asks for a new client."""
+        if first is not None:
+            self.write(f"> {first.splitlines()[0][:RESULT_CHARS] if first.strip() else ''}\n")
+            if not await self.turn(first):
+                return False
+        else:
+            self.write("> ")
+        while not self.reopen:
+            text = await self.queue.get()
+            if text.strip() == "/exit" or not await self.turn(text):
+                return False
+        return True
 
 
 def parse(argv: Sequence[str]) -> argparse.Namespace:  # noqa: D103
     p = argparse.ArgumentParser(prog=MODULE)
     for name in ("--root", "--card", "--run-dir"):
         p.add_argument(name, required=True)
-    for name in ("--pin", "--resume", "--text", "--prompt-file"):
+    for name in ("--pin", "--effort", "--resume", "--text", "--prompt-file"):
         p.add_argument(name)
     return p.parse_args(list(argv))
 

@@ -107,6 +107,10 @@ class Backend(Protocol):
         """Pin the card to a model (an id, or `default` to drop the pin) and run its stage again on it."""
         ...
 
+    def effort(self, id8: str, *, effort: str) -> None:
+        """Pin the card's reasoning effort (a level, or `default` to drop the pin); a live session switches."""
+        ...
+
     def set_credits_fallback(self, *, enabled: bool) -> dict[str, Any]:
         """Store the global free-credits fallback setting; return the contract's `credits` object."""
         ...

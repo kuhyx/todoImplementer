@@ -2,7 +2,7 @@
  * <ti-drawer>: one board card over the whole browser, in a session drawer's format (components/session-drawer.ts;
  * kuhy, 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format"). The transcript of the card's session
  * (the note's text until it has one) takes the screen; one line at the bottom holds the title, status and repo, the
- * Details toggle (repo parts), the model (its effort beside it) and priority pickers and the icon actions; under it
+ * Details toggle (repo parts), the model, effort and priority pickers and the icon actions; under it
  * the growing message box and the Send arrow (components/drawer-line.ts). Done when shows above the line while Start
  * lacks a done line. Every button is a server action; a disabled one carries its reason, and clicking it shows it.
  */
@@ -30,7 +30,7 @@ const DETAIL_POLL_MS = 5000;
 /** An armed Done or Delete forgets its first click after this. */
 const ARMED_MS = 5000;
 /** Actions drawn in their own place (bar icons, footer): the rest are plain bar buttons. */
-const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "done-when", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
+const PLACED: ReadonlySet<ActionId> = new Set<ActionId>(["cancel", "copy-resume", "done-manually", "done-when", "effort", "model", "open", "priority", "send", "spec-answers", "start", "wont"]);
 
 export class TiDrawer extends HTMLElement {
   #detail: null | TaskDetail = null;
@@ -196,14 +196,13 @@ export class TiDrawer extends HTMLElement {
 
   /** The card's pickers; an unchanged one is the same element, so an open select stays open. */
   #pickers(): HTMLElement[] {
-    return (["model", "priority"] as const).flatMap((id) => {
+    return (["model", "effort", "priority"] as const).flatMap((id) => {
       const action = this.#action(id);
       if (action?.choices === undefined) return [];
-      const effort = id === "model" ? this.#detail?.effort ?? null : null;
-      const key = JSON.stringify([action, effort]);
+      const key = JSON.stringify(action);
       const kept = this.#pickerCache.get(id);
       if (kept?.key === key) return [kept.element];
-      const element = picker(action, (value) => void this.#post(action, value), effort);
+      const element = picker(action, (value) => void this.#post(action, value));
       this.#pickerCache.set(id, { element, key });
       return [element];
     });
@@ -265,7 +264,8 @@ export class TiDrawer extends HTMLElement {
     try {
       const text = this.#box.value.trim();
       await postAction(id, action.id, { model: value, text }, csrf);
-      this.#note.textContent = `${action.label}: done`;
+      // a pick names what it set: "Model: done" said nothing (kuhy, 2026-12-20, b5c887e4-0)
+      this.#note.textContent = `${action.label}: ${action.choices?.find((choice) => choice.id === value)?.label ?? "done"}`;
       if (action.id === "send") {
         this.#box.value = "";
         fitBox(this.#box);

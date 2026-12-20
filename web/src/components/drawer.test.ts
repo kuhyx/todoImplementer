@@ -13,6 +13,7 @@ const SESSION = "0b1c2d3e-0000-4000-8000-000000000000";
 const REPLY = { agent: false, cut: false, error: false, id: null, input: null, kind: "reply", name: null, output: null, text: "All four steps are in.", ts: null };
 const TRANSCRIPT = { [`GET /api/sessions/${SESSION}/transcript`]: () => ({ end: 10, entries: [REPLY], id: SESSION, more: false, running: false, start: 0 }) };
 const posts = (): string[] => env.stub.calls.filter((call) => call.init?.method === "POST").map((call) => call.url);
+const lastBody = (): unknown => JSON.parse(String(env.stub.calls.findLast((call) => call.init?.method === "POST")?.init?.body));
 
 describe("task drawer", () => {
   it("shows the title, one meta line and the transcript of the card's session", async () => {
@@ -38,13 +39,19 @@ describe("task drawer", () => {
     expect(posts()).toEqual([`/api/task/${c.id}/start`]);
   });
 
-  it("the model picker shows the effort its session runs at, the priority picker none (kuhy, 2026-12-16)", async () => {
+  it("an effort picker sits beside the model one, and a pick posts {effort} and names it (kuhy, 2026-12-20, b5c887e4-0)", async () => {
     const model: Action = { choices: [{ id: "a", label: "Opus" }], enabled: true, id: "model", label: "Model", reason: null, value: "a" };
-    const priority: Action = { choices: [{ id: "1", label: "P1" }], enabled: true, id: "priority", label: "Priority", reason: null, value: "1" };
-    const c = { ...card("backlog"), actions: [model, priority] };
-    await open(c, { [`GET /api/task/${c.id}`]: () => ({ ...makeDetail(c), effort: "xhigh" }) });
-    expect(document.querySelectorAll(".drawer-effort")).toHaveLength(1);
-    expect(q('select[data-action="model"]').parentElement?.querySelector(".drawer-effort")?.textContent).toBe("xhigh effort");
+    const effort: Action = { choices: [{ id: "high", label: "high" }, { id: "max", label: "max" }], enabled: true, id: "effort", label: "Effort", reason: null, value: "high" };
+    const c = { ...card("backlog"), actions: [model, effort] };
+    await open(c, { [`POST /api/task/${c.id}/effort`]: () => ({ ok: true, task: c }) });
+    const select = q<HTMLSelectElement>('select[data-action="effort"]');
+    expect(select.value).toBe("high");
+    select.value = "max";
+    select.dispatchEvent(new Event("change"));
+    await settle(0);
+    expect(posts()).toEqual([`/api/task/${c.id}/effort`]);
+    expect(lastBody()).toEqual({ effort: "max" });
+    expect(q(".session-note").textContent).toBe("Effort: max");
   });
 
   it("a running card keeps its model picker beside Send, and a pick posts it (7d988c9f-0)", async () => {

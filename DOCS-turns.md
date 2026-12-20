@@ -44,10 +44,19 @@ kuhy can pin a card to a model (2026-11-19, "run it on claude fable 5.2"): a Sen
 model command, or the task detail's model picker (`POST /api/task/<id>/model {model}`, relay kind `task_model`).
 Code: `server/todoimpl/modelpick.py` (names, plain regex, no LLM), `runner/modelswitch.py`.
 
-The drawer shows the effort beside the picker (kuhy, 2026-12-16: "I do not see info about what effort the model is
-using"): `/api/task` `effort`, read by `term/effort.py` from kuhy's `~/.claude/settings.json`, which is where a
-card's `claude` (started with no `--effort`) takes it: `modelSettings.<model>.effortLevel`, else `effortLevel`;
-null when neither is set.
+An **effort picker** sits beside it (kuhy, 2026-12-20, b5c887e4-0: 'wth is "model: done"??? It should allow me to
+choose model and effort here'): action `effort`, choices low, medium, high, xhigh, max (claude 2.1.353 `--effort`),
+`POST /api/task/<id>/effort {effort}` (`default` drops the pin), relay kind `task_effort`. Code: `effortpick.py`,
+`runner/effortswitch.py`. Unpinned it presses the level his `~/.claude/settings.json` gives the model
+(`term/effort.py`: `modelSettings.<model>.effortLevel`, else `effortLevel`, else high), noted `default`; `/api/task`
+`effort` is that pressed value. Before Start a pick is saved (`<run dir>/effort.json`, moved into
+`state.extra.effort_pin` at Start) and the session starts `claude --effort <level>` (the credit REPL: the SDK's
+`effort`). On a live terminal session it types `/effort <level>`, which switches at once with no dialog but also
+saves the level into his settings; `term/keys.effort` puts his `effortLevel` and `modelSettings` back once it wrote.
+The credit REPL reconnects its SDK client on the session at the new level (the SDK has no setter).
+Both pickers show beside a refused Start too (a usage limit, a missing done line or repo): they used to need an
+enabled Start, so the bar kept only the last click's note ("Model: done"). Only MANUAL WORK cards have none. A pick's
+note now names what it set ("Effort: max").
 
 - Names: Fable 5.2 `claude-fable-5-2`, Opus 5.5 `claude-opus-5-5`, Sonnet 5.5 `claude-sonnet-5-5`, Haiku 5.5
   `claude-haiku-5-5`, with or without `claude` and the version ("fable", "rerun on opus", "use sonnet 5.5", "on

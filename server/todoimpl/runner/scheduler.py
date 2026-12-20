@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import effortpick
 from todoimpl.board import state as store
 from todoimpl.board.parts import kuhys
 from todoimpl.board.state import RunState, clip_body
@@ -22,7 +23,7 @@ from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import jobs, modelswitch, phone, prepin, retry, stopping
+from . import effortswitch, jobs, modelswitch, phone, prepin, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -102,6 +103,7 @@ class Scheduler(Engine):
     cancel = stopping.cancel  # the Cancel click
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
+    set_effort = effortswitch.pick  # the effort picker: a live terminal session switches (b5c887e4-0)
 
     def mark(self, card: str, key: str, value: dict[str, Any] | None) -> None:
         """Set one `extra` key of a card's run (None drops it) under the lock the term watch writes under.
@@ -181,6 +183,7 @@ class Scheduler(Engine):
             st.extra.pop(key, None)
         st.extra.update(extra or {})
         prepin.adopt(st, self.root / card)  # a model kuhy picked before this Start (T2478)
+        effortpick.adopt(st, self.root / card)  # and an effort (b5c887e4-0)
         self.save(card, st)
         mark_own(self.root / card, item)  # kuhy's card: no board hold (DOCS-tracking-allowance)
         if st.stage != "gate":
