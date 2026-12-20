@@ -58,12 +58,21 @@ class Book:
 
 
 _BOOKS: dict[Path, Book] = {}
+_SIZES: dict[Path, int] = {}  # the ledger file's size when its book was read
+
+
+def _size(path: Path) -> int | None:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None
 
 
 def reset() -> None:
     """Forget every loaded ledger (tests; the files stay)."""
     with LOCK:
         _BOOKS.clear()
+        _SIZES.clear()
 
 
 def delta(seen: dict[str, float], session_id: str | None, cumulative: float | None) -> float:
@@ -170,17 +179,20 @@ def _line(turn: Turn) -> str:
 def book(root: Path) -> Book:
     """Return the root's ledger, loading it (and the one-time backfill) on first use."""
     with LOCK:
-        found = _BOOKS.get(root)
-        if found is not None:
-            return found
-        found = _BOOKS[root] = Book()
         path = root / LEDGER_FILE
-        if path.exists():
+        found = _BOOKS.get(root)
+        size = _size(path)
+        if found is not None and (size is None or size == _SIZES.get(root)):
+            return found
+        found = _BOOKS[root] = Book()  # first use, or another process (a credit terminal session) appended
+        if size is not None:
+            _SIZES[root] = size
             _read(path, found)
         else:
             _backfill(root, found)
             if found.turns:
                 atomic.write_text(path, "".join(_line(t) + "\n" for t in found.turns.values()))
+                _SIZES[root] = _size(path) or 0
         return found
 
 
@@ -209,6 +221,8 @@ def record(  # noqa: PLR0913 - one ledger line
         turn = Turn(stem, task, role, route, session_id, cumulative, paid, ended_at)
         atomic.append_line(root / LEDGER_FILE, _line(turn))
         mine.add(turn)
+        if (size := _size(root / LEDGER_FILE)) is not None:
+            _SIZES[root] = size
         return paid
 
 

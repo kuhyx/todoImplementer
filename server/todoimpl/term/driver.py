@@ -11,13 +11,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import time
+
 from todoimpl import modelpick
+from todoimpl.apikey.store import read_key
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
+from todoimpl.credits import route, sdk
 from todoimpl.errors import close as errors_close
 from todoimpl.runner import worktree
 
-from . import appstore, cutover, host
+from . import appstore, creditrepl, cutover, host
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -91,7 +95,7 @@ class TermDriver:
             elif not host.alive(card):
                 path, cwd = run_dir / host.PROMPT, cwd_of(st, run_dir)
                 write_text(path, "\n\n".join([prompt(self.item, run_dir, cwd), *self.ctx.inbox()]))
-                host.start(card, cwd, run_dir, host.claude_line(path, model=pinned(st)))
+                host.start(card, cwd, run_dir, session_line(st, run_dir, prompt_file=path))
                 st.extra[term_parts.SEEN] = [p.key for p in term_parts.work(self.item)]  # a new session
         except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
             st.stage, st.error = "failed", f"The terminal session could not start: {exc}"
@@ -109,7 +113,24 @@ def pinned(st: RunState) -> str | None:
     return pin if isinstance(pin, str) and pin and pin != modelpick.DEFAULT else None
 
 
+def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None, resume: str | None = None,
+                 text: str | None = None) -> str:  # fmt: skip
+    """Return what the card's session runs: the credit REPL while the free credits have room, else `claude`.
+
+    kuhy (2026-12-20): cards spent none of the free API credits while the daily allowance held the plan. The
+    credits pay only for the Agent SDK, so a session on them is `term/creditrepl.py`, which hands itself to
+    `claude --resume` on the plan at the cap. `st.extra["route"]` says which one the session started on.
+    """
+    root = run_dir.parent
+    python = sdk.python()
+    if python is not None and read_key() is not None and route.choose(root, time.time()).route == route.CREDITS:
+        st.extra["route"] = route.CREDITS
+        return creditrepl.line(python=python, root=root, card=st.task_id, run_dir=run_dir,
+                               prompt_file=prompt_file, resume=resume, text=text, pin=pinned(st))  # fmt: skip
+    st.extra["route"] = route.PLAN
+    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text)
+
+
 def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:
-    """Start an ended session again with `text` as its next prompt (`claude --resume`); None: idle."""
-    line = host.claude_line(None, model=pinned(st), resume=session_id, text=text)
-    host.start(st.task_id, cwd_of(st, run_dir), run_dir, line)
+    """Start an ended session again with `text` as its next prompt (`--resume`); None: idle."""
+    host.start(st.task_id, cwd_of(st, run_dir), run_dir, session_line(st, run_dir, resume=session_id, text=text))

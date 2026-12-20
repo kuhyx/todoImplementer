@@ -103,11 +103,12 @@ def _turn(records: list[dict[str, Any]]) -> tuple[str, str]:
     A limit with a model reply after it is over: the reset's auto-continue is a meta prompt, not a typed one,
     so the walk would reach the old `rate_limit` record (1a0b134a-0 read "plan limit" for hours, working).
     """
-    reply, answered = "", False
+    reply, answered, chat = "", False, False
     for rec in records:
         kind = rec.get("type")
-        if kind == "system" and rec.get("subtype") == "turn_duration":
+        if kind == "system" and (rec.get("subtype") == "turn_duration" or (not chat and _sdk_end(rec))):
             return "settled", reply or _last_reply(records)
+        chat = chat or kind in {"user", "assistant"}
         if kind == "assistant" and not rec.get("isSidechain"):
             text = _text((rec.get("message") or {}).get("content"))
             if rec.get("isApiErrorMessage") and rec.get("error") == "rate_limit":
@@ -117,6 +118,16 @@ def _turn(records: list[dict[str, Any]]) -> tuple[str, str]:
         if _prompt(rec):
             return "working", reply
     return "working", reply
+
+
+def _sdk_end(rec: dict[str, Any]) -> bool:
+    """Say whether a record ends a turn of an Agent SDK session (`term/creditrepl.py`, on the free credits).
+
+    The SDK's CLI writes no `turn_duration`; its turn ends at the Stop hooks' summary when no hook sent Claude
+    on (`hookErrors`: "Are we done now?"), and only when no chat record came after it.
+    """
+    sdk = str(rec.get("entrypoint") or "").startswith("sdk")
+    return sdk and rec.get("subtype") == "stop_hook_summary" and not rec.get("hookErrors")
 
 
 def _last_reply(records: list[dict[str, Any]]) -> str:

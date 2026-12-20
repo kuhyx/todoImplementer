@@ -30,6 +30,21 @@ terms:
   limit:
     forms: [limit, limits]
     means: A limit caps how much the plan may spend in a time window.
+  SDK:
+    forms: [SDK]
+    means: The Agent SDK lets code drive Claude; the credits pay for it.
+  REPL:
+    forms: [REPL]
+    means: A REPL reads what you type, runs it, and shows the end.
+  pane:
+    forms: [pane, panes]
+    means: A pane is the screen of one tmux session.
+  ledger:
+    forms: [ledger]
+    means: The ledger is the file that logs what each credit turn cost.
+  resume:
+    forms: [resume, resumes]
+    means: To resume a Claude session is to go on with it from its transcript.
 names:
   Haiku: Haiku is the small, cheap Claude model.
   kuhy: kuhy owns this repo.

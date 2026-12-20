@@ -36,6 +36,10 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
 
 - Each card's session and his own come back: `DOCS-term-reboot.md`.
 
+## Cards spend the free credits
+
+- A card's pane runs the SDK REPL while the credits have room: `DOCS-term-credits.md`.
+
 ## Cutover
 
 A card the old stage steps ran has its own Claude session (`session_id` in its state).
