@@ -1,13 +1,29 @@
 /** The keyboard trap of a modal drawer (the task drawer, New task), and the task drawer's small helpers. */
 import type { Action } from "@/lib/schemas-common";
 
+import { iconButton, setIcon } from "@/components/icons";
 import { h } from "@/lib/dom";
 
-/** A button of a server action: disabled with its reason. */
+/**
+ * A button of a server action: disabled with its reason. It stays clickable (aria-disabled, dashed look) so a click
+ * can say why instead of doing nothing (kuhy, 2026-12-20, af6bcade-0: "I click start but nothing happens ... no
+ * error is shown"); the drawer's click paths refuse a disabled action with its reason.
+ */
 export function withReason(button: HTMLButtonElement, action: Action): HTMLButtonElement {
-  button.disabled = !action.enabled;
+  button.setAttribute("aria-disabled", String(!action.enabled));
+  button.classList.toggle("is-disabled", !action.enabled);
   if (action.reason !== null) button.title = action.reason;
   button.dataset.action = action.id;
+  return button;
+}
+
+/** Cancel and Won't do: a trash icon, armed by the first click (`armed`: the next click confirms). */
+export function trashButton(action: Action, armed: boolean, activate: () => void): HTMLButtonElement {
+  const button = iconButton("trash", action.label, {}, activate);
+  if (armed) {
+    button.dataset.armed = "true";
+    setIcon(button, "trash", `${action.label}: click again to confirm`);
+  }
   return button;
 }
 

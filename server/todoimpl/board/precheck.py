@@ -21,20 +21,21 @@ if TYPE_CHECKING:
 
 MAX_BODY = notesize.MAX_BYTES  # UTF-8 bytes of the card body (a repo card's body is its open parts joined)
 MAX_PARTS = 30  # open parts of one repo card
-# A done condition: `Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:` at a line start
-# (bullet and bold allowed), or a checkbox line `- [ ] <step>`.
+# A done condition: `Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:`, `Goal:` at a line
+# start (bullet and bold allowed), or a checkbox line `- [ ] <step>`. kuhy writes `goal: <what he sees>` (2026-12-20,
+# af6bcade-0: Start refused a note ending in "goal: i see in google calendar ...").
 DONE_LINE = re.compile(
     r"^[ \t]*(?:[-*>][ \t]*)*(?:\*\*)?"
     r"(?:done(?:[ \t]+(?:when|means)\b|(?:\*\*)?[ \t]*:)"
     r"|(?:success|acceptance)(?:[ \t]+criteria)?(?:\*\*)?[ \t]*:"
-    r"|verify(?:\*\*)?[ \t]*:"
+    r"|(?:verify|goal)(?:\*\*)?[ \t]*:"
     r"|[-*][ \t]\[[ xX]\][ \t]+\S)",
     re.IGNORECASE | re.MULTILINE,
 )
 DONE_HEADING = re.compile(
     r"^#{1,3}[ \t]+(?:done|verify)[ \t]*:?[ \t]*$", re.IGNORECASE | re.MULTILINE
 )  # a prompt's
-NO_DONE = "note has no done line (Done:, Success:, Verify: or - [ ])"
+NO_DONE = "note has no done line (Done:, Goal:, Success:, Verify: or - [ ])"
 
 
 def has_done_line(text: str) -> bool:

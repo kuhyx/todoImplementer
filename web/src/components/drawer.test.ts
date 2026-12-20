@@ -66,8 +66,12 @@ describe("task drawer", () => {
     const c = { ...card("working"), actions: [...card("working").actions, { enabled: true, id: "wont", label: "Won't do", reason: null } as Action, { enabled: false, id: "open", label: "Open in terminal", reason: "it has no terminal" } as Action] };
     await open(c, TRANSCRIPT);
     const openButton = q<HTMLButtonElement>('.drawer-bar [data-action="open"]');
-    expect(openButton.disabled).toBe(true);
+    expect(openButton.getAttribute("aria-disabled")).toBe("true");
     expect(openButton.title).toBe("it has no terminal");
+    openButton.click(); // af6bcade-0: a click on a refused action says why and posts nothing
+    await settle(0);
+    expect(q(".drawer-bar .session-note").textContent).toBe("Open in terminal: it has no terminal");
+    expect(env.stub.calls.filter((call) => call.init?.method === "POST")).toEqual([]);
     expect(q('.drawer-bar [data-action="copy-resume"]')).not.toBeNull();
     expect(q('.drawer-bar [data-action="cancel"]').getAttribute("aria-label")).toBe("Cancel run");
     expect(q(".drawer-bar [data-close]")).not.toBeNull();

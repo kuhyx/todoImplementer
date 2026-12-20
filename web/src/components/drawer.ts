@@ -4,7 +4,7 @@
  * (the note's text until it has one) takes the screen; one line at the bottom holds the title, status and repo, the
  * Details toggle (repo parts), the model (its effort beside it) and priority pickers and the icon actions; under it
  * the growing message box and the Send arrow (components/drawer-line.ts). Done when shows above the line while Start
- * lacks a done line. Every button is a server action; a disabled one carries its reason.
+ * lacks a done line. Every button is a server action; a disabled one carries its reason, and clicking it shows it.
  */
 import type { Action, ActionId } from "@/lib/schemas-common";
 
@@ -13,9 +13,9 @@ import { copyText } from "@/components/drawer-answers";
 import { doneField } from "@/components/drawer-done";
 import { DetailsPanel, fitBox, messageBox, sendArrow } from "@/components/drawer-line";
 import { PartsPanel } from "@/components/drawer-parts";
-import { modelLabel, picker, trapTab, withReason } from "@/components/drawer-shell";
+import { modelLabel, picker, trapTab, trashButton, withReason } from "@/components/drawer-shell";
 import { loader, showToast } from "@/components/feedback";
-import { iconButton, setIcon } from "@/components/icons";
+import { iconButton } from "@/components/icons";
 import { isStartConfirmed } from "@/components/start-confirm";
 import { csrfToken } from "@/lib/boot";
 import { h } from "@/lib/dom";
@@ -171,23 +171,13 @@ export class TiDrawer extends HTMLElement {
     }
     add("done-manually", (action) => this.#textButton(action, this.#armed === action.id ? "Confirm done" : "Done"));
     // one trash icon, as a session drawer has: Cancel stops a run, Won't do closes a card that never ran
-    add(this.#action("cancel") === undefined ? "wont" : "cancel", (action) => this.#trash(action));
+    add(this.#action("cancel") === undefined ? "wont" : "cancel", (action) => trashButton(action, this.#armed === action.id, () => void this.#activate(action)));
     buttons.push(iconButton("close", "Close", { "data-close": true }, () => { this.close(); }));
     return buttons;
   }
 
   #textButton(action: Action, text: string): HTMLButtonElement {
     return h("button", { attrs: { "data-armed": this.#armed === action.id ? "true" : null, type: "button" }, class: "btn", on: { click: () => void this.#activate(action) }, text });
-  }
-
-  /** Cancel and Won't do: a trash icon, armed by the first click. */
-  #trash(action: Action): HTMLButtonElement {
-    const button = iconButton("trash", action.label, {}, () => void this.#activate(action));
-    if (this.#armed === action.id) {
-      button.dataset.armed = "true";
-      setIcon(button, "trash", `${action.label}: click again to confirm`);
-    }
-    return button;
   }
 
   /** The pickers in the bottom line (a running card keeps them, 7d988c9f-0); the box and arrow while it takes messages. */
@@ -227,9 +217,16 @@ export class TiDrawer extends HTMLElement {
     if (!same) slot.replaceChildren(...children);
   }
 
+  /** Says why a disabled action cannot run; true when it is disabled. */
+  #refused(action: Action): boolean {
+    if (action.enabled) return false;
+    this.#note.textContent = `${action.label}: ${action.reason ?? "not available now"}`;
+    return true;
+  }
+
   #send(): void {
     const send = this.#action("send");
-    if (send === undefined || !send.enabled) return;
+    if (send === undefined || this.#refused(send)) return;
     if (this.#box.value.trim() === "") {
       this.#note.textContent = "Write a message first.";
       return;
@@ -238,6 +235,7 @@ export class TiDrawer extends HTMLElement {
   }
 
   async #activate(action: Action): Promise<void> {
+    if (this.#refused(action)) return;
     if (action.waits !== undefined && !(await isStartConfirmed(action.waits))) return; // T2583: a higher card waits
     if (action.confirm === true && this.#armed !== action.id) {
       this.#arm(action.id);
@@ -257,7 +255,7 @@ export class TiDrawer extends HTMLElement {
   async #post(action: Action, value = action.value): Promise<void> {
     const csrf = csrfToken();
     const id = this.#id;
-    if (id === null || this.#isBusy) return;
+    if (id === null || this.#isBusy || this.#refused(action)) return;
     if (csrf === null) {
       showToast("This page has no CSRF token (index.html was not stamped by the server). Reload it from the server.", "error");
       return;
