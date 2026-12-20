@@ -76,6 +76,16 @@
   flex-direction: column;
   gap: var(--space-2);
   align-self: stretch;
+  padding: var(--space-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+/* kuhy, 2026-12-20: the small grey line went unseen; it says loudly why Start waits. */
+.done-when-why {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
 }
 
 .done-when > textarea {

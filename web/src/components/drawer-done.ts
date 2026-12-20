@@ -22,5 +22,13 @@ export function doneField(action: Action, save: (text: string) => void): HTMLEle
   });
   const button = h("button", { attrs: { "data-action": action.id, type: "button" }, class: "btn", on: { click: submit }, text: "Save" });
   const why = "Start needs a done line: how will you tell this is done?";
-  return h("div", { attrs: { "data-slot": "done-when" }, class: "done-when" }, h("p", { class: "card-meta", text: why }), input, h("div", { class: "send-row" }, button));
+  return h("div", { attrs: { "data-slot": "done-when" }, class: "done-when" }, h("p", { class: "done-when-why", text: why }), input, h("div", { class: "send-row" }, button));
+}
+
+/** A refused Start goes to the input it waits for (kuhy, 2026-12-20: "did NOT inform me ... did not just give me the input"). */
+export function focusDone(field: HTMLElement | null): void {
+  const input = field?.querySelector("textarea");
+  if (input === null || input === undefined) return;
+  input.scrollIntoView({ block: "nearest" });
+  input.focus();
 }
