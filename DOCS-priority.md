@@ -29,7 +29,9 @@ Exempt from the done-line rule: `created_by` claude, umbrellas, error tickets an
 (`Error-Signature:`, `Reset-Key:`) and repo-less notes labelled `research`. Size applies to every card.
 When the done line is what blocks Start, the card also offers `done-when` ("Done when"; kuhy, 2026-12-15,
 56478566-0: "if the card is missing something it should show me the input for this something first"). The web
-drawer shows it as an input above the pickers, and the app sheet shows it as a text field. Save posts
+drawer shows it as an input above the pickers, and the app sheet shows it as a text field. Both ask "Start needs a
+done line: how will you tell this is done?", and a tap on the refused Start focuses the input (kuhy, 2026-12-20:
+"did NOT inform me about it and worst yet did not just give me the input"). Save posts
 `{text}` to `POST /api/task/<card>/done-when` (relay kind `task_done_when`). The server adds `Done: <text>` to the
 card's text, or to its first open part on a repo card, through `TodoClient.edit_section`
 (`PartEditService.add_done`). The card shows the change at once, so Start is enabled in the same reply.

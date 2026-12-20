@@ -75,9 +75,13 @@ class CardSheet extends StatefulWidget {
   State<CardSheet> createState() => _CardSheetState();
 }
 
+/// The Done when input's question, as on the web drawer.
+const doneWhy = 'Start needs a done line: how will you tell this is done?';
+
 class _CardSheetState extends State<CardSheet> {
   final _message = TextEditingController();
   final _doneWhen = TextEditingController();
+  final _doneFocus = FocusNode();
   late final _images = ImageAttach(_message);
   TaskDetail? _detail;
   TranscriptFeed? _feed;
@@ -100,6 +104,7 @@ class _CardSheetState extends State<CardSheet> {
     _images.dispose();
     _message.dispose();
     _doneWhen.dispose();
+    _doneFocus.dispose();
     super.dispose();
   }
 
@@ -159,6 +164,12 @@ class _CardSheetState extends State<CardSheet> {
       default:
         await _settle(await _send(kindOf(a.id), const {}));
     }
+  }
+
+  /// A refused Start, with the Done when input offered, goes to that input.
+  void _refused(CardAction a) {
+    final offered = _card.actions.any((x) => x.id == 'done-when');
+    if (a.id == 'start' && offered) _doneFocus.requestFocus();
   }
 
   /// Sends the message: the sheet stays open and reads the turn it started,
@@ -313,10 +324,15 @@ class _CardSheetState extends State<CardSheet> {
                         child: TextField(
                           key: const Key('done-when-text'),
                           controller: _doneWhen,
+                          focusNode: _doneFocus,
                           minLines: 1,
                           maxLines: 3,
+                          // kuhy, 2026-12-20: a bare flag field did not say
+                          // why Start waits, nor that this is what it waits for.
                           decoration: InputDecoration(
                             prefixIcon: Icon(actionIcon(done.id)),
+                            labelText: doneWhy,
+                            hintText: 'e.g. the page shows the new menu',
                           ),
                         ),
                       ),
@@ -352,6 +368,7 @@ class _CardSheetState extends State<CardSheet> {
                         if (!_placed.contains(a.id)) a,
                     ],
                     onRun: _run,
+                    onRefused: _refused,
                   ),
                   if (failure != null)
                     failureGlyph(failure, key: const Key('sheet-failure')),

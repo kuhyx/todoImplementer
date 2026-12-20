@@ -108,10 +108,16 @@ IconData codeIcon(String code) => switch (code) {
 /// [child] whose [message] (a server reason or error text) shows in a
 /// tooltip on a tap, not only on a long press. The message stays out of the
 /// semantics tree: [child] carries it already.
-Widget tapTip(String message, Widget child, {Key? key}) => Tooltip(
+Widget tapTip(
+  String message,
+  Widget child, {
+  Key? key,
+  VoidCallback? onTap,
+}) => Tooltip(
   key: key,
   message: message,
   triggerMode: TooltipTriggerMode.tap,
+  onTriggered: onTap,
   excludeFromSemantics: true,
   showDuration: const Duration(seconds: 8),
   child: child,
