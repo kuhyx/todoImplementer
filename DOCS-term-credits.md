@@ -76,6 +76,12 @@ The REPL makes this switch in these four spots:
 
 From then on the card's pane runs his plain `claude` script.
 
+The CLI may also run a turn by itself, from queued input.
+- A resumed session can answer a stale task notification first and then run the board's note as a second turn.
+- `term/creditdrain.py` reads those turns while the REPL waits for him, so they show in the pane.
+- When the API turns one down, the session goes to `claude` at once with a note to carry on
+  (kuhy, 2026-12-20: d4ce7675-0 sat at an idle prompt after a reboot until his next message).
+
 ## The context cap goes on on the credits
 
 - His context gate stops a session at 120k and starts a new one from a handoff.

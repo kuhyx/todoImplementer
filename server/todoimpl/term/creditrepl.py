@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.apikey.store import read_key
 from todoimpl.credits import errors, ledger, live, marks, pacing, route, setting
 
+from . import creditdrain
 from .creditio import PASTE_OFF, PASTE_ON, RESULT_CHARS, Keys, Meter, result_line, tool_line
 from .creditline import MODULE, line, may_start, plan_argv  # noqa: F401 - their old home
 
@@ -119,35 +120,21 @@ class Repl:
         if (why := may_start(self.root, time.time())) is not None:
             self.hand_to_plan(why, prompt)
             return False
-        meter, capped = Meter(self.model), False
         self.running = True
         live.mark(self.root, self.card, 0.0)
         try:
             await self.client.query(prompt)
-            async for msg in self.client.receive_response():
-                kind = type(msg).__name__
-                if kind == "AssistantMessage":
-                    self.show(msg.content)
-                    live.mark(self.root, self.card, meter.add(msg.message_id, msg.model, msg.usage))
-                    if not capped and pacing.pace(self.root, time.time()).hard_stop:
-                        capped = True
-                        self.write("\n[free API credits at this week's cap: stopping the turn]\n")
-                        await self.client.interrupt()
-                elif kind == "UserMessage" and isinstance(msg.content, list):
-                    self.show(msg.content)
-                elif kind == "ResultMessage":
-                    self.session = msg.session_id or self.session
-                    self.record(msg, meter)
-                    if msg.is_error and self.failed(str(msg.result or msg.errors or "")):
-                        self.hand_to_plan("free API credits refused the turn", prompt)
-                        return False
+            end = await creditdrain.consume(self, Meter(self.model), prompt)
         finally:
             self.running = False
             live.unmark(self.root, self.card)
-        if capped:
+        return self.ended(end)
+
+    def ended(self, end: str | None) -> bool:
+        """Hand the session to the plan when a turn ended at the cap; False once it left the credits."""
+        if end == creditdrain.CAP:
             self.hand_to_plan("free API credits at this week's cap", CONTINUE)
-            return False
-        return True
+        return end is None
 
     def show(self, blocks: list[Any]) -> None:
         """Print the text, tool calls and tool results of one message."""
@@ -229,7 +216,10 @@ class Repl:
                 self.write("> ")
             while True:
                 if pending is None:
-                    pending = await self.queue.get()
+                    pending, end = await creditdrain.next_input(self)
+                    if pending is None:  # a turn the CLI ran by itself left the credits
+                        self.ended(end)
+                        return None
                     if pending.strip() == "/exit":
                         return None
                 else:
