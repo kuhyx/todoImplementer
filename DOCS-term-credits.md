@@ -30,6 +30,9 @@ The credits pay the SDK bill. They never pay the bill of the `claude` CLI (`DOCS
   - It gets the Claude Code prompt and tools.
   - It runs the pinned model, or else the `credits_model` pick.
 - His hooks run, so the state hook writes `term.json`, as `claude` does.
+  - The SDK sets `CLAUDE_CODE_ENTRYPOINT=sdk-py`, which his Stop hooks read as headless `claude -p`.
+  - `~/.claude/hooks/lib/headless.py` treats a session with `TODOIMPL_RUN_DIR` as interactive, so the card
+    gets the same Stop hooks as his terminal ("are we done?", push asks, manual steps; kuhy, 2026-12-20).
 - The SDK writes no `turn_duration` line in its transcript.
   - So `term/status` ends an SDK turn at its Stop hook line.
   - That line must have no `hookErrors`, and no chat line may come after it.

@@ -270,6 +270,25 @@ void main() {
     expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
   });
 
+  testWidgets('a refused start says why and goes to the done when input', (
+    tester,
+  ) async {
+    // kuhy, 2026-12-20: "did NOT inform me about it and worst yet did not
+    // just give me the input to fill with done when"
+    await _open(
+      tester,
+      _card([action('start', enabled: false), action('done-when')]),
+    );
+    expect(find.text(doneWhy), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('action-start')));
+    await tester.pump();
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('done-when-text')),
+    );
+    expect(field.focusNode!.hasFocus, isTrue);
+    await tester.pump(const Duration(seconds: 9)); // the reason's tooltip goes
+  });
+
   testWidgets('[b5c887e4] the effort row beside a refused start sends '
       'task_effort', (tester) async {
     final effort = {
