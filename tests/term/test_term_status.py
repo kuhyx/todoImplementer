@@ -189,3 +189,21 @@ def test_term_on_empty_switches_every_card_and_a_list_only_its_cards(tmp_path: P
     (tmp_path / driver.SWITCH).write_text("b-0\nc-1\n", encoding="utf-8")
     assert not driver.enabled(tmp_path, "a-0")
     assert driver.enabled(tmp_path, "c-1")
+
+
+SDK_END = {"type": "system", "subtype": "stop_hook_summary", "entrypoint": "sdk-py", "hookErrors": []}
+
+
+def test_a_credit_session_turn_ends_at_its_stop_summary(tmp_path: Path) -> None:
+    """The Agent SDK writes no turn_duration (term/creditrepl.py, kuhy 2026-12-20): its Stop summary ends it."""
+    run = _session(tmp_path, [_user("do it"), _reply("PONG"), SDK_END])
+    view = status.read(run, alive=True, now=NOW)
+    assert (view.kind, view.text) == ("finished", "PONG")
+
+
+def test_a_credit_session_sent_on_by_a_stop_hook_stays_working(tmp_path: Path) -> None:
+    records = [_user("do it"), _reply("done"), {**SDK_END, "hookErrors": ["Are we done now?"]}]
+    assert status.read(_session(tmp_path, records), alive=True, now=NOW).kind == "working"
+    records = [_user("do it"), _reply("done"), SDK_END, _user("next")]
+    (tmp_path / "b").mkdir()
+    assert status.read(_session(tmp_path / "b", records), alive=True, now=NOW).kind == "working"

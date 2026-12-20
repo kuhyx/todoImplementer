@@ -5,6 +5,8 @@ kuhy pays for the Max subscription and nothing else. The plan includes a monthly
 CLI, so credit turns go through the SDK; the CLI is never run with the key and no SDK identity is spoofed.
 Key lifecycle: `DOCS-apikey.md`. Code: `server/todoimpl/credits/`, `runner/credit.py`, `sdkturn.py`, `guard.py`.
 
+Each tmux card spends them through an SDK REPL in its pane (`DOCS-term-credits.md`).
+
 ## Routes
 
 A turn takes one route, chosen when it actually starts (`credits.route.choose`): credits while the fallback is `ready`
