@@ -8,10 +8,9 @@ on in its own Claude session (`term/cutover.py`).
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
-
-import time
 
 from todoimpl import effortpick, modelpick
 from todoimpl.apikey.store import read_key
@@ -19,6 +18,7 @@ from todoimpl.atomic import write_text
 from todoimpl.board import state as store
 from todoimpl.credits import route, sdk
 from todoimpl.errors import close as errors_close
+from todoimpl.newtask import images
 from todoimpl.runner import worktree
 
 from . import appstore, creditrepl, cutover, host
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
 STAGE = "term"
 SWITCH = "term.on"
+SYSTEM = "term-system.md"  # the board's lines for the session: --append-system-prompt, out of his transcript
 
 
 def enabled(root: Path, card: str) -> bool:
@@ -45,22 +46,44 @@ def enabled(root: Path, card: str) -> bool:
     return not listed or card in listed
 
 
-def prompt(item: Item, run_dir: Path, cwd: Path | None = None) -> str:
-    """Return the first prompt: the note as kuhy wrote it, its title, body and attached files.
+def prompt(item: Item) -> str:
+    """Return the first prompt: the note as kuhy wrote it, its title and body, and nothing of the board's.
 
-    A card that holds tickets ends with the command that closes them (`errors/close.py`): the board no
-    longer closes a finished ticket or marks its error shipped. A session whose `cwd` holds one of kuhy's
-    Android apps is told how to put its build on his app store (`term/appstore.py`).
+    kuhy (2026-12-20, 6b0ad1a0): "todo implementer seems to add this shit on every task, I did NOT add it". The
+    run dir's whole attachment list (every older part's files) and the app store paragraph went after his text.
+    Now his image links point at the local file (dufs needs a login), and the board's own lines go to `system`.
     """
-    files = sorted(str(p) for p in (run_dir / "attachments").glob("*/*") if p.is_file())
-    parts = [item.title.strip(), item.body.strip()]
-    if files:
-        parts.append("Attached files:\n" + "\n".join(files))
+    body, _ = images.localize(item.body.strip(), images.root())
+    return "\n\n".join(p for p in (item.title.strip(), body) if p)
+
+
+def system(item: Item, run_dir: Path, cwd: Path | None = None) -> str:
+    """Return what the board tells the session besides the note, appended to its system prompt (not shown).
+
+    A card that holds tickets gets the command that closes them (`errors/close.py`): the board no longer closes
+    a finished ticket or marks its error shipped. A session whose `cwd` holds one of kuhy's Android apps is told
+    how to put its build on his app store (`term/appstore.py`).
+    """
+    parts = []
     if errors_close.has_tickets([item.body, *(p.body for p in item.parts)]):
         parts.append(errors_close.hint(run_dir.name, run_dir.parent))
     if cwd is not None:
         parts.append(appstore.hint(cwd) or "")
     return "\n\n".join(p for p in parts if p)
+
+
+def system_file(run_dir: Path) -> Path | None:
+    """Return the card's `term-system.md` (what `system` wrote at the start), None when there is none."""
+    path = run_dir / SYSTEM
+    return path if path.is_file() else None
+
+
+def _write_system(item: Item, run_dir: Path, cwd: Path) -> None:
+    text, path = system(item, run_dir, cwd), run_dir / SYSTEM
+    if text:
+        write_text(path, text)
+    else:
+        path.unlink(missing_ok=True)
 
 
 def cwd_of(st: RunState, run_dir: Path) -> Path:
@@ -81,6 +104,8 @@ class TermDriver:
         try:
             if self.item.repo and not st.worktree:
                 worktree.attach(st, self.item.repo, self.ctx.root, body=self.item.body)
+            if not host.alive(card):
+                _write_system(self.item, run_dir, cwd_of(st, run_dir))
             if not host.alive(card) and cutover.moves(st, STAGE):
                 moving = "Moving to a terminal session: its headless turn ends first"
                 self.ctx.publish({"type": "activity", "at": self.ctx.now(), "kind": "system", "text": moving,
@@ -94,7 +119,7 @@ class TermDriver:
                 term_parts.mark(st, run_dir, [p.key for p in term_parts.work(self.item)])
             elif not host.alive(card):
                 path, cwd = run_dir / host.PROMPT, cwd_of(st, run_dir)
-                write_text(path, "\n\n".join([prompt(self.item, run_dir, cwd), *self.ctx.inbox()]))
+                write_text(path, "\n\n".join([prompt(self.item), *self.ctx.inbox()]))
                 host.start(card, cwd, run_dir, session_line(st, run_dir, prompt_file=path))
                 st.extra[term_parts.SEEN] = [p.key for p in term_parts.work(self.item)]  # a new session
         except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
@@ -121,15 +146,16 @@ def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None
     credits pay only for the Agent SDK, so a session on them is `term/creditrepl.py`, which hands itself to
     `claude --resume` on the plan at the cap. `st.extra["route"]` says which one the session started on.
     """
-    root = run_dir.parent
+    root, extra = run_dir.parent, system_file(run_dir)
     python = sdk.python()
     if python is not None and read_key() is not None and route.choose(root, time.time()).route == route.CREDITS:
         st.extra["route"] = route.CREDITS
         return creditrepl.line(python=python, root=root, card=st.task_id, run_dir=run_dir,
                                prompt_file=prompt_file, resume=resume, text=text, pin=pinned(st),
-                               effort=effortpick.pinned(st))  # fmt: skip
+                               effort=effortpick.pinned(st), system=extra)  # fmt: skip
     st.extra["route"] = route.PLAN
-    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text, effort=effortpick.pinned(st))
+    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text, effort=effortpick.pinned(st),
+                            system=extra)  # fmt: skip
 
 
 def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:

@@ -72,6 +72,16 @@ The REPL makes this switch in these four spots:
 - He types `/plan` and hits the `Enter` key.
 
 From then on the card's pane runs his plain `claude` script.
+
+## The context cap goes on on the credits
+
+- His context gate stops a session at 120k and starts a new one from a handoff.
+- In a card's pane it used to open a tmux window with plain `claude`, which runs on the plan.
+  - kuhy saw no credits move on 2026-12-20 while that window worked.
+- The REPL now gives the SDK `CC_CONTINUE_HANDOFF_DIR=<run dir>/handoff`.
+  - Then the gate writes only the handoff and opens no window.
+- After the turn the REPL finds `auto-<session>.md` there.
+  - It opens a new SDK session on the credits with `Implement <handoff>`.
 The next start or resume picks the route once more.
 
 ## A smoke test proved the REPL works

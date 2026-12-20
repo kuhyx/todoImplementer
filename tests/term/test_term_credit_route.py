@@ -187,3 +187,21 @@ def test_slash_plan_hands_over_without_a_prompt(ready: Path) -> None:
     repl.session = "sid-2"
     assert asyncio.run(repl.turn("/plan")) is False
     assert repl.handoff == ["zsh", "-ic", "claude --resume sid-2"]
+
+
+def test_the_context_gates_handoff_is_continued_on_the_credits(ready: Path) -> None:
+    """kuhy (2026-12-20): at the 120k cap the gate opened `claude` on the plan in a tmux window; now the REPL
+    tells the gate where to write the handoff (headless) and goes on from it in a new credit session."""
+    client = Client([ResultMessage(0.1)])
+    repl, _ = _repl(ready, client)
+    assert asyncio.run(repl.turn("go")) is True
+    run_dir = ready / "c1"
+    env = repl.options(type("Sdk", (), {"ClaudeAgentOptions": lambda self=None, **kw: kw})(), "k")["env"]
+    assert env["CC_CONTINUE_HANDOFF_DIR"] == str(run_dir / creditrepl.HANDOFF_DIR)
+    assert repl.handoff_file() is None
+    handoff = run_dir / creditrepl.HANDOFF_DIR / f"auto-{repl.session}.md"
+    handoff.parent.mkdir(parents=True)
+    handoff.write_text("# Continue", encoding="utf-8")
+    assert repl.handoff_file() == handoff
+    repl.taken.add(str(handoff))
+    assert repl.handoff_file() is None

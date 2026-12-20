@@ -54,14 +54,17 @@ def test_no_paragraph_without_the_store_checkout(tmp_path: Path, monkeypatch: py
     assert appstore.hint(_app(tmp_path / "repo")) is None
 
 
-def test_the_first_prompt_carries_it_for_the_sessions_folder(tmp_path: Path, script: Path) -> None:
+def test_the_paragraph_goes_to_the_system_prompt_not_his_prompt(tmp_path: Path, script: Path) -> None:
+    """kuhy (2026-12-20): the board's own lines must not show up as if he typed them."""
+
     class Item:
         title, body, parts = "Fix the app", "The button is wrong", []
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
+    (run_dir / "attachments" / "old-part").mkdir(parents=True)
+    (run_dir / "attachments" / "old-part" / "1.png").write_bytes(b"png")
     worktree = _app(tmp_path / "wt")
-    with_app = driver.prompt(Item(), run_dir, worktree)  # type: ignore[arg-type]
-    assert with_app.startswith("Fix the app\n\nThe button is wrong\n\nkuhy's app store:")
-    assert driver.prompt(Item(), run_dir, run_dir) == "Fix the app\n\nThe button is wrong"  # type: ignore[arg-type]
-    assert driver.prompt(Item(), run_dir) == "Fix the app\n\nThe button is wrong"  # type: ignore[arg-type]
+    assert driver.prompt(Item()) == "Fix the app\n\nThe button is wrong"  # type: ignore[arg-type]
+    assert driver.system(Item(), run_dir, worktree).startswith("kuhy's app store:")  # type: ignore[arg-type]
+    assert driver.system(Item(), run_dir, run_dir) == ""  # type: ignore[arg-type]

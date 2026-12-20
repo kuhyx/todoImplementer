@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from todoimpl.errors import close as errors_close
+from todoimpl.newtask import images
 from todoimpl.repotask import files
 
 if TYPE_CHECKING:
@@ -54,7 +55,7 @@ def text(parts: list[Part], run_dir: Path | None = None) -> str:
 
     A ticket among them brings the command that closes it once done (`errors/close.py`).
     """
-    blocks = [f"### Part {p.key}: {p.title}\n{p.body}".rstrip() for p in parts]
+    blocks = [images.localize(f"### Part {p.key}: {p.title}\n{p.body}".rstrip(), images.root())[0] for p in parts]
     if run_dir is not None and errors_close.has_tickets([p.body for p in parts]):
         blocks.append(errors_close.hint(run_dir.name, run_dir.parent))
     return "\n\n".join([HEAD, *blocks])
