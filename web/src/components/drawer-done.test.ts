@@ -9,7 +9,7 @@ import { settle } from "@/test/net";
 
 useDrawerHarness();
 
-const NO_DONE = "note has no done line (Done:, Success:, Verify: or - [ ])";
+const NO_DONE = "note has no done line (Done:, Goal:, Success:, Verify: or - [ ])";
 const posts = (): string[] => env.stub.calls.filter((call) => call.init?.method === "POST").map((call) => call.url);
 
 describe("Done when", () => {
@@ -26,7 +26,11 @@ describe("Done when", () => {
         return { ok: true, task: ready };
       },
     });
-    expect(q<HTMLButtonElement>('.drawer-bar [data-action="start"]').title).toBe(NO_DONE);
+    const startButton = q<HTMLButtonElement>('.drawer-bar [data-action="start"]');
+    expect(startButton.title).toBe(NO_DONE);
+    startButton.click(); // af6bcade-0: "I click start but nothing happens"
+    await settle(0);
+    expect(q(".drawer-bar .session-note").textContent).toBe(`Start: ${NO_DONE}`);
     expect(document.querySelector('.drawer-bar [data-action="done-when"]')).toBeNull();
     const box = q<HTMLTextAreaElement>(".drawer-send textarea[name=done-when]");
     q<HTMLButtonElement>('.drawer-send [data-action="done-when"]').click();
@@ -38,6 +42,6 @@ describe("Done when", () => {
     expect(posts()).toEqual([`/api/task/${c.id}/done-when`]);
     expect(JSON.parse(body)).toEqual({ text: "the board uses the materia look" });
     expect(document.querySelector("textarea[name=done-when]")).toBeNull();
-    expect(q<HTMLButtonElement>('.drawer-bar [data-action="start"]').disabled).toBe(false);
+    expect(q<HTMLButtonElement>('.drawer-bar [data-action="start"]').getAttribute("aria-disabled")).toBe("false");
   });
 });

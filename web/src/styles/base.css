@@ -129,6 +129,11 @@ textarea {
   cursor: progress;
 }
 
+/* A drawer action the server refuses: still clickable, so the click says why (af6bcade-0). */
+.icon-btn.is-disabled {
+  cursor: not-allowed;
+}
+
 @media (pointer: coarse) {
   .icon-btn {
     width: calc(var(--space-5) + var(--space-2));

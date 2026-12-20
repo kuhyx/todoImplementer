@@ -21,7 +21,7 @@ than at least one task still in backlog pops a modal asking if they are sure".
 
 `board/precheck.py`, no LLM, run inside `board/actions.py` so the card's Start and the POST refusal share one reason.
 A first Start (not Restart, Retry or Hand back) is disabled with the reason when the note has no done line
-(`Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:` at a line start, or a `- [ ]` line; a
+(`Done:`, `Done when`, `Done means`, `Success:`, `Verify:`, `Acceptance:`, `Goal:` at a line start, or a `- [ ]` line; a
 `done_check` on the card or a part counts; so does a prompt's `## done` or `## verify` heading), or the body is over
 15 KB of UTF-8 (`notesize.py`, T2647), or a card has over 30 open parts.
 The repo check is the existing one (`repo ... not found`); a repo-less note passes it because Start routes it to triage.
@@ -35,3 +35,8 @@ card's text, or to its first open part on a repo card, through `TodoClient.edit_
 (`PartEditService.add_done`). The card shows the change at once, so Start is enabled in the same reply.
 This replaces T2647's "Add done line" button, which the 2026-12-14 drawer rewrite dropped. That button also
 needed an editable part, which a repo-less note does not have.
+A refused action in the web drawer stays clickable (`aria-disabled`, dashed): a click writes `<label>: <reason>` in
+the bar's note and posts nothing (kuhy, 2026-12-20, af6bcade-0: "I click start but nothing happens ... no error is
+shown"; a disabled button looked like the others and its reason was only a hover title). `Goal:` joined the done
+lines then: his note ended in "goal: i see in google calendar ...". The app's action bar already shows the reason on
+a tap.
