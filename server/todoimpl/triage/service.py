@@ -190,8 +190,10 @@ class TriageService:
     def _pressed(self, card: CardTask, *, auto_ship: bool | None) -> None:
         """Triage a note with no startable label as code work, then route it (T2092: kuhy pressed Start).
 
-        A repo joins that repo's card, a new repo is made, an umbrella is started; a note still not code (or
-        any failure) rests as a failed run with the reason, and Retry asks again.
+        A repo joins that repo's card, a new repo is made, an umbrella is started; a note still not code runs
+        as an errand: its terminal session works in the card's run dir (kuhy, 2026-12-22, 0a14297a-0: Start
+        on a Messenger errand "thinks for a second and just stops"). Any failure rests as a failed run with
+        the reason, and Retry asks again.
         """
         from todoimpl.runner.scheduler import RunnerError  # noqa: PLC0415 - the scheduler imports the service
 
@@ -202,9 +204,10 @@ class TriageService:
             verdict = self._verdict(card, repos, files, PRESSED)
             label.save(directory, verdict, label.digest(card.title, card.body), self._clock())
             self.cache.set_triage(card.id, verdict.label)
-            if verdict.label == label.MANUAL:
-                msg = f"still not code: {verdict.reason}"
-                raise ClassifyError(msg)  # noqa: TRY301 - one failure path for the whole route
+            if verdict.label == label.MANUAL:  # an errand: his click asks for it, the session runs it in the run dir
+                log.info("start of %s runs it as an errand: %s", card.id, verdict.reason)
+                self.scheduler.start(card.id, auto_ship=auto_ship)
+                return
             if verdict.label == label.NEW_REPO:
                 self._create(card, auto_ship=auto_ship)
                 return

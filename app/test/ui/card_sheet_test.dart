@@ -98,6 +98,27 @@ void main() {
     expect(read.$2['id'], 's1');
   });
 
+  testWidgets('[0a14297a] a Needs you card says why, in words', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _card([
+        action('start'),
+      ], needs: {..._needs('action'), 'text': 'start: still not code: x'}),
+      detail: {'session_id': null, 'body': 'the note'},
+    );
+    final line = find.byKey(const Key('sheet-needs'));
+    expect(line, findsOne);
+    expect(
+      find.descendant(
+        of: line,
+        matching: find.textContaining('still not code'),
+      ),
+      findsOne,
+    );
+  });
+
   testWidgets('a card with no session yet shows its note', (tester) async {
     final relay = await _open(
       tester,

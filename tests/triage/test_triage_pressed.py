@@ -108,18 +108,30 @@ def test_t2092_a_research_answer_starts_the_research_run(rig: Rig, triage: Make)
     assert start_ids(rig) == [card]
 
 
-def test_t2092_a_note_still_not_code_rests_failed_and_retry_asks_again(rig: Rig, triage: Make) -> None:
+def test_0a14297a_a_note_still_not_code_runs_as_an_errand(rig: Rig, triage: Make) -> None:
+    """kuhy, 2026-12-22: Start on a Messenger errand "thinks for a second and just stops" (it rested failed)."""
     card = manual(rig)
+    run = triage({"label": "manual", "reason": "an errand"})
+    rig.backend.start(card)
+    assert start_ids(rig) == [card]
+    assert load(run_dir(rig.root, card)) is None or load(run_dir(rig.root, card)).stage != "failed"
+    assert (label.label_of(run_dir(rig.root, card)), run.service._busy) == ("manual", set())
+
+
+def test_t2092_a_failed_errand_start_rests_failed_and_retry_asks_again(rig: Rig, triage: Make) -> None:
+    card = manual(rig)
+    rig.scheduler.failure = RunnerError("tmux said no", "conflict")
     run = triage({"label": "manual", "reason": "an errand"}, {"label": "new_repo", "name": "me-logo"})
     rig.backend.start(card)
     state = load(run_dir(rig.root, card))
     assert state is not None
-    assert (state.stage, state.error) == ("failed", "start: still not code: an errand")
+    assert (state.stage, state.error) == ("failed", "start: tmux said no")
     assert rig.card(card)["status"] == "needs_you"
     assert "start" in {a["id"] for a in rig.card(card)["actions"] if a["enabled"]}
+    rig.scheduler.failure = None
     rig.backend.start(card)  # Retry goes through the same path
     assert len(run.prompts) == 2
-    assert start_ids(rig) == [repo_card_id("kuhyx/me-logo")]
+    assert start_ids(rig)[-1] == repo_card_id("kuhyx/me-logo")
 
 
 def test_t2092_a_second_click_while_it_is_triaged_is_refused(rig: Rig, triage: Make) -> None:

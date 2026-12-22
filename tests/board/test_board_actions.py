@@ -48,6 +48,11 @@ def test_start_disabled_when_repo_missing_and_when_note_has_no_repo() -> None:
     assert acts(S.BACKLOG, None, note=Note(repo=None))["start"].reason == "note has no repo"
 
 
+def test_0a14297a_a_cancelled_errand_restarts_through_triage() -> None:
+    """A repo-less note that ran as an errand session is not refused for its missing repo."""
+    assert acts(S.CANCELLED, run(stage="cancelled"), note=Note(repo=None))["start"].enabled
+
+
 def test_cancelled_offers_restart() -> None:
     assert acts(S.CANCELLED, run(stage="cancelled"))["start"].label == "Restart"
 
