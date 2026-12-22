@@ -81,6 +81,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('card-c1')));
     await settle(tester);
+    await tester.tap(find.byKey(const Key('sheet-attach')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('sheet-files')));
     await settle(tester);
     expect(find.text('Report.pdf'), findsOneWidget);

@@ -151,6 +151,11 @@ void main() {
     feed.push(_rows());
     await tester.pumpAndSettle();
     await _openSheet(tester, _a);
+    await tester.tap(find.byKey(const Key('session-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('/home/u/src/one'), findsNothing); // slim
+    await tester.tap(find.byKey(const Key('session-show-all')));
+    await tester.pumpAndSettle();
     expect(find.text('/home/u/src/one'), findsOneWidget);
     expect(find.byKey(const Key('session-resume')), findsNothing); // phone
     await tester.tap(find.byKey(const Key('session-copy')));
@@ -183,6 +188,8 @@ void main() {
     expect(copied.value, 'written in the last 10 minutes');
     // A later write that goes through clears the glyph; the errors stay.
     await _openSheet(tester, _a);
+    await tester.tap(find.byKey(const Key('session-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('session-mark')));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(10, 10));
@@ -201,6 +208,8 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await _openSheet(tester, _m);
+    await tester.tap(find.byKey(const Key('session-more')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('session-mark')), findsNothing);
     relay.gate = Completer();
     await tester.tap(find.byKey(const Key('session-unmark')));

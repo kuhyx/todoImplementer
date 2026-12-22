@@ -58,6 +58,8 @@ void main() {
     final relay = await _pump(tester);
     await tester.tap(_tile(0));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('session-more')));
+    await tester.pumpAndSettle();
     final button = find.byKey(const Key('session-handoff'));
     expect(button, findsOneWidget);
     expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
@@ -77,6 +79,8 @@ void main() {
     final handle = tester.ensureSemantics();
     final relay = await _pump(tester);
     await tester.tap(_tile(6));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('session-more')));
     await tester.pumpAndSettle();
     final button = find.byKey(const Key('session-handoff'));
     expect(tester.widget<IconButton>(button).onPressed, isNull);

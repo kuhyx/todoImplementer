@@ -1,13 +1,17 @@
 /// The card sheet, in the same format as a session's sheet (kuhy,
 /// 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format";
 /// DOCS-term.md, "Every card in one format"): the title and one meta line
-/// (status glyph, repo), the reason a Needs you card waits, the transcript of the card's Claude Code
-/// session (the note's own text until it has one), the message box with
+/// (status glyph, repo), the reason a Needs you card waits (`card_head.dart`),
+/// the transcript of the card's Claude Code session (the note's own text until it has one), the message box with
 /// send, and a row of the card's server actions. A card with no session yet
 /// (Backlog) has its model and priority pickers where the message box goes;
-/// a running one has its model and effort chips, a sliding line each, above
-/// the box, as the web drawer keeps them (kuhy, 2026-12-22: "i am not able
-/// to set effort level in todo implementrr mobile app").
+/// a running one has its model and effort chips, a sliding line each (kuhy,
+/// 2026-12-22: "i am not able to set effort level in todo implementrr mobile
+/// app").
+/// A card whose session takes messages is slim (kuhy, 2026-12-22: "bottom bar
+/// should be one line even on mobile top bar should hide everything wxcept
+/// claude reponses and thinking"): Claude's words over one row, attach, box,
+/// send and more; more opens the chips, the actions and the show-all toggle.
 /// Results come back over the relay; a refusal shows as its code glyph in
 /// red.
 library;
@@ -23,15 +27,15 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
-import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
+import 'package:todo_implementer/ui/board/card_head.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
-import 'package:todo_implementer/ui/board/part_edit.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
+import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
@@ -94,6 +98,12 @@ class _CardSheetState extends State<CardSheet> {
   TaskDetail? _detail;
   TranscriptFeed? _feed;
   RelayFailed? _failure;
+
+  /// The slim sheet's panel is open.
+  bool _more = false;
+
+  /// The slim sheet shows everything.
+  bool _all = false;
 
   /// The card as the detail read it (fresher than the board's), once read.
   TaskCard? _fresh;
@@ -233,47 +243,12 @@ class _CardSheetState extends State<CardSheet> {
       ),
   ];
 
-  Widget _meta(TaskCard card) {
-    const muted = TextStyle(color: AppPalette.mutedOnDark);
-    return Row(
-      children: [
-        Icon(
-          cardStatusIcon(card.status),
-          key: ValueKey('sheet-status-${card.status}'),
-          size: AppTextSize.body,
-          color: statusColor(card.status),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        if (card.repo case final repo?)
-          Flexible(
-            child: Text(repo, style: muted, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-    );
-  }
-
-  /// Why the card needs kuhy, in words under the meta line (kuhy, 2026-12-22:
-  /// "i ckick start ... and comes back to this status no messgae no eerrror";
-  /// a Start the server took and then failed, "start: still not code: ...",
-  /// sat on the card as a bare glyph). Null outside Needs you.
-  Widget? _needLine(TaskCard card) {
-    final text = card.needs?.text ?? '';
-    if (text.isEmpty) return null;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
-      child: SelectableText(
-        text,
-        key: const Key('sheet-needs'),
-        maxLines: 4,
-        style: const TextStyle(color: AppPalette.warning),
-      ),
-    );
-  }
-
   /// The transcript, or the note (and its images) while there is no session.
-  Widget _feedView(TaskCard card) {
+  Widget _feedView(TaskCard card, {required bool all}) {
     final detail = _detail;
-    if (_feed case final feed?) return TranscriptView(feed: feed);
+    if (_feed case final feed?) {
+      return TranscriptView(feed: feed, all: all);
+    }
     if (detail == null) {
       return _failure == null
           ? const Center(
@@ -300,7 +275,38 @@ class _CardSheetState extends State<CardSheet> {
     final card = _card;
     final offers = {for (final a in card.actions) a.id: a};
     final failure = _failure;
-    final size = MediaQuery.sizeOf(context);
+    final glyph = failure == null
+        ? null
+        : failureGlyph(failure, key: const Key('sheet-failure'));
+    // Slim from the first frame: only a card found to have no session, or
+    // whose detail failed, keeps the full form.
+    final slim =
+        offers['send'] != null &&
+        (_feed != null || (_detail == null && failure == null));
+    final head = !slim || _all;
+    final panel = !slim || _more;
+    final actions = Wrap(
+      spacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ActionBar(
+          actions: [
+            for (final a in card.actions)
+              if (!_placed.contains(a.id)) a,
+          ],
+          onRun: _run,
+          onRefused: _refused,
+        ),
+        if (slim)
+          ShowAllButton(
+            prefix: 'sheet',
+            all: _all,
+            onTap: () => setState(() => _all = !_all),
+          )
+        else
+          ?glyph,
+      ],
+    );
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       child: Padding(
@@ -316,35 +322,29 @@ class _CardSheetState extends State<CardSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(card.title, style: Theme.of(context).textTheme.titleMedium),
-              // T2477: the model shows in one place, its picker below
-              _meta(card),
-              ?_needLine(card),
-              if (card.parts.isNotEmpty)
-                ConstrainedBox(
-                  // the parts and their pens (856c0f0a) above the feed
-                  constraints: BoxConstraints(maxHeight: size.height * 0.3),
-                  child: SingleChildScrollView(
-                    child: PartEdits(
-                      card: card,
-                      relay: widget.relay,
-                      onError: widget.onError,
-                    ),
-                  ),
+              if (head)
+                CardHead(
+                  card: card,
+                  relay: widget.relay,
+                  onError: widget.onError,
                 ),
               const SizedBox(height: AppSpacing.sm),
-              Expanded(child: _feedView(card)),
+              Expanded(child: _feedView(card, all: head)),
               if (offers['send'] case final send?) ...[
-                for (final (i, pick) in _pickers(
-                  offers['model'],
-                  offers['effort'],
-                ).indexed)
-                  SingleChildScrollView(
-                    key: ValueKey('sheet-pickers-$i'),
-                    scrollDirection: Axis.horizontal,
-                    child: pick,
-                  ),
+                if (panel)
+                  for (final (i, pick) in _pickers(
+                    offers['model'],
+                    offers['effort'],
+                  ).indexed)
+                    SingleChildScrollView(
+                      key: ValueKey('sheet-pickers-$i'),
+                      scrollDirection: Axis.horizontal,
+                      child: pick,
+                    ),
+                if (slim && panel) actions,
                 ImageStrip(
+                  // keyed: the box keeps its focus as the rows above change
+                  key: const Key('sheet-strip'),
                   attach: _images,
                   prefix: 'sheet',
                   field: TextField(
@@ -354,7 +354,20 @@ class _CardSheetState extends State<CardSheet> {
                     minLines: 1,
                     maxLines: 5,
                   ),
-                  trailing: ActionBar(actions: [send], onRun: _run),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (slim) ?glyph,
+                      ActionBar(actions: [send], onRun: _run),
+                      if (slim)
+                        MoreButton(
+                          prefix: 'sheet',
+                          open: _more,
+                          alert: card.needs?.text ?? '',
+                          onTap: () => setState(() => _more = !_more),
+                        ),
+                    ],
+                  ),
                 ),
               ] else ...[
                 if (offers['done-when'] case final done?)
@@ -384,23 +397,7 @@ class _CardSheetState extends State<CardSheet> {
                   await _settle(await _send('task_priority', {'priority': p}));
                 }),
               ],
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ActionBar(
-                    actions: [
-                      for (final a in card.actions)
-                        if (!_placed.contains(a.id)) a,
-                    ],
-                    onRun: _run,
-                    onRefused: _refused,
-                  ),
-                  if (failure != null)
-                    failureGlyph(failure, key: const Key('sheet-failure')),
-                ],
-              ),
+              if (!slim) ...[const SizedBox(height: AppSpacing.sm), actions],
             ],
           ),
         ),

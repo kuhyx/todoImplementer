@@ -93,19 +93,17 @@ void main() {
     expect(find.byType(TranscriptView), findsOneWidget);
     expect(find.textContaining('all green'), findsOneWidget);
     expect(find.text('the note'), findsNothing);
-    expect(find.byKey(const ValueKey('sheet-status-needs_you')), findsOne);
     final read = relay.sent.firstWhere((s) => s.$1 == 'session_transcript');
     expect(read.$2['id'], 's1');
   });
 
-  testWidgets('[0a14297a] a Needs you card says why, in words', (
-    tester,
-  ) async {
+  testWidgets('[0a14297a] a Needs you card says why, in words', (tester) async {
     await _open(
       tester,
-      _card([
-        action('start'),
-      ], needs: {..._needs('action'), 'text': 'start: still not code: x'}),
+      _card(
+        [action('start')],
+        needs: {..._needs('action'), 'text': 'start: still not code: x'},
+      ),
       detail: {'session_id': null, 'body': 'the note'},
     );
     final line = find.byKey(const Key('sheet-needs'));

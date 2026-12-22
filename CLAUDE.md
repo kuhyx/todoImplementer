@@ -7,7 +7,7 @@ Cheap tier (Sonnet manager, free models, Opus escalation), human-made-first orde
 Multi-day survival (kills, reboot, power cut, no internet, gateway down, durable writes, backoff ladder): `DOCS-resilience.md`.
 Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`; the cap for each day: `DOCS-tracking-allowance.md`.
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
-Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`; after a reboot: `DOCS-term-reboot.md`.
+Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`; after a reboot: `DOCS-term-reboot.md`; the app's slim sheet: `DOCS-term-slim.md`.
 Cards as Claude Code terminal sessions in tmux (host, status hook, Send, attach): `DOCS-term.md`; the automatic note's overseer: `DOCS-term-autopilot.md`; a card with one of kuhy's Android apps is told to put its build on his app store (`kuhyx/app-store`, `~/src/app-store/scripts/store.sh release`): `DOCS-appstore.md`.
 One card, one run per repo (parts, ticks): `DOCS-repotask.md`; section-run transition, note migration CLI:
 `DOCS-repotask-migrate.md`; kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.

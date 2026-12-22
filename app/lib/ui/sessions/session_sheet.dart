@@ -5,6 +5,9 @@
 /// terminal on the PC, so only a wide (desktop) window offers it, as the
 /// web page hides it on a phone. Delete fires on a long press only
 /// (hold-to-confirm, as the board's confirm actions).
+/// As a card's sheet it opens slim (kuhy, 2026-12-22): Claude's replies and
+/// thinking over one row; more opens the actions, the model and the toggle
+/// that brings the details, prompts and tool rows back.
 library;
 
 import 'dart:async';
@@ -21,6 +24,7 @@ import 'package:todo_implementer/ui/sessions/session_buttons.dart';
 import 'package:todo_implementer/ui/sessions/session_compose.dart';
 import 'package:todo_implementer/ui/sessions/session_details.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 export 'package:todo_implementer/ui/sessions/session_buttons.dart';
@@ -81,6 +85,12 @@ class _SessionSheetState extends State<SessionSheet> {
   bool _copied = false;
   bool _talking = false;
   bool _sent = false;
+
+  /// The panel over the bar is open.
+  bool _more = false;
+
+  /// Details, prompts and tool rows show too.
+  bool _all = false;
   SessionOutcome? _outcome;
   final _text = TextEditingController();
   late final _images = ImageAttach(_text);
@@ -210,11 +220,62 @@ class _SessionSheetState extends State<SessionSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SessionDetails(session: s, onOpen: widget.onOpen),
+              if (_all) SessionDetails(session: s, onOpen: widget.onOpen),
               const SizedBox(height: AppSpacing.sm),
               Expanded(
-                child: TranscriptView(feed: _feed, unsent: _unsent()),
+                child: TranscriptView(
+                  feed: _feed,
+                  unsent: _unsent(),
+                  all: _all,
+                ),
               ),
+              if (_more)
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (wide)
+                      sessionButton(
+                        'resume',
+                        Icons.terminal,
+                        live ? () => _run(SessionVerb.resume) : null,
+                      ),
+                    sessionButton(
+                      'copy',
+                      _copied ? Icons.check : Icons.content_copy,
+                      _copy,
+                    ),
+                    handoffButton(
+                      live: live,
+                      blocked: s.movable ? null : s.moveReason,
+                      onRun: () => _run(SessionVerb.handoff),
+                    ),
+                    if (s.mark == SessionMark.manual)
+                      sessionButton(
+                        'unmark',
+                        Icons.replay,
+                        live
+                            ? () => _run(SessionVerb.mark, unmark: true)
+                            : null,
+                      )
+                    else if (!s.done)
+                      sessionButton(
+                        'mark',
+                        Icons.task_alt,
+                        live ? () => _run(SessionVerb.mark) : null,
+                      ),
+                    deleteButton(
+                      live: live,
+                      onConfirm: () => _run(SessionVerb.delete),
+                    ),
+                    if (s.model case final model?) modelChip(model),
+                    ShowAllButton(
+                      prefix: 'session',
+                      all: _all,
+                      onTap: () => setState(() => _all = !_all),
+                    ),
+                  ],
+                ),
               SessionCompose(
                 session: s,
                 text: _text,
@@ -224,43 +285,7 @@ class _SessionSheetState extends State<SessionSheet> {
                 onSend: () => unawaited(_send()),
                 onStop: () =>
                     unawaited(_talk(kSessionStop, stopBody(widget.session.id))),
-              ),
-              Wrap(
-                spacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (wide)
-                    sessionButton(
-                      'resume',
-                      Icons.terminal,
-                      live ? () => _run(SessionVerb.resume) : null,
-                    ),
-                  sessionButton(
-                    'copy',
-                    _copied ? Icons.check : Icons.content_copy,
-                    _copy,
-                  ),
-                  handoffButton(
-                    live: live,
-                    blocked: s.movable ? null : s.moveReason,
-                    onRun: () => _run(SessionVerb.handoff),
-                  ),
-                  if (s.mark == SessionMark.manual)
-                    sessionButton(
-                      'unmark',
-                      Icons.replay,
-                      live ? () => _run(SessionVerb.mark, unmark: true) : null,
-                    )
-                  else if (!s.done)
-                    sessionButton(
-                      'mark',
-                      Icons.task_alt,
-                      live ? () => _run(SessionVerb.mark) : null,
-                    ),
-                  deleteButton(
-                    live: live,
-                    onConfirm: () => _run(SessionVerb.delete),
-                  ),
+                tail: [
                   if (_busy)
                     SizedBox.square(
                       dimension: AppSpacing.lg,
@@ -270,6 +295,16 @@ class _SessionSheetState extends State<SessionSheet> {
                     ),
                   if (outcome != null)
                     outcomeGlyph(outcome, key: const Key('session-outcome')),
+                  MoreButton(
+                    prefix: 'session',
+                    open: _more,
+                    alert: s.turnFailed
+                        ? '${spoken['failed']}: ${s.turn?.reason ?? ''}'
+                        : s.continuedBy == null
+                        ? ''
+                        : '${spoken['continued']} another session',
+                    onTap: () => setState(() => _more = !_more),
+                  ),
                 ],
               ),
             ],
