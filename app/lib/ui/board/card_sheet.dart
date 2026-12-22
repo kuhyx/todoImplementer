@@ -1,10 +1,13 @@
 /// The card sheet, in the same format as a session's sheet (kuhy,
 /// 2026-12-14: "I want ALL of the tasks to ALWAYS use the same format";
 /// DOCS-term.md, "Every card in one format"): the title and one meta line
-/// (status glyph, repo, model), the transcript of the card's Claude Code
+/// (status glyph, repo), the transcript of the card's Claude Code
 /// session (the note's own text until it has one), the message box with
 /// send, and a row of the card's server actions. A card with no session yet
-/// (Backlog) has its model and priority pickers where the message box goes.
+/// (Backlog) has its model and priority pickers where the message box goes;
+/// a running one has its model and effort chips, a sliding line each, above
+/// the box, as the web drawer keeps them (kuhy, 2026-12-22: "i am not able
+/// to set effort level in todo implementrr mobile app").
 /// Results come back over the relay; a refusal shows as its code glyph in
 /// red.
 library;
@@ -205,16 +208,25 @@ class _CardSheetState extends State<CardSheet> {
     await _load();
   }
 
-  /// The model the card runs on: the picker's label for its value.
-  String? _model(CardAction? pick) {
-    final value = pick?.value;
-    if (pick == null || value == null) return null;
-    return pick.choices.where((c) => c.id == value).firstOrNull?.label ?? value;
-  }
+  /// The model and effort chips: [model] and [effort] pickers when offered.
+  List<Widget> _pickers(CardAction? model, CardAction? effort) => [
+    if (model != null)
+      ModelPicker(
+        action: model,
+        onPick: (id) async =>
+            await _settle(await _send('task_model', {'model': id})),
+      ),
+    if (effort != null)
+      ModelPicker(
+        action: effort,
+        prefix: 'effort',
+        onPick: (id) async =>
+            await _settle(await _send('task_effort', {'effort': id})),
+      ),
+  ];
 
-  Widget _meta(TaskCard card, CardAction? pick) {
+  Widget _meta(TaskCard card) {
     const muted = TextStyle(color: AppPalette.mutedOnDark);
-    final model = _model(pick);
     return Row(
       children: [
         Icon(
@@ -228,10 +240,6 @@ class _CardSheetState extends State<CardSheet> {
           Flexible(
             child: Text(repo, style: muted, overflow: TextOverflow.ellipsis),
           ),
-        if (model != null) ...[
-          const SizedBox(width: AppSpacing.sm),
-          Text(model, key: const Key('sheet-model'), style: muted),
-        ],
       ],
     );
   }
@@ -283,12 +291,8 @@ class _CardSheetState extends State<CardSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(card.title, style: Theme.of(context).textTheme.titleMedium),
-              _meta(
-                card,
-                // T2477: the model shows in one place, so not here while the
-                // picker (its pressed button) is drawn below
-                offers.containsKey('send') ? offers['model'] : null,
-              ),
+              // T2477: the model shows in one place, its picker below
+              _meta(card),
               if (card.parts.isNotEmpty)
                 ConstrainedBox(
                   // the parts and their pens (856c0f0a) above the feed
@@ -303,7 +307,16 @@ class _CardSheetState extends State<CardSheet> {
                 ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(child: _feedView(card)),
-              if (offers['send'] case final send?)
+              if (offers['send'] case final send?) ...[
+                for (final (i, pick) in _pickers(
+                  offers['model'],
+                  offers['effort'],
+                ).indexed)
+                  SingleChildScrollView(
+                    key: ValueKey('sheet-pickers-$i'),
+                    scrollDirection: Axis.horizontal,
+                    child: pick,
+                  ),
                 ImageStrip(
                   attach: _images,
                   prefix: 'sheet',
@@ -315,8 +328,8 @@ class _CardSheetState extends State<CardSheet> {
                     maxLines: 5,
                   ),
                   trailing: ActionBar(actions: [send], onRun: _run),
-                )
-              else ...[
+                ),
+              ] else ...[
                 if (offers['done-when'] case final done?)
                   Row(
                     children: [
@@ -339,20 +352,7 @@ class _CardSheetState extends State<CardSheet> {
                       ActionBar(actions: [done], onRun: _run),
                     ],
                   ),
-                if (offers['model'] case final pick?)
-                  ModelPicker(
-                    action: pick,
-                    onPick: (id) async =>
-                        await _settle(await _send('task_model', {'model': id})),
-                  ),
-                if (offers['effort'] case final pick?)
-                  ModelPicker(
-                    action: pick,
-                    prefix: 'effort',
-                    onPick: (id) async => await _settle(
-                      await _send('task_effort', {'effort': id}),
-                    ),
-                  ),
+                ..._pickers(offers['model'], offers['effort']),
                 ?priorityRow(offers['priority'], (p) async {
                   await _settle(await _send('task_priority', {'priority': p}));
                 }),

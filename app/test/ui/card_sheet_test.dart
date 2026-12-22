@@ -309,4 +309,37 @@ void main() {
       'args': {'effort': 'max'},
     });
   });
+
+  testWidgets('a running card sets its effort and model beside the message '
+      'box', (tester) async {
+    // kuhy, 2026-12-22: "i am not able to set effort level in todo
+    // implementrr mobile app"
+    final effort = {
+      ...action('effort', value: 'high'),
+      'choices': [
+        {'id': 'high', 'label': 'high', 'note': 'default'},
+        {'id': 'max', 'label': 'max'},
+      ],
+    };
+    final model = {
+      ...action('model', value: 'claude-opus-5-5'),
+      'choices': [
+        {'id': 'claude-opus-5-5', 'label': 'Opus 5.5'},
+        {'id': 'claude-haiku-5-5', 'label': 'Haiku 5.5'},
+      ],
+    };
+    final relay = await _open(tester, _card([action('send'), model, effort]));
+    expect(find.byKey(const ValueKey('sheet-pickers-1')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('model-claude-haiku-5-5')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('send-text')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('effort-max')));
+    await tester.pumpAndSettle();
+    _sent(relay.acts.single, 'task_effort', {
+      'card': 'c1',
+      'args': {'effort': 'max'},
+    });
+  });
 }
