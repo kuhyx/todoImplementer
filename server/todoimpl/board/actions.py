@@ -96,7 +96,7 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     if status in WONT:  # T2045: abandons every note behind the card
         out.append(Action("wont", "Won't do", confirm=True))
     if status not in DONE:  # T2064: kuhy did it himself; the one thing a push in flight cannot take
-        why = DONE_WHY.get(status)  # a tap, no hold or second click (kuhy, 2026-12-22: "should trigger ... 100ms")
+        why = DONE_WHY.get(status)  # one tap, no hold or second click (kuhy, 2026-12-22, 21b9c44a-0)
         out.append(Action("done-manually", "Done manually", why is None, why))
     if run is not None and status not in DONE:
         out += _session(run, status) + _model(run, status)
