@@ -122,6 +122,11 @@ The app (T2330-T2336) offers gallery, camera and keyboard paste in both note box
 chips; the phone re-encodes picks to 1600 px JPEG, and `image_attach.dart` shrinks anything else to fit. Because the
 relay seals each `req` into one RTDB string (10 MB cap, about 16/9 of the bytes after two base64 passes), one image
 may be 4.5 MB; there is no count cap; a refusal shows as a red glyph.
+Any file goes too (kuhy, 2026-12-22: "attach anything not only images ... files, pdfs, documents, binaries
+whatever"): an item that is no image is `[File #N]` in the same numbering, a staged one up to 100 MB (the page's
+picker has no type filter; file chips show the name), an inline one as `{data_b64, name}` (the app's Files button,
+`file_selector`, 4.5 MB). The inbox copy keeps the name's extension, the note's legend reads `kuhy attached files:`
+with `[File #N] = <path>` lines, and New task links it as `[File #N]` above `[<n>.<ext>](…)`.
 
 ## Results and errors
 

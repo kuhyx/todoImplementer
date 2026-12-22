@@ -57,7 +57,7 @@ abstract class Busy {
     let answer: MutationResult | null = null;
     try {
       if (images !== undefined && images.count > 0) {
-        this.waiting = `Uploading the images (POST ${routes.upload})…`;
+        this.waiting = `Uploading the attachments (POST ${routes.upload})…`;
         this.paint();
       }
       const references = images === undefined ? [] : await images.upload(csrf);

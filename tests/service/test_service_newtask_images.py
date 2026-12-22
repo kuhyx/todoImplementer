@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from servicefakes import Rig
-from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
 from todoimpl.newtask import images as dufs
 from todoimpl.newtask import uploads
@@ -63,12 +62,13 @@ def test_t2321_the_session_reads_each_number_next_to_its_local_path(
     assert f"see [Image #1]\n\n[Image #1]\n![]({folder / '1.png'})" in local
 
 
-def test_t2321_a_staged_file_that_is_not_an_image_refuses_and_writes_nothing(
+def test_a_staged_file_that_is_not_an_image_is_a_numbered_file_link(
     rig: Rig, roots: tuple[Path, Path]
 ) -> None:
-    pictures, staging = roots
-    with pytest.raises(BackendError) as caught:
-        create(rig, NewTask("kuhyx/fresh", "Fix it", "", (JPEG, stage(b"%PDF-1", "x.png"))))
-    assert caught.value.message == "image 2 is not a PNG, JPEG, WebP or GIF"
-    assert not pictures.exists()
-    assert len(list(staging.iterdir())) == 1
+    # Attach anything (kuhy, 2026-12-22): a PDF named x.png is no image: `[File #2]`, linked, not inlined.
+    pictures, _ = roots
+    text = create(rig, NewTask("kuhyx/fresh", "Fix it", "", (JPEG, stage(b"%PDF-1", "x.png"))))
+    assert re.search(rf"\[Image #1\]\n!\[\]\({URL}/[\w-]+/1\.jpg\)", text)
+    assert re.search(rf"\[File #2\]\n\[2\.png\]\({URL}/[\w-]+/2\.png\)", text)
+    (folder,) = pictures.iterdir()
+    assert (folder / "2.png").read_bytes() == b"%PDF-1"

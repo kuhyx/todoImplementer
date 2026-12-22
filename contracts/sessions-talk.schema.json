@@ -23,7 +23,7 @@
       "properties": {
         "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
         "text": {"type": "string", "minLength": 1, "maxLength": 100000},
-        "images": {"type": "array", "maxItems": 20, "description": "Numbered images, `[Image #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64}` (the phone through the relay), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 1, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}}, "additionalProperties": false}}
+        "images": {"type": "array", "maxItems": 20, "description": "Numbered images and files, `[Image #N]` / `[File #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64, name?}` (the phone through the relay; a file needs its name), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 2, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}, "name": {"type": "string"}}, "additionalProperties": false}}
       },
       "required": ["id", "text"],
       "additionalProperties": false
@@ -35,7 +35,7 @@
         "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
         "model": {"type": "string", "pattern": "^claude-(fable|opus|sonnet|haiku)-[0-9]+(-[0-9]{1,2})?(-[0-9]{8})?$", "description": "A family id (server modelpick.known); an older version runs its family's newest (modelfeed)."},
         "text": {"type": "string", "minLength": 1, "maxLength": 100000},
-        "images": {"type": "array", "maxItems": 20, "description": "Numbered images, `[Image #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64}` (the phone through the relay), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 1, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}}, "additionalProperties": false}}
+        "images": {"type": "array", "maxItems": 20, "description": "Numbered images and files, `[Image #N]` / `[File #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64, name?}` (the phone through the relay; a file needs its name), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 2, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}, "name": {"type": "string"}}, "additionalProperties": false}}
       },
       "required": ["repo", "model", "text"],
       "additionalProperties": false

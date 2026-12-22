@@ -28,6 +28,9 @@ dependencies:
       url: https://github.com/kuhyx/utils
       ref: design_system-v0.5.3
       path: design_system
+  # Any file for Send to Claude and New task, beside the images (kuhy, 2026-12-22:
+  # "attach anything not only images"); flutter.dev's own, the system document picker.
+  file_selector: 1.1.0
   flutter:
     sdk: flutter
   # One-tap Google ID token via the framework AccountManager chooser (FOSS).

@@ -114,7 +114,7 @@ export const talk = {
   stop: "stop the turn",
   stopping: "stopping…",
   toolError: "the tool answered an error",
-  tooManyImages: "at most 20 images",
+  tooManyImages: "at most 20 images and files",
   transcript: "transcript",
   waiting: "waiting for you: the turn ended and its transcript is unread",
   waitPoll: "Watching for Claude's next lines…",

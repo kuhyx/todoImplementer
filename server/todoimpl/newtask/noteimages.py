@@ -2,7 +2,10 @@
 
 An `image_ref` (contracts/requests.schema.json) is `{upload: <id>}` (staged by POST /api/upload, the page's
 way, 10 MB) or `{data_b64}` (inline, the phone's way through the relay, 6 MB). Item N is `[Image #N]` in
-kuhy's text. The type comes from the first bytes, never the name: png, jpeg, webp or gif only.
+kuhy's text. An image's type comes from its first bytes, never the name: png, jpeg, webp or gif. A staged
+upload that is no image is a file (kuhy, 2026-12-22: "attach anything not only images ... files, pdfs,
+documents, binaries whatever"): `[File #N]`, up to `uploads.MAX_FILE`, its extension from its name; so is
+`{data_b64, name}` inline (the phone's session send). N counts images and files together.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import uploads
+from . import images, uploads
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,9 +28,18 @@ MAX_IMAGES = 1000  # no real cap (kuhy, 2026-11-21): the bytes are capped, uploa
 KINDS = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF87a", "gif"), (b"GIF89a", "gif"))
 NOT_IMAGE = "is not a PNG, JPEG, WebP or GIF"
 LEGEND = "(runner) kuhy attached images:"
+FILES_LEGEND = "(runner) kuhy attached files:"
 
 
-type Ref = bytes | str  # inline bytes, or a staged upload id
+@dataclass(frozen=True)
+class Named:
+    """Inline bytes of a file that is no image, with the name its extension comes from."""
+
+    blob: bytes
+    name: str
+
+
+type Ref = bytes | str | Named  # inline image bytes, a staged upload id, or an inline named file
 
 
 class ImageError(ValueError):
@@ -50,13 +62,13 @@ def kind(head: bytes) -> str | None:
 
 
 def _ref(number: int, item: object) -> Ref:
-    bad = ImageError(f"image {number} must be {{upload}} or {{data_b64}}")
-    if not isinstance(item, dict) or len(item) != 1:
+    bad = ImageError(f"image {number} must be {{upload}} or {{data_b64, name?}}")
+    if not isinstance(item, dict) or not item:
         raise bad
-    ((key, value),) = item.items()
-    if key == "upload" and isinstance(value, str) and uploads.ID.fullmatch(value):
+    if set(item) == {"upload"} and isinstance(value := item["upload"], str) and uploads.ID.fullmatch(value):
         return value
-    if key != "data_b64" or not isinstance(value, str):
+    value, name = item.get("data_b64"), item.get("name", "")
+    if not set(item) <= {"data_b64", "name"} or not isinstance(value, str) or not isinstance(name, str):
         raise bad
     try:
         blob = base64.b64decode(value, validate=True)
@@ -66,10 +78,12 @@ def _ref(number: int, item: object) -> Ref:
     if len(blob) > MAX_INLINE:
         msg = f"image {number} is over {MAX_INLINE // uploads.MB} MB"
         raise ImageError(msg)
-    if kind(blob[:12]) is None:
+    if kind(blob[:12]) is not None:
+        return blob
+    if not name.strip():  # without a name only an image comes inline
         msg = f"image {number} {NOT_IMAGE}"
         raise ImageError(msg)
-    return blob
+    return Named(blob, name)
 
 
 def parse(raw: object) -> tuple[Ref, ...]:
@@ -87,30 +101,34 @@ def parse(raw: object) -> tuple[Ref, ...]:
     return tuple(refs)
 
 
-def _source(ref: Ref, base: Path) -> tuple[bytes, int, bytes | Path]:
-    """Return (first bytes, size, source) of one ref; a staged one must still be there."""
+def _source(ref: Ref, base: Path) -> tuple[bytes, int, bytes | Path, str]:
+    """Return (first bytes, size, source, name) of one ref; a staged one must still be there."""
     if isinstance(ref, bytes):
-        return ref[:12], len(ref), ref
+        return ref[:12], len(ref), ref, ""
+    if isinstance(ref, Named):
+        return ref.blob[:12], len(ref.blob), ref.blob, ref.name
     staged = uploads.claim((ref,), base)
     if isinstance(staged, str):
         raise ImageError(staged)
     (found,) = staged
     with found.path.open("rb") as file:
-        return file.read(12), found.size, found.path
+        return file.read(12), found.size, found.path, found.name
 
 
 def resolve(refs: Sequence[Ref], base: Path) -> tuple[Picture, ...]:
     """Check every ref by size and first bytes before anything moves; raise ImageError on a bad one."""
     out: list[Picture] = []
     for number, ref in enumerate(refs, 1):
-        head, size, source = _source(ref, base)
-        if size > MAX_IMAGE:
-            msg = f"image {number} is over {MAX_IMAGE // uploads.MB} MB"
-            raise ImageError(msg)
-        if (ext := kind(head)) is None:
+        head, size, source, name = _source(ref, base)
+        ext = kind(head)
+        if ext is None and not name:  # nameless inline bytes are the phone's old image way: images only
             msg = f"image {number} {NOT_IMAGE}"
             raise ImageError(msg)
-        out.append(Picture(ext, source))
+        cap = MAX_IMAGE if ext is not None else uploads.MAX_FILE
+        if size > cap:
+            msg = f"{'image' if ext is not None else 'file'} {number} is over {cap // uploads.MB} MB"
+            raise ImageError(msg)
+        out.append(Picture(ext or images.extension_of(name), source))
     return tuple(out)
 
 
@@ -135,7 +153,20 @@ def release(pictures: Sequence[Picture]) -> None:
             shutil.rmtree(picture.source.parent, ignore_errors=True)
 
 
+def is_image(path: Path) -> bool:
+    """Return whether a written attachment is an image by its bytes (`[Image #N]`), else a file."""
+    try:
+        with path.open("rb") as file:
+            return kind(file.read(12)) is not None
+    except OSError:
+        return False
+
+
 def legend(paths: Sequence[Path]) -> str:
-    """Return the lines that map `[Image #N]` to its file for the session, or "" without images."""
-    lines = [f"[Image #{number}] = {path}" for number, path in enumerate(paths, 1)]
-    return "\n".join([LEGEND, *lines]) if lines else ""
+    """Return the lines that map `[Image #N]` / `[File #N]` to its file for the session, or "" without any."""
+    lines = [
+        f"[{'Image' if is_image(path) else 'File'} #{number}] = {path}"
+        for number, path in enumerate(paths, 1)
+    ]
+    head = LEGEND if all(map(is_image, paths)) else FILES_LEGEND
+    return "\n".join([head, *lines]) if lines else ""
