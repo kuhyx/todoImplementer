@@ -10,7 +10,7 @@ if [ ! -f lib/config/firebase_local.dart ]; then
     dart run tool/write_firebase_config.dart --placeholder
 fi
 flutter build web --release --no-wasm-dry-run --csp --no-web-resources-cdn --no-source-maps \
-    --base-href "${SITE_BASE:-/apps/todoimplementer/}" --dart-define=SITE_APP=true \
+    --base-href "${SITE_BASE:-/apps/todo-implementer/}" --dart-define=SITE_APP=true \
     -o build/site
 about='A board that takes a note through spec, plan, build, check and ship with your own coding agent. Kept in your browser.'
 sed -i \

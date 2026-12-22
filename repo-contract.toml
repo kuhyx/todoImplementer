@@ -2,7 +2,7 @@
 # (rules: ~/src/utils/site_app/CLAUDE.md).
 
 [site_app]
-name = "todoimplementer"
+name = "todo-implementer"
 title = "todoImplementer"
 summary = "A board that takes a note through six steps with your own coding agent: copy the prompt, paste the reply."
 kind = "tool"
