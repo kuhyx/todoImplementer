@@ -6,6 +6,9 @@
 /// result. Prompts still in the outbox show last, with the unsent glyph;
 /// before them, messages sent that no prompt read holds yet, with the sent
 /// glyph (Claude Code takes one typed mid-turn in at its next step).
+/// Unless [TranscriptView.all], only Claude's replies and thinking show, with
+/// those two kinds of waiting message, and a spinner while the turn runs
+/// (kuhy, 2026-12-22: "hide everything wxcept claude reponses and thinking").
 library;
 
 import 'dart:async';
@@ -20,13 +23,21 @@ import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 /// The scrolling transcript of [feed], with [unsent] prompts at its end.
 class TranscriptView extends StatefulWidget {
   /// Creates the view.
-  const new({required this.feed, this.unsent = const [], super.key});
+  const new({
+    required this.feed,
+    this.unsent = const [],
+    this.all = true,
+    super.key,
+  });
 
   /// The transcript.
   final TranscriptFeed feed;
 
   /// Prompts kept offline, oldest first.
   final List<String> unsent;
+
+  /// Prompts and tool rows show too.
+  final bool all;
 
   @override
   State<TranscriptView> createState() => _TranscriptViewState();
@@ -39,6 +50,18 @@ class _TranscriptViewState extends State<TranscriptView> {
   void _toggle(String key) => setState(() {
     if (!_open.remove(key)) _open.add(key);
   });
+
+  /// The places in [TranscriptFeed.entries] that show, oldest first. A whole
+  /// session without a word of Claude's shows as it is, not as a blank.
+  List<int> _shown(TranscriptFeed feed) {
+    final every = [for (var i = 0; i < feed.entries.length; i++) i];
+    if (widget.all) return every;
+    final said = [
+      for (final i in every)
+        if (feed.entries[i].kind case EntryKind.reply || EntryKind.thinking) i,
+    ];
+    return said.isEmpty && !feed.more && !feed.running ? every : said;
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -74,8 +97,12 @@ class _TranscriptViewState extends State<TranscriptView> {
       }
       final entries = feed.entries;
       final sent = feed.sent;
+      final shown = _shown(feed);
       final older = feed.more ? 1 : 0;
-      final count = unsent.length + sent.length + entries.length + older;
+      // Without the tool rows nothing else says that the turn goes on.
+      final working = feed.running && !widget.all ? 1 : 0;
+      final count =
+          working + unsent.length + sent.length + shown.length + older;
       // Reversed: index 0 is the newest, so the list opens at the bottom
       // and grows upwards as older pages arrive.
       return ListView.builder(
@@ -83,7 +110,9 @@ class _TranscriptViewState extends State<TranscriptView> {
         reverse: true,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         itemCount: count,
-        itemBuilder: (context, i) {
+        itemBuilder: (context, index) {
+          if (index < working) return _working();
+          final i = index - working;
           if (i < unsent.length) {
             return _unsent(unsent.length - 1 - i, unsent);
           }
@@ -91,14 +120,29 @@ class _TranscriptViewState extends State<TranscriptView> {
           if (waiting < sent.length) {
             return _sent(sent.length - 1 - waiting, sent);
           }
-          final at = entries.length - 1 - (waiting - sent.length);
+          final at = shown.length - 1 - (waiting - sent.length);
           if (at < 0) {
             return _Older(key: ValueKey('older-${entries.length}'), feed: feed);
           }
-          return _entry(entries[at], at);
+          return _entry(entries[shown[at]], shown[at]);
         },
       );
     },
+  );
+
+  Widget _working() => Padding(
+    key: const Key('transcript-working'),
+    padding: const EdgeInsets.all(AppSpacing.sm),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox.square(
+        dimension: AppSpacing.md,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          semanticsLabel: spoken['working'],
+        ),
+      ),
+    ),
   );
 
   Widget _unsent(int n, List<String> unsent) => Padding(
@@ -147,6 +191,21 @@ class _TranscriptViewState extends State<TranscriptView> {
       key: ValueKey('entry-$at'),
       padding: const EdgeInsets.only(top: AppSpacing.xs, right: AppSpacing.lg),
       child: _bubble(e.text, mine: false),
+    ),
+    EntryKind.thinking => Padding(
+      key: ValueKey('thinking-$at'),
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpacing.xs,
+        horizontal: AppSpacing.sm,
+      ),
+      child: SelectableText(
+        e.text,
+        style: const TextStyle(
+          fontSize: AppTextSize.caption,
+          fontStyle: FontStyle.italic,
+          color: AppPalette.mutedOnDark,
+        ),
+      ),
     ),
     EntryKind.tool => _tool(e, e.id ?? 'at-$at'),
   };

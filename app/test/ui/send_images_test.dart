@@ -82,6 +82,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('card-c1')));
     await settle(tester);
     await tester.enterText(_key('send-text'), 'see');
+    await _tap(tester, _key('sheet-attach'));
     await _tap(tester, _key('sheet-camera'));
     expect(calls.single, (PickFrom.camera, kPickAll));
     expect(_chip('sheet', 1), findsOneWidget);
@@ -184,6 +185,7 @@ void main() {
       await open(tester);
       await settle(tester);
       final prefix = name == 'new task' ? 'nt' : 'sheet';
+      if (prefix == 'sheet') await _tap(tester, _key('sheet-attach'));
       await _tap(tester, _key('$prefix-gallery'));
       expect(_chip(prefix, 8), findsOneWidget);
       final send = name == 'new task'

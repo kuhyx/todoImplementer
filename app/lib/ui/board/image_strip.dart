@@ -88,8 +88,9 @@ PickFiles filePicker = pickFiles;
 };
 
 /// The row for [attach]; keys start with [prefix]. With a [field] the
-/// buttons share one row with it (and [trailing], the send arrow) and the
-/// chips go in a strip above, so no control sits below the fold.
+/// buttons fold into one + menu before it, [trailing] (the send arrow) ends
+/// the row and the chips go in a strip above: one line even on a phone
+/// (kuhy, 2026-12-22).
 class ImageStrip extends StatefulWidget {
   /// Creates the row.
   const new({
@@ -119,8 +120,10 @@ class ImageStrip extends StatefulWidget {
 
 class _ImageStripState extends State<ImageStrip> {
   bool _busy = false;
+  final _menu = MenuController();
 
   Future<void> _pick(PickFrom from) async {
+    _menu.close();
     final attach = widget.attach;
     setState(() => _busy = true);
     try {
@@ -135,6 +138,7 @@ class _ImageStripState extends State<ImageStrip> {
   }
 
   Future<void> _pickFiles() async {
+    _menu.close();
     final attach = widget.attach;
     setState(() => _busy = true);
     try {
@@ -231,7 +235,7 @@ class _ImageStripState extends State<ImageStrip> {
     );
   }
 
-  List<Widget> _buttons() => [
+  List<Widget> _sources() => [
     _button(PickFrom.gallery, Icons.photo_library_outlined, 'Gallery'),
     _button(PickFrom.camera, Icons.photo_camera_outlined, 'Camera'),
     IconButton(
@@ -239,8 +243,20 @@ class _ImageStripState extends State<ImageStrip> {
       icon: const Icon(Icons.attach_file, semanticLabel: 'Files'),
       onPressed: _busy ? null : _pickFiles,
     ),
-    _state(),
   ];
+
+  /// The + before a field: its menu holds the three sources.
+  Widget _plus() => MenuAnchor(
+    controller: _menu,
+    menuChildren: [Row(mainAxisSize: MainAxisSize.min, children: _sources())],
+    child: IconButton(
+      key: Key('${widget.prefix}-attach'),
+      icon: const Icon(Icons.add, semanticLabel: 'Attach'),
+      onPressed: _busy
+          ? null
+          : () => _menu.isOpen ? _menu.close() : _menu.open(),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -251,7 +267,8 @@ class _ImageStripState extends State<ImageStrip> {
       if (field == null) {
         return Row(
           children: [
-            ..._buttons(),
+            ..._sources(),
+            _state(),
             Expanded(child: _chips(images)),
             ?widget.trailing,
           ],
@@ -263,7 +280,8 @@ class _ImageStripState extends State<ImageStrip> {
           if (images.isNotEmpty) _chips(images),
           Row(
             children: [
-              ..._buttons(),
+              _plus(),
+              _state(),
               Expanded(child: field),
               ?widget.trailing,
             ],

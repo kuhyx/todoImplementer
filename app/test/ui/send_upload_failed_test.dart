@@ -50,6 +50,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('card-c1')));
     await settle(tester);
     await tester.enterText(_key('send-text'), 'see');
+    await _tap(tester, _key('sheet-attach'));
     await _tap(tester, _key('sheet-gallery'));
     await _tap(tester, find.byKey(const ValueKey('action-send')));
     expect(relay.acts.map((s) => s.$1), ['image_upload']);

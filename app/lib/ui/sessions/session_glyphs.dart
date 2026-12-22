@@ -97,6 +97,7 @@ const spoken = <String, String>{
   'unsent': 'unsent: goes out on the next sync',
   'sent': 'sent: Claude takes it in at its next step',
   'older': 'loading older entries',
+  'working': 'Claude is working',
   'cut': 'cut at 4,000 characters',
 };
 

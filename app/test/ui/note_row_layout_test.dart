@@ -1,5 +1,6 @@
-// T2339: the gallery and camera buttons sit in the text field's row (send
-// on the right) so a phone shows them without scrolling; chips go above.
+// T2339: the attach menu sits in the text field's row (send on the right) so
+// a phone shows it without scrolling, and its sources open on screen; chips
+// go above.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -26,18 +27,25 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Asserts the row of [prefix]: buttons on screen, hit-testable, left of
-/// the field, level with it.
-void _expectRow(WidgetTester tester, String prefix, String field) {
+/// Asserts the row of [prefix]: the attach button left of the field and level
+/// with it, its menu's buttons on screen and hit-testable.
+Future<void> _expectRow(
+  WidgetTester tester,
+  String prefix,
+  String field,
+) async {
   final box = tester.getRect(_key(field));
-  for (final b in ['gallery', 'camera']) {
+  final plus = tester.getRect(_key('$prefix-attach'));
+  expect(plus.right, lessThanOrEqualTo(box.left));
+  expect(plus.center.dy, inInclusiveRange(box.top, box.bottom));
+  await tester.tap(_key('$prefix-attach'));
+  await settle(tester);
+  for (final b in ['gallery', 'camera', 'files']) {
     final f = _key('$prefix-$b');
     expect(f.hitTestable(), findsOneWidget, reason: '$prefix-$b hit-testable');
     final r = tester.getRect(f);
     expect(_screen.contains(r.topLeft), isTrue, reason: '$b top-left');
     expect(_screen.contains(r.bottomRight), isTrue, reason: '$b bottom-right');
-    expect(r.right, lessThanOrEqualTo(box.left), reason: '$b left of field');
-    expect(r.center.dy, inInclusiveRange(box.top, box.bottom));
   }
 }
 
@@ -63,6 +71,6 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('card-a1')));
     await settle(tester);
-    _expectRow(tester, 'sheet', 'send-text');
+    await _expectRow(tester, 'sheet', 'send-text');
   });
 }

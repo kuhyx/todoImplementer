@@ -1,6 +1,6 @@
-/// The prompt box under a session's transcript: the notes' image strip
-/// around the text field, the session's last model as a read-only chip,
-/// and send, or stop while a phone or page turn runs. Send is live only
+/// The prompt box under a session's transcript, one row (kuhy, 2026-12-22):
+/// the notes' image strip around the text field, then send, or stop while a
+/// phone or page turn runs, and what the sheet puts after it. Send is live only
 /// when the server says so (`send_ok`); a tap on the disabled one shows the
 /// server's reason (`send_reason`) in a tooltip.
 library;
@@ -39,6 +39,7 @@ class SessionCompose extends StatelessWidget {
     required this.onSend,
     required this.onStop,
     this.sent = false,
+    this.tail = const [],
     super.key,
   });
 
@@ -56,6 +57,9 @@ class SessionCompose extends StatelessWidget {
 
   /// A send went out and the list has not caught up yet: send stays off.
   final bool sent;
+
+  /// What ends the row after send (the outcome glyph, the more button).
+  final List<Widget> tail;
 
   /// Sends the prompt.
   final VoidCallback onSend;
@@ -104,23 +108,19 @@ class SessionCompose extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (session.model case final model?) modelChip(model),
-      ImageStrip(
-        attach: images,
-        prefix: 'session',
-        field: TextField(
-          key: const Key('session-text'),
-          controller: text,
-          contentInsertionConfiguration: images.paste,
-          minLines: 1,
-          maxLines: 5,
-        ),
-        trailing: _trailing(),
-      ),
-    ],
+  Widget build(BuildContext context) => ImageStrip(
+    attach: images,
+    prefix: 'session',
+    field: TextField(
+      key: const Key('session-text'),
+      controller: text,
+      contentInsertionConfiguration: images.paste,
+      minLines: 1,
+      maxLines: 5,
+    ),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [_trailing(), ...tail],
+    ),
   );
 }

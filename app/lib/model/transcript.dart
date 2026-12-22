@@ -1,8 +1,9 @@
 /// One page of a session's transcript (`sessions.schema.json`
 /// `$defs/transcript` and `$defs/transcript_entry`): prompts and replies in
 /// full, one row per tool call (its input in full, its output cut at 4,000
-/// characters), a sub-agent call as one row. The server drops thinking,
-/// hook and system records; the app only draws what it gets.
+/// characters), a sub-agent call as one row. Claude's thinking
+/// comes where the session kept its text. The server drops hook and system
+/// records; the app only draws what it gets.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,9 @@ enum EntryKind {
 
   /// Claude's text.
   reply,
+
+  /// Claude's thinking, where the session kept its text.
+  thinking,
 
   /// One tool call.
   tool,
