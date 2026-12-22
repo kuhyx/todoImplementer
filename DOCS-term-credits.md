@@ -81,6 +81,12 @@ The CLI may also run a turn by itself, from queued input.
 - `term/creditdrain.py` reads those turns while the REPL waits for him, so they show in the pane.
 - When the API turns one down, the session goes to `claude` at once with a note to carry on
   (kuhy, 2026-12-20: d4ce7675-0 sat at an idle prompt after a reboot until his next message).
+- Only a turn's own messages (Claude's reply, a tool result) count as a running turn.
+  - A system or hook message between turns used to count too.
+  - Then his message waited for a turn that never came, and never ran.
+  - kuhy, 2026-12-22: 1a0b134a-0 and 00b221a0-0 sat a day like that after the reboot.
+- A turn that sends nothing for 10 minutes while his message waits gives up.
+  - The session and his message go to `claude` on the plan.
 
 ## The context cap goes on on the credits
 

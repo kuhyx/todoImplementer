@@ -129,3 +129,91 @@ def test_his_message_goes_straight_in_when_the_cli_is_quiet(ready: Path) -> None
     repl, _ = _repl(ready, Feed([]))
     repl.queue.put_nowait("hello")
     assert _run(repl) == ("hello", None)
+
+
+@dataclass
+class SystemMessage:
+    subtype: str = "hook_response"
+
+
+class Hang:
+    """A client that sends `first` and then nothing more, as the CLI did after the reboot of 2026-12-21."""
+
+    def __init__(self, first: list[Any]) -> None:  # noqa: D107
+        self.first = first
+
+    async def receive_response(self) -> Any:  # noqa: ANN401
+        for msg in self.first:
+            yield msg
+        self.first = []
+        await asyncio.Event().wait()
+
+    async def interrupt(self) -> None:  # noqa: D102
+        return None
+
+
+def test_a_system_message_between_turns_does_not_hold_his_message(ready: Path) -> None:
+    """kuhy, 2026-12-22: 1a0b134a-0 sat a day on 'i want them started now' behind a turn that never came."""
+    repl, _ = _repl(ready, Hang([SystemMessage()]))
+
+    async def go() -> Any:  # noqa: ANN401
+        from todoimpl.term import creditdrain  # noqa: PLC0415
+
+        task = asyncio.ensure_future(creditdrain.next_input(repl))
+        await asyncio.sleep(0.05)
+        repl.queue.put_nowait("i want them started now")
+        return await asyncio.wait_for(task, 5)
+
+    assert asyncio.run(go()) == ("i want them started now", None)
+    assert repl.handoff is None and not repl.running
+
+
+def test_a_turn_gone_quiet_hands_his_message_to_the_plan(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from todoimpl.term import creditdrain  # noqa: PLC0415
+
+    monkeypatch.setattr(creditdrain, "STALL_S", 0.2)
+    repl, shown = _repl(ready, Hang([AssistantMessage([Block("working")], {})]))
+    repl.session = "sid-1"
+
+    async def go() -> Any:  # noqa: ANN401
+        task = asyncio.ensure_future(creditdrain.next_input(repl))
+        await asyncio.sleep(0.05)
+        repl.queue.put_nowait("go on")
+        return await asyncio.wait_for(task, 5)
+
+    assert asyncio.run(go()) == (None, "plan")
+    assert repl.handoff is not None and "--resume sid-1" in repl.handoff[2] and "go on" in repl.handoff[2]
+    assert any("went quiet" in s for s in shown) and any("a turn is running" in s for s in shown)
+
+
+class Slow:
+    """A client mid-turn when his message comes: Claude's reply now, the turn's ResultMessage a moment later."""
+
+    def __init__(self) -> None:  # noqa: D107
+        self.sent = False
+
+    async def receive_response(self) -> Any:  # noqa: ANN401
+        if self.sent:
+            await asyncio.Event().wait()
+        self.sent = True
+        yield AssistantMessage([Block("almost")], {})
+        await asyncio.sleep(0.2)
+        yield ResultMessage(0.1)
+
+    async def interrupt(self) -> None:  # noqa: D102
+        return None
+
+
+def test_his_message_waits_for_the_running_turn_then_goes_in(ready: Path) -> None:
+    repl, shown = _repl(ready, Slow())
+
+    async def go() -> Any:  # noqa: ANN401
+        from todoimpl.term import creditdrain  # noqa: PLC0415
+
+        task = asyncio.ensure_future(creditdrain.next_input(repl))
+        await asyncio.sleep(0.05)
+        repl.queue.put_nowait("next")
+        return await asyncio.wait_for(task, 5)
+
+    assert asyncio.run(go()) == ("next", None)
+    assert repl.handoff is None and any("a turn is running" in s for s in shown)

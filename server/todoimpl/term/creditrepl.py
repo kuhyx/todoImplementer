@@ -58,6 +58,7 @@ class Repl:
         self.keys, self.typed = Keys(), ""
         self.client: Any = None
         self.running = False
+        self.seen = time.monotonic()  # when the CLI last sent a message (`creditdrain` gives up on a quiet turn)
         self.total = 0.0  # the CLI's cumulative cost in this process, to price each turn
         self.handoff: list[str] | None = None
         self.taken: set[str] = set()  # handoffs already continued from

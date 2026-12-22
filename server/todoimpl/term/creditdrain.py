@@ -6,6 +6,12 @@ response requested"), then ran the board's reboot note as a second turn. `receiv
 ResultMessage, so the REPL showed an idle prompt while that second turn worked, and its "API Error: 400 You have
 reached your specified API usage limits" lay unread until his next message. Now the REPL also reads while it
 waits for him, so such a turn shows in the pane and a refusal hands the session to `claude` on the plan at once.
+
+kuhy, 2026-12-22 (1a0b134a-0, 00b221a0-0 after the reboot of 12-21): "i send a message but it ... never loads
+fully never gets acted on". Any message the CLI sent between turns (a system or hook event, no turn behind it)
+set `running`, so his message waited for the end of a turn that never came, for a day. Only a turn's own messages
+(Claude's reply, a tool result) mark one running now, and a turn that sends nothing for STALL_S seconds while his
+message waits hands the session and his message to `claude` on the plan ("dont use api usage use regular usage").
 """
 
 from __future__ import annotations
@@ -23,14 +29,19 @@ if TYPE_CHECKING:
 
 PLAN, CAP = "plan", "cap"  # how a turn ends when the session leaves the credits
 REFUSED = "free API credits refused the turn"
+STALLED = "the free API credits session went quiet mid-turn"
+STALL_S = 600.0  # no message from a turn this long while his message waits: give up on the credit session
+TURN_KINDS = frozenset({"AssistantMessage", "UserMessage"})  # only these mean a turn is running
 
 
 async def consume(repl: Repl, meter: Meter, prompt: str | None) -> str | None:
     """Show one turn's messages through its ResultMessage; PLAN (refused), CAP (stopped at the cap) or None."""
     capped = False
     async for msg in repl.client.receive_response():
-        repl.running = True
         kind = type(msg).__name__
+        repl.seen = time.monotonic()
+        if kind in TURN_KINDS:
+            repl.running = True
         if kind == "AssistantMessage":
             repl.show(msg.content)
             live.mark(repl.root, repl.card, meter.add(msg.message_id, msg.model, msg.usage))
@@ -83,11 +94,28 @@ async def next_input(repl: Repl) -> tuple[str | None, str | None]:
             with _quiet():
                 await reader
             return get.result(), None
-        end = await reader  # the CLI is mid-turn: let it finish first
-        if end is not None:  # it left the credits: his message goes to `claude` on the plan
-            repl.hand_to_plan(REFUSED if end == PLAN else "free API credits at this week's cap", get.result())
+        repl.write("[a turn is running: your message goes in when it ends]\n")
+        end = await _finish(repl, reader)  # the CLI is mid-turn: let it finish first
+        if end is not None:  # it left the credits or went quiet: his message goes to `claude` on the plan
+            why = {PLAN: REFUSED, CAP: "free API credits at this week's cap"}.get(end, STALLED)
+            repl.hand_to_plan(why, get.result())
             return None, PLAN
         return get.result(), None
+
+
+async def _finish(repl: Repl, reader: asyncio.Future[str | None]) -> str | None:
+    """Wait for the turn `reader` reads to end; STALLED when it sends nothing for STALL_S seconds."""
+    while True:
+        left = repl.seen + STALL_S - time.monotonic()
+        if left > 0:
+            done, _ = await asyncio.wait({reader}, timeout=left)
+            if reader in done:
+                return reader.result()
+            continue
+        reader.cancel()
+        with _quiet():
+            await reader
+        return STALLED
 
 
 class _quiet:
