@@ -12,12 +12,13 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from todoimpl import effortpick, modelpick
 from todoimpl.board.clone import wants_public
 from todoimpl.board.repos import repo_path
 from todoimpl.board.state import RunState, load, run_dir, save
 from todoimpl.board.types import is_manual
 from todoimpl.repotask.ids import repo_card_id
-from todoimpl.runner import batchshot
+from todoimpl.runner import batchshot, prepin
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella.note import is_umbrella
 
@@ -224,10 +225,26 @@ class TriageService:
                 self.scheduler.start(card.id, auto_ship=auto_ship)
         except Exception as exc:  # noqa: BLE001 - whatever failed, kuhy sees it on the card and may Retry
             log.warning("start of %s failed: %s", card.id, exc)
-            save(directory, RunState(card.id, "failed", error=f"start: {exc}", started_at=self._clock()))
+            self._rest_failed(directory, card.id, f"start: {exc}")
         finally:
             self._busy.discard(card.id)
             self.cache.poke()
+
+    def _rest_failed(self, directory: Path, card: str, error: str) -> None:
+        """Rest the card as a failed run that keeps kuhy's model and effort picks.
+
+        kuhy (2026-12-22, 0a14297a-0): he picked Fable at xhigh before Start; the failed start wrote a bare run,
+        whose pickers read only the run's pins, so the sheet showed Sonnet at high ("i picked fable on purpose").
+        The picks saved before Start move into the failed run, and a run's own pins stay.
+        """
+        old = load(directory)
+        st = RunState(card, "failed", error=error, started_at=self._clock())
+        for key in (modelpick.PIN, effortpick.PIN):
+            if old is not None and isinstance(old.extra.get(key), str):
+                st.extra[key] = old.extra[key]
+        prepin.adopt(st, directory)
+        effortpick.adopt(st, directory)
+        save(directory, st)
 
     def _create(self, card: CardTask, *, auto_ship: bool | None) -> None:
         """Make the repo, give it to the note, start the repo's card; a failure rests as a failed run."""
@@ -245,7 +262,7 @@ class TriageService:
             self.scheduler.start(new, auto_ship=auto_ship)
         except Exception as exc:  # noqa: BLE001 - whatever failed, kuhy sees it on the card and may Retry
             log.warning("new repo for %s failed: %s", card.id, exc)
-            save(directory, RunState(card.id, "failed", error=f"new repo: {exc}", started_at=self._clock()))
+            self._rest_failed(directory, card.id, f"new repo: {exc}")
         finally:
             self._busy.discard(card.id)
             self.cache.poke()

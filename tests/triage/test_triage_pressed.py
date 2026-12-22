@@ -9,7 +9,9 @@ from conftest import Triage
 from servicefakes import Rig
 from todoimpl.board.state import load, run_dir
 from todoimpl.http.backend import BackendError
+from todoimpl import effortpick
 from todoimpl.repotask.ids import repo_card_id
+from todoimpl.runner import prepin
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.triage import label
 from todoimpl.triage.classify import PRESSED
@@ -132,6 +134,21 @@ def test_t2092_a_failed_errand_start_rests_failed_and_retry_asks_again(rig: Rig,
     rig.backend.start(card)  # Retry goes through the same path
     assert len(run.prompts) == 2
     assert start_ids(rig)[-1] == repo_card_id("kuhyx/me-logo")
+
+
+def test_0a14297a_a_failed_start_keeps_the_model_and_effort_he_picked(rig: Rig, triage: Make) -> None:
+    """kuhy picked Fable at xhigh before Start; the failed start's sheet showed Sonnet at high."""
+    card = manual(rig)
+    prepin.save(run_dir(rig.root, card), "claude-fable-5-2")
+    effortpick.save(run_dir(rig.root, card), "xhigh")
+    rig.scheduler.failure = RunnerError("tmux said no", "conflict")
+    triage({"label": "manual", "reason": "an errand"}, {"label": "manual", "reason": "an errand"})
+    rig.backend.start(card)
+    shown = {a["id"]: a.get("value") for a in rig.card(card)["actions"]}
+    assert (shown["model"], shown["effort"]) == ("claude-fable-5-2", "xhigh")
+    rig.backend.start(card)  # a second failure keeps the run's own pins
+    shown = {a["id"]: a.get("value") for a in rig.card(card)["actions"]}
+    assert (shown["model"], shown["effort"]) == ("claude-fable-5-2", "xhigh")
 
 
 def test_t2092_a_second_click_while_it_is_triaged_is_refused(rig: Rig, triage: Make) -> None:
