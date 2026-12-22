@@ -71,7 +71,7 @@ export const transcriptEntry = z.strictObject({
   error: z.boolean(),
   id: z.string().nullable(),
   input: z.string().nullable(),
-  kind: z.enum(["prompt", "reply", "tool", "result"]),
+  kind: z.enum(["prompt", "reply", "thinking", "tool", "result"]),
   name: z.string().nullable(),
   output: z.string().nullable(),
   text: z.string(),

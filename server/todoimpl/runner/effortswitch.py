@@ -16,6 +16,7 @@ from todoimpl.board import state as store
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
+from todoimpl.term import shellpane as term_shellpane
 from todoimpl.term import status as term_status
 from todoimpl.term.effort import effort_of
 
@@ -52,6 +53,7 @@ def pick(sched: Scheduler, card: str, level: str) -> None:
         effortpick.pin(st, level)
         sched.save(card, st)
         live = st.stage == term_driver.STAGE and term_host.alive(card) and bool(term_status.read_term(directory))
+        live = live and not term_shellpane.held(card)  # a bare shell would run it: the next Send resumes on the pin
         typed = level if level != effortpick.DEFAULT else effort_of(term_driver.pinned(st)) or effortpick.FALLBACK
     if live:  # a session before its first hook starts at the pin when it next starts
         try:

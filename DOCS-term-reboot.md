@@ -47,3 +47,8 @@ continuation in place; the capped session refuses every later prompt and puts it
 Send does not paste into it or `--resume` it: the pane is ended and a fresh `claude` starts on
 `Implement <handoff>` with the message under it; revive and cutover resume the same way (`driver.resume`).
 0a14297a-0, 2026-12-22: four sends with images sat in the capped session's input box ("they never landed").
+
+A pane whose keyboard a bare shell reads (`term/shellpane.py`, `term/deliver.py`) takes no typing either: Send ends it, and the claude
+beside it, then resumes the session with the message; a model or effort pick is kept for that resume. The cap's
+takeover left such panes: tmux resumes a stopped pane process at once, so the shell ate the Enter of every paste
+(21b9c44a-0, 2026-12-22). The takeover now leaves tmux panes alone and opens a tmux window.

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
+import threading
 import time
 import uuid
 from typing import TYPE_CHECKING
 
 import pytest
-from todoimpl.term import host, keys
+from todoimpl.term import host, keys, shellpane
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -86,3 +88,24 @@ def test_a_model_pick_confirms_the_switch_dialog(socket: str, tmp_path: Path) ->
     keys.model("c-3", "claude-haiku-5-5", wait=10)
     _until(lambda: out.is_file() and "[" in out.read_text(encoding="utf-8"))
     assert out.read_text(encoding="utf-8").splitlines() == ["/model claude-haiku-5-5", "[]"]
+
+
+def test_21b9c44a_a_pane_a_bare_shell_reads_is_cleared(socket: str, tmp_path: Path) -> None:
+    """kuhy, 2026-12-22: sends that "failed": the shell the takeover left ate the Enter of every paste."""
+    if shutil.which("zsh") is None:
+        pytest.skip("no zsh")
+    host.start("c-3", tmp_path, tmp_path, "sleep 60")
+    _until(lambda: host.alive("c-3"))
+    assert not shellpane.held("c-3")  # `zsh -ic <claude>` is how the board starts one
+    assert not shellpane.clear("c-3")
+    assert host.alive("c-3")
+    host.kill("c-3")
+    host.start("c-3", tmp_path, tmp_path, "exec zsh -i")
+    _until(lambda: shellpane.held("c-3"))
+    tty = host.run("display-message", "-p", "-t", host.pane("c-3"), "#{pane_tty}").stdout.strip()
+    with open(tty, "rb") as fd:  # noqa: PTH123 - the terminal, as the takeover's claude reads it
+        beside = subprocess.Popen(["sleep", "60"], stdin=fd, start_new_session=True)  # noqa: S607
+    threading.Thread(target=beside.wait, daemon=True).start()  # reaped, as the launcher's parent does
+    assert shellpane.clear("c-3")
+    assert beside.wait(5) != 0
+    assert not host.exists("c-3")

@@ -22,7 +22,7 @@ the same routes, so the two stay in step.
   only a human's `queued_command` attachment, written when the turn takes it in at its next step, and shows as his
   prompt (kuhy, 2026-12-16: "it usually does NOT show what I send"; read in `sessions/transcript_records.py`).
   Until then the page and the app show the message just sent last, dashed, "Sent: Claude takes it in at its next
-  step", and a newly read prompt holding it takes it off. Thinking blocks and
+  step", and a newly read prompt holding it takes it off. Thinking shows where the session kept its text; empty thinking blocks and
   hook, meta and system records are dropped. The app polls `after` every 3 s; the page long-polls
   `after=<end>&wait=1`, which the server holds until a whole new line is written (it stats the file every
   100 ms, at most 20 s) and asks again at once, so a new line shows as soon as Claude writes it (kuhy,

@@ -86,6 +86,11 @@ tbody tr[data-waiting] {
   list-style: none;
 }
 
+.tx-thinking {
+  font-style: italic;
+  opacity: 0.7;
+}
+
 .tx-prompt,
 .tx-reply {
   display: flex;

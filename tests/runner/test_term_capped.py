@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 from schedfakes import CARD, boot, state, wait
 from test_term_card import Tmux
-from todoimpl.term import capped, driver, host, keys
+from todoimpl.term import capped, driver, host, keys, shellpane
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -75,5 +75,23 @@ def test_0a14297a_a_send_to_a_capped_session_continues_it_from_the_handoff(
         sched.send(CARD, "again")
         assert "--resume" not in tmux.started[-1][2]
         assert (run_dir / host.PROMPT).read_text(encoding="utf-8").endswith("\n\nagain")
+    finally:
+        sched.close()
+
+
+def test_21b9c44a_a_send_to_a_pane_a_shell_reads_resumes_the_session(
+    world: Env, tmux: Tmux, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kuhy, 2026-12-22: "it shows sending but when i close it and reopen it tops showing sending"."""
+    sched, _ = boot(world)
+    try:
+        sched.start(CARD)
+        wait(lambda: state(world).stage == driver.STAGE)
+        (world.root / CARD / "term.json").write_text(json.dumps({"session_id": "s2"}), encoding="utf-8")
+        monkeypatch.setattr(shellpane, "clear", lambda card: tmux.kill(card) or True)
+        sched.send(CARD, "still failed")
+        assert tmux.typed == []
+        assert "--resume s2" in tmux.started[-1][2]
+        assert "still failed" in tmux.started[-1][2]
     finally:
         sched.close()

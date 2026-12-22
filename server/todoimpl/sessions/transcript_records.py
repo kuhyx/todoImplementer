@@ -260,6 +260,8 @@ def record_parts(record: dict[str, Any]) -> tuple[list[Entry], list[tuple[str, o
                 continue
             if block.get("type") == "text" and str(block.get("text") or "").strip():
                 entries.append(make_entry("reply", ts, str(block["text"])))
+            elif block.get("type") == "thinking" and str(block.get("thinking") or "").strip():  # most are empty
+                entries.append(make_entry("thinking", ts, str(block["thinking"])))
             elif block.get("type") == "tool_use":
                 entries.append(_tool(block, ts))
         return entries, results
