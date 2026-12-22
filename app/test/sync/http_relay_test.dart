@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +11,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/page_env_base.dart';
+import 'package:todo_implementer/sync/services.dart';
 
 import '../support/fakes.dart';
 
@@ -102,6 +105,49 @@ void main() {
     await pumpEventQueue();
     expect(relay.online.value, isTrue);
     await sub.cancel();
+  });
+
+  testWidgets(
+    'a page out of view reads nothing, and at once when back (T2692)',
+    (tester) async {
+      var reads = 0;
+      final relay = _relay((_) async {
+        reads++;
+        return http.Response('{}', 200, headers: _json);
+      });
+      final sub = relay.usage().listen((_) {});
+      await tester.pump();
+      await tester.pump(kPollSlow);
+      expect(reads, 2);
+      relay.hidden.value = true;
+      await tester.pump(kPollSlow * 3);
+      expect(reads, 2);
+      relay.hidden.value = false;
+      await tester.pump();
+      expect(reads, 3);
+      await tester.pump(kPollSlow);
+      expect(reads, 4);
+      unawaited(sub.cancel()); // awaited, it never ends on the fake clock
+    },
+  );
+
+  testWidgets('hiding the tab hides the page the server served', (
+    tester,
+  ) async {
+    final services = AppServices.page(
+      const PageEnv(csrf: 't', build: 'b'),
+      client: MockClient((_) async => http.Response('{}', 200)),
+      base: Uri.parse('http://127.0.0.1:8786/'),
+    );
+    final relay = services.relay as HttpRelay;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(relay.hidden.value, isTrue);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(relay.hidden.value, isFalse);
   });
 
   test('image_upload posts the bytes under the encoded name', () async {

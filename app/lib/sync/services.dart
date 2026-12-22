@@ -2,6 +2,7 @@
 library;
 
 import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +55,11 @@ class AppServices {
       client: client ?? http.Client(),
       base: base ?? Uri.base,
       csrf: page.csrf,
+    );
+    // The binding keeps the listener for as long as the page lives.
+    AppLifecycleListener(
+      onHide: () => relay.hidden.value = true,
+      onShow: () => relay.hidden.value = false,
     );
     return AppServices(
       config: FirebaseConfig.compiled,
