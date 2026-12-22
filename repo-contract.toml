@@ -1,0 +1,11 @@
+# [site_app]: the browser demo served at kuhy.duckdns.org/apps
+# (rules: ~/src/utils/site_app/CLAUDE.md).
+
+[site_app]
+name = "todoimplementer"
+title = "todoImplementer"
+summary = "A board that takes a note through six steps with your own coding agent: copy the prompt, paste the reply."
+kind = "tool"
+build = "scripts/build_site_app.sh"
+dist = "app/build/site"
+limits = "No agent runs here: you paste prompts into your own and run the checks yourself. No sessions, usage, pictures, sync or notifications."

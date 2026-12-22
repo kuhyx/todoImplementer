@@ -112,12 +112,14 @@ List<SiteNote> sampleNotes(DateTime now) {
         },
       ],
     note(
-      's7',
-      50,
-      'Search recipes by ingredient',
-      'Done: typing "egg" lists the recipes with eggs.',
-      repo: 'recipe-box',
-      stage: 'shipped',
-    )..plan = '## Acceptance criteria\nC1. I type "egg", I see only the omelette.',
+        's7',
+        50,
+        'Search recipes by ingredient',
+        'Done: typing "egg" lists the recipes with eggs.',
+        repo: 'recipe-box',
+        stage: 'shipped',
+      )
+      ..plan =
+          '## Acceptance criteria\nC1. I type "egg", I see only the omelette.',
   ];
 }
