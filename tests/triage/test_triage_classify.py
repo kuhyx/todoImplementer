@@ -72,7 +72,7 @@ def test_the_call_is_a_narrow_haiku_one_shot(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setenv("TODOIMPL_CLAUDE", str(fake))
     assert classify.claude_classifier("p", tmp_path / "run") == "answer"
     argv = log.read_text()
-    assert "--model haiku" in argv
+    assert "--model claude-haiku-5-5" in argv
     assert "--tools" in argv
     assert (tmp_path / "run" / "oneshot-usage.jsonl").exists()  # the cost is recorded as kind triage
 

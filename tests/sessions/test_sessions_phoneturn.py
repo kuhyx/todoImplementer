@@ -159,7 +159,7 @@ def test_new_starts_in_the_repos_checkout_and_the_fourth_is_capped(
         assert phoneturn.new("kuhyx/demo", "claude-sonnet-5-5", "go").ok
     (_, _, inv) = launches.calls[0]
     assert "--session-id" in inv.argv
-    assert inv.argv[inv.argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert inv.argv[inv.argv.index("--model") + 1] == "claude-sonnet-5-6"  # the newest Sonnet (modelfeed.cli)
     assert inv.cwd == src / "demo"
     fourth = phoneturn.new("kuhyx/demo", "claude-sonnet-5-5", "go")
     assert (fourth.refused, fourth.summary) == (True, "3 phone turns already running")

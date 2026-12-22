@@ -50,6 +50,9 @@ def test_a_fetched_list_names_the_newest_of_each_family(root: Path, monkeypatch:
     assert modelpick.resolve("claude-opus-5-5") == "claude-opus-5-7"
     assert modelfeed.upgrade("claude-haiku-5-5", root) == "claude-haiku-6-0"
     assert modelfeed.upgrade("opus", root) == "opus"  # an alias: the CLI picks
+    # a launch's --model names the newest id, an alias too (kuhy: always the newest, not the CLI's own alias)
+    assert [modelfeed.cli(m, root) for m in ("sonnet", "opus", "claude-haiku-5-5", "gpt-oss-120b")] == [
+        "claude-sonnet-5-6", "claude-opus-5-7", "claude-haiku-6-0", "gpt-oss-120b"]  # fmt: skip
 
 
 def test_a_stale_list_never_goes_below_the_builtin_ids(root: Path) -> None:

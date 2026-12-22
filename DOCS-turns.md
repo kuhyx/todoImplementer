@@ -51,7 +51,7 @@ hardcodes those models, i would always want to use newest ones"): no id is hardc
 `<run root>/models.json`; `newest(family)` is the highest version that file or `BUILTIN` names, so a stale or missing
 file never goes below the built-in ids. Every role model, the picker (`modelpick.models()`, `default_model()`), the
 credits model, the hold's Sonnet, the ticket and rescue models ask it; `modelpick.resolve` and `modelfeed.upgrade`
-run an old pin or setting (`claude-opus-5-5`) on its family's newest. The contracts take any `claude-<family>-<n>[-<m>]`
+run an old pin or setting (`claude-opus-5-5`) on its family's newest. Every claude launch (a board turn, a one-shot, a terminal or phone session) passes `--model modelfeed.cli(model)`: a role alias (`sonnet`, `haiku`) or an old id becomes the newest id, so no turn runs what the installed CLI's alias still points at; the board itself keeps the aliases. The contracts take any `claude-<family>-<n>[-<m>]`
 id; the web new-session picker and the app's new-session sheet take the board's model choices (built-in list until a
 board loads), and both label any family id as the server does (`claude-opus-5-6` is "Opus 5.6"). Prices
 (`tokens/prices`) fall back to the family's price for an id they do not list.

@@ -11,6 +11,8 @@ import shlex
 import subprocess
 from typing import TYPE_CHECKING
 
+from todoimpl import modelfeed
+
 from . import trust
 
 if TYPE_CHECKING:
@@ -67,7 +69,7 @@ def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: s
     """
     args = ["claude"]
     if model:
-        args += ["--model", shlex.quote(model)]
+        args += ["--model", shlex.quote(modelfeed.cli(model))]
     if effort:
         args += ["--effort", shlex.quote(effort)]
     if system is not None:

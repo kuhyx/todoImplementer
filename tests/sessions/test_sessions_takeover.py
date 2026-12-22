@@ -76,7 +76,7 @@ def test_move_ends_it_and_resumes_it_in_the_boards_tmux_with_the_text(tmp_path: 
     assert done == f"Moved from Terminator to ti-{card} and sent."
     assert tmux["killed"] == [PID]
     assert tmux["started"] == [
-        (card, "/home/k/src/cs2-coach", f"claude --model claude-opus-5-5 --resume {fx.SID} 'fit it on one screen'")
+        (card, "/home/k/src/cs2-coach", f"claude --model claude-opus-5-6 --resume {fx.SID} 'fit it on one screen'")
     ]
     assert tmux["opened"] == [card]  # the PC view goes on in a window on his display
     tmux["live"].add(card)  # a second send a moment later is a paste into the pane it moved to
@@ -124,7 +124,7 @@ def test_the_phone_send_takes_a_terminator_claude_over(
     sent = phoneturn.send(fx.SID, "should fit in the screen")
     assert sent.ok, sent.summary
     assert [line for _, _, line in tmux["started"]] == [
-        f"claude --model claude-opus-5-5 --resume {fx.SID} 'should fit in the screen'"
+        f"claude --model claude-opus-5-6 --resume {fx.SID} 'should fit in the screen'"
     ]
     monkeypatch.setattr(takeover, "PROC", _proc(tmp_path / "busy", "busy"))
     refused = phoneturn.send(fx.SID, "more")

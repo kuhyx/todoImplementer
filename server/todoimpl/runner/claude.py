@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from todoimpl import modelfeed
 from todoimpl.newtask import images
 
 from . import buildlock, buildqueue, mcpconf, policy, symindex, userbase, venvless, waitdeny
@@ -200,7 +201,7 @@ def build(  # noqa: PLR0913, PLR0917 - one argv, built in one place
 ) -> Invocation:
     """Build the plan route: kuhy's full setup but strict MCP (T1986); the prompt goes right after -p."""
     opt = options(role, prompt, worktree, resume, extra_dirs, allow, model, effort)
-    argv = [claude_bin(), "-p", prompt, "--model", opt.model, "--output-format", "stream-json", "--verbose"]
+    argv = [claude_bin(), "-p", prompt, "--model", modelfeed.cli(opt.model), "--output-format", "stream-json", "--verbose"]
     argv += ["--include-partial-messages"]  # a long answer streams lines as it goes (T2452)
     argv += ["--permission-mode", opt.permission_mode]
     argv += ["--add-dir", *opt.add_dirs] if opt.add_dirs else []
