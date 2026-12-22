@@ -237,7 +237,7 @@ def test_t2064_done_manually_is_offered_on_every_card_that_is_not_done() -> None
             assert "done-manually" not in acts(status, run(stage="shipped", session_id="s")), status
             continue
         offered = acts(status, run(worktree="/w"))["done-manually"]
-        assert (offered.label, offered.confirm) == ("Done manually", True), status
+        assert (offered.label, offered.confirm) == ("Done manually", False), status  # one tap (21b9c44a-0)
     assert acts(S.BACKLOG, None)["done-manually"].enabled
     assert acts(S.DONE_MANUALLY, run(stage="done_manually", session_id="s", worktree="/w")) == {}
 

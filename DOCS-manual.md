@@ -7,7 +7,10 @@ todo app; a note marked done in the todo app moves its card to Done on its own. 
 
 ## The click: `POST /api/task/<card>/done-manually`
 
-Offered on every card that is not Done or Done manually, with confirm (the app: long press, glyph `done_all`).
+Offered on every card that is not Done or Done manually, as one tap with no confirm (glyph `done_all`; kuhy,
+2026-12-22: "requires me to hold it and is not instant, it should trigger and process within 100ms"). The app
+closes the sheet and draws the card in Done at the tap (`model/done_now.dart`) until the PC's board shows it there;
+a refusal puts it back and shows the error glyph.
 Disabled while the run is `shipping` ("shipping cannot be stopped"): a push in flight is never cut. In order:
 
 1. Close every note the card covers, through the todo MCP's `close_task` (the path Ship uses, `close_item`): the

@@ -62,6 +62,7 @@ class CardSheet extends StatefulWidget {
     required this.card,
     required this.relay,
     required this.onError,
+    this.onDoneManually,
     super.key,
   });
 
@@ -73,6 +74,10 @@ class CardSheet extends StatefulWidget {
 
   /// Records a failure for the copy-errors action.
   final void Function(RelayFailed failure) onError;
+
+  /// Runs Done manually for the card without the sheet: the sheet closes at
+  /// the tap and the board shows the card in Done (`done_now.dart`).
+  final Future<void> Function(TaskCard card)? onDoneManually;
 
   @override
   State<CardSheet> createState() => _CardSheetState();
@@ -161,6 +166,9 @@ class _CardSheetState extends State<CardSheet> {
         await _sendMessage(a);
       case 'done-when':
         await _saveDone(a);
+      case 'done-manually' when widget.onDoneManually != null:
+        unawaited(widget.onDoneManually!(_card));
+        if (mounted) await Navigator.of(context).maybePop();
       case 'start':
         if (a.waits case final w? when !await confirmStart(context, w)) return;
         await _settle(await _send(kindOf(a.id), const {}));

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/backlog_order.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
+import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
@@ -58,6 +59,9 @@ class _BoardPageState extends State<BoardPage> {
   Json? _usage;
   StreamSubscription<Json>? _usageSub;
 
+  /// Cards whose Done manually tap the PC's board does not show yet.
+  Set<String> _doneNow = {};
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +84,19 @@ class _BoardPageState extends State<BoardPage> {
     if (out is RelayFailed) _record(out);
   }
 
+  /// Done manually: the card moves to Done at the tap, back on a failure.
+  Future<void> _doneManually(TaskCard card) async {
+    unawaited(HapticFeedback.lightImpact());
+    setState(() => _doneNow = {..._doneNow, card.id});
+    final out = await widget.relay.send(kindOf('done-manually'), {
+      'card': card.id,
+      'args': const <String, dynamic>{},
+    });
+    if (out is! RelayFailed || !mounted) return;
+    _record(out);
+    setState(() => _doneNow = {..._doneNow}..remove(card.id));
+  }
+
   Future<void> _copyErrors() => Clipboard.setData(
     ClipboardData(text: _errors.map((e) => '${e.code}: ${e.error}').join('\n')),
   );
@@ -92,8 +109,12 @@ class _BoardPageState extends State<BoardPage> {
     useSafeArea: true,
     constraints: const BoxConstraints(),
     showDragHandle: true,
-    builder: (_) =>
-        CardSheet(card: card, relay: widget.relay, onError: _record),
+    builder: (_) => CardSheet(
+      card: card,
+      relay: widget.relay,
+      onError: _record,
+      onDoneManually: _doneManually,
+    ),
   );
 
   // The whole screen (T2349): a pushed full-screen route, not a half sheet.
@@ -113,14 +134,17 @@ class _BoardPageState extends State<BoardPage> {
   Widget build(BuildContext context) => StreamBuilder<Board>(
     stream: _boards,
     builder: (context, snap) {
-      final board = snap.data;
-      if (board == null) {
+      final read = snap.data;
+      if (read == null) {
         return const Center(
           child: CircularProgressIndicator(
             semanticsLabel: 'Waiting for the PC',
           ),
         );
       }
+      // a tap the PC's board shows as Done is no longer drawn by hand
+      _doneNow = stillPending(read, _doneNow);
+      final board = doneNow(read, _doneNow);
       final view = buildView(board, _state);
       final active = activeColumn(view, _state);
       final shown = view.firstWhere((v) => v.column.id == active);
