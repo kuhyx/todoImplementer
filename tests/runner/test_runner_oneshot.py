@@ -52,7 +52,7 @@ def test_t1894_a_one_shot_loads_none_of_kuhys_setup(shim: Path, tmp_path: Path) 
     assert call(tmp_path / "root") == "hello"
     seen = json.loads(shim.read_text().splitlines()[0])
     argv = seen["argv"]
-    assert argv[:5] == ["-p", "--model", "haiku", "--output-format", "json"]
+    assert argv[:5] == ["-p", "--model", "claude-haiku-5-5", "--output-format", "json"]
     assert "--strict-mcp-config" in argv
     assert "--disable-slash-commands" in argv
     assert argv[argv.index("--setting-sources") + 1] == ""  # no user, project or local settings: no hooks

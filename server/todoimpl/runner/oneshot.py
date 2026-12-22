@@ -18,7 +18,7 @@ import subprocess
 import time
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import atomic
+from todoimpl import atomic, modelfeed
 
 from .claude import claude_bin
 
@@ -36,7 +36,7 @@ EXCERPT = 200
 
 def argv(model: str, deny: tuple[str, ...] = ()) -> list[str]:
     """Return the command line: print one JSON result, load nothing of the user's setup."""
-    out = [claude_bin(), "-p", "--model", model, "--output-format", "json", *NARROW]
+    out = [claude_bin(), "-p", "--model", modelfeed.cli(model), "--output-format", "json", *NARROW]
     return [*out, "--disallowedTools", ",".join(deny)] if deny else out
 
 

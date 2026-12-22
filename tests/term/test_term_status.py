@@ -177,7 +177,7 @@ def test_the_hook_does_nothing_outside_a_card(tmp_path: Path) -> None:
 def test_the_start_line_is_his_wrapper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(host, "SOCKET", "todoimpl")  # the live name; the tests' guard gives each its own
     line = host.claude_line(tmp_path / "p.md", model="claude-opus-5-5")
-    assert line == f'claude --model claude-opus-5-5 "$(<{tmp_path / "p.md"})"'
+    assert line == f'claude --model claude-opus-5-6 "$(<{tmp_path / "p.md"})"'  # an old pin runs the newest Opus
     argv = host.start_argv("abc-0", tmp_path, tmp_path, line)
     assert argv[:4] == ["new-session", "-d", "-s", "ti-abc-0"]
     assert "TODOIMPL_RUN_DIR=" + str(tmp_path) in argv

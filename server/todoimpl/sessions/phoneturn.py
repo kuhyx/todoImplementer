@@ -26,6 +26,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import modelfeed
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
 from todoimpl.newtask import noteimages, uploads
@@ -67,7 +68,7 @@ def argv(prompt: str, session_id: str, model: str | None, *, new: bool) -> list[
     """Return the claude command of one turn (kuhy's own setup, the board's permission mode)."""
     found = [claude.claude_bin(), "-p", prompt, "--output-format", "stream-json", "--verbose"]
     found += ["--permission-mode", policy.load().permission_mode]
-    found += ["--model", model] if model else []
+    found += ["--model", modelfeed.cli(model)] if model else []
     found += ["--session-id", session_id] if new else ["--resume", session_id]
     return found
 

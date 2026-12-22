@@ -13,7 +13,7 @@ def test_build_has_the_agreed_argv_and_env(world: Env, tmp_path: Path) -> None:
         "-p",
         "override\ngo",
         "--model",
-        "sonnet",
+        "claude-sonnet-5-6",  # the role's `sonnet`, as the newest Sonnet id (modelfeed.cli)
         "--output-format",
         "stream-json",
         "--verbose",

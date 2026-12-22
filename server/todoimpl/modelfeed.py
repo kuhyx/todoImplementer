@@ -112,6 +112,15 @@ def upgrade(model_id: str, root: Path | None = None) -> str:
     return newest_all(root)[found[0]] if found is not None else model_id
 
 
+def cli(model: str, root: Path | None = None) -> str:
+    """Return the `--model` a claude launch gets: a family alias (`sonnet`) or id as that family's newest id.
+
+    The board keeps its role aliases (`runner/claude.ROLE_MODELS`, tiers); only the command line names the
+    newest id, so a turn never runs whatever older model the installed CLI's alias still points at.
+    """
+    return newest_all(root)[model] if model in FAMILIES else upgrade(model, root)
+
+
 def fetch(key: str, transport: Transport = urllib_transport, *, timeout: float = 10.0) -> list[dict[str, str]]:
     """Return the `{id, created_at}` of every model the key sees; OSError on any failure (never shows the key)."""
     url = (os.environ.get("TODOIMPL_MODELS_URL") or MODELS_URL) + "?limit=1000"

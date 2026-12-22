@@ -99,7 +99,7 @@ def test_default_drafter_runs_haiku_one_shot_without_auto_continue(env: Any, cla
     lesson = draft_lesson(env.run_dir, "You restarted prod.", ["grilling"])
     (call,) = env.calls()
     argv = call["argv"]
-    assert argv[:6] == ["-p", "--model", "haiku", "--output-format", "json", "--strict-mcp-config"]
+    assert argv[:6] == ["-p", "--model", "claude-haiku-5-5", "--output-format", "json", "--strict-mcp-config"]
     assert "--disable-slash-commands" in argv  # T1894: the one-shot loads none of kuhy's setup
     assert argv[argv.index("--setting-sources") + 1] == ""
     assert argv[argv.index("--tools") + 1] == ""

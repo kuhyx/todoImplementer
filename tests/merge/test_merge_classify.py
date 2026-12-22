@@ -86,7 +86,7 @@ def test_claude_call_is_haiku_read_only_one_shot(shim: Path, monkeypatch: pytest
     assert classify.claude_classifier("the prompt") == "hello"
     call = json.loads(shim.read_text().splitlines()[0])
     argv = call["argv"]
-    assert argv[:6] == ["-p", "--model", "haiku", "--output-format", "json", "--strict-mcp-config"]
+    assert argv[:6] == ["-p", "--model", "claude-haiku-5-5", "--output-format", "json", "--strict-mcp-config"]
     assert "--disable-slash-commands" in argv
     assert argv[argv.index("--setting-sources") + 1] == ""  # T1894: none of kuhy's hooks, plugins or rules
     assert argv[argv.index("--tools") + 1] == ""
