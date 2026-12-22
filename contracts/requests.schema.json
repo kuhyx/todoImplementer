@@ -47,10 +47,10 @@
       "items": {"$ref": "#/$defs/image_ref"}
     },
     "image_ref": {
-      "description": "One png, jpeg, webp or gif (the server reads its first bytes): an id POST /api/upload answered (the page, at most 10 MB, ids distinct), or the bytes inline (the phone through the relay, at most 6 MB decoded).",
+      "description": "One attachment, [Image #N] for a png, jpeg, webp or gif (the server reads its first bytes), else [File #N] (any file, kuhy 2026-12-22): an id POST /api/upload answered (the page, images at most 10 MB, files 100 MB, ids distinct), or the bytes inline (the phone through the relay, at most 6 MB decoded; a file that is no image needs its name).",
       "oneOf": [
         {"type": "object", "properties": {"upload": {"type": "string", "pattern": "^[0-9a-f]{32}$"}}, "required": ["upload"], "additionalProperties": false},
-        {"type": "object", "properties": {"data_b64": {"type": "string", "minLength": 4, "contentEncoding": "base64"}}, "required": ["data_b64"], "additionalProperties": false}
+        {"type": "object", "properties": {"data_b64": {"type": "string", "minLength": 4, "contentEncoding": "base64"}, "name": {"type": "string", "minLength": 1, "maxLength": 200}}, "required": ["data_b64"], "additionalProperties": false}
       ]
     },
     "ship": {

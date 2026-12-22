@@ -55,8 +55,8 @@
     "empty": {"type": "object", "additionalProperties": false},
     "image_upload_body": {
       "type": "object",
-      "description": "One image from the app (T2426), staged like POST /api/upload; the result data is {upload: {id, name, size}} and a task names it as {upload: id}.",
-      "properties": {"data_b64": {"type": "string", "minLength": 4}},
+      "description": "One image or, with its name, any file from the app (T2426; kuhy 2026-12-22: attach anything), staged like POST /api/upload; the result data is {upload: {id, name, size}} and a task names it as {upload: id}.",
+      "properties": {"data_b64": {"type": "string", "minLength": 4}, "name": {"type": "string", "maxLength": 200}},
       "required": ["data_b64"],
       "additionalProperties": false
     },

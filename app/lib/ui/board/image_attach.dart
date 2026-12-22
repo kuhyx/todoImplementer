@@ -1,5 +1,8 @@
-/// The images of one text box (Send to Claude or New task details): each
-/// is checked, shrunk to fit and tagged `[Image #N]` at the caret. Before the
+/// The images and files of one text box (Send to Claude or New task details):
+/// an image is checked, shrunk to fit and tagged `[Image #N]` at the caret;
+/// any other file (kuhy, 2026-12-22: "attach anything not only images ...
+/// files, pdfs, documents, binaries whatever") goes as it is, with its name,
+/// tagged `[File #N]`. Images and files share one numbering. Before the
 /// send each image goes up alone as an `image_upload` request and the send
 /// names the staged ids `{upload}` (DOCS-native-app-relay.md, "Images").
 ///
@@ -20,8 +23,8 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/image_tags.dart';
 
-/// One image, so its sealed `image_upload` request stays under RTDB's 10 MB
-/// string limit.
+/// One image or file, so its sealed `image_upload` request stays under
+/// RTDB's 10 MB string limit.
 const int kMaxImageBytes = 9 * 512 * 1024;
 
 /// Sends one relay request (the board relay's `send`).
@@ -92,15 +95,19 @@ class ImageAttach extends ChangeNotifier {
   final TextEditingController text;
   final Shrink _shrink;
   final List<Uint8List> _images = [];
-  final List<String?> _ids = []; // the staged upload of each image, once sent
+  final List<String?> _names = []; // a file's name; null for an image
+  final List<String?> _ids = []; // the staged upload of each item, once sent
   ImageProblem? _problem;
   int _pending = 0;
 
   /// True while an image is being checked or shrunk (a paste included).
   bool get busy => _pending > 0;
 
-  /// The images, item N being `[Image #N]`.
+  /// The bytes of every item, item N being `[Image #N]` or `[File #N]`.
   List<Uint8List> get images => List.unmodifiable(_images);
+
+  /// Each item's file name, null for an image (drawn as a thumbnail).
+  List<String?> get names => List.unmodifiable(_names);
 
   /// Why the last image was refused; null after a success.
   ImageProblem? get problem => _problem;
@@ -111,9 +118,7 @@ class ImageAttach extends ChangeNotifier {
   Future<(List<Json>, RelayFailed?)> upload(SendKind send) async {
     for (var i = 0; i < _images.length; i++) {
       if (_ids[i] != null) continue;
-      final out = await send('image_upload', {
-        'data_b64': base64Encode(_images[i]),
-      });
+      final out = await send('image_upload', _item(i));
       if (out is RelayFailed) return (const <Json>[], out);
       final staged = (out as RelayOk).data['upload'];
       final id = staged is Map ? staged['id'] : null;
@@ -137,9 +142,12 @@ class ImageAttach extends ChangeNotifier {
   /// The images as inline `{data_b64}` items, in order: a session send or
   /// new session carries its bytes in the request itself, so an offline one
   /// waits whole in the outbox.
-  List<Json> inline() => [
-    for (final b in _images) {'data_b64': base64Encode(b)},
-  ];
+  List<Json> inline() => [for (var i = 0; i < _images.length; i++) _item(i)];
+
+  Json _item(int i) => {
+    'data_b64': base64Encode(_images[i]),
+    'name': ?_names[i],
+  };
 
   /// Accepts images a keyboard pastes into the box (Gboard's clipboard).
   ContentInsertionConfiguration get paste => ContentInsertionConfiguration(
@@ -176,23 +184,43 @@ class ImageAttach extends ChangeNotifier {
       return refuse(ImageProblem.size);
     }
     _images.add(fit);
+    _names.add(null);
     _ids.add(null);
     _problem = null;
     text.value = insertTag(text.value, _images.length);
     notifyListeners();
   }
 
+  /// Adds a picked file: an image as [add] does, any other file as it is
+  /// (at most [kMaxImageBytes]) under [name], tagged `[File #N]`.
+  Future<void> addFile(Uint8List bytes, String name) async {
+    if (imageType(bytes) != null) return await add(bytes);
+    if (bytes.length > kMaxImageBytes) return refuse(ImageProblem.size);
+    _images.add(bytes);
+    _names.add(name.trim().isEmpty ? 'file' : name);
+    _ids.add(null);
+    _problem = null;
+    text.value = insertTag(text.value, _images.length, kind: 'File');
+    notifyListeners();
+  }
+
   /// Drops image [index] (0-based) and its tag; later tags renumber.
   void remove(int index) {
     _images.removeAt(index);
+    _names.removeAt(index);
     _ids.removeAt(index);
     text.text = dropTag(text.text, index + 1);
     notifyListeners();
   }
 
-  /// Puts back a draft's [saved] images (T2493); their tags are in the text.
+  /// Puts back a draft's [saved] items (T2493); their tags are in the text.
+  /// The draft keeps bytes only, so a file comes back as `file`.
   void restore(List<Uint8List> saved) {
     _images.addAll(saved);
+    _names.addAll([
+      for (final b in saved)
+        if (imageType(b) == null) 'file' else null,
+    ]);
     _ids.addAll(List.filled(saved.length, null));
     notifyListeners();
   }
@@ -200,6 +228,7 @@ class ImageAttach extends ChangeNotifier {
   /// No images, no reason shown (after a send went out).
   void clear() {
     _images.clear();
+    _names.clear();
     _ids.clear();
     _problem = null;
     notifyListeners();

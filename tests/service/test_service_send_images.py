@@ -74,7 +74,7 @@ def test_t2320_a_refused_send_keeps_the_staged_files_and_drops_the_copies(rig: R
 
 @pytest.mark.parametrize(
     ("data", "why"),
-    [(b"%PDF-1.7", "is not a PNG, JPEG, WebP or GIF"), (PNG + b"0" * 64, "is over")],
+    [(PNG + b"0" * 64, "is over")],  # a PDF is a file now (test_service_send_files.py)
 )
 def test_t2320_a_bad_image_refuses_the_send_and_copies_nothing(
     rig: Rig, staging: Path, monkeypatch: pytest.MonkeyPatch, data: bytes, why: str

@@ -1,11 +1,13 @@
-/// The image row under a text box: gallery and camera buttons, the reason
-/// glyph of a refused image, and one #N chip per image with its thumbnail
-/// and a remove button (textgate: glyphs, the numbers kuhy asked for, and
-/// reasons only as screen-reader text). Pastes come in through the box's
+/// The image row under a text box: gallery, camera and file buttons, the
+/// reason glyph of a refused item, and one #N chip per image (its thumbnail)
+/// or file (its name, kuhy 2026-12-22: "attach anything") with a remove
+/// button (textgate: glyphs, the numbers kuhy asked for, and reasons only as
+/// screen-reader text). Pastes come in through the box's
 /// own `contentInsertionConfiguration` ([ImageAttach.paste]).
 library;
 
 import 'package:design_system/design_system.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +59,17 @@ Future<List<Uint8List>> pickImages(PickFrom from, int room) async {
 
 /// The picker every strip uses; tests swap it.
 PickImages imagePicker = pickImages;
+
+/// Picks any files: (name, bytes) each; empty when kuhy cancels.
+typedef PickFiles = Future<List<(String, Uint8List)>> Function();
+
+/// The system document picker (file_selector), any type.
+Future<List<(String, Uint8List)>> pickFiles() async => [
+  for (final f in await openFiles()) (f.name, await f.readAsBytes()),
+];
+
+/// The file picker every strip uses; tests swap it.
+PickFiles filePicker = pickFiles;
 
 /// Glyph and screen-reader reason of a refusal.
 (IconData, String) problemGlyph(ImageProblem p) => switch (p) {
@@ -121,6 +134,20 @@ class _ImageStripState extends State<ImageStrip> {
     }
   }
 
+  Future<void> _pickFiles() async {
+    final attach = widget.attach;
+    setState(() => _busy = true);
+    try {
+      for (final (name, bytes) in await filePicker()) {
+        await attach.addFile(bytes, name);
+      }
+    } on PlatformException {
+      attach.refuse(ImageProblem.unavailable);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _button(PickFrom from, IconData icon, String spoken) => IconButton(
     key: Key('${widget.prefix}-${from.name}'),
     icon: Icon(icon, semanticLabel: spoken),
@@ -129,7 +156,7 @@ class _ImageStripState extends State<ImageStrip> {
 
   // A chip drawn by hand: InputChip asserts when its avatar is taller than
   // its label, and the thumbnail is the point of the chip.
-  Widget _chip(int i, Uint8List bytes) => Container(
+  Widget _chip(int i, Uint8List bytes, String? name) => Container(
     key: ValueKey('${widget.prefix}-image-${i + 1}'),
     margin: const EdgeInsets.only(right: AppSpacing.xs),
     padding: const EdgeInsets.only(left: AppSpacing.xs),
@@ -140,21 +167,33 @@ class _ImageStripState extends State<ImageStrip> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.xs),
-          child: Image.memory(
-            bytes,
-            width: AppSpacing.xl,
-            height: AppSpacing.xl,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
+        if (name == null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpacing.xs),
+            child: Image.memory(
+              bytes,
+              width: AppSpacing.xl,
+              height: AppSpacing.xl,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            ),
+          )
+        else ...[
+          const Icon(Icons.insert_drive_file_outlined),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Text(name, overflow: TextOverflow.ellipsis),
           ),
-        ),
+        ],
         const SizedBox(width: AppSpacing.xs),
         Text('#${i + 1}'),
         IconButton(
           visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.close, semanticLabel: 'Remove image #${i + 1}'),
+          icon: Icon(
+            Icons.close,
+            semanticLabel:
+                'Remove ${name == null ? 'image' : 'file'} #${i + 1}',
+          ),
           onPressed: () => widget.attach.remove(i),
         ),
       ],
@@ -182,14 +221,24 @@ class _ImageStripState extends State<ImageStrip> {
     );
   }
 
-  Widget _chips(List<Uint8List> images) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(children: [for (final (i, b) in images.indexed) _chip(i, b)]),
-  );
+  Widget _chips(List<Uint8List> images) {
+    final names = widget.attach.names;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [for (final (i, b) in images.indexed) _chip(i, b, names[i])],
+      ),
+    );
+  }
 
   List<Widget> _buttons() => [
     _button(PickFrom.gallery, Icons.photo_library_outlined, 'Gallery'),
     _button(PickFrom.camera, Icons.photo_camera_outlined, 'Camera'),
+    IconButton(
+      key: Key('${widget.prefix}-files'),
+      icon: const Icon(Icons.attach_file, semanticLabel: 'Files'),
+      onPressed: _busy ? null : _pickFiles,
+    ),
     _state(),
   ];
 

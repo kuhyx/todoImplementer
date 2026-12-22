@@ -19,6 +19,7 @@ from . import images, noteimages, uploads
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
+    from pathlib import Path
 
     from todoimpl.http.newtask import NewTask
     from todoimpl.service.cache import TaskCache
@@ -88,6 +89,14 @@ def twin(cards: Iterable[CardTask], title: str, body: str) -> str | None:
     return None
 
 
+def _link(number: int, path: Path, folder: str) -> str:
+    """Return the note lines of numbered attachment N: an image renders inline, a file is a link."""
+    url = f"{images.URL}/{folder}/{path.name}"
+    if noteimages.is_image(path):
+        return f"[Image #{number}]\n![]({url})"
+    return f"[File #{number}]\n[{path.name}]({url})"
+
+
 class NewTaskService:
     """Implements todoimpl.http.newtask.NewTaskApi over the todo client and the board cache."""
 
@@ -130,7 +139,7 @@ class NewTaskService:
         folder = self._folder() if task.images or staged else ""
         # The uploads stay staged: the next picked repo claims the same ids (T2399).
         paths = noteimages.write(pictures, images.root() / folder, "")
-        links = [f"[Image #{n}]\n![]({images.URL}/{folder}/{p.name})" for n, p in enumerate(paths, 1)]
+        links = [_link(n, path, folder) for n, path in enumerate(paths, 1)]
         links += images.attach(staged, images.root(), folder)
         return "\n\n".join([task.body, *links]).strip()
 
