@@ -16,11 +16,12 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 
-/// How often each node is read: the relay publisher's own intervals.
-const kPollBoard = Duration(seconds: 1);
+/// How often each node is read while the page is in view. A write reads again
+/// at once, so these only pace what others change (T2692).
+const kPollBoard = Duration(seconds: 3);
 
 /// `GET /api/sessions`.
-const kPollSessions = Duration(seconds: 5);
+const kPollSessions = Duration(seconds: 10);
 
 /// `GET /api/usage` and `GET /api/merges`.
 const kPollSlow = Duration(seconds: 10);
@@ -40,7 +41,11 @@ const _codeOf = {
 /// Board, sessions and usage over this origin's HTTP API.
 class HttpRelay implements BoardRelay, UsageRelay {
   /// Creates the relay; [base] is the page's origin.
-  new({required this.client, required this.base, required this.csrf});
+  new({required this.client, required this.base, required this.csrf}) {
+    hidden.addListener(() {
+      if (!hidden.value) refresh();
+    });
+  }
 
   /// Sends the requests.
   final http.Client client;
@@ -54,6 +59,9 @@ class HttpRelay implements BoardRelay, UsageRelay {
   /// Whether the server answered the last read.
   final ValueNotifier<bool> online = ValueNotifier(true);
 
+  /// Whether the page's tab is out of view: nothing is read until it is back.
+  final ValueNotifier<bool> hidden = ValueNotifier(false);
+
   final Set<VoidCallback> _readers = {};
 
   /// Every new body of [target], the current one first; read each [every]
@@ -65,6 +73,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
     var again = false;
     late final StreamController<Json> out;
     Future<void> read() async {
+      if (hidden.value) return;
       if (busy) {
         again = true;
         return;
