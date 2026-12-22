@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// kuhy's night, local time (kuhy, 2026-11-21): the board works on its own
 /// and the phone is kept out of it. The server refuses the phone too
-/// (DOCS-phone.md "Night"); this screen just says so without words.
+/// (DOCS-phone.md "Night"); this screen just says so without words. The PC
+/// page has no lock.
 const ({int hour, int minute}) nightStart = (hour: 22, minute: 55);
 
 /// When the night ends and the board opens again.

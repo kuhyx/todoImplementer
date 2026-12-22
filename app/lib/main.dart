@@ -14,6 +14,7 @@ void main() {
   final page = pageEnv;
   runApp(
     TodoImplementerApp(
+      nightLock: page == null,
       services: page == null
           ? AppServices.open(FirebaseConfig.compiled)
           : Future.value(AppServices.page(page)),

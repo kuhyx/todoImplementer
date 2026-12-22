@@ -13,18 +13,26 @@ import 'package:todo_implementer/ui/gate.dart';
 /// shows the shell with placeholder pages.
 class TodoImplementerApp extends StatelessWidget {
   /// Creates the app.
-  const new({this.services, super.key});
+  const new({this.services, this.nightLock = true, super.key});
 
   /// The production (or fake) services, built once at start.
   final Future<AppServices>? services;
+
+  /// Whether the night hides the app: on the phone, never on the PC page
+  /// (the server itself refuses a public page at night).
+  final bool nightLock;
 
   @override
   Widget build(BuildContext context) {
     final services = this.services;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      title: 'todoImplementer', // the browser tab's name
       theme: buildDarkTheme(),
-      builder: (context, child) => NightLock(child: child ?? const SizedBox()),
+      builder: (context, child) {
+        final app = child ?? const SizedBox();
+        return nightLock ? NightLock(child: app) : app;
+      },
       // crdt_sync_flutter's dialogs (passphrase) are material_ui widgets: they
       // look up material_ui's MaterialLocalizations, which flutter/material's
       // MaterialApp does not provide. Without this the lock button throws.
