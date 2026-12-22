@@ -41,10 +41,14 @@ def _missing(repo_missing: str | None, block: str | None) -> str | None:
 
 
 def _start_block(
-    task: TaskLike, block: str | None, repo_missing: str | None, *, first: bool = True
+    task: TaskLike, block: str | None, repo_missing: str | None, *, first: bool = True, ran: bool = False
 ) -> str | None:
-    """Return why a start cannot succeed: no repo, no checkout, the note check (first starts), the launch."""
-    if is_yours(task):
+    """Return why a start cannot succeed: no repo, no checkout, the note check (first starts), the launch.
+
+    A repo-less note that already ran (an errand session kuhy cancelled, 0a14297a-0) starts through triage
+    again, as on its first Start (DOCS-triage.md).
+    """
+    if is_yours(task) and not ran:
         return "note has no repo"
     if repo_missing:
         return _missing(repo_missing, block)
@@ -118,7 +122,7 @@ def _primary(  # noqa: PLR0911 - one branch per status keeps the table readable
         return [Action("start", "Start", reason is None, reason)]
     if status in (Status.BACKLOG, Status.CANCELLED):
         label = "Restart" if status == Status.CANCELLED else "Start"
-        reason = _start_block(task, block, repo_missing, first=status == Status.BACKLOG)
+        reason = _start_block(task, block, repo_missing, first=status == Status.BACKLOG, ran=run is not None)
         return [Action("start", label, reason is None, reason)]
     if status in (Status.QUEUED, Status.WORKING):
         return [cancel]

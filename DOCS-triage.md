@@ -77,9 +77,9 @@ the note is only URLs") and overwrites `triage.json`. Then it routes as usual:
 | `new_repo` | `newrepo.provision` and the repo's card starts (above) |
 | `all_repos` | the umbrella is made and started; no matching repo is a failure |
 | `research` | the research run |
-| `manual` | not code after all: the card rests as a failed run `start: still not code: <reason>` (Needs you); Retry asks again |
+| `manual` | an errand: his click asks for it, so the card starts anyway and its terminal session works in the card's run folder (kuhy, 2026-12-22, 0a14297a-0: Start on a Messenger errand "thinks for a second and just stops"; it used to rest as a failed run `start: still not code: <reason>`). A cancelled errand offers Restart, which asks triage again |
 
-Any failure rests the same way, on the repo-less card, so nothing is lost silently.
+Any failure rests as a failed run `start: <reason>` (Needs you) on the repo-less card, so nothing is lost silently; the app's card sheet shows that reason in words under the meta line (it showed only the Needs you glyph).
 
 ## Merge takes a repo-less note (T2093)
 
