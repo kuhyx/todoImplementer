@@ -165,9 +165,9 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the format of his own session cards.
 
-- A task card is drawn as a session card (`web/src/components/card.ts`).
+- A task card is drawn as a session card (`app/lib/ui/board/card_tile.dart`).
   - It shows the status chip, the terminal icon, the title, the card line, and the repo ("no repo") with its age.
-- The task drawer is drawn as a session drawer (`web/src/components/drawer.ts`).
+- The task drawer is drawn as a session drawer (`app/lib/ui/board/card_sheet.dart`).
   - Its bar holds Open in terminal, Copy attach command, Start, Done and Delete (Cancel or Won't do), and Close.
   - Done and Delete arm on the first click and post on the second.
   - Every button is one of the card's server actions, and a disabled one carries the server's reason.

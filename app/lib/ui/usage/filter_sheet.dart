@@ -1,4 +1,4 @@
-/// The global filters (`web/src/usage/filter-bar.ts`) as a sheet: scope as
+/// The global filters as a sheet: scope as
 /// glyph segments, directory/model/window pickers of the server's options
 /// (data), two date pickers. Check applies, the crossed funnel clears.
 library;

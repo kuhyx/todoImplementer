@@ -41,7 +41,7 @@ def _installed(env: Env) -> Path:
 
 def _live_board(box: tuple[Env, Stubber]) -> Env:
     env, stub = box
-    for tool in ("uv", "pnpm", "claude"):
+    for tool in ("uv", "flutter", "dart", "claude"):
         stub(tool)
     stub("systemctl", SYSTEMCTL)
     stub("journalctl", 'echo "JOURNAL-TAIL-LINE"')

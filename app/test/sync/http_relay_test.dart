@@ -1,0 +1,152 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/http_calls.dart';
+import 'package:todo_implementer/sync/http_relay.dart';
+import 'package:todo_implementer/sync/page_env_base.dart';
+
+import '../support/fakes.dart';
+
+const _json = {'content-type': 'application/json; charset=utf-8'};
+
+HttpRelay _relay(MockClientHandler answer) => HttpRelay(
+  client: MockClient(answer),
+  base: Uri.parse('http://127.0.0.1:8786/usage'),
+  csrf: 'tok',
+);
+
+void main() {
+  test('every routed kind makes the call the server table makes', () {
+    final rows = jsonDecode(
+      File('../contracts/relay-calls.json').readAsStringSync(),
+    ) as List;
+    expect(rows, isNotEmpty);
+    for (final row in rows.cast<Json>()) {
+      final call = callOf(row['kind'] as String, row['body'] as Json);
+      expect(call?.method, row['method'], reason: '${row['kind']}');
+      expect(call?.target, row['target'], reason: '${row['kind']}');
+      expect(call?.body, row['sent'], reason: '${row['kind']}');
+    }
+    expect(callOf('notify_test', const {}), isNull);
+    expect(callOf('ask_nothing', const {'card': 'a'}), isNull);
+  });
+
+  test(
+    'a write carries the token, drops ok and reads the board again',
+    () async {
+      final seen = <http.Request>[];
+      var n = 0;
+      final relay = _relay((r) async {
+        seen.add(r);
+        return r.method == 'POST'
+            ? http.Response(
+                '{"ok":true,"task":{"id":"a"}}',
+                200,
+                headers: _json,
+              )
+            : http.Response(
+                jsonEncode(boardJson([card('c${n++}')])),
+                200,
+                headers: _json,
+              );
+      });
+      final ids = <String>[];
+      final sub = relay.boards().listen((b) => ids.add(b.tasks.single.id));
+      await pumpEventQueue();
+      final out = await relay.send('task_start', {
+        'card': 'a',
+        'args': <String, dynamic>{},
+      });
+      await pumpEventQueue();
+      await sub.cancel();
+      expect((out as RelayOk).data, {
+        'task': {'id': 'a'},
+      });
+      final post = seen.singleWhere((r) => r.method == 'POST');
+      expect(post.url.toString(), 'http://127.0.0.1:8786/api/task/a/start');
+      expect(post.headers['X-Todoimpl-Token'], 'tok');
+      expect(ids, ['c0', 'c1']);
+    },
+  );
+
+  test('a refusal keeps the server code and message', () async {
+    final relay = _relay(
+      (_) async => http.Response(
+        '{"ok":false,"error":{"code":"conflict","message":"busy"}}',
+        409,
+        headers: _json,
+      ),
+    );
+    final out = await relay.send('task_start', {'card': 'a'}) as RelayFailed;
+    expect((out.code, out.error, out.retry), ('conflict', 'busy', true));
+  });
+
+  test('a dead server is offline until a read answers', () async {
+    var up = false;
+    final relay = _relay((_) async {
+      if (!up) throw http.ClientException('refused');
+      return http.Response('{}', 200, headers: _json);
+    });
+    final sub = relay.usage().listen((_) {});
+    await pumpEventQueue();
+    expect(relay.online.value, isFalse);
+    final out = await relay.send('task_start', {'card': 'a'}) as RelayFailed;
+    expect((out.code, out.retry), ('offline', true));
+    up = true;
+    relay.refresh();
+    await pumpEventQueue();
+    expect(relay.online.value, isTrue);
+    await sub.cancel();
+  });
+
+  test('image_upload posts the bytes under the encoded name', () async {
+    late http.Request seen;
+    final relay = _relay((r) async {
+      seen = r;
+      return http.Response(
+        '{"ok":true,"upload":{"id":"u"}}',
+        200,
+        headers: _json,
+      );
+    });
+    final out = await relay.send('image_upload', {
+      'name': 'ż a.pdf',
+      'data_b64': base64Encode([1, 2]),
+    });
+    expect((out as RelayOk).data, {
+      'upload': {'id': 'u'},
+    });
+    expect(seen.bodyBytes, [1, 2]);
+    expect(seen.headers['X-Todoimpl-Name'], '%C5%BC%20a.pdf');
+  });
+
+  test('images come back as the relay sends them', () {
+    http.Response img(String type) =>
+        http.Response.bytes([7], 200, headers: {'content-type': type});
+    expect((replyOutcome(img('image/png')) as RelayOk).data, {
+      'png_b64': 'Bw==',
+    });
+    expect((replyOutcome(img('image/webp')) as RelayOk).data, {
+      'data_b64': 'Bw==',
+      'type': 'image/webp',
+    });
+  });
+
+  test('the page names its shell page and its hash values', () {
+    const page = PageEnv(
+      csrf: 't',
+      build: 'b',
+      path: '/usage/',
+      hash: 'task=T1',
+    );
+    expect(page.page, 'usage');
+    expect(page.hashValue('task'), 'T1');
+    expect(page.hashValue('umbrella'), isNull);
+    expect(const PageEnv(csrf: 't', build: 'b').page, isNull);
+  });
+}

@@ -43,6 +43,28 @@ Future<FakeRelay> _pump(WidgetTester tester, {double keyboard = 0}) async {
 }
 
 void main() {
+  testWidgets('a wide window shows every column beside the others', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1600, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final relay = FakeRelay();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(body: BoardPage(relay: relay)),
+      ),
+    );
+    relay.push(_many(3));
+    await tester.pump();
+    for (final id in ['b0', 'n1', 'r1']) {
+      expect(find.byKey(ValueKey('card-$id')), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('waits for the PC with a loader', (tester) async {
     await _pump(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);

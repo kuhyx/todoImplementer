@@ -101,16 +101,13 @@ when an OAuth client exists; they are not live.
 
 ## Web side
 
-- Pair a phone: the web header has no QR button any more (kuhy, 2026-11-20: "we should have a different automatic
+- The page is the Flutter app built for the web (`DOCS-native-app.md`, "PC page").
+- Pair a phone: the page header has no QR button any more (kuhy, 2026-11-20: "we should have a different automatic
   way"); the phone app signs in through the Firebase relay (`DOCS-native-app.md`). POST /api/pair stays for the CLI.
-- Install: web/public/manifest.webmanifest + flat icons web/public/icons/{icon-192,icon-512,icon-maskable-512}.png,
-  regenerated from favicon.svg by `pnpm --dir web icons` (rsvg-convert). No service worker on purpose: the page
-  reloads itself when /version changes and a caching worker would serve stale builds.
-- The install icon appears on beforeinstallprompt and hides on appinstalled or when display-mode is standalone.
-- Phone layout: safe-area insets on headers, drawer, new-task sheet, toasts; every tap target >= 44 px on coarse
-  pointers; checked at 390x844 on /, /usage, /sessions (and with a card drawer open): no horizontal overflow.
-- Dev: `pnpm --dir web mock` serves all three pages with fake data, the local meta and POST /api/pair;
-  `astro dev` proxies /api and /version with changeOrigin so the device gate sees the loopback host.
+- Install: `app/web/manifest.json` and `app/web/icons/`. No service worker on purpose: the page reloads itself when
+  /version changes and a caching worker would serve stale builds.
+- Live check on a sandbox server: `tests/e2e/page_check.py` (every page at a PC, a wide PC and a phone size, then a
+  task added with a pasted picture).
 
 ## Night
 

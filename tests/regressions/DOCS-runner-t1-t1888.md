@@ -16,7 +16,7 @@ This file holds the rows with ids T1 to T1888 only; the newest rows (T2629 and u
 | T1108 | Criteria that can only pass after the ship (or need the phone) had no `- [~]` row and failed the live check | tests/runner/test_runner_parsing.py |
 | T1109 | One criterion still open after the live fix sent a card with the rest done to Needs you instead of accepting it partly with one follow-up note | tests/runner/test_runner_live.py |
 | T1110 | The live-check parser dropped rows without a dash, with `**C1**` or without a colon | tests/runner/test_runner_parsing.py |
-| T1813 | A follow-up note listed only the open criteria with no link back, so it read as if the earlier task did nothing | tests/runner/test_runner_live.py, web/src/components/sections.test.ts |
+| T1813 | A follow-up note listed only the open criteria with no link back, so it read as if the earlier task did nothing | tests/runner/test_runner_live.py |
 | T1814 | A done_check written as a sentence ran as a bash command, so its run could never pass Checks | tests/runner/test_runner_checks.py |
 | T1817 | A server restart or deploy reaped the running claude turns and reran them: the turn was a child pipe of the server, so changing the server affected live sessions | tests/runner/test_runner_detach.py, tests/runner/test_runner_launch.py, tests/runner/test_runner_adopt.py, tests/deploy/test_deploy_script.py |
 | T1850 | A plan limit paused every run although the Max plan's free API credits could pay: credit turns (Agent SDK, sonnet) now take over while the limit is active, the setting is on and the key is usable, and only then | tests/credits/test_credits_units.py, tests/service/test_service_credits.py, tests/board/test_board_actions.py |

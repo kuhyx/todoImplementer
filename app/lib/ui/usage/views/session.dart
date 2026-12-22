@@ -1,4 +1,4 @@
-/// One session: per-call inspector, prompts, tools, subagents (`web/src/usage/view-session.ts`).
+/// One session: per-call inspector, prompts, tools, subagents.
 library;
 
 import 'package:material_ui/material_ui.dart';

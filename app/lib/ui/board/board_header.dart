@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/ui/board/free_chips.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/usage_gauges.dart';
 
@@ -23,6 +24,7 @@ class StatusStrip extends StatelessWidget {
     required this.onRefresh,
     required this.onCopyErrors,
     this.usage,
+    this.onGateway,
     super.key,
   });
 
@@ -31,6 +33,9 @@ class StatusStrip extends StatelessWidget {
 
   /// The newest `snap/usage` (plan windows), if read.
   final Json? usage;
+
+  /// Opens the gateway panel; null shows no button.
+  final VoidCallback? onGateway;
 
   /// Failures recorded this session.
   final int errors;
@@ -65,7 +70,7 @@ class StatusStrip extends StatelessWidget {
           isLabelVisible: b.slotsUsed > 0,
           child: const Icon(Icons.memory),
         ),
-        const Spacer(),
+        Expanded(child: FreeChips(usage: usage)),
         if (errors > 0)
           IconButton(
             key: const Key('copy-errors'),
@@ -76,6 +81,8 @@ class StatusStrip extends StatelessWidget {
               child: const Icon(Icons.bug_report_outlined),
             ),
           ),
+        if (onGateway case final open?)
+          GatewayButton(usage: usage, onTap: open),
         UsageGauges(board: b, usage: usage),
         Switch(
           key: const Key('credits'),
@@ -200,8 +207,8 @@ class ColumnTabs extends StatelessWidget {
   /// Filtered columns.
   final List<ColumnView> view;
 
-  /// The shown column.
-  final String active;
+  /// The shown column; null when all are.
+  final String? active;
 
   /// Picks a column.
   final ValueChanged<String> onPick;

@@ -27,7 +27,7 @@ void main() {
     );
     final s = await AppServices.open(config);
     expect(s.config.isComplete, isTrue);
-    expect(s.gate.locked, isTrue);
+    expect(s.gate!.locked, isTrue);
     expect(((s.relay as OfflineRelay).inner as RtdbBoardRelay).dev, 'd1');
     expect(
       ((s.relay as OfflineRelay).inner as RtdbBoardRelay).moves(),
@@ -39,7 +39,7 @@ void main() {
       usage.read().timeout(const Duration(seconds: 5)),
       throwsA(anything),
     );
-    expect(s.auth.config, config);
+    expect(s.auth!.config, config);
     expect(s.sessions, isNotNull);
     expect(
       ((s.relay as OfflineRelay).inner as RtdbBoardRelay).moves(),

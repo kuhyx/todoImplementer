@@ -1,5 +1,4 @@
-/// Spend views: overview, sessions, one session (`web/src/usage/
-/// view-overview.ts`, `view-sessions.ts`, `view-session.ts`).
+/// Spend views: overview, sessions, one session.
 library;
 
 import 'package:material_ui/material_ui.dart';

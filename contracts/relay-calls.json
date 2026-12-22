@@ -1,0 +1,603 @@
+[
+ {
+  "kind": "task_start",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/start",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_spec_answers",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/spec-answers",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_spec_ok",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/spec-ok",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_send",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/send",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_ship",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ship",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_cancel",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/cancel",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_lesson_approve",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/lesson-approve",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_go",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/go",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_rerun",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/rerun",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_wont",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/wont",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_done_manually",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/done-manually",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_model",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/model",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_effort",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/effort",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_priority",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/priority",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_done_when",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/done-when",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_answer",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/answer",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_take_recommended",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/take-recommended",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_run",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/run",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_undo",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/undo",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_approve",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/approve",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "ask_reject",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/ask/reject",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_part_edit",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/part-edit",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "new_task",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/new-task",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "credits_fallback",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/settings/credits-fallback",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "merge_merge",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/merge/g1/merge",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "merge_dismiss",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/merge/g1/dismiss",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_resume",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/resume",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_mark",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/mark",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_delete",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/delete",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_handoff",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/handoff",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_send",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/send",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_new",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/new",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "session_stop",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/stop",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_detail",
+  "body": {
+   "card": "T 1/a"
+  },
+  "method": "GET",
+  "target": "/api/task/T%201%2Fa",
+  "sent": null
+ },
+ {
+  "kind": "task_issues",
+  "body": {
+   "card": "T1"
+  },
+  "method": "GET",
+  "target": "/api/task/T1/issues",
+  "sent": null
+ },
+ {
+  "kind": "task_shot",
+  "body": {
+   "card": "T1",
+   "name": "r1/live-1.png"
+  },
+  "method": "GET",
+  "target": "/api/task/T1/shot/r1/live-1.png",
+  "sent": null
+ },
+ {
+  "kind": "umbrella",
+  "body": {
+   "card": "T1"
+  },
+  "method": "GET",
+  "target": "/api/umbrella/T1",
+  "sent": null
+ },
+ {
+  "kind": "umbrella_log",
+  "body": {
+   "card": "T1",
+   "log": "w1.log"
+  },
+  "method": "GET",
+  "target": "/api/umbrella/T1/log/w1.log",
+  "sent": null
+ },
+ {
+  "kind": "tokens",
+  "body": {
+   "path": "/overview",
+   "query": "days=7&repo=a"
+  },
+  "method": "GET",
+  "target": "/api/tokens/overview?days=7&repo=a",
+  "sent": null
+ },
+ {
+  "kind": "tokens",
+  "body": {
+   "path": "",
+   "query": ""
+  },
+  "method": "GET",
+  "target": "/api/tokens",
+  "sent": null
+ },
+ {
+  "kind": "session_transcript",
+  "body": {
+   "id": "s1"
+  },
+  "method": "GET",
+  "target": "/api/sessions/s1/transcript",
+  "sent": null
+ },
+ {
+  "kind": "session_transcript",
+  "body": {
+   "id": "s1",
+   "before": 40
+  },
+  "method": "GET",
+  "target": "/api/sessions/s1/transcript?before=40",
+  "sent": null
+ },
+ {
+  "kind": "session_transcript",
+  "body": {
+   "id": "s1",
+   "after": 90
+  },
+  "method": "GET",
+  "target": "/api/sessions/s1/transcript?after=90",
+  "sent": null
+ },
+ {
+  "kind": "image_get",
+  "body": {
+   "folder": "2026",
+   "file": "a b.png"
+  },
+  "method": "GET",
+  "target": "/api/image/2026/a%20b.png",
+  "sent": null
+ }
+]

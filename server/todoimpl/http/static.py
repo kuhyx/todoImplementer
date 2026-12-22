@@ -1,4 +1,4 @@
-"""web/dist file serving; every served .html gets the CSRF token and build id injected as meta tags."""
+"""Flutter web build (`app/build/web`) serving; every served .html gets the CSRF token and build id injected as meta tags."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from urllib.parse import unquote
 
 from .reply import Reply
 
-IMMUTABLE = "public, max-age=31536000, immutable"
+# The app's own pages: each path is index.html, and the app opens the page its URL names (app/lib/shell).
+PAGES = frozenset({"sessions", "usage", "issues", "gateway"})
 
 
 class StaticSite:
@@ -60,8 +61,8 @@ class StaticSite:
         if "\x00" in rel:
             return None
         target = (self.root / rel).resolve()
-        if target.is_dir():  # Astro emits sub-pages as <page>/index.html
-            target /= "index.html"
+        if rel.strip("/") in PAGES:
+            target = self.root / "index.html"
         if not target.is_relative_to(self.root) or not target.is_file():
             return None
         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
@@ -70,5 +71,5 @@ class StaticSite:
         if target.suffix == ".html":
             body = self._index(target.read_text(encoding="utf-8"), local=local).encode()
             return Reply(200, body, ctype, (("Cache-Control", "no-store"),))
-        cache = IMMUTABLE if rel.startswith("_astro/") else "no-cache"
-        return Reply(200, target.read_bytes(), ctype, (("Cache-Control", cache),))
+        # No name in a Flutter build carries a hash, so nothing may be kept across a deploy.
+        return Reply(200, target.read_bytes(), ctype, (("Cache-Control", "no-cache"),))

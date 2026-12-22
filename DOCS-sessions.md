@@ -12,12 +12,12 @@ replies are his own content and stay text.
 
 | Part | Where |
 |---|---|
-| Page | gone: session cards on the board (`web/src/components/session-card.ts`, `session-drawer.ts`, `web/src/sessions/`) |
+| Page | gone: session cards on the board (`app/lib/ui/board/session_card_tile.dart`) and the app's sessions page (`app/lib/ui/sessions/`) |
 | Scan | `server/todoimpl/sessions/` (`tags` = status tag regex, `parse`, `scan`, `markstore`, `api` = the GET body) |
 | Mutations | `sessions/resume.py`, `mark.py`, `delete.py`, `handoff.py` (+ `handoff_text.py`, `movable.py`, `origin.py`), `lookup.py` (the shared id guard), `commands.py` (command seam), `router.py` (name to handler) |
 | State | `sessions/activity.py` (tool facts of a transcript), `sessions/state.py` (probes and the answer), `GET /api/sessions/state` |
 | Routes | `http/sessions.py`: `GET /api/sessions`, `GET /api/sessions/state`, `POST /api/sessions/<resume|mark|delete|handoff>`; contract `contracts/sessions.schema.json` |
-| Tests | `tests/sessions/` (ported from control-panel), `tests/http/test_http_sessions.py`, `web/src/sessions/*.test.ts` |
+| Tests | `tests/sessions/` (ported from control-panel), `tests/http/test_http_sessions.py`, `app/test/ui/sessions*_test.dart` |
 
 ## Rules carried over
 

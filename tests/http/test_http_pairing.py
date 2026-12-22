@@ -143,8 +143,6 @@ def test_api_and_assets_do_not_renew(live: Live) -> None:
 
 
 def test_subpages_renew_too(live: Live) -> None:
-    (live.dist / "usage").mkdir()
-    (live.dist / "usage" / "index.html").write_text(INDEX, encoding="utf-8")
     token = pair(live)
     assert "set-cookie" in public(live, "GET", "/usage", token).headers
 

@@ -9,9 +9,8 @@ Adding a panel touches no shared file:
    tables are lists of flat dicts, which :mod:`tables` searches, filters,
    sorts and limits for every client alike (``tables`` sets defaults).
    :mod:`_api` imports every module of the package, which registers it.
-2. Frontend: ``web/src/components/tokens/groups/<group>-panel.tsx`` plus
-   ``panels/<group>-view.tsx`` exporting ``view`` (picked up by a glob);
-   every table is a ``DataTable``. ``#/tokens/p/<name>`` shows it alone.
+2. Frontend: nothing. The app draws any registered panel from its tables
+   (``app/lib/ui/usage/views/more.dart``).
 
 ``GET /api/tokens`` lists the registered panels in ``order``;
 ``GET /api/tokens/schema`` describes each one's tables and columns.

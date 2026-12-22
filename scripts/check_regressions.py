@@ -1,7 +1,7 @@
 """Gate: every regression row has a test tagged with its id, every tag has a row, and no id repeats.
 
 Rows live in tests/regressions/*.md as `| T12 | what went wrong | test |`. A pytest test carries the tag as
-`def test_t12_...`; a vitest or Flutter test title (`app/**/*_test.dart`) carries `[T12]`.
+`def test_t12_...`; a Flutter test title (`app/**/*_test.dart`) carries `[T12]`.
 """
 
 import re
@@ -12,7 +12,7 @@ from repo_files import repo_files
 
 ROW = re.compile(r"^\|\s*(T\d+)\s*\|", re.MULTILINE)
 PY_TAG = re.compile(r"^\s*def test_(t\d+)_", re.MULTILINE)
-TS_TAG = re.compile(r"\[(T\d+)\]")
+DART_TAG = re.compile(r"\[(T\d+)\]")
 
 
 def row_files(root: Path) -> dict[str, list[str]]:
@@ -26,16 +26,14 @@ def row_files(root: Path) -> dict[str, list[str]]:
 
 
 def test_tags(root: Path) -> set[str]:
-    """Return the ids that tests/**/*.py, web/**/*.test.ts and app/**/*_test.dart name in a test title."""
+    """Return the ids that tests/**/*.py and app/**/*_test.dart name in a test title."""
     tags: set[str] = set()
     for rel in repo_files(root):
         text_file = root / rel
         if rel.parts[0] == "tests" and rel.suffix == ".py":
             tags |= {tag.upper() for tag in PY_TAG.findall(text_file.read_text(encoding="utf-8"))}
-        elif (rel.parts[0] == "web" and rel.name.endswith((".test.ts", ".test.tsx"))) or (
-            rel.parts[0] == "app" and rel.name.endswith("_test.dart")
-        ):
-            tags |= set(TS_TAG.findall(text_file.read_text(encoding="utf-8")))
+        elif rel.parts[0] == "app" and rel.name.endswith("_test.dart"):
+            tags |= set(DART_TAG.findall(text_file.read_text(encoding="utf-8")))
     return tags
 
 

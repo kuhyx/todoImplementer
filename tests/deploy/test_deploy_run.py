@@ -26,10 +26,10 @@ FAST_WAIT = {"RUN_WAIT_TRIES": "3", "RUN_WAIT_INTERVAL": "0.01"}
 SYSTEMCTL = 'case "$*" in *is-active*) exit "${PREVIEW_RC:-0}";; esac'
 
 
-def _stubs(stub: Stubber, *, pnpm: str = "", curl: str = VERSION_OK) -> None:
-    for tool in ("uv", "xdg-open"):
+def _stubs(stub: Stubber, *, flutter: str = "", curl: str = VERSION_OK) -> None:
+    for tool in ("uv", "dart", "xdg-open"):
         stub(tool)
-    stub("pnpm", pnpm)
+    stub("flutter", flutter)
     stub("systemctl", SYSTEMCTL)
     stub("journalctl", 'echo "JOURNAL-TAIL-LINE"')
     stub("curl", curl)
@@ -39,8 +39,7 @@ def _stubs(stub: Stubber, *, pnpm: str = "", curl: str = VERSION_OK) -> None:
 _TAGS: tuple[tuple[Callable[[str], bool], str], ...] = (
     (lambda line: line.startswith("uv python install"), "python"),
     (lambda line: line.startswith("uv sync"), "sync"),
-    (lambda line: line.startswith("pnpm") and "install" in line, "pnpm-install"),
-    (lambda line: line.startswith("pnpm") and "build" in line, "build"),
+    (lambda line: line.startswith("flutter build web"), "build"),
     (lambda line: "daemon-reload" in line, "reload"),
     (lambda line: " stop " in line, "stop-preview"),
     (lambda line: " enable " in line, "enable"),
@@ -72,7 +71,6 @@ def test_run_happy_path_order(box: tuple[Env, Stubber]) -> None:
     assert _kinds(env.calls) == [
         "python",
         "sync",
-        "pnpm-install",
         "build",
         "reload",
         "stop-preview",
@@ -84,8 +82,7 @@ def test_run_happy_path_order(box: tuple[Env, Stubber]) -> None:
     ]
     assert "uv python install 3.15.2" in env.calls
     assert "uv sync --frozen" in env.calls
-    assert "pnpm --dir" in env.calls
-    assert "--frozen-lockfile" in env.calls
+    assert "--no-web-resources-cdn" in env.calls  # the page opens with no internet
     assert "systemctl --user stop todoimplementer-preview.service" in env.calls
     assert "systemctl --user enable --now todoimplementer.service" in env.calls
     assert "systemctl --user restart todoimplementer.service" in env.calls
@@ -160,7 +157,7 @@ def test_t1859_run_finds_uv_in_the_per_user_bin_dir(box: tuple[Env, Stubber], tm
 
 def test_run_build_failure_aborts_before_restart(box: tuple[Env, Stubber]) -> None:
     env, stub = box
-    _stubs(stub, pnpm='case "$*" in *build*) exit 1;; esac')
+    _stubs(stub, flutter="exit 1")
     done = env.run("bash", str(RUN), **FAST_WAIT)
     assert done.returncode != 0
     assert "restart" not in env.calls

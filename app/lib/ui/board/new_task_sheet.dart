@@ -18,6 +18,7 @@ import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/new_task_text.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 
 export 'package:todo_implementer/ui/board/new_task_text.dart';
 
@@ -206,22 +207,25 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: TextField(
-                key: const Key('nt-body'),
-                controller: _body,
-                contentInsertionConfiguration: _images.paste,
-                onChanged: (_) => setState(() {}),
-                onTap: () {
-                  if (_open && _targets().isNotEmpty) {
-                    _pick(() => _open = false);
-                  }
-                },
-                expands: true,
-                maxLines: null,
-                textAlignVertical: TextAlignVertical.top,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.notes, semanticLabel: 'Task'),
-                  errorText: noteTooBig(_body.text),
+              child: CtrlEnter(
+                onSend: ok ? _submit : null,
+                child: TextField(
+                  key: const Key('nt-body'),
+                  controller: _body,
+                  contentInsertionConfiguration: _images.paste,
+                  onChanged: (_) => setState(() {}),
+                  onTap: () {
+                    if (_open && _targets().isNotEmpty) {
+                      _pick(() => _open = false);
+                    }
+                  },
+                  expands: true,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.notes, semanticLabel: 'Task'),
+                    errorText: noteTooBig(_body.text),
+                  ),
                 ),
               ),
             ),

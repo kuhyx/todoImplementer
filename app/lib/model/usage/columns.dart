@@ -1,4 +1,4 @@
-/// Table columns of the usage views (`web/src/usage/columns.ts`): the key
+/// Table columns of the usage views: the key
 /// says where the value lives, the kind how it sorts and filters, [Fmt] how
 /// it shows. Header glyphs live in the UI (`ui/usage/glyphs.dart`).
 library;
@@ -86,7 +86,7 @@ class UsageColumn {
   }
 }
 
-/// Builders, one per column kind of the web page.
+/// Builders, one per column kind.
 abstract final class Col {
   /// Free text.
   static UsageColumn text(String key, String label) => UsageColumn(key, label);

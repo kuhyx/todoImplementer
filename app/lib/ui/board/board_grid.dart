@@ -10,6 +10,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart';
 import 'package:todo_implementer/ui/board/session_card_tile.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 
 /// One grid cell: a group head, a card or one of his own sessions.
 typedef GridItem = ({CardGroup? head, TaskCard? card, BoardSession? session});
@@ -36,6 +37,7 @@ class BoardGrid extends StatelessWidget {
     this.relay,
     this.sessions = const [],
     this.onSession,
+    this.columns,
     super.key,
   });
 
@@ -44,6 +46,9 @@ class BoardGrid extends StatelessWidget {
 
   /// Opens a session on the Sessions page (null: the tile does nothing).
   final ValueChanged<String>? onSession;
+
+  /// Tiles per row; by the window's width when null.
+  final int? columns;
 
   /// The column's groups.
   final List<CardGroup> groups;
@@ -57,29 +62,31 @@ class BoardGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = gridItems(groups, sessions);
-    return FitGrid(
-      itemCount: items.length,
-      columns: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
-      minSquare: 0.6,
-      itemBuilder: (_, i) {
-        final item = items[i];
-        if (item.session case final session?) {
-          return SessionCardTile(
-            key: ValueKey('session-card-${session.id}'),
-            session: session,
-            onOpen: () => onSession?.call(session.id),
-          );
-        }
-        if (item.card case final card?) {
-          return CardTile(
-            key: ValueKey('card-${card.id}'),
-            card: card,
-            relay: relay,
-            onOpen: () => onOpen(card),
-          );
-        }
-        return _GroupHead(group: item.head!);
-      },
+    return MousePager(
+      child: FitGrid(
+        itemCount: items.length,
+        columns: columns ?? (MediaQuery.sizeOf(context).width < 600 ? 2 : 4),
+        minSquare: 0.6,
+        itemBuilder: (_, i) {
+          final item = items[i];
+          if (item.session case final session?) {
+            return SessionCardTile(
+              key: ValueKey('session-card-${session.id}'),
+              session: session,
+              onOpen: () => onSession?.call(session.id),
+            );
+          }
+          if (item.card case final card?) {
+            return CardTile(
+              key: ValueKey('card-${card.id}'),
+              card: card,
+              relay: relay,
+              onOpen: () => onOpen(card),
+            );
+          }
+          return _GroupHead(group: item.head!);
+        },
+      ),
     );
   }
 }

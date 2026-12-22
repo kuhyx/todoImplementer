@@ -9,7 +9,7 @@ DEPLOY_SH = DEPLOY.parent / "scripts" / "deploy.sh"
 
 
 def _stubs(stub: Stubber, curl: str = VERSION_OK) -> None:
-    for tool in ("uv", "pnpm", "xdg-open"):
+    for tool in ("uv", "flutter", "dart", "xdg-open"):
         stub(tool)
     stub("systemctl", SYSTEMCTL)
     stub("journalctl", 'echo "JOURNAL-TAIL-LINE"')

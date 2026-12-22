@@ -1,5 +1,4 @@
-// T2330: `[Image #N]` tags in the app follow the page's rules
-// (web/src/lib/image-tags.ts): a tag lands at the caret with a space on each
+// T2330: `[Image #N]` tags in a message: a tag lands at the caret with a space on each
 // side unless one is there, removing image N drops its tag and renumbers the
 // later ones, and only png, jpeg, webp and gif bytes count as images.
 import 'dart:typed_data';

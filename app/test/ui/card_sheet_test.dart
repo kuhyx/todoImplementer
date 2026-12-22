@@ -117,6 +117,18 @@ void main() {
     );
   });
 
+  testWidgets('[T1680] a permission block shows its command', (tester) async {
+    await _open(
+      tester,
+      _card(
+        [action('go')],
+        needs: {..._needs('permission'), 'command': 'chmod u+w /etc/x'},
+      ),
+      detail: {'session_id': null, 'body': 'the note'},
+    );
+    expect(find.text('chmod u+w /etc/x'), findsOne);
+  });
+
   testWidgets('a card with no session yet shows its note', (tester) async {
     final relay = await _open(
       tester,

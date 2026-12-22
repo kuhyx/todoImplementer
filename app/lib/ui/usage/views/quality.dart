@@ -1,6 +1,4 @@
-/// Quality views: levers, context files, one file, anomalies, A/B
-/// (`web/src/usage/view-levers.ts`, `view-context.ts`, `view-file.ts`,
-/// `view-anomalies.ts`, `view-ab.ts`).
+/// Quality views: levers, context files, one file, anomalies, A/B.
 library;
 
 import 'package:material_ui/material_ui.dart';

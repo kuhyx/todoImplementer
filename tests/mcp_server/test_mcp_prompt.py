@@ -1,8 +1,7 @@
-"""The optimisation prompt must equal the UI's byte for byte.
+"""The optimisation prompt must keep its text byte for byte.
 
-GOLDEN was produced by running ``web/src/lib/context-prompt.ts`` itself under
-node on ROWS (``optimisationPrompt(overLimit(rows), measure)``); regenerate it
-the same way whenever that file changes.
+GOLDEN came from the first dashboard's own code on ROWS; edit it together with
+``todoimpl_mcp/prompt.py``.
 """
 
 from __future__ import annotations

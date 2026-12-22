@@ -16,6 +16,7 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
 import 'package:todo_implementer/ui/sessions/new_session_sheet.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
@@ -258,18 +259,20 @@ class _SessionsPageState extends State<SessionsPage> {
                         color: AppPalette.lineDark,
                       ),
                     )
-                  : FitGrid(
-                      key: const Key('sessions-grid'),
-                      itemCount: items.length,
-                      columns: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
-                      minSquare: 0.55,
-                      itemBuilder: (_, i) => SessionTile(
-                        key: ValueKey('session-${items[i].id}'),
-                        session: items[i],
-                        age: ageLabel(items[i], now),
-                        selected: _selected.contains(items[i].id),
-                        onOpen: () => _open(items[i]),
-                        onSelect: () => _toggle(items[i].id),
+                  : MousePager(
+                      child: FitGrid(
+                        key: const Key('sessions-grid'),
+                        itemCount: items.length,
+                        columns: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
+                        minSquare: 0.55,
+                        itemBuilder: (_, i) => SessionTile(
+                          key: ValueKey('session-${items[i].id}'),
+                          session: items[i],
+                          age: ageLabel(items[i], now),
+                          selected: _selected.contains(items[i].id),
+                          onOpen: () => _open(items[i]),
+                          onSelect: () => _toggle(items[i].id),
+                        ),
                       ),
                     ),
             ),

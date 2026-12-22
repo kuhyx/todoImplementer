@@ -39,6 +39,7 @@ class TaskCard {
     this.images = const [],
     this.parts = const [],
     this.lane = 'kuhy',
+    this.umbrella,
   });
 
   /// Parses a card.
@@ -65,6 +66,13 @@ class TaskCard {
       images: objs(j, 'images').map(NoteImage.fromJson).toList(),
       parts: objs(j, 'parts').map(RepoPart.fromJson).toList(),
       lane: strOr(j, 'lane') ?? 'kuhy',
+      umbrella: switch (objOr(j, 'umbrella')) {
+        final u? => (
+          done: intOr(u, 'done') ?? 0,
+          total: intOr(u, 'total') ?? 0,
+        ),
+        null => null,
+      },
     );
   }
 
@@ -122,6 +130,9 @@ class TaskCard {
 
   /// The todo-images the note links, first-seen order (T2535).
   final List<NoteImage> images;
+
+  /// An umbrella card's children, done and in all; null on any other card.
+  final ({int done, int total})? umbrella;
 
   /// A repo card's parts, in work order; empty on any other card.
   final List<RepoPart> parts;

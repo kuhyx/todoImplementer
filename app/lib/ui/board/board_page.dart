@@ -23,6 +23,12 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/merge_strip.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 
+/// The width from which every column shows at once, its tab as its head.
+const kAllColumns = 1500.0;
+
+/// The least width of a tile beside the other columns.
+const _tileWidth = 180;
+
 /// Board page fed by [relay].
 class BoardPage extends StatefulWidget {
   /// Creates the page.
@@ -31,12 +37,20 @@ class BoardPage extends StatefulWidget {
     this.usage,
     this.backup,
     this.onSession,
+    this.openCard,
+    this.onGateway,
     super.key,
   });
 
   /// Opens one of his own sessions on the Sessions page (a session card's
   /// tap); null leaves the tile inert.
   final ValueChanged<String>? onSession;
+
+  /// A card to open with the first board (the PC page's `#task=<id>`).
+  final String? openCard;
+
+  /// Opens the gateway panel; null (the phone) shows no button.
+  final VoidCallback? onGateway;
 
   /// The link to the PC.
   final BoardRelay relay;
@@ -52,6 +66,7 @@ class BoardPage extends StatefulWidget {
 }
 
 class _BoardPageState extends State<BoardPage> {
+  late String? _openCard = widget.openCard;
   late final Stream<Board> _boards = widget.relay.boards();
   ViewState _state = const ViewState();
   final List<RelayFailed> _errors = [];
@@ -130,6 +145,25 @@ class _BoardPageState extends State<BoardPage> {
     ),
   );
 
+  Widget _column(ColumnView v, {int? columns}) => v.total == 0
+      ? Center(
+          child: Icon(
+            columnIcon(v.column.id),
+            key: const Key('empty-column'),
+            size: AppSpacing.xxl * 2,
+            color: AppPalette.lineDark,
+          ),
+        )
+      : BoardGrid(
+          key: ValueKey('grid-${v.column.id}'),
+          groups: columnGroups(v.column.id, v.cards, _state.sort),
+          onOpen: _open,
+          relay: widget.relay,
+          sessions: v.sessions,
+          onSession: widget.onSession,
+          columns: columns,
+        );
+
   @override
   Widget build(BuildContext context) => StreamBuilder<Board>(
     stream: _boards,
@@ -142,13 +176,22 @@ class _BoardPageState extends State<BoardPage> {
           ),
         );
       }
+      if (_openCard case final id?) {
+        _openCard = null;
+        if (read.tasks.where((t) => t.id == id).firstOrNull case final card?) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _open(card);
+          });
+        }
+      }
       // a tap the PC's board shows as Done is no longer drawn by hand
       _doneNow = stillPending(read, _doneNow);
       final board = doneNow(read, _doneNow);
       final view = buildView(board, _state);
       final active = activeColumn(view, _state);
       final shown = view.firstWhere((v) => v.column.id == active);
-      final cards = shown.cards;
+      final width = MediaQuery.sizeOf(context).width;
+      final wide = width >= kAllColumns;
       final last = _last;
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -157,6 +200,7 @@ class _BoardPageState extends State<BoardPage> {
             StatusStrip(
               board: board,
               usage: _usage,
+              onGateway: widget.onGateway,
               errors: _errors.length,
               onCredits: (on) => _global('credits_fallback', {
                 'args': {'enabled': on},
@@ -176,28 +220,25 @@ class _BoardPageState extends State<BoardPage> {
             ),
             ColumnTabs(
               view: view,
-              active: active,
+              active: wide ? null : active,
               onPick: (c) =>
                   setState(() => _state = _state.copyWith(column: c)),
             ),
             Expanded(
-              child: shown.total == 0
-                  ? Center(
-                      child: Icon(
-                        columnIcon(active),
-                        key: const Key('empty-column'),
-                        size: AppSpacing.xxl * 2,
-                        color: AppPalette.lineDark,
-                      ),
+              child: wide
+                  ? Row(
+                      children: [
+                        for (final v in view)
+                          Expanded(
+                            child: _column(
+                              v,
+                              columns: (width / view.length ~/ _tileWidth)
+                                  .clamp(1, 4),
+                            ),
+                          ),
+                      ],
                     )
-                  : BoardGrid(
-                      key: ValueKey('grid-$active'),
-                      groups: columnGroups(active, cards, _state.sort),
-                      onOpen: _open,
-                      relay: widget.relay,
-                      sessions: shown.sessions,
-                      onSession: widget.onSession,
-                    ),
+                  : _column(shown),
             ),
           ],
         ),

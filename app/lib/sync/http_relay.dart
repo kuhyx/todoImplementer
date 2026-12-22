@@ -1,0 +1,248 @@
+/// The PC page's link to the server that served it: each relay kind goes out
+/// as the HTTP route it stands for ([callOf]) and each `snap/*` node is its
+/// GET route, polled. The same worker code answers both, so the pages above
+/// cannot tell the two transports apart (DOCS-native-app.md, "PC page").
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/http_calls.dart';
+import 'package:todo_implementer/sync/usage_relay.dart';
+
+/// How often each node is read: the relay publisher's own intervals.
+const kPollBoard = Duration(seconds: 1);
+
+/// `GET /api/sessions`.
+const kPollSessions = Duration(seconds: 5);
+
+/// `GET /api/usage` and `GET /api/merges`.
+const kPollSlow = Duration(seconds: 10);
+
+/// The error codes a resend may fix (`relay/bridge.py` RETRY).
+const _retry = {'internal', 'upstream_unavailable', 'conflict'};
+
+/// Codes of a refusal whose body names none (`http/reply.py` STATUS).
+const _codeOf = {
+  400: 'bad_request',
+  403: 'forbidden',
+  404: 'not_found',
+  409: 'disabled',
+  502: 'upstream_unavailable',
+};
+
+/// Board, sessions and usage over this origin's HTTP API.
+class HttpRelay implements BoardRelay, UsageRelay {
+  /// Creates the relay; [base] is the page's origin.
+  new({required this.client, required this.base, required this.csrf});
+
+  /// Sends the requests.
+  final http.Client client;
+
+  /// What the targets resolve against.
+  final Uri base;
+
+  /// The page's CSRF token.
+  final String csrf;
+
+  /// Whether the server answered the last read.
+  final ValueNotifier<bool> online = ValueNotifier(true);
+
+  final Set<VoidCallback> _readers = {};
+
+  /// Every new body of [target], the current one first; read each [every]
+  /// and at once after a write.
+  Stream<Json> node(String target, Duration every) {
+    Timer? timer;
+    String? last;
+    var busy = false;
+    var again = false;
+    late final StreamController<Json> out;
+    Future<void> read() async {
+      if (busy) {
+        again = true;
+        return;
+      }
+      busy = true;
+      timer?.cancel();
+      try {
+        final reply = await client.get(base.resolve(target));
+        final text = utf8.decode(reply.bodyBytes);
+        online.value = true;
+        if (reply.statusCode == 200 && text != last && out.hasListener) {
+          if (jsonDecode(text) case final Json body) out.add(body);
+          last = text;
+        }
+      } on http.ClientException {
+        online.value = false;
+      } on FormatException {
+        // Not JSON: a proxy's error page. The next read decides.
+      }
+      busy = false;
+      if (!out.hasListener) return;
+      if (again) {
+        again = false;
+        unawaited(read());
+      } else {
+        timer = Timer(every, () => unawaited(read()));
+      }
+    }
+
+    void kick() => unawaited(read());
+    out = StreamController<Json>(
+      onListen: () {
+        _readers.add(kick);
+        kick();
+      },
+      onCancel: () {
+        timer?.cancel();
+        _readers.remove(kick);
+      },
+    );
+    return out.stream;
+  }
+
+  /// Reads every listened node now.
+  void refresh() {
+    for (final read in _readers.toList()) {
+      read();
+    }
+  }
+
+  @override
+  Stream<Board> boards() => node('/api/board', kPollBoard).map(Board.fromJson);
+
+  @override
+  Stream<List<MergeSuggestion>> merges() =>
+      node('/api/merges', kPollSlow).map(mergesOf);
+
+  /// The sessions page's feed.
+  Stream<SessionList> sessions() =>
+      node('/api/sessions', kPollSessions).map(SessionList.fromJson);
+
+  @override
+  Stream<Json> usage() => node('/api/usage', kPollSlow);
+
+  @override
+  Json? cachedDetail(String card) => null;
+
+  @override
+  Future<RelayOutcome> tokens(String path, String query) =>
+      send('tokens', {'path': path, 'query': query});
+
+  @override
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  }) async {
+    if (kind == 'snapshot_refresh') {
+      refresh();
+      return const RelayOk({});
+    }
+    final call = callOf(kind, body);
+    if (call == null && kind != 'image_upload') {
+      return RelayFailed(code: 'unsupported', error: 'no route for $kind');
+    }
+    final reply = call == null ? _upload(body) : request(call);
+    if (timeout == null) return await reply;
+    return await reply.timeout(
+      timeout,
+      onTimeout: () => RelayFailed(
+        code: 'timeout',
+        error: 'no answer to $kind from the server in $timeout',
+        retry: true,
+      ),
+    );
+  }
+
+  /// Sends one [call]; a write makes every page read again at once.
+  Future<RelayOutcome> request(HttpCall call) => _outcome(
+    () => call.method == 'GET'
+        ? client.get(base.resolve(call.target))
+        : client.post(
+            base.resolve(call.target),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Todoimpl-Token': csrf,
+            },
+            body: utf8.encode(jsonEncode(call.body)),
+          ),
+    write: call.method == 'POST',
+  );
+
+  /// `image_upload` is `POST /api/upload` with the bytes themselves.
+  Future<RelayOutcome> _upload(Json body) => _outcome(
+    () => client.post(
+      base.resolve('/api/upload'),
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Todoimpl-Token': csrf,
+        'X-Todoimpl-Name': Uri.encodeComponent(str(body, 'name', 'image.png')),
+      },
+      body: base64Decode(str(body, 'data_b64')),
+    ),
+    write: false,
+  );
+
+  Future<RelayOutcome> _outcome(
+    Future<http.Response> Function() ask, {
+    required bool write,
+  }) async {
+    try {
+      final reply = await ask();
+      if (write) refresh();
+      return replyOutcome(reply);
+    } on Object catch (error) {
+      // `on Object`: transport Errors and Exceptions both reach the user.
+      return RelayFailed(code: 'offline', error: '$error', retry: true);
+    }
+  }
+}
+
+/// The relay's result for [reply] (`relay/bridge.py` data_of and refusal).
+RelayOutcome replyOutcome(http.Response reply) {
+  final type = reply.headers['content-type'] ?? '';
+  if (reply.statusCode != 200) return _refusal(reply);
+  if (type.startsWith('image/')) {
+    final data = base64Encode(reply.bodyBytes);
+    return RelayOk(
+      type == 'image/png'
+          ? {'png_b64': data}
+          : {'data_b64': data, 'type': type},
+    );
+  }
+  final text = utf8.decode(reply.bodyBytes, allowMalformed: true);
+  if (!type.startsWith('application/json')) return RelayOk({'text': text});
+  final body = jsonDecode(text);
+  if (body is! Json) return RelayOk({'data': body});
+  return RelayOk({
+    for (final MapEntry(:key, :value) in body.entries)
+      if (key != 'ok' || value != true) key: value,
+  });
+}
+
+RelayFailed _refusal(http.Response reply) {
+  var code = _codeOf[reply.statusCode] ?? 'internal';
+  var message = 'HTTP ${reply.statusCode}';
+  try {
+    final body = jsonDecode(utf8.decode(reply.bodyBytes));
+    final error = body is Json ? body['error'] : null;
+    if (error is Json && error['code'] is String) {
+      code = error['code'] as String;
+      message = str(error, 'message', message);
+    } else if (error is String) {
+      message = error;
+    }
+  } on FormatException {
+    // No JSON body: the status names it.
+  }
+  return RelayFailed(code: code, error: message, retry: _retry.contains(code));
+}

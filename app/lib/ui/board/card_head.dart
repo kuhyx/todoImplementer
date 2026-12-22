@@ -57,11 +57,24 @@ class CardHead extends StatelessWidget {
     if (text.isEmpty) return null;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs),
-      child: SelectableText(
-        text,
-        key: const Key('sheet-needs'),
-        maxLines: 4,
-        style: const TextStyle(color: AppPalette.warning),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(
+            text,
+            key: const Key('sheet-needs'),
+            maxLines: 4,
+            style: const TextStyle(color: AppPalette.warning),
+          ),
+          // T1680: what Go would run, before he presses it
+          if (card.needs?.command case final command?)
+            SelectableText(
+              command,
+              key: const Key('sheet-command'),
+              maxLines: 4,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+        ],
       ),
     );
   }

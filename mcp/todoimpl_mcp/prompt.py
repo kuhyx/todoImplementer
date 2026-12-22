@@ -1,9 +1,7 @@
-"""The context panel's "Copy optimisation prompt", ported line for line.
+"""The optimisation prompt for context files over their limit.
 
-Source of truth: ``web/src/lib/context-prompt.ts`` (``optimisationPrompt`` and
-``overLimit``). Keep the two in step: the point of this tool is that an agent
-gets exactly the text the button copies. The fallbacks only cover a dashboard
-still serving the older context payload (no ``status`` / ``measure_command``).
+This module is its only source; no page shows the text. The fallbacks only cover a dashboard still
+serving the older context payload (no ``status`` / ``measure_command``).
 """
 
 from __future__ import annotations

@@ -9,9 +9,9 @@ Decided by kuhy on 2026-11-16 (grilling rounds Q1-Q12, then `override` on the re
 
 ## Why
 
-The Astro page works on the phone only through the public endpoint `agents.kuhy.duckdns.org` and a paired browser
+The old Astro page (gone since 639bd67e-0) worked on the phone only through the public endpoint `agents.kuhy.duckdns.org` and a paired browser
 cookie (`DOCS-phone.md`). kuhy wants a real app: launcher icon, no browser bar, no pairing, notifications when a card
-needs him. One Flutter codebase on both screens also ends the duplicate UI once Astro is retired.
+needs him. One Flutter codebase on both screens also ends the duplicate UI.
 
 ## Decisions
 
@@ -26,7 +26,7 @@ needs him. One Flutter codebase on both screens also ends the duplicate UI once 
 | Icon | Shared family (skill `app-icon`): charcoal field, `#B8862E` glyph of a card with a check and a play arrow |
 | Repo | Public (kuhyx/todoImplementer); release APK built and signed by CI on every push |
 | CI Firebase secret | `TODOIMPL_FIREBASE_JSON` must carry `webClientId` (plus apiKey, databaseUrl, uid): CI has no `~/src/todo` fallback, and an empty id fails the release job |
-| Retirement | Astro `web/` and `agents.kuhy.duckdns.org` stay until every flow in this file's done list passes on the phone with Wi-Fi off; then both go |
+| Retirement | kuhy, 2026-12-22 (639bd67e-0: "Make the desktop and mobnile version of todo implemetner use the same codebase ... make them both use dart/flutter"): Astro `web/` is gone; the PC page below replaced it. `agents.kuhy.duckdns.org` and the device gate stay until D8's OK |
 
 ## Done criteria
 
@@ -43,8 +43,8 @@ Each item names the check that proves it. All run against the live server and th
 - [ ] D5. Every security guard in `DOCS-native-app-relay.md` ("Guards") has a test that is red without the guard.
 - [ ] D6. Every page works in the PC window as well (Flutter web, same relay), checked headlessly on a second
       instance, never on kuhy's display.
-- [ ] D7. Each of the five core flows of `DOCS-features.md` (F1-F5) passes through the app, not the Astro page.
-- [ ] D8. Only then: `web/`, the device gate (`device_gate.py`, `pairing.py`, `devices_store.py`) and the Caddy site
+- [ ] D7. Each of the five core flows of `DOCS-features.md` (F1-F5) passes through the app.
+- [ ] D8. Only then: the device gate (`device_gate.py`, `pairing.py`, `devices_store.py`) and the Caddy site
       for `agents.kuhy.duckdns.org` are removed, with kuhy's OK on the Caddy change (CLAUDE.md "Ask first").
 
 ## Structure
@@ -89,6 +89,22 @@ Credentials and the passphrase are the shared utils card's; the device id stays 
 
 The server keeps one dispatcher for both transports. The HTTP routes and the relay worker call the same function
 for every action, so the server-computed rules (an action runs only when the card offers it enabled) hold for both.
+
+## PC page: the same app, no relay (639bd67e-0)
+
+The server serves `app/build/web` (Flutter web). A page it serves carries the
+`todoimpl-csrf` meta, and the app then runs on `sync/http_relay.dart`: each relay kind is sent as the HTTP route it
+stands for (`server/todoimpl/relay/kinds.py`; the Dart table is held equal to it by `contracts/relay-calls.json`,
+read by a test on each side), so no Google sign-in, no key and no round trip through Firebase. The phone keeps RTDB.
+Everything above `BoardRelay`, `SessionsFeed` and `UsageRelay` is one codebase.
+
+Steps, in order (tick when committed):
+
+- [x] a. `http_relay.dart`, `page_env*.dart` (reads the metas), `AppServices.page`, the gate skipped, URL path and
+      `#task=` / `#umbrella=` open the right page, reload on a new `/version` (never while he types)
+- [x] b. Server: `DEFAULT_DIST`, page fallback for `/sessions /usage /issues /gateway`, immutable rules, deploy, gate, CI
+- [x] c. Pages only Astro had: umbrella tracking view, `/issues`, `/gateway`, no-limit and free strips; paste an image
+- [x] d. `web/` removed, docs and `make` targets with it
 
 ## Tests
 

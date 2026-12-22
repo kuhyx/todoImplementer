@@ -1,6 +1,5 @@
 /// Backlog order (T2583): one list, high priority first, kuhy's cards before
-/// automatic ones at equal priority; the picked sort only breaks ties. The
-/// Dart port of `backlogGroups` in `web/src/lib/board-model.ts`.
+/// automatic ones at equal priority; the picked sort only breaks ties.
 library;
 
 import 'package:todo_implementer/model/board.dart';

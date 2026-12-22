@@ -4,11 +4,11 @@
 #
 #   deploy/install.sh              build, install, enable, (re)start, verify
 #   deploy/install.sh --dry-run    verify the unit and preconditions, change nothing
-#   deploy/install.sh --skip-build reuse web/dist
+#   deploy/install.sh --skip-build reuse app/build/web
 #   deploy/install.sh --with-token-ingest  also install token-ingest.{service,timer} and
 #                                          disable the old token-dashboard-ingest.timer
 #
-# Needs: systemctl, pnpm, curl, ss, git, python3. KillMode=process keeps runs alive.
+# Needs: systemctl, flutter, curl, ss, git, python3. KillMode=process keeps runs alive.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -28,7 +28,7 @@ for arg in "$@"; do
 	esac
 done
 
-for tool in systemctl pnpm curl ss git python3; do
+for tool in systemctl flutter curl ss git python3; do
 	command -v "$tool" >/dev/null || die "$tool is required"
 done
 
@@ -52,8 +52,7 @@ if ((DRY_RUN)); then
 fi
 
 if ((!SKIP_BUILD)); then
-	TODOIMPL_BUILD_ID="$build_id" pnpm --dir "${REPO_DIR}/web" install --frozen-lockfile
-	TODOIMPL_BUILD_ID="$build_id" pnpm --dir "${REPO_DIR}/web" build
+	"${REPO_DIR}/scripts/build_page.sh"
 fi
 
 install_unit "$UNIT"

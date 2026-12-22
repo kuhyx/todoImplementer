@@ -1,5 +1,4 @@
-/// Work views: per todo item, efficiency, autonomy (`web/src/usage/
-/// view-items.ts`, `view-efficiency.ts`, `view-autonomy.ts`).
+/// Work views: per todo item, efficiency, autonomy.
 library;
 
 import 'package:material_ui/material_ui.dart';

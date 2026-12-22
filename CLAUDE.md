@@ -14,7 +14,7 @@ One card, one run per repo (parts, ticks): `DOCS-repotask.md`; section-run trans
 Priority picker, Backlog order, Start confirm modal: `DOCS-priority.md`.
 Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule, 24 h auto-adopt, sweep): `DOCS-asks.md`.
 Phone over mobile data (Host-based device gate, pairing QR, cookie, device store, exemptions): `DOCS-phone.md`.
-Native Flutter app (phone + PC, Firebase RTDB relay, FCM pings, Astro retirement): `DOCS-native-app.md`; relay kinds,
+Native Flutter app (phone + PC, Firebase RTDB relay, FCM pings; the PC page is the same app): `DOCS-native-app.md`; relay kinds,
 nodes and guards: `DOCS-native-app-relay.md`; FCM notifications: `DOCS-native-app-relay-fcm.md`.
 App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
 the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
@@ -51,7 +51,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
   plus `httpx`, `crdt-sync`, `rtdb_relay` and `cryptography` (FCM token signing) for the relay worker (kuhy,
   2026-11-16; `DOCS-native-app.md`), and `msgspec` (fast run-file JSON reads for `/api/board`, kuhy, 2026-12-04;
   `server/todoimpl/fastjson.py`), and `pillow` (board turns' screenshots shrink to a 1,280 px long side in the trim
-  proxy, token round 2026-12-11; `server/todoimpl/runner/imgshrink.py`). Web: Astro + TypeScript, pnpm only.
+  proxy, token round 2026-12-11; `server/todoimpl/runner/imgshrink.py`). UI: one Flutter app (`app/`) for the phone and the PC page; no second frontend.
 
 ## Boundaries
 

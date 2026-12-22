@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from .backend import Backend
 
 log = logging.getLogger("todoimpl.http")
-DEFAULT_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
+DEFAULT_DIST = Path(__file__).resolve().parents[3] / "app" / "build" / "web"
 LOOPBACK = ("127.0.0.1", "localhost")
 DRAIN_LIMIT = 2 * 1024 * 1024
 IDLE_TIMEOUT = 30

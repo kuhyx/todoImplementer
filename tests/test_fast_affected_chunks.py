@@ -45,7 +45,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     fake.write_text(FAKE)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("FAKE_LOG", str(tmp_path / "log.jsonl"))
-    monkeypatch.setattr(fa, "_common", lambda _repo: tmp_path / "gitdir")
+    monkeypatch.setattr(fa, "common", lambda _repo: tmp_path / "gitdir")
     (tmp_path / "gitdir").mkdir()
     return root
 

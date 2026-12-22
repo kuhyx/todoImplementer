@@ -1,7 +1,6 @@
 """A new task's title: its first line of real text, never an `[Image #N]` placeholder (T2481).
 
-The page (`web/src/lib/newtask-api.ts` `splitNote`) and the app (`new_task_sheet.dart` `splitNote`) split the
-description box the same way; the server runs it again on what arrives (`retitle`), so an older client's
+The app (`splitNote` in `app/lib/ui/board/`, on the phone and as the PC page) splits the description box the same way; the server runs it again on what arrives (`retitle`), so an older client's
 `[Image #1]` title is fixed too. A line with refs is cleaned (refs out, spaces folded); lines of refs only are
 skipped. When a skipped or cleaned line held a ref, the body keeps the whole text, so no ref is lost. A note
 with no text at all keeps its first line, e.g. `[Image #1]`.

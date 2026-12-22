@@ -1,5 +1,4 @@
-/// Filtering, sorting and grouping of the board: the Dart port of
-/// `web/src/lib/board-model.ts`, so both UIs order cards the same way.
+/// Filtering, sorting and grouping of the board.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +8,7 @@ import 'package:todo_implementer/model/board.dart';
 /// The repo filter value for cards without a repo.
 const yours = '__yours__';
 
-/// Sort orders, as on the web board.
+/// Sort orders.
 enum BoardSort {
   /// Least effort: open questions first, then fewest clicks.
   effort,
@@ -73,7 +72,7 @@ const _priorityRank = {
 };
 
 /// True when every character of [needle] appears in [hay] in order
-/// (case-insensitive), the web board's fuzzy match.
+/// (case-insensitive).
 bool fuzzyMatch(String needle, String hay) {
   final n = needle.toLowerCase();
   final h = hay.toLowerCase();
@@ -130,7 +129,7 @@ int _effortKey(TaskCard a, TaskCard b) {
   return q != 0 ? q : (a.needs?.effort ?? 0) - (b.needs?.effort ?? 0);
 }
 
-/// [cards] in [sort] order, ties broken like the web board.
+/// [cards] in [sort] order, ties broken by update time, title and id.
 List<TaskCard> sortCards(List<TaskCard> cards, BoardSort sort) {
   int cmp(TaskCard a, TaskCard b) {
     for (final r in [
@@ -166,7 +165,7 @@ class ColumnView {
 }
 
 /// A session shows only with no repo filter (it has no note), and matches
-/// the search over its title, project and last words (web `sessionMatches`).
+/// the search over its title, project and last words .
 bool _sessionMatches(BoardSession x, ViewState s) {
   if (s.repo.isNotEmpty) return false;
   final text = '${x.title} ${x.project} ${x.current}';
@@ -223,8 +222,8 @@ List<(String, int)> repoOptions(Board board) {
   ];
 }
 
-/// One repo group of a column; [repo] null is Yours, [flat] is the
-/// unlabelled Least-effort list across repos.
+/// One repo group of a column; [repo] null is Yours, [flat] is an
+/// unlabelled list across repos.
 @immutable
 class CardGroup {
   /// Creates the group.
@@ -236,15 +235,16 @@ class CardGroup {
   /// Its cards, sorted.
   final List<TaskCard> cards;
 
-  /// No heading: the Least-effort order mixes repos.
+  /// No heading: the order mixes repos.
   final bool flat;
 }
 
-/// The web board's grouping: Least effort is one flat list; every other
-/// sort groups by repo, repos alphabetical, Yours last.
+/// Least effort and Recently updated are one flat list, for there the order
+/// matters more than the repo (T2461); every other sort groups by repo, repos
+/// alphabetical, Yours last.
 List<CardGroup> groupCards(List<TaskCard> cards, BoardSort sort) {
   if (cards.isEmpty) return const [];
-  if (sort == BoardSort.effort) {
+  if (sort == BoardSort.effort || sort == BoardSort.updated) {
     return [CardGroup(null, sortCards(cards, sort), flat: true)];
   }
   final byRepo = <String?, List<TaskCard>>{};

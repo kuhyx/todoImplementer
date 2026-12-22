@@ -1,5 +1,4 @@
-/// Number and time formatting shared by every usage view, the same rules as
-/// `web/src/usage/format.ts`. The em dash stands for "no value".
+/// Number and time formatting shared by every usage view. The em dash stands for "no value".
 library;
 
 /// Shown where a cell has no value.
