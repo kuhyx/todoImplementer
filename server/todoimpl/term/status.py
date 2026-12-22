@@ -33,10 +33,12 @@ FRESH = 10.0
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 TEXT = 1500
 STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hook
+# Claude Code's footer while background agents, shells or monitors of the session still run. Not `← N agents`:
+# that is the agent switcher, on every pane while any other session runs, idle ones too (kuhy, 2026-12-22,
+# 21b9c44a-0: "it thinks this particular session is in progress still").
 BACKGROUND = re.compile(
-    r"waiting for \d+ background (?:agents?|tasks?)|← \d+ (?:agents?|background tasks?)|\b\d+ background tasks?\b",
-    re.IGNORECASE,
-)  # Claude Code's footer while background agents, shells or monitors of the session still run
+    r"waiting for \d+ background (?:agents?|tasks?)|\b\d+ background tasks?\b", re.IGNORECASE
+)
 FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
 
