@@ -43,8 +43,7 @@ import 'package:todo_implementer/ui/track/track_page.dart';
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
 String kindOf(String actionId) => 'task_${actionId.replaceAll('-', '_')}';
 
-/// The sheet's wait for `task_detail` (T2314): a dead worker ends in the
-/// failure glyph, not an endless spinner.
+/// The `task_detail` wait (T2314): a dead worker shows the failure glyph.
 const kDetailPatience = Duration(seconds: 15);
 
 /// Actions drawn in their own place (the message box's send, the pickers)
@@ -183,7 +182,9 @@ class _CardSheetState extends State<CardSheet> {
         if (mounted) await Navigator.of(context).maybePop();
       case 'start':
         if (a.waits case final w? when !await confirmStart(context, w)) return;
-        await _settle(await _send(kindOf(a.id), const {}));
+        final out = await _send(kindOf(a.id), const {});
+        // The demo's next step is here.
+        await (widget.relay is SiteRelay ? _load() : _settle(out));
       default:
         await _settle(await _send(kindOf(a.id), const {}));
     }
@@ -195,8 +196,7 @@ class _CardSheetState extends State<CardSheet> {
     if (a.id == 'start' && offered) _doneFocus.requestFocus();
   }
 
-  /// Sends the message: the sheet stays open and reads the turn it started,
-  /// as a session's sheet does.
+  /// Sends the message; the sheet stays and reads the turn.
   Future<void> _sendMessage(CardAction a) async {
     final text = _message.text.trim();
     if (text.isEmpty) return await HapticFeedback.heavyImpact();
@@ -216,7 +216,7 @@ class _CardSheetState extends State<CardSheet> {
     await _load();
   }
 
-  /// Saves the Done when input (56478566): the note gains a `Done:` line, so
+  /// Saves Done when (56478566): the note gains a `Done:` line, so
   /// Start, which waited for it, goes; the sheet stays open to press it.
   Future<void> _saveDone(CardAction a) async {
     final text = _doneWhen.text.trim();
