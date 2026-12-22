@@ -38,3 +38,12 @@ Board cards run in `tmux -L todoimpl` (DOCS-term.md); a reboot ends that server 
   - Each boot gets its own `unshare` box, `CC_TMUX_SOCKET` and `CC_REVIVE_BOOT_ID_FILE`.
   - The test kills that box at once, so no hook runs.
   - The next box then runs `cc_revive.py boot`, as a real boot does.
+
+## A session the context cap handed off
+
+`term/capped.py`. At the cap `cc_continue_gate.py` writes `~/.claude/handoff/auto-<session>.md` and starts the
+continuation in place; the capped session refuses every later prompt and puts it back in its input box. When
+`term.json` still names such a session `SETTLE` (120 s) after its handoff (the continuation never came up),
+Send does not paste into it or `--resume` it: the pane is ended and a fresh `claude` starts on
+`Implement <handoff>` with the message under it; revive and cutover resume the same way (`driver.resume`).
+0a14297a-0, 2026-12-22: four sends with images sat in the capped session's input box ("they never landed").

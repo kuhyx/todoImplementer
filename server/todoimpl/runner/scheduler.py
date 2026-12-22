@@ -14,6 +14,7 @@ from todoimpl.board.types import MANUAL_REASON
 from todoimpl.errors import marks
 from todoimpl.repotask.files import mark_own
 from todoimpl.repotask.start import prepare
+from todoimpl.term import capped as term_capped
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
@@ -279,10 +280,13 @@ class Scheduler(Engine):
 
     def _send_term(self, card: str, st: RunState, text: str) -> None:
         """Paste `text` into the card's session; an ended one resumes with it as its next prompt."""
+        sid = term_status.read_term(self.root / card).get("session_id")
         try:
-            if term_host.alive(card):
+            if term_host.alive(card) and (not sid or term_capped.handoff(str(sid)) is None):
                 term_keys.send(card, text)
-            elif sid := term_status.read_term(self.root / card).get("session_id"):
+            elif sid:  # ended, or capped: its pane takes no prompt and a fresh session continues it
+                if term_host.alive(card):
+                    term_host.kill(card)
                 term_driver.resume(st, self.root / card, str(sid), text)
             else:
                 msg = f"{card} has no session to resume yet"
