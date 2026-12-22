@@ -1,0 +1,50 @@
+/// Done manually shows at the tap, not when the PC answers (kuhy,
+/// 2026-12-22: "clicking done ... requires me to hold it and is not
+/// instant, it should trigger and process within 100ms"): the board draws
+/// a tapped card in Done, as `done_manually`, until a board from the PC
+/// says so itself or the tap fails.
+library;
+
+import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/json.dart';
+
+/// [board] with each card in [ids] moved to Done as Done manually leaves it.
+Board doneNow(Board board, Set<String> ids) {
+  if (ids.isEmpty || board.raw.isEmpty) return board;
+  final tasks = objs(board.raw, 'tasks');
+  final moved = {
+    for (final t in tasks)
+      if (ids.contains(str(t, 'id')) && str(t, 'column') != 'done')
+        str(t, 'id'): str(t, 'column'),
+  };
+  if (moved.isEmpty) return board;
+  final raw = Map<String, dynamic>.of(board.raw)
+    ..['tasks'] = [
+      for (final t in tasks)
+        if (moved.containsKey(str(t, 'id')))
+          Map<String, dynamic>.of(t)
+            ..['column'] = 'done'
+            ..['status'] = 'done_manually'
+            ..['stage'] = 'done_manually'
+            ..['current'] = 'done manually'
+            ..['needs'] = null
+            ..['actions'] = const <Object>[]
+        else
+          t,
+    ]
+    ..['columns'] = [
+      for (final c in objs(board.raw, 'columns'))
+        Map<String, dynamic>.of(c)
+          ..['count'] =
+              (intOr(c, 'count') ?? 0) +
+              (str(c, 'id') == 'done' ? moved.length : 0) -
+              moved.values.where((col) => col == str(c, 'id')).length,
+    ];
+  return Board.fromJson(raw);
+}
+
+/// The ids of [ids] the PC's [board] does not show in Done yet.
+Set<String> stillPending(Board board, Set<String> ids) => {
+  for (final t in board.tasks)
+    if (ids.contains(t.id) && t.column != 'done') t.id,
+};

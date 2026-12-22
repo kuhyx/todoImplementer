@@ -13,7 +13,7 @@ from todoimpl.runner.files import write_json
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.service import ServiceBackend, TaskCache, board_fetch
 
-ACTION = {"id": "done-manually", "label": "Done manually", "enabled": True, "reason": None, "confirm": True}
+ACTION = {"id": "done-manually", "label": "Done manually", "enabled": True, "reason": None, "confirm": False}
 
 
 def _note(rig: Rig, note8: str) -> tuple[str, str | None]:

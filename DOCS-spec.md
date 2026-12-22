@@ -70,7 +70,7 @@ decides. `start` enabled when status is backlog or cancelled, the note has a rep
 credits taking over is no hold; a MANUAL WORK REQUIRED title is human work: disabled; board `slots` is just `{used}`);
 `spec-answers` when a question is open; `spec-ok` when every question is answered; `send` while a session exists and the
 stage is not final (`shipped`, `cancelled`, `done_manually`), including `failed` and stalled runs; `cancel` on any status whose stage is not final; `lesson-approve`
-when a lesson is drafted; `copy-resume` (carries `value`, no POST) when a session id exists; `go`, `copy-fix` (carries `value`, no POST) and `rerun` on a permission block (`DOCS-spec-selfheal.md`); `wont` on Backlog, Cancelled, Yours and Needs you (DOCS-repotask.md); `done-manually` on every status but the two Done ones, with confirm, disabled while shipping (DOCS-manual.md).
+when a lesson is drafted; `copy-resume` (carries `value`, no POST) when a session id exists; `go`, `copy-fix` (carries `value`, no POST) and `rerun` on a permission block (`DOCS-spec-selfheal.md`); `wont` on Backlog, Cancelled, Yours and Needs you (DOCS-repotask.md); `done-manually` on every status but the two Done ones, one tap with no confirm (kuhy, 2026-12-22: "should trigger and process within 100ms"), disabled while shipping (DOCS-manual.md).
 No `ship` or `auto_ship` option is offered (T2060); Start, Retry and Hand back send `{}`.
 
 Permission blocks heal themselves: `DOCS-spec-selfheal.md`.
