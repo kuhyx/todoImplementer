@@ -11,6 +11,7 @@ BOOK = PriceBook(
     models={
         "claude-opus-5": Price(input=10.0, output=0.0, cache_read=0.0),
         "claude-sonnet-5-5": Price(input=2.0, output=0.0, cache_read=0.0),
+        "claude-sonnet-5-6": Price(input=2.0, output=0.0, cache_read=0.0),  # the newest Sonnet (modelfeed)
     },
     default="claude-opus-5",
 )

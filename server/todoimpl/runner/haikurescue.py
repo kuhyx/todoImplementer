@@ -27,12 +27,10 @@ def rescued(st: RunState | None) -> bool:
 # before kuhy is asked. `umbrella/revive.sonnet_again` counts the failures; `repotask/ticketmodel.mark` pins.
 FAILS: Final = "haiku_fails"  # failures of Haiku's own work on this ticket
 SONNET_KEY: Final = "sonnet_rescue"
-SONNET: Final = "claude-sonnet-5-5"
-HAIKU: Final = "claude-haiku-5-5"  # = ticketmodel.HAIKU; revive cannot import ticketmodel (a cycle)
 TICKET_KEY: Final = "ticket_model"  # = ticketmodel.KEY
 TRIES: Final = 2  # Haiku failures before Sonnet takes it
-SONNET_WHY: Final = "Haiku 5.5 failed this ticket twice: it runs again on Sonnet 5.5"
-AGAIN_WHY: Final = "Haiku 5.5 failed this ticket once: it runs again on Haiku with a fresh budget"
+SONNET_WHY: Final = "Haiku failed this ticket twice: it runs again on Sonnet"
+AGAIN_WHY: Final = "Haiku failed this ticket once: it runs again on Haiku with a fresh budget"
 
 
 def escalated(st: RunState | None) -> bool:

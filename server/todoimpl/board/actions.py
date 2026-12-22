@@ -203,7 +203,7 @@ def _model(run: RunState, status: Status) -> list[Action]:
     if run.stage in FINAL_STAGES or status == Status.YOURS:
         return []
     why = "shipping is in progress" if status == Status.SHIPPING else None
-    value = current_model(run) or modelpick.DEFAULT_MODEL
+    value = current_model(run) or modelpick.default_model()
     model = Action("model", "Model", why is None, why, value=value, choices=tuple(modelpick.choices()))
     return [model, _effort(effortpick.pinned(run), value, why)]
 
@@ -226,7 +226,7 @@ def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str 
     if status not in PRESTART or start is None or start.reason == MANUAL_REASON or any(a.id == "model" for a in out):
         return []
     saved = run.extra.get(modelpick.PIN) if run is not None else None
-    value = modelpick.resolve(saved if isinstance(saved, str) and saved else pin or modelpick.DEFAULT_MODEL)
+    value = modelpick.resolve(saved if isinstance(saved, str) and saved else pin or modelpick.default_model())
     model = Action("model", "Model", value=value, choices=tuple(modelpick.choices()))
     return [model, _effort(effortpick.pinned(run) or effort, value)]
 

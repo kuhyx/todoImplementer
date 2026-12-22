@@ -129,9 +129,9 @@ def test_a_model_pick_types_slash_model_and_cancel_kills_the_session(world: Env,
         sched.start(CARD)
         wait(lambda: state(world).stage == driver.STAGE)
         _session(world.root / CARD, _settled("Hi"))  # its SessionStart hook ran
-        sched.set_model(CARD, "claude-opus-5-5")
-        assert tmux.typed == [(CARD, "/model claude-opus-5-5")]
-        assert state(world).extra["model_pin"] == "claude-opus-5-5"
+        sched.set_model(CARD, "claude-opus-5-5")  # an old id: its family's newest (modelfeed)
+        assert tmux.typed == [(CARD, "/model claude-opus-5-6")]
+        assert state(world).extra["model_pin"] == "claude-opus-5-6"
         assert len(tmux.started) == 1  # the session switched in place, no restart
         sched.cancel(CARD)
         assert tmux.killed == [CARD]
@@ -195,7 +195,7 @@ def test_a_model_pick_before_the_first_hook_starts_the_session_again_on_it(world
         assert tmux.typed == []
         assert tmux.killed == [CARD]
         assert len(tmux.started) == 2
-        assert tmux.started[-1][2] == f'claude --model claude-opus-5-5 "$(<{world.root / CARD / host.PROMPT})"'
-        assert state(world).extra["model_pin"] == "claude-opus-5-5"
+        assert tmux.started[-1][2] == f'claude --model claude-opus-5-6 "$(<{world.root / CARD / host.PROMPT})"'
+        assert state(world).extra["model_pin"] == "claude-opus-5-6"
     finally:
         sched.close()

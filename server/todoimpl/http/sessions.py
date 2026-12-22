@@ -44,7 +44,6 @@ TERM_VERBS = frozenset({"term", "open", "end"})  # the board's session cards (se
 MAX_TEXT = 100_000
 MAX_IMAGES = 20
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-MODELS = tuple(m.id for m in modelpick.MODELS)
 OFFSET = re.compile(r"[0-9]{1,15}")
 log = logging.getLogger("todoimpl.http")
 
@@ -169,9 +168,9 @@ def _turn(verb: str, body: object) -> dict[str, Any] | str:
         )
     if not isinstance(body["repo"], str) or not REPO.fullmatch(body["repo"]):
         return "repo must be owner/name"
-    if body["model"] not in MODELS:
-        return f"model must be one of {', '.join(MODELS)}"
-    return to_payload(phoneturn.new(body["repo"], body["model"], body["text"], images))
+    if not isinstance(body["model"], str) or body["model"] == modelpick.DEFAULT or not modelpick.known(body["model"]):
+        return f"model must be one of {', '.join(modelpick.ids()[:-1])}"
+    return to_payload(phoneturn.new(body["repo"], modelpick.resolve(body["model"]), body["text"], images))
 
 
 def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - one return per refusal

@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from todoimpl import atomic, fastjson
+from todoimpl import atomic, fastjson, modelfeed
 
 KEY = "credits_fallback"
 
@@ -124,12 +124,12 @@ def purchased_usd() -> float:
 
 
 MODEL_KEY = "credits_model"
-MODEL = "claude-sonnet-5-5"  # the default model (kuhy, 2026-11-27, T2615); `credits_model` picks another
+# The default is the newest Sonnet (kuhy, 2026-11-27, T2615; `modelfeed`); `credits_model` picks another.
 
 
 def model() -> str:
     """Return the model credit turns run on; a missing, non-string or blank value means the default."""
     value = _read().get(MODEL_KEY)
     if not isinstance(value, str) or len(value.split()) != 1:  # one word: an id or an alias
-        return MODEL
-    return value.strip()
+        return modelfeed.newest("sonnet")
+    return modelfeed.upgrade(value.strip())  # an older id of a family is its newest

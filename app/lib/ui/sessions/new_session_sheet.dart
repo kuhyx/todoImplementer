@@ -21,11 +21,13 @@ import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 
 /// The model choices when the board offers no card's picker yet (the
-/// server's `modelpick.MODELS`, Sonnet the default as `DEFAULT_MODEL`).
+/// server's built-in `modelfeed.BUILTIN`, Sonnet the default as
+/// `modelpick.default_model`). The board's own list names the newest of each
+/// family; an older id here still runs its family's newest on the server.
 const List<({String id, String label, bool isDefault})> kModelChoices = [
   (id: 'claude-fable-5-2', label: 'Fable 5.2', isDefault: false),
-  (id: 'claude-opus-5-5', label: 'Opus 5.5', isDefault: false),
-  (id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', isDefault: true),
+  (id: 'claude-opus-5-6', label: 'Opus 5.6', isDefault: false),
+  (id: 'claude-sonnet-5-6', label: 'Sonnet 5.6', isDefault: true),
   (id: 'claude-haiku-5-5', label: 'Haiku 5.5', isDefault: false),
 ];
 

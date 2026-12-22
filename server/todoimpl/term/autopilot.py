@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import modelfeed
 from todoimpl.board import autorun
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
@@ -44,7 +45,6 @@ log = logging.getLogger("todoimpl.autopilot")
 INTERVAL = 30.0
 GRACE = 180.0  # seconds of quiet (session and subagents) before the overseer acts
 BACKOFF = (0.0, 600.0, 1800.0, 3600.0, 3 * 3600.0, 6 * 3600.0)  # wait after 0, 1, 2, ... fruitless nudges
-MODEL = "claude-opus-5-5"
 TIMEOUT = 300.0
 WAIT = "WAIT"
 KUHY = "KUHY:"
@@ -124,7 +124,7 @@ def opus(root: Path) -> Callable[[str], str]:
     """Return the default decider: a narrow, tool-less Opus one-shot whose cost is recorded."""
 
     def decide(prompt: str) -> str:
-        return oneshot.run(prompt, model=MODEL, kind="autopilot", root=root, timeout=TIMEOUT, error=OverseerError)
+        return oneshot.run(prompt, model=modelfeed.newest("opus"), kind="autopilot", root=root, timeout=TIMEOUT, error=OverseerError)
 
     return decide
 

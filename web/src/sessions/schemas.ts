@@ -88,17 +88,21 @@ export const transcript = z.strictObject({
   start: z.number().int().min(0),
 });
 
-/** The models POST /api/sessions/new takes (contracts new_body.model), with the server's short labels (modelpick.py). */
-export const MODELS = [
+/** One new-session model button: an id POST /api/sessions/new takes (contracts new_body.model) and its short label. */
+export interface ModelChoice { id: string; label: string; note?: "default" | undefined }
+/**
+ * The new-session picker's models until a board names its own (any card's `model` picker: the server's
+ * modelfeed, the newest of each family). An older id here still runs its family's newest on the server.
+ */
+export const MODELS: readonly ModelChoice[] = [
   { id: "claude-fable-5-2", label: "Fable 5.2" },
-  { id: "claude-opus-5-5", label: "Opus 5.5" },
-  { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { id: "claude-opus-5-6", label: "Opus 5.6" },
+  { id: "claude-sonnet-5-6", label: "Sonnet 5.6", note: "default" },
   { id: "claude-haiku-5-5", label: "Haiku 5.5" },
-] as const;
-/** What the board's roles run unpinned (server modelpick.DEFAULT_MODEL): the new-session picker starts on it. */
-export const DEFAULT_MODEL: ModelId = "claude-sonnet-5-5";
+];
+/** What the board's roles run unpinned (server modelpick.default_model): the new-session picker starts on it. */
+export const DEFAULT_MODEL = "claude-sonnet-5-6";
 
-export type ModelId = (typeof MODELS)[number]["id"];
 export type Session = z.infer<typeof session>;
 export type SessionList = z.infer<typeof sessionList>;
 export type MutationResult = z.infer<typeof mutationResult>;

@@ -1,6 +1,6 @@
 """Error tickets run on a fixed model: Sonnet (kuhy, 2026-12-08, T2687).
 
-kuhy: automatic tasks "should ALWAYS be done by CLAUDE SONNET", whatever their repo (private, public), kind or
+kuhy: automatic tasks "should ALWAYS be done by CLAUDE sonnet()", whatever their repo (private, public), kind or
 difficulty, but "it should not override my conscious choice": his pick in the model picker (`model_pin`) still
 wins. A repo he does not own keeps Opus for everything, its tickets too (T2659; kuhy, 2026-12-08: "repos that I
 don't own should still be in the same category but they should run on opus"): they sit on the automatic note
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from todoimpl import modelfeed
 from todoimpl.errors.marks import signatures
 from todoimpl.errors.ticket import ERROR_LINE
 from todoimpl.runner import foreign, haikurescue
@@ -33,11 +34,14 @@ if TYPE_CHECKING:
 
     from .model import Part
 
-HAIKU: Final = "claude-haiku-5-5"
-SONNET: Final = "claude-sonnet-5-5"  # every automatic ticket (T2687, kuhy 2026-12-08)
-MODEL: Final = SONNET  # every automatic ticket (T2687; Haiku from T2647 to T2687, Sonnet from T2582 to T2647)
 KEY: Final = "ticket_model"
 SLOW: Final = "perf.slow"  # exactly: perf.slowstep, perf.heavybuild and perf.stall keep their routes
+
+
+def sonnet() -> str:
+    """Return the model of every automatic ticket: the newest Sonnet (T2687, kuhy 2026-12-08; Haiku from T2647 to
+    T2687, Sonnet from T2582 to T2647)."""
+    return modelfeed.newest("sonnet")
 
 
 def slow_wait(text: str) -> bool:
@@ -59,13 +63,13 @@ def choose(repo: str | None, parts: Iterable[Part], body: str) -> str | None:
     """
     parts = list(parts)
     if foreign.foreign(repo):  # not kuhy's repo: Opus, its automatic tickets too (T2659, kept by T2687)
-        return foreign.OPUS
+        return foreign.opus()
     if not repo:
         if note.tier(body) in note.CLAUDE_TIERS:  # the automatic note (and an older private one): Sonnet
-            return SONNET
-        return SONNET if lane.first(parts, body) != lane.KUHY else None
+            return sonnet()
+        return sonnet() if lane.first(parts, body) != lane.KUHY else None
     texts = _texts(parts, body)
-    return SONNET if all(signatures(text) for text in texts) else None
+    return sonnet() if all(signatures(text) for text in texts) else None
 
 
 def for_item(item: Item, run_dir: Path | None = None) -> str | None:
@@ -87,11 +91,11 @@ def for_card(card: object) -> str | None:
 def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
     """Record (or drop) the ticket model before a turn: an automatic ticket on Sonnet, another owner's on Opus."""
     if foreign.foreign(item.repo or st.repo):  # not kuhy's repo: Opus whatever failed before (T2659)
-        st.extra[KEY] = foreign.OPUS
+        st.extra[KEY] = foreign.opus()
         return
     model = for_item(item, run_dir)
     if model is None and (haikurescue.rescued(st) or haikurescue.escalated(st)):
-        model = SONNET  # an old free or Haiku child: Sonnet from now on (T2687)
+        model = sonnet()  # an old free or Haiku child: Sonnet from now on (T2687)
     if model is not None:
         st.extra[KEY] = model
     else:
@@ -101,4 +105,4 @@ def mark(st: RunState, item: Item, run_dir: Path | None) -> None:
 def of(st: RunState) -> str | None:
     """Return the ticket model a run recorded, None when it has none."""
     value = st.extra.get(KEY)
-    return value if isinstance(value, str) and value else None
+    return modelfeed.upgrade(value) if isinstance(value, str) and value else None

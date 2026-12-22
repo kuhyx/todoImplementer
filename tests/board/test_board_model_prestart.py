@@ -11,7 +11,7 @@ from todoimpl.board import board
 from todoimpl.board.card import build_card
 from todoimpl.board.types import MANUAL_REASON
 
-FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.MODELS)
+FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.models())
 
 
 def _picker(card: dict[str, object]) -> dict[str, object] | None:

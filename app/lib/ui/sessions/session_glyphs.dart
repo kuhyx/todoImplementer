@@ -100,14 +100,20 @@ const spoken = <String, String>{
   'cut': 'cut at 4,000 characters',
 };
 
-/// Short name of a model id (as the board's picker names it), else the id.
-String modelLabel(String id) => switch (id) {
-  'claude-fable-5-2' => 'Fable 5.2',
-  'claude-opus-5-5' => 'Opus 5.5',
-  'claude-sonnet-5-5' => 'Sonnet 5.5',
-  'claude-haiku-5-5' => 'Haiku 5.5',
-  _ => id,
-};
+final RegExp _familyId = RegExp(
+  r'^claude-(fable|haiku|opus|sonnet)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$',
+);
+
+/// Short name of a model id as the server's `modelpick.label_of` makes it
+/// (`claude-opus-5-6` is `Opus 5.6`, any newer family id too), else the id.
+String modelLabel(String id) {
+  final m = _familyId.firstMatch(id);
+  if (m == null) return id;
+  final family = m.group(1)!;
+  final minor = m.group(3);
+  return '${family[0].toUpperCase()}${family.substring(1)} '
+      '${m.group(2)}${minor == null ? '' : '.$minor'}';
+}
 
 /// One-word tooltip for each session button.
 String sessionTooltip(String id) => switch (id) {

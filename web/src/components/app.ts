@@ -17,6 +17,7 @@ import { routes } from "@/lib/routes";
 import { type Board, board as boardSchema, type Usage, usage as usageSchema } from "@/lib/schemas";
 import { createPhoneTools, type PhoneTools } from "@/phone/phone-tools";
 import { NewSession } from "@/sessions/compose";
+import { boardModels } from "@/sessions/models";
 import { defineTrack, TiTrack } from "@/track/track";
 
 export const BOARD_POLL_MS = 3000;
@@ -96,6 +97,7 @@ export class TiApp extends HTMLElement {
       const board = await getJson(routes.board, boardSchema);
       this.#boardError = null;
       this.#board = board;
+      this.#newSession.models = boardModels(board.tasks);
     } catch (error) {
       this.#boardError = errorText(error);
     }

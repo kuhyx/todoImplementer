@@ -135,7 +135,9 @@ class TermDriver:
 def pinned(st: RunState) -> str | None:
     """Return the model kuhy picked for the card; None = his own default, as in the terminal."""
     pin = st.extra.get(modelpick.PIN)
-    return pin if isinstance(pin, str) and pin and pin != modelpick.DEFAULT else None
+    if not isinstance(pin, str) or not pin or pin == modelpick.DEFAULT:
+        return None
+    return modelpick.resolve(pin)  # an old pin (claude-opus-5-5) runs its family's newest
 
 
 def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None, resume: str | None = None,

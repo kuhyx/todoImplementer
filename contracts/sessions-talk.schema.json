@@ -33,7 +33,7 @@
       "description": "Start a new session in the repo's own checkout (`~/src/<name>`, never a board worktree) on `model`, with `text` as its first prompt.",
       "properties": {
         "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
-        "model": {"enum": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]},
+        "model": {"type": "string", "pattern": "^claude-(fable|opus|sonnet|haiku)-[0-9]+(-[0-9]{1,2})?(-[0-9]{8})?$", "description": "A family id (server modelpick.known); an older version runs its family's newest (modelfeed)."},
         "text": {"type": "string", "minLength": 1, "maxLength": 100000},
         "images": {"type": "array", "maxItems": 20, "description": "Numbered images, `[Image #N]` in the text: `{upload}` (POST /api/upload, the page) or `{data_b64}` (the phone through the relay), as Send to Claude (requests.schema.json image_ref). Claude gets their file paths.", "items": {"type": "object", "minProperties": 1, "maxProperties": 1, "properties": {"upload": {"type": "string"}, "data_b64": {"type": "string"}}, "additionalProperties": false}}
       },

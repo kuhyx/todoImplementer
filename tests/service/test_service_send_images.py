@@ -102,7 +102,7 @@ def test_t2320_a_model_command_carries_the_images_to_the_rerun(rig: Rig, staging
     one = stage(staging, GIF, "a.gif")
     rig.backend.send("t1", "rerun on opus", (one,))
     ((kind, card, model, rest),) = rig.scheduler.calls
-    assert (kind, card, model) == ("set_model", "t1", "claude-opus-5-5")
+    assert (kind, card, model) == ("set_model", "t1", "claude-opus-5-6")
     assert rest.startswith("(runner) kuhy attached images:\n[Image #1] = /")
     assert rest.endswith("-1.gif")
 

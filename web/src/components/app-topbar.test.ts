@@ -73,7 +73,11 @@ describe("board top bar", () => {
     };
     let listed = false;
     const posts: unknown[] = [];
-    const board = makeBoard();
+    // The picker shows the board's models (the server's newest of each family), not the page's built-in list.
+    const models = [{ id: "claude-opus-5-7", label: "Opus 5.7" }, { id: "claude-sonnet-5-7", label: "Sonnet 5.7", note: "default" as const }];
+    const picker = { choices: models, enabled: true, id: "model" as const, label: "Model", reason: null, value: "claude-sonnet-5-7" };
+    const base = makeBoard();
+    const board = { ...base, tasks: base.tasks.map((task, index) => (index === 0 ? { ...task, actions: [...task.actions, picker] } : task)) };
     const [repo] = board.repos;
     stubFetch({
       "GET /api/board": () => (listed ? { ...board, sessions: [card] } : board),
@@ -91,13 +95,14 @@ describe("board top bar", () => {
     await settle(0);
     const panel = q(".usage-host .ns-panel");
     expect(panel.hidden).toBe(false);
+    expect([...panel.querySelectorAll<HTMLElement>("[data-model]")].map((b) => b.dataset.model)).toEqual(["claude-opus-5-7", "claude-sonnet-5-7"]);
     q<HTMLButtonElement>(`.ns-panel [data-repo="${repo ?? ""}"]`).click();
     const box = q<HTMLTextAreaElement>(".ns-panel textarea");
     box.value = "reply pong";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     q<HTMLButtonElement>("[data-new-session=create]").click();
     await settle(0);
-    expect(posts).toEqual([{ model: "claude-sonnet-5-5", repo, text: "reply pong" }]);
+    expect(posts).toEqual([{ model: "claude-sonnet-5-7", repo, text: "reply pong" }]);
     expect(panel.hidden).toBe(true);
     expect(q("ti-session").hidden).toBe(true);
     listed = true;

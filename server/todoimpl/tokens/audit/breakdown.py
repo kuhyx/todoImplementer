@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl import modelfeed
 from todoimpl.tokens.prices import price_of
 
 if TYPE_CHECKING:
@@ -27,8 +28,7 @@ SECONDS_PER_DAY = 86400
 # here. Measured 2026-10-04: per-call cost 21k weighted for calls 1-100 versus
 # 51k for calls 201-400, driven by context size, not by call count.
 CONTEXT_BUDGET = 300_000
-# Model a mechanical subagent would move to; used only to size that lever.
-CHEAPER_MODEL = "claude-sonnet-5-5"
+# A mechanical subagent would move to the newest Sonnet (`modelfeed`); used only to size that lever.
 # Call-position buckets for the cost curve (upper bounds, inclusive).
 BUCKETS: tuple[int, ...] = (100, 200, 400, 600, 1000)
 
@@ -169,7 +169,7 @@ def build(sessions: Sequence[Session], book: PriceBook) -> Breakdown:
                 found.by_description[session.description or "?"] += cost
                 if "opus" in turn.model:
                     found.sub_opus_usd += cost
-                    cheap = replace(turn, model=CHEAPER_MODEL)
+                    cheap = replace(turn, model=modelfeed.newest("sonnet"))
                     found.sub_opus_repriced_usd += price_of(cheap.model, cheap.usage, book)
             else:
                 found.main.add(cost)

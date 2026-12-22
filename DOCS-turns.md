@@ -8,13 +8,13 @@ shapes of `--output-format json` (one object, or the event array of claude 2.1),
 `<root>/oneshot-usage.jsonl`, which `/api/usage` adds to `cost.total_usd` (`cost.oneshot_usd`).
 
 Per-turn knobs (`runner/claude.py`): model by role (`ROLE_MODELS`), `--effort` by role (`ROLE_EFFORT`: high, the
-classifier low; kuhy 2026-11-27, T2615: every card role runs Sonnet 5.5 at high effort unpinned, Opus only when kuhy picks it); the credit spec passes it to the SDK. The **live check is its own role**
+classifier low; kuhy 2026-11-27, T2615: every card role runs the newest Sonnet at high effort unpinned, Opus only when kuhy picks it); the credit spec passes it to the SDK. The **live check is its own role**
 `live_check` (Sonnet, high): verify-and-report work in a fresh session seeded from `handoff_summary` (plan text in
 the prompt, not twice), so it never resumes the implementer's transcript and pays no cache write on it. Its session is dropped
 whenever the implementer worked since (entering from `implement`); the checklist redo, the phone nudge and an `R:`
 continue resume it. Every prompt names plan.md by path, new session or resumed (kuhy, 2026-11-28; `Situation` `resume`,
 `runner/prompting.py`). `result.json` records `model`, `wanted_model` and `effort`; when the
-credits route runs a role on a lesser model than it wanted (every credit turn runs the `credits_model` setting, default Sonnet 5.5; a Sonnet role on Opus is no hold) the feed says so and
+credits route runs a role on a lesser model than it wanted (every credit turn runs the `credits_model` setting, default the newest Sonnet; a Sonnet role on Opus is no hold) the feed says so and
 `state.extra.credit_downgrade[role]` holds `{wanted, ran}`.
 
 The live check runs every phone check itself (T2522): taps, ratings, screenshots and timing measured on the
@@ -36,13 +36,25 @@ A server-side API error (5xx, overloaded) is retried at most `retry.MAX_API_RETR
 follow-up note (`retry.later` is uncapped; DOCS-resilience, DOCS-spec Q4). A bare `API Error` or `timed out` is no
 longer transient: it takes the crash path (3 tries, then Needs you).
 
-Not changed on purpose: every role on credits runs the `credits_model` setting (Sonnet 5.5 since 2026-11-27, T2615; Opus 2026-11-15 to 11-27; Sonnet before, kuhy 2026-11-08).
+Not changed on purpose: every role on credits runs the `credits_model` setting (the newest Sonnet since 2026-11-27, T2615; Opus 2026-11-15 to 11-27; Sonnet before, kuhy 2026-11-08).
 
 ## kuhy's model pick (T2215-T2220)
 
 kuhy can pin a card to a model (2026-11-19, "run it on claude fable 5.2"): a Send-to-Claude note that is a whole
 model command, or the task detail's model picker (`POST /api/task/<id>/model {model}`, relay kind `task_model`).
 Code: `server/todoimpl/modelpick.py` (names, plain regex, no LLM), `runner/modelswitch.py`.
+
+**Always the newest model** (kuhy, 2026-12-22, 21b9c44a-0: "afaik opus 5.6 is available, todo implementer
+hardcodes those models, i would always want to use newest ones"): no id is hardcoded past `modelfeed.BUILTIN`
+(Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5 on 2026-12-22). `server/todoimpl/modelfeed.py` reads
+`GET /v1/models` with his API key (no tokens) on a server daemon thread every 6 h (10 min after a failed fetch) into
+`<run root>/models.json`; `newest(family)` is the highest version that file or `BUILTIN` names, so a stale or missing
+file never goes below the built-in ids. Every role model, the picker (`modelpick.models()`, `default_model()`), the
+credits model, the hold's Sonnet, the ticket and rescue models ask it; `modelpick.resolve` and `modelfeed.upgrade`
+run an old pin or setting (`claude-opus-5-5`) on its family's newest. The contracts take any `claude-<family>-<n>[-<m>]`
+id; the web new-session picker and the app's new-session sheet take the board's model choices (built-in list until a
+board loads), and both label any family id as the server does (`claude-opus-5-6` is "Opus 5.6"). Prices
+(`tokens/prices`) fall back to the family's price for an id they do not list.
 
 An **effort picker** sits beside it (kuhy, 2026-12-20, b5c887e4-0: 'wth is "model: done"??? It should allow me to
 choose model and effort here'): action `effort`, choices low, medium, high, xhigh, max (claude 2.1.353 `--effort`),
@@ -58,9 +70,9 @@ Both pickers show beside a refused Start too (a usage limit, a missing done line
 enabled Start, so the bar kept only the last click's note ("Model: done"). Only MANUAL WORK cards have none. A pick's
 note now names what it set ("Effort: max").
 
-- Names: Fable 5.2 `claude-fable-5-2`, Opus 5.5 `claude-opus-5-5`, Sonnet 5.5 `claude-sonnet-5-5`, Haiku 5.5
-  `claude-haiku-5-5`, with or without `claude` and the version ("fable", "rerun on opus", "use sonnet 5.5", "on
-  haiku"); `default` drops the pin. A note with any other words or version is an ordinary note, except one that
+- Names: the newest of each family (below), with or without `claude` and the version ("fable", "rerun on opus",
+  "use sonnet 5.6", "on haiku"); a version of the newest's major at or below it ("opus 5.5" with 5.6 out) names the
+  newest; `default` drops the pin. A note with any other words or version is an ordinary note, except one that
   starts with a run / rerun / switch command and a separator ("run it on fable 5.2. Try bolder logos", T2221): it
   pins the model and the rest reaches the rerun session as kuhy's note.
 - The pin (`state.extra.model_pin`) wins over the role, tier, research and escalation models and over
@@ -68,7 +80,7 @@ note now names what it set ("Effort: max").
 - The card's current stage runs again on the pick. A live turn is cut and its session resumed with
   `--resume <id> --model <pin>` (claude 2.1.328 switches a resumed session's model; probed 2026-11-19).
 - The picker is the one place a card shows its model (T2477: no label in the drawer, card sheet or detail page).
-  It presses the pin, else the model the latest turn ran on (`state.extra.last_model`), else the default, Sonnet 5.5,
+  It presses the pin, else the model the latest turn ran on (`state.extra.last_model`), else the default, the newest Sonnet,
   and has no Default button: the default model's button carries an inline `default` note (choice `note`, T2470).
   The note word `default` still drops the pin.
 - Before Start (T2478): every card with an enabled Start or Restart (Backlog, Cancelled, a startable Yours card,

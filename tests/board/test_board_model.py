@@ -6,7 +6,7 @@ from todoimpl import modelpick
 from todoimpl.board import board
 from todoimpl.board.card import build_card
 
-FABLE = modelpick.MODELS[0].id
+FABLE = modelpick.models()[0].id
 
 
 def _picker(card: dict[str, object]) -> dict[str, object] | None:
@@ -29,7 +29,7 @@ def test_t2218_without_a_pin_the_picker_presses_the_latest_model() -> None:
     card = build_card(Note(), run(extra={"last_model": "opus"}), ctx(live=("c59d2588-0",)))
     picker = _picker(card)
     assert picker is not None
-    assert (picker["enabled"], picker["value"]) == (True, "claude-opus-5-5")
+    assert (picker["enabled"], picker["value"]) == (True, "claude-opus-5-6")
 
 
 def test_t2218_no_picker_once_the_run_ended_or_while_it_ships() -> None:

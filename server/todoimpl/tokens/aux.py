@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import modelfeed
 from todoimpl.tokens import levers, prices
 from todoimpl.tokens.detail_store import day_of
 
@@ -110,7 +111,7 @@ def lever_rows(conn: sqlite3.Connection, report: Path) -> None:
 
 def autopsy(conn: sqlite3.Connection) -> None:
     """Load autopsy aggregates and calibrate their dollar estimate."""
-    price = prices.PRICES.for_model("claude-opus-5-5")
+    price = prices.PRICES.for_model(modelfeed.newest("opus"))
     for row in _jsonl(AUTOPSY):
         meta, tok, turns = (
             row.get("meta", {}),

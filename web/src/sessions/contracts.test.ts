@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { contractValidator } from "#fixtures/contract-ajv";
 import { entry, make, result, sessionList, sid, tool, transcriptPage } from "#fixtures/fixture-sessions";
+import { modelLabel } from "@/sessions/models";
 import { sessionList as listSchema, MODELS, mutationResult, transcript } from "@/sessions/schemas";
 
 const shared: unknown = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "tests", "fixtures", "sessions.json"), "utf8"));
@@ -59,9 +60,16 @@ describe("contracts/sessions.schema.json", () => {
     expect(transcript.safeParse(bad).success).toBe(false);
   });
 
-  it("knows exactly the models new_body takes", () => {
-    for (const model of MODELS) expect(contractValidator("sessions", "new_body")({ model: model.id, repo: "kuhyx/demo", text: "hi" })).toBe(true);
-    expect(contractValidator("sessions", "new_body")({ model: "claude-opus-4", repo: "kuhyx/demo", text: "hi" })).toBe(false);
+  it("takes any family id in new_body, the built-in models too", () => {
+    for (const model of [...MODELS.map((m) => m.id), "claude-opus-5-5", "claude-opus-6-0"]) expect(contractValidator("sessions", "new_body")({ model, repo: "kuhyx/demo", text: "hi" })).toBe(true);
+    expect(contractValidator("sessions", "new_body")({ model: "gpt-5", repo: "kuhyx/demo", text: "hi" })).toBe(false);
+  });
+
+  it("labels any family id as the server does", () => {
+    expect(modelLabel("claude-opus-5-6")).toBe("Opus 5.6");
+    expect(modelLabel("claude-haiku-6")).toBe("Haiku 6");
+    expect(modelLabel("claude-sonnet-5-6-20261201")).toBe("Sonnet 5.6");
+    expect(modelLabel("gpt-5")).toBe("gpt-5");
   });
 
   it("rejects the same bad list in both validators", () => {
