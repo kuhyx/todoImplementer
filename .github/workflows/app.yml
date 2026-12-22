@@ -1,14 +1,14 @@
 name: App
 
-# Only the Flutter app is built here; the Python server and Astro web board
-# keep their local `make fast` gate. Path-filtered so server-only commits
+# Only the Flutter app (phone APK and PC page) is built here; the Python server
+# keeps its local `make fast` gate. Path-filtered so server-only commits
 # do not spend runs (versionCode = run_number of THIS file, see below).
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "scripts/build_page.sh", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["app/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "scripts/build_page.sh", ".github/workflows/app.yml"]
   # Lets a release be rebuilt from the current main without a dummy commit.
   workflow_dispatch:
 
@@ -29,6 +29,8 @@ jobs:
       # lib/config/firebase_local.dart is gitignored; empty values are enough to test.
       - run: dart run tool/write_firebase_config.dart --placeholder
       - run: flutter test
+      # The PC page is the same app built for the web (DOCS-native-app.md, "PC page").
+      - run: ../scripts/build_page.sh
 
   # Builds the phone APK, signs it with the shared release key, and publishes
   # it to Releases. Gated on `app` so a commit that fails the tests never

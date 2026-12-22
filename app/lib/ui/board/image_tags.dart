@@ -1,5 +1,4 @@
-/// `[Image #N]` and `[File #N]` tags for Send to Claude and New task, the
-/// page's rules (web/src/lib/image-tags.ts) in Dart: where a tag goes, how
+/// `[Image #N]` and `[File #N]` tags for Send to Claude and New task: where a tag goes, how
 /// removing an image or file renumbers the rest (one numbering for both),
 /// and which bytes count as an image (`requests.schema.json#/$defs/image_ref`:
 /// png, jpeg, webp or gif).

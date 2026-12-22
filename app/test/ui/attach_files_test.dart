@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/page_files.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
@@ -49,6 +50,44 @@ void main() {
     await attach.addFile(Uint8List(kMaxImageBytes + 1), 'big.bin');
     expect(attach.problem, ImageProblem.size);
     expect(attach.images, isEmpty);
+  });
+
+  testWidgets('a paste on the page goes to the strip on top', (tester) async {
+    final takes = <Future<void> Function(String, Uint8List)>[];
+    pageFiles = (take) {
+      takes.add(take);
+      return () => takes.remove(take);
+    };
+    addTearDown(() => pageFiles = listenPageFiles);
+    final under = _attach(TextEditingController());
+    final top = _attach(TextEditingController());
+    Widget page({required bool both}) => MaterialApp(
+      home: Scaffold(
+        body: Column(
+          children: [
+            ImageStrip(attach: under, prefix: 'a'),
+            if (both) ImageStrip(attach: top, prefix: 'b'),
+          ],
+        ),
+      ),
+    );
+    Future<void> paste() async {
+      for (final take in takes.toList()) {
+        await take('Report.pdf', pdf);
+      }
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(page(both: true));
+    await paste();
+    expect(top.names, ['Report.pdf']);
+    expect(under.names, isEmpty);
+    await tester.pumpWidget(page(both: false));
+    await paste();
+    expect(top.names, hasLength(1));
+    expect(under.names, ['Report.pdf']);
+    await tester.pumpWidget(const SizedBox());
+    expect(takes, isEmpty);
   });
 
   test('dropTag renumbers images and files alike', () {

@@ -6,7 +6,7 @@ problems, and how many free tokens are left. Both are text-free (icons and numbe
 
 ## The tracking view
 
-Route: `#umbrella=<card id>` on the board page (`web/src/track/`), opened by the icon link on an umbrella card
+Route: `#umbrella=<card id>` on the board page (`app/lib/ui/track/`), opened by the icon link on an umbrella card
 and in its drawer; the back icon returns to the board. Works at 390x844 (one column) and 3840x2160 (a grid).
 Data: `GET /api/umbrella/<card id>` (`contracts/track.schema.json`, `umbrella/track.py`, `service/tracking.py`),
 refetched on every event of the existing SSE `GET /api/live?id=<card id>` and on a 5 s poll as fallback; a
@@ -28,7 +28,7 @@ change on (older rounds show no duration).
 
 ## The issues page
 
-`/issues#task=<id>` (`web/src/pages/issues.astro`, code in `web/src/issues/`) shows one task's
+`/issues#task=<id>` (`app/lib/ui/issues/`) shows one task's
 `free-issues.jsonl` as a table, newest first: age (absolute time on hover), repo, phase, model, fixed or open,
 symptom and the manager's action in full. Every header sorts; chips filter fixed / open, phase and model, a picker
 filters the repo, a box searches every column; task, filters and sort live in the hash. It reads the raw

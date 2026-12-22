@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/chart_view.dart';
 import 'package:todo_implementer/ui/usage/table_view.dart';
@@ -161,11 +162,13 @@ class _BlockPagerState extends State<BlockPager> {
         children: [
           SizedBox(
             height: size.height,
-            child: PageView.builder(
-              controller: _controller,
-              itemCount: pages.length,
-              onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (_, i) => pages[i](),
+            child: MousePager(
+              child: PageView.builder(
+                controller: _controller,
+                itemCount: pages.length,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (_, i) => pages[i](),
+              ),
             ),
           ),
           SizedBox(

@@ -14,7 +14,6 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | T2546 | The runner must stop the moment a Claude route opens: the trigger is asked again before every step | tests/nolimit/test_nolimit_run_edges.py |
 | T2547 | One repo per tick, in name order, a new cycle after the last repo; an inactive trigger visits none | tests/nolimit/test_nolimit_tick.py |
 | T2548 | `/api/usage` carries the runner's row (`nolimit`: on or off, last repo, last result), valid against `contracts/nolimit.schema.json` | tests/service/test_service_nolimit.py |
-| T2549 | The tracking strip shows the row with icons only (wrench, result glyph) and the repo name; its words live in `title` and `aria-label` | web/src/components/nolimit-strip.test.ts |
 | T2550 | The first real run filed a false ticket: `eslint --fix .` crashed on a repo whose lint targets `src` (typed rules over files outside the TS project). eslint and prettier now fix only the paths the repo's own `package.json` scripts run them on, and nothing when no script runs them | tests/nolimit/test_nolimit_fixes.py |
 | T2584 | After a green gate the repo's `coverage-gaps` files one ticket per uncovered file (at most 10 per visit), counting up on the next visit; an unreadable report is one ticket; the report file never reaches a commit | tests/nolimit/test_nolimit_repo_steps.py |
 | T2585 | Prune removes only ended cards' clean worktrees, deletes a branch only when its tip is on origin, never touches a busy card, waiting card or kuhy's checkout | tests/nolimit/test_nolimit_chores_git.py |

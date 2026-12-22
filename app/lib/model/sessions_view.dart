@@ -1,5 +1,4 @@
-/// Pure page logic of the sessions page, ported from
-/// `web/src/sessions/model.ts`: the done/filter rules, fuzzy search, the
+/// Pure page logic of the sessions page: the done/filter rules, fuzzy search, the
 /// one-key sort, counts and the compact idle time.
 library;
 

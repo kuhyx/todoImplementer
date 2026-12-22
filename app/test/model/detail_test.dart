@@ -120,6 +120,20 @@ void main() {
     expect(mergeKind('dismiss'), 'merge_dismiss');
   });
 
+  test('[T2461] Recently updated is one list across repos, newest first', () {
+    final cards = [
+      for (final (id, repo, at) in [
+        ('a', 'kuhyx/a', 10),
+        ('z', 'kuhyx/z', 30),
+        ('y', null, 20),
+      ])
+        TaskCard.fromJson({...card(id, repo: repo), 'updated': at}),
+    ];
+    final group = groupCards(cards, BoardSort.updated).single;
+    expect(group.flat, isTrue);
+    expect(group.cards.map((c) => c.id), ['z', 'y', 'a']);
+  });
+
   test('groups: effort is flat; other sorts by repo, Yours last', () {
     final cards = [
       for (final c in [

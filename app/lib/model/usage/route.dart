@@ -1,6 +1,6 @@
 /// Where the usage page is: a view, maybe an argument (a session key, a
 /// context file path, a generic panel name), and the global filters that
-/// travel with every `tokens` request (`web/src/usage/route.ts`, `api.ts`).
+/// travel with every `tokens` request.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -47,7 +47,7 @@ enum UsageView {
   panel,
 }
 
-/// The views that get a tab, in the web page's order.
+/// The views that get a tab, in order.
 const tabViews = <UsageView>[
   UsageView.overview,
   UsageView.sessions,

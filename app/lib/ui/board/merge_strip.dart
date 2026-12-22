@@ -8,6 +8,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 
 /// Strip height in logical px.
 const double mergeStripHeight = 64;
@@ -39,19 +40,21 @@ class _MergeStripState extends State<MergeStrip> {
       return SizedBox(
         key: const Key('merge-strip'),
         height: mergeStripHeight,
-        child: PageView.builder(
-          itemCount: all.length,
-          controller: PageController(viewportFraction: 0.92),
-          itemBuilder: (_, i) => _Suggestion(
-            key: ValueKey('merge-${all[i].id}'),
-            suggestion: all[i],
-            onRun: (a) async {
-              final out = await widget.relay.send(mergeKind(a.id), {
-                'group': all[i].id,
-                'args': const <String, dynamic>{},
-              });
-              if (out is RelayFailed) widget.onError(out);
-            },
+        child: MousePager(
+          child: PageView.builder(
+            itemCount: all.length,
+            controller: PageController(viewportFraction: 0.92),
+            itemBuilder: (_, i) => _Suggestion(
+              key: ValueKey('merge-${all[i].id}'),
+              suggestion: all[i],
+              onRun: (a) async {
+                final out = await widget.relay.send(mergeKind(a.id), {
+                  'group': all[i].id,
+                  'args': const <String, dynamic>{},
+                });
+                if (out is RelayFailed) widget.onError(out);
+              },
+            ),
           ),
         ),
       );

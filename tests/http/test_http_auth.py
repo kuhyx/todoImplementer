@@ -69,13 +69,13 @@ def test_index_without_head_gets_metas_prepended(tmp_path: Path) -> None:
     assert reply.body.decode().startswith('<meta name="todoimpl-csrf"')
 
 
-def test_hashed_assets_are_immutable_others_revalidate(tmp_path: Path) -> None:
+def test_every_asset_revalidates(tmp_path: Path) -> None:
     site = make_site(tmp_path)
     asset = site.serve("/_astro/a.js")
     other = site.serve("/x.css")
     assert asset is not None
     assert other is not None
-    assert "immutable" in dict(asset.headers)["Cache-Control"]
+    assert dict(asset.headers)["Cache-Control"] == "no-cache"
     assert dict(other.headers)["Cache-Control"] == "no-cache"
     assert other.ctype.startswith("text/css")
 

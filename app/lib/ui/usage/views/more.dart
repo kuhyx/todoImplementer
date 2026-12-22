@@ -1,5 +1,4 @@
-/// A/B, the panel index and any generic panel (`web/src/usage/view-ab.ts`,
-/// `view-more.ts`).
+/// A/B, the panel index and any generic panel.
 library;
 
 import 'package:material_ui/material_ui.dart';

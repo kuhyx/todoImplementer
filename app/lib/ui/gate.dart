@@ -11,11 +11,17 @@ import 'package:crdt_sync_flutter/crdt_sync_flutter.dart'
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rtdb_relay/rtdb_relay.dart' show SignInOutcome;
+import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
+import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
+import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/gateway/gateway_page.dart';
+import 'package:todo_implementer/ui/issues/issues_page.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
+import 'package:todo_implementer/ui/track/track_page.dart';
 import 'package:todo_implementer/ui/usage/usage_page.dart';
 
 /// The first wait before retrying an unreachable key server.
@@ -37,7 +43,7 @@ class AppGate extends StatefulWidget {
 }
 
 class _AppGateState extends State<AppGate> {
-  late Future<bool> _session = widget.services.auth.hasSession();
+  late Future<bool> _session = widget.services.auth!.hasSession();
   late Future<bool> _open = _unlock();
   Object? _signInError;
   bool _busy = false;
@@ -63,7 +69,7 @@ class _AppGateState extends State<AppGate> {
   /// key, so it schedules a retry instead of showing the lock.
   Future<bool> _unlock() async {
     try {
-      return await widget.services.gate.unlock();
+      return await widget.services.gate!.unlock();
     } on Exception {
       _unreachable = true;
       _keyRetry ??= Timer(_keyWait, _retryUnreachable);
@@ -92,13 +98,13 @@ class _AppGateState extends State<AppGate> {
     });
     Object? error;
     try {
-      final outcome = await widget.services.auth.signInWithGoogle();
+      final outcome = await widget.services.auth!.signInWithGoogle();
       if (outcome != SignInOutcome.signedIn) error = outcome;
     } on Object catch (e) {
       // `on Object`: the wrong-account guard and plugin Errors both show.
       error = e;
     }
-    final session = widget.services.auth.hasSession()..ignore();
+    final session = widget.services.auth!.hasSession()..ignore();
     setState(() {
       _busy = false;
       _signInError = error;
@@ -117,6 +123,14 @@ class _AppGateState extends State<AppGate> {
 
   @override
   Widget build(BuildContext context) {
+    // The PC page: the server that served it is the link, nothing to unlock.
+    if (widget.services.page case final page?) {
+      return PageFrame(
+        page: page,
+        relay: widget.services.relay as HttpRelay,
+        child: _shell(),
+      );
+    }
     if (!widget.services.config.isComplete) {
       // Built without tool/write_firebase_config.dart values.
       return const Scaffold(
@@ -144,34 +158,62 @@ class _AppGateState extends State<AppGate> {
               return const _Loading();
             }
             if ((open.data ?? false) || _unreachable) {
-              final s = widget.services;
-              final sessions = s.sessions;
-              final usage = s.usage;
-              return Shell(
-                jump: sessions == null ? null : _jump,
-                board: BoardPage(
-                  relay: s.relay,
-                  usage: usage?.usage(),
-                  onSession: sessions == null ? null : (id) => _jump.value = id,
-                ),
-                sessions: sessions == null
-                    ? null
-                    : SessionsPage(
-                        feed: sessions,
-                        relay: s.relay,
-                        jump: _jump,
-                        queued: switch (s.relay) {
-                          final OfflineRelay r => r.queued,
-                          _ => null,
-                        },
-                      ),
-                usage: usage == null ? null : UsagePage(relay: usage),
-              );
+              return _shell();
             }
-            return _lockView('${open.error ?? widget.services.gate.reason}');
+            return _lockView('${open.error ?? widget.services.gate!.reason}');
           },
         );
       },
+    );
+  }
+
+  /// The page the PC page's address asks for over the shell, if any.
+  Widget? _first(PageEnv page) {
+    final relay = widget.services.relay;
+    if (page.page == 'gateway') return _gateway();
+    if (page.page == 'issues') {
+      return IssuesPage(relay: relay, task: page.hashValue('task') ?? '');
+    }
+    final run = page.hashValue('umbrella');
+    return run == null ? null : TrackPage(relay: relay, card: run);
+  }
+
+  Widget _gateway() {
+    final relay = widget.services.relay as HttpRelay;
+    return GatewayPage(ask: relay.request, origin: relay.base.origin);
+  }
+
+  Widget _shell() {
+    final s = widget.services;
+    final page = s.page;
+    final sessions = s.sessions;
+    final usage = s.usage;
+    return Shell(
+      jump: sessions == null ? null : _jump,
+      initial: page?.page,
+      first: page == null ? null : _first(page),
+      board: BoardPage(
+        relay: s.relay,
+        usage: usage?.usage(),
+        openCard: page?.page == null ? page?.hashValue('task') : null,
+        onGateway: page == null
+            ? null
+            : () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => _gateway())),
+        onSession: sessions == null ? null : (id) => _jump.value = id,
+      ),
+      sessions: sessions == null
+          ? null
+          : SessionsPage(
+              feed: sessions,
+              relay: s.relay,
+              jump: _jump,
+              queued: switch (s.relay) {
+                final OfflineRelay r => r.queued,
+                _ => null,
+              },
+            ),
+      usage: usage == null ? null : UsagePage(relay: usage),
     );
   }
 

@@ -2,15 +2,18 @@
 library;
 
 import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
+import 'package:http/http.dart' as http;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
+import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/login_mirror_startup.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
+import 'package:todo_implementer/sync/page_env_base.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
@@ -41,7 +44,27 @@ class AppServices {
     required this.relay,
     this.sessions,
     this.usage,
+    this.page,
   });
+
+  /// The bundle of a page the server served (the PC window): this origin's
+  /// HTTP API, no Google session and no key to unlock.
+  factory page(PageEnv page, {http.Client? client, Uri? base}) {
+    final relay = HttpRelay(
+      client: client ?? http.Client(),
+      base: base ?? Uri.base,
+      csrf: page.csrf,
+    );
+    return AppServices(
+      config: FirebaseConfig.compiled,
+      auth: null,
+      gate: null,
+      relay: relay,
+      sessions: relay.sessions,
+      usage: relay,
+      page: page,
+    );
+  }
 
   /// Builds the production bundle for [config]; [store] replaces the
   /// keystore session (the emulator entry in `demo/` seeds the PC's).
@@ -118,11 +141,14 @@ class AppServices {
   /// Build-time identifiers.
   final FirebaseConfig config;
 
-  /// The Firebase session.
-  final RelayAuth auth;
+  /// The Firebase session (null on the PC page).
+  final RelayAuth? auth;
 
-  /// Opens the e2e key from the keystore passphrase.
-  final E2eGate gate;
+  /// Opens the e2e key from the keystore passphrase (null on the PC page).
+  final E2eGate? gate;
+
+  /// The page the server served; null means the relay, sign-in and key.
+  final PageEnv? page;
 
   /// The board's link to the PC (and every page's request sender).
   final BoardRelay relay;

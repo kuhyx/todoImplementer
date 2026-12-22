@@ -174,28 +174,17 @@ The phone watcher (a fix waited for the Pixel or an emulator, T2635) went in Ste
 The server decides everything (`status`, `column`, `current`, `actions`); the page only draws. A card with tickets
 carries `app_error: N` (the number of `Error-Signature:` lines in its text): an icon (`issue`) and the number, names
 in `aria-label` and `title`. `waiting_phone_update` has a chip ("Waiting for phone"). Contracts:
-`common.schema.json` `status` and `task_card.app_error`, mirrored in `web/src/lib/schemas-common.ts`.
+`common.schema.json` `status` and `task_card.app_error`, read by `app/lib/model/`.
 
 ## Tests
 
 `tests/errors/` (record, adapters, sources, ledger, ticket, gate, marks, loop over the real service backend and a
 fake todo MCP), `tests/runner/test_runner_ship_appfix.py` (ship, phone wait, watcher), `tests/board/
-test_board_appfix.py`, `web/src/components/app-error.test.ts`; regressions T2009 to T2026
+test_board_appfix.py`; regressions T2009 to T2026
 (`tests/regressions/DOCS-errors-t1-t2450.md`; newer rows in `DOCS-errors.md` and its range files there). Every
 test runs with a temp HOME, `$TODOIMPL_HOME`, `$TODOIMPL_ERROR_STATE_ROOT` and `$TODOIMPL_SETTINGS`: kartka's real
 state file is never read.
 
 The board's own tickets: stalls (T2402, T2403), heavy builds (T2424) and stray edits a deploy set aside (T2514): `DOCS-errors-stalls.md`.
 
-## Defaults chosen (not in the brief)
-
-- One start per tick, three starts per ticket, five phone waits per cycle, 60 s tick.
-- "Waiting" for the idle rule means queued or paused runs, not Backlog or Needs-you cards: those would hold the
-  reports forever. The usage gate still applies to reports on an idle board.
-- A part with several `Error-Signature:` lines (a merge) is a report only when every key is another app's.
-- A ticket closed by hand comes back on the next report (resolve it at the source to stop it).
-- No reason adds `Tier: cheap` to a ticket, and a `Tier: cheap` line on a ticket's card is ignored (T2445).
-- A failed deploy with no Pixel attached counts as "waiting for the phone" for error runs only; any run's exit 30
-  counts.
-- Resolve and `fixed_build` happen once the whole Ship (push, deploy, close) is done, so a fix waiting for the phone
-  is not reported fixed yet.
+Defaults chosen without the brief: `DOCS-errors-dedup.md`, last section.

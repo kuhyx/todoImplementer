@@ -1,4 +1,4 @@
-"""A real server on port 0 over a FakeBackend and a scratch web/dist."""
+"""A real server on port 0 over a FakeBackend and a scratch page build."""
 
 import sys
 import threading

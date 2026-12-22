@@ -1,5 +1,4 @@
-/// Context files and one file (`web/src/usage/view-context.ts`,
-/// `view-file.ts`).
+/// Context files and one file.
 library;
 
 import 'package:material_ui/material_ui.dart';

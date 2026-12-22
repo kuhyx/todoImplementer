@@ -37,6 +37,7 @@ import 'package:todo_implementer/ui/board/priority_picker.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
+import 'package:todo_implementer/ui/track/track_page.dart';
 
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
 String kindOf(String actionId) => 'task_${actionId.replaceAll('-', '_')}';
@@ -297,6 +298,13 @@ class _CardSheetState extends State<CardSheet> {
           onRun: _run,
           onRefused: _refused,
         ),
+        if (card.umbrella != null)
+          IconButton(
+            key: const Key('sheet-track'),
+            tooltip: 'track',
+            icon: const Icon(Icons.account_tree_outlined),
+            onPressed: () => openTrackPage(context, widget.relay, card.id),
+          ),
         if (slim)
           ShowAllButton(
             prefix: 'sheet',
@@ -347,6 +355,7 @@ class _CardSheetState extends State<CardSheet> {
                   key: const Key('sheet-strip'),
                   attach: _images,
                   prefix: 'sheet',
+                  onSend: send.enabled ? () => _run(send) : null,
                   field: TextField(
                     key: const Key('send-text'),
                     controller: _message,

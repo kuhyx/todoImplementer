@@ -60,7 +60,7 @@ class Client:
             status, page = self.request("GET", "/")
             found = META.findall(page) if status == 200 and isinstance(page, str) else []
             if not found:
-                msg = f"GET / -> {status}: no todoimpl-csrf meta tag (is web/dist built?)"
+                msg = f"GET / -> {status}: no todoimpl-csrf meta tag (is app/build/web built?)"
                 raise AssertionError(msg)
             # The server appends its stamped tag; a built page may still carry the placeholder first.
             self._token = found[-1]

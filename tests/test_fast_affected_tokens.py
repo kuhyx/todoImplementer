@@ -1,4 +1,4 @@
-"""`make fast` selection: what a name in a test or a doc points at (scripts/fast_affected.py `Graph._token`, T2656).
+"""`make fast` selection: what a name in a test or a doc points at (scripts/fast_names.py `Graph._token`, T2656).
 
 A bare word equal to a directory's name used to expand to every file of that directory, so one changed
 `stall_report.py` made 61 unrelated files "hot" and the cold gate ran 287 test files for a 5-file change.
@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import fast_affected as fa
+import fast_names as fa
 
 PATHS = {
     "scripts/stall_report.py",

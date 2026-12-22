@@ -7,7 +7,7 @@ CAP ?= $(HOME)/.claude/scripts/capped.sh
 UV := $(CAP) uv run --frozen
 MESSAGE ?=
 
-.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-lint web-test apk
+.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-test apk relay-calls
 
 # The tree's key is taken before the steps run and stored once they pass; pre-commit skips the gate for a
 # tree that already passed (scripts/fast_stamp.py, T2410). A suite that already passed on this tree (the board's
@@ -62,7 +62,7 @@ test-dir-chunk:
 	@[[ -n "$(N)" && -n "$(DIRS)" ]] || { echo 'make test-dir-chunk DIRS="tests/x tests/y" N=<chunk number>' >&2; exit 2; }; \
 	$(DEPS_PTH); python3 scripts/fast_affected.py dirs "$(N)" $(DIRS) -- $(TESTCAP)
 
-# lines, regressions, lint, types and web-lint stay as on-demand targets; the gate no longer runs them.
+# lines, regressions, lint and types stay as on-demand targets; the gate no longer runs them.
 lines:
 	@$(KEY); python3 scripts/check_lines.py; $(MARK)
 
@@ -94,10 +94,11 @@ types:
 # or enforced: a passing shard leaves an empty marker file in COV_DIR (the name is kept for the board's check steps).
 JOBS ?= 4  # `make fast` steps side by side (T2410)
 TEST_JOBS ?= 6
-# Lock first, scope second (T2417): the uv or pnpm shim queues on the build lock outside capped.sh's 60 s scope,
+# Lock first, scope second (T2417): the uv shim queues on the build lock outside capped.sh's 60 s scope,
 # then the tool inside starts at once under the held lock.
 TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
-WEBCAP := pnpm --dir web exec $(CAP) pnpm
+# flutter takes no lock, so its scope can come first.
+APPCAP := CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
 DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || uv run --frozen python scripts/deps_record.py >/dev/null; }
 COV_DIR ?= .
@@ -135,23 +136,21 @@ cov-clean:
 test-%:
 	@$(UV) pytest tests/$* -q
 
-# Web gates run once the Astro app exists (pnpm only).
-# The gate runs `web-build` then `web-test`, one after the other, each in its own call under 60 s (T2411).
-# `web-lint` (`pnpm lint` is web/dev/lint.sh) is on demand only.
+# The page is the Flutter app (DOCS-native-app.md, "PC page"). The gate runs `web-build` then `web-test`, one after
+# the other, each in its own capped call under 60 s (T2411): 23 s and 29 s at 20 % CPU.
 web:
 	@$(MAKE) --no-print-directory web-build
 	@$(MAKE) --no-print-directory web-test
 
 web-build:
-	@$(KEY); $(SKIP) || if [[ -f web/package.json ]]; then $(WEBCAP) build; else echo "web: no web/package.json yet"; fi; $(MARK)
-
-# Both keep the default 10 % CPU. web-lint gets 4 GiB for eslint's two threads, each holding the TS program;
-# web-test stays at the 2 GiB default (vmThreads on 3 workers peaks at 1.25 GB) (T2520).
-web-lint:
-	@$(KEY); if [[ -f web/package.json ]]; then CAP_MEM=4G $(WEBCAP) lint; else echo "web: no web/package.json yet"; fi; $(MARK)
+	@$(KEY); $(SKIP) || $(APPCAP) scripts/build_page.sh; $(MARK)
 
 web-test:
-	@$(KEY); $(SKIP) || if [[ -f web/package.json ]]; then $(WEBCAP) test; else echo "web: no web/package.json yet"; fi; $(MARK)
+	@$(KEY); $(SKIP) || { cd app && $(APPCAP) flutter test --reporter failures-only; cd ..; }; $(MARK)
+
+# The kind -> route table both halves of the PC page's link are tested against (relay/kinds.py, http_calls.dart).
+relay-calls:
+	@PYTHONPATH=server uv run --frozen python scripts/relay_calls.py > contracts/relay-calls.json
 
 # Release APK for a live check (T2483/T2506/T2687): one ABI per build, the device's own, like phone_deploy (T2685):
 # arm64 for the Pixel, x64 when ADB_SERIAL names the emulator, APK_ABI=... to choose. Each ABI is a frontend

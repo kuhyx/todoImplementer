@@ -17,7 +17,8 @@ def _systemctl(stub: Stubber, active: str = "inactive") -> None:
 
 def _install_stubs(stub: Stubber, version: str = "abc1234", listener: str = "") -> None:
     _systemctl(stub)
-    stub("pnpm")
+    stub("flutter")
+    stub("dart")
     stub("curl", f"printf '%s' '{version}'")
     stub("ss", f"printf '%s' '{listener}'")
     stub("systemd-analyze")
@@ -32,12 +33,10 @@ def test_install_full_run(box: tuple[Env, Stubber]) -> None:
     assert "live: todoimplementer.service build abc1234" in done.stdout
     unit = env.home / ".config" / "systemd" / "user" / "todoimplementer.service"
     assert unit.read_text() == (DEPLOY / "todoimplementer.service").read_text()
-    order = [line for line in env.calls.splitlines() if line.startswith(("pnpm", "systemctl"))]
-    assert [c.split()[1] for c in order if c.startswith("pnpm")] == ["--dir", "--dir"]
+    order = [line for line in env.calls.splitlines() if line.startswith(("flutter", "systemctl"))]
+    assert [c.split()[:3] for c in order if c.startswith("flutter")] == [["flutter", "build", "web"]]
     flat = " | ".join(order)
     assert flat.index("daemon-reload") < flat.index("enable") < flat.index("restart")
-    assert "pnpm --dir " in env.calls
-    assert "build" in env.calls
 
 
 def test_install_skip_build_and_linger_warning(box: tuple[Env, Stubber]) -> None:
@@ -47,7 +46,7 @@ def test_install_skip_build_and_linger_warning(box: tuple[Env, Stubber]) -> None
     done = env.run("bash", str(DEPLOY / "install.sh"), "--skip-build")
     assert done.returncode == 0
     assert "linger is off" in done.stderr
-    assert "pnpm" not in env.calls
+    assert "flutter" not in env.calls
 
 
 def test_install_dry_run_changes_nothing(box: tuple[Env, Stubber]) -> None:
@@ -57,7 +56,7 @@ def test_install_dry_run_changes_nothing(box: tuple[Env, Stubber]) -> None:
     assert done.returncode == 0
     assert "dry run ok" in done.stdout
     assert not (env.home / ".config").exists()
-    assert "pnpm" not in env.calls
+    assert "flutter" not in env.calls
     assert "restart" not in env.calls
 
 
@@ -76,7 +75,7 @@ def test_install_refuses_foreign_listener(box: tuple[Env, Stubber]) -> None:
     done = env.run("bash", str(DEPLOY / "install.sh"))
     assert done.returncode == 1
     assert "held by something" in done.stderr
-    assert "pnpm" not in env.calls
+    assert "flutter" not in env.calls
 
 
 def test_install_accepts_own_active_listener(box: tuple[Env, Stubber]) -> None:

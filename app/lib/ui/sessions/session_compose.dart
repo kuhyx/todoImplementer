@@ -111,6 +111,7 @@ class SessionCompose extends StatelessWidget {
   Widget build(BuildContext context) => ImageStrip(
     attach: images,
     prefix: 'session',
+    onSend: session.sendOk && !busy && !sent ? onSend : null,
     field: TextField(
       key: const Key('session-text'),
       controller: text,

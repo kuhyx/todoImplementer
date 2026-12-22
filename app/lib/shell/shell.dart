@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +34,23 @@ const shellPages = <ShellPage>[
 /// their page glyph until P4b/P4c.
 class Shell extends StatefulWidget {
   /// Creates the shell; [board] is the board page body (null: its glyph).
-  const new({this.board, this.sessions, this.usage, this.jump, super.key});
+  const new({
+    this.board,
+    this.sessions,
+    this.usage,
+    this.jump,
+    this.initial,
+    this.first,
+    super.key,
+  });
+
+  /// Key of the page to open first (the PC page's URL path); null or a name
+  /// no page has is the board.
+  final String? initial;
+
+  /// A page to push over the shell on its first frame (the PC page's
+  /// `/issues`, `/gateway` or `#umbrella=`).
+  final Widget? first;
 
   /// A session id to show (a board session card's tap): the shell turns to
   /// the Sessions page, which opens it.
@@ -52,18 +70,29 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _index = 0;
+  late int _index = max(
+    0,
+    shellPages.indexWhere((p) => p.key == widget.initial),
+  );
 
   /// Pages opened so far. A page is built the first time its tab is picked
   /// and kept from then on (460be3e7): building the board again on each
   /// return listened to the gate's one usage stream twice, and the throw
   /// showed as a grey screen; kept, it also keeps its filters and scroll.
-  final Set<int> _opened = {0};
+  late final Set<int> _opened = {_index};
 
   @override
   void initState() {
     super.initState();
     widget.jump?.addListener(_follow);
+    if (widget.first case final page?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => page))
+            .ignore();
+      });
+    }
   }
 
   @override

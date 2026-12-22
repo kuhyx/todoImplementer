@@ -3,15 +3,20 @@
 /// or file (its name, kuhy 2026-12-22: "attach anything") with a remove
 /// button (textgate: glyphs, the numbers kuhy asked for, and reasons only as
 /// screen-reader text). Pastes come in through the box's
-/// own `contentInsertionConfiguration` ([ImageAttach.paste]).
+/// own `contentInsertionConfiguration` ([ImageAttach.paste]) on the phone and
+/// through the page (paste or drop, any file) on the PC.
 library;
+
+import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/sync/page_files.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 
 /// Where a picked image comes from.
 enum PickFrom {
@@ -71,6 +76,15 @@ Future<List<(String, Uint8List)>> pickFiles() async => [
 /// The file picker every strip uses; tests swap it.
 PickFiles filePicker = pickFiles;
 
+/// Hands over the files pasted into or dropped on the page until the
+/// returned call.
+typedef PageFiles = void Function() Function(
+  Future<void> Function(String name, Uint8List bytes) take,
+);
+
+/// The page every strip listens to; tests swap it.
+PageFiles pageFiles = listenPageFiles;
+
 /// Glyph and screen-reader reason of a refusal.
 (IconData, String) problemGlyph(ImageProblem p) => switch (p) {
   ImageProblem.type => (
@@ -98,6 +112,7 @@ class ImageStrip extends StatefulWidget {
     required this.prefix,
     this.field,
     this.trailing,
+    this.onSend,
     super.key,
   });
 
@@ -107,6 +122,9 @@ class ImageStrip extends StatefulWidget {
   /// What ends the row (the send arrow): after the field, or after the
   /// chips when there is no field (the add-task page, T2352).
   final Widget? trailing;
+
+  /// What Ctrl+Enter in the [field] does; null while send is off.
+  final FutureOr<void> Function()? onSend;
 
   /// The box's images.
   final ImageAttach attach;
@@ -119,8 +137,28 @@ class ImageStrip extends StatefulWidget {
 }
 
 class _ImageStripState extends State<ImageStrip> {
+  /// The strips on screen, newest last: a paste goes to the sheet on top.
+  static final List<_ImageStripState> _open = [];
+
   bool _busy = false;
   final _menu = MenuController();
+  late final void Function() _stop;
+
+  @override
+  void initState() {
+    super.initState();
+    _open.add(this);
+    _stop = pageFiles((name, bytes) async {
+      if (_open.last == this) await widget.attach.addFile(bytes, name);
+    });
+  }
+
+  @override
+  void dispose() {
+    _open.remove(this);
+    _stop();
+    super.dispose();
+  }
 
   Future<void> _pick(PickFrom from) async {
     _menu.close();
@@ -282,7 +320,9 @@ class _ImageStripState extends State<ImageStrip> {
             children: [
               _plus(),
               _state(),
-              Expanded(child: field),
+              Expanded(
+                child: CtrlEnter(onSend: widget.onSend, child: field),
+              ),
               ?widget.trailing,
             ],
           ),

@@ -137,7 +137,7 @@ now, whatever the trigger.
 | `stopped` | a Claude route opened mid-visit | cross |
 | `readonly` | no gate: lint only | eye |
 
-The strip (`web/src/components/nolimit-strip.ts`) shows a wrench, the repo name and the result glyph, dimmed
+The strip (`app/lib/ui/board/free_chips.dart`) shows a wrench, the repo name and the result glyph, dimmed
 while the runner rests; a resting runner with no visit yet shows nothing. Words live only in `title` and `aria-label`.
 
 ## Running it

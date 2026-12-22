@@ -14,7 +14,7 @@
 # Env: TODOIMPL_APP_PORT (default 8786), TODOIMPL_BUILD_ID (stamps the web build only),
 #      RUN_WAIT_TRIES (default 240) x RUN_WAIT_INTERVAL (default 0.5 s) bound the wait for /version: the
 #      server takes ~30 s to start, and a deploy that gives up on it restarts it again on resume (T2044).
-# Needs: pacman + sudo (only when uv, pnpm or jq is on neither PATH nor a per-user bin dir), systemctl --user, curl, git.
+# Needs: pacman + sudo (only when uv or jq is on neither PATH nor a per-user bin dir), systemctl --user, curl, git.
 # Success means /version reports `git rev-parse --short HEAD` of this checkout: the server computes that
 # itself at start (http/main.py), so TODOIMPL_BUILD_ID is not what /version says.
 set -euo pipefail
@@ -41,7 +41,7 @@ step() {
 # stubs earlier on PATH still win.
 add_user_bin_dirs() {
 	local dir
-	for dir in "${HOME}/.local/bin" "${HOME}/.cargo/bin" "${HOME}/.local/share/pnpm"; do
+	for dir in "${HOME}/.local/bin" "${HOME}/.cargo/bin"; do
 		[[ -d "$dir" && ":${PATH}:" != *":${dir}:"* ]] && PATH="${PATH}:${dir}"
 	done
 	export PATH
@@ -68,16 +68,15 @@ head_build() {
 }
 
 build_toolchain() {
-	local python_version build_id
+	local python_version
 	python_version="$(<"${REPO_DIR}/.python-version")"
-	build_id="${TODOIMPL_BUILD_ID:-$(head_build 2>/dev/null || echo unknown)}"
 	step "python ${python_version}"
 	uv python install "$python_version"
 	step "uv sync"
 	(cd "$REPO_DIR" && uv sync --frozen)
-	step "web install + build"
-	TODOIMPL_BUILD_ID="$build_id" pnpm --dir "${REPO_DIR}/web" install --frozen-lockfile
-	TODOIMPL_BUILD_ID="$build_id" pnpm --dir "${REPO_DIR}/web" build
+	step "page build (flutter web)"
+	command -v flutter >/dev/null || die "flutter is not on PATH: the page is a Flutter web build"
+	"${REPO_DIR}/scripts/build_page.sh"
 }
 
 # ensure_sdk_venv: the Claude Agent SDK lives in its own venv (credit turns only), exact-pinned in
@@ -179,7 +178,7 @@ main() {
 	*) die "usage: scripts/deploy.sh [--restart]" ;;
 	esac
 	add_user_bin_dirs
-	ensure_tools uv pnpm jq
+	ensure_tools uv jq
 	local expected
 	expected="$(head_build)"
 	build_toolchain

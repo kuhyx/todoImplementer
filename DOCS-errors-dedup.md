@@ -48,3 +48,16 @@ app takes two parts with one title, so nothing refused the twin. book-guard's ca
 
 kartka needs no change and no release: the app sends raw reports and the shared ingest signs them. Changing a
 signature function would give every open ticket a new key (a full second set of parts, fixed states orphaned).
+
+## Defaults chosen (not in the brief)
+
+- One start per tick, three starts per ticket, five phone waits per cycle, 60 s tick.
+- "Waiting" for the idle rule means queued or paused runs, not Backlog or Needs-you cards: those would hold the
+  reports forever. The usage gate still applies to reports on an idle board.
+- A part with several `Error-Signature:` lines (a merge) is a report only when every key is another app's.
+- A ticket closed by hand comes back on the next report (resolve it at the source to stop it).
+- No reason adds `Tier: cheap` to a ticket, and a `Tier: cheap` line on a ticket's card is ignored (T2445).
+- A failed deploy with no Pixel attached counts as "waiting for the phone" for error runs only; any run's exit 30
+  counts.
+- Resolve and `fixed_build` happen once the whole Ship (push, deploy, close) is done, so a fix waiting for the phone
+  is not reported fixed yet.

@@ -1,4 +1,4 @@
-/// The usage page (`web/src/pages/usage.astro`): a glyph tab per view, a
+/// The usage page: a glyph tab per view, a
 /// filter sheet, a back glyph for detail routes, and the view's blocks in a
 /// sideways pager. Every request goes over the relay (`tokens`, `snap/usage`).
 library;

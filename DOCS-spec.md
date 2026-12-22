@@ -118,8 +118,8 @@ Turns outlive the server (T1817) and phone criteria test themselves: `DOCS-spec-
 ## Token usage (CHANGE 4)
 
 The token-usage tracker lives in this repo, no longer in its three old homes. Layout: `server/todoimpl/tokens/` (ingest, store, analysis, audit, prices), `server/todoimpl/tokens_api/` (routes under
-`/api/tokens/*`, registered by the http layer), `mcp/` (stdio MCP server with the old tool names, calling `127.0.0.1:8786/api/tokens`), and the web pages `web/src/pages/usage*.astro` with
-`web/src/usage/`. The SQLite DB stays at `~/data/token-dashboard/tokens.sqlite` with no migration; tests use temp DBs only and never touch the real one. Ingest runs as `python -m
+`/api/tokens/*`, registered by the http layer), `mcp/` (stdio MCP server with the old tool names, calling `127.0.0.1:8786/api/tokens`), and the usage page
+(`app/lib/ui/usage/`). The SQLite DB stays at `~/data/token-dashboard/tokens.sqlite` with no migration; tests use temp DBs only and never touch the real one. Ingest runs as `python -m
 todoimpl.tokens.ingest --budget 45` (a unit file in `deploy/`, not installed). The join: a run's session ids give cost per item, repo and stage. The old code is removed only after kuhy confirms parity
 (the new API's answers equal the old `:8760/api/tokens` answers on the real DB, read-only, for the main endpoints).
 

@@ -129,6 +129,17 @@ class _Badges extends StatelessWidget {
           size: AppTextSize.body,
           color: color,
         ),
+        if (card.umbrella case final u?) ...[
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            '${u.done}/${u.total}',
+            key: const Key('card-kids'),
+            style: const TextStyle(
+              color: AppPalette.mutedOnDark,
+              fontSize: AppTextSize.caption,
+            ),
+          ),
+        ],
         const Spacer(),
         const Icon(
           Icons.terminal,

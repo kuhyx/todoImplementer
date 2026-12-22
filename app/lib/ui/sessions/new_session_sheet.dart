@@ -17,6 +17,7 @@ import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
+import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 
@@ -179,16 +180,19 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: TextField(
-                key: const Key('ns-text'),
-                controller: _text,
-                contentInsertionConfiguration: _images.paste,
-                onChanged: (_) => setState(() {}),
-                expands: true,
-                maxLines: null,
-                textAlignVertical: TextAlignVertical.top,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.terminal, semanticLabel: 'Prompt'),
+              child: CtrlEnter(
+                onSend: ok ? _submit : null,
+                child: TextField(
+                  key: const Key('ns-text'),
+                  controller: _text,
+                  contentInsertionConfiguration: _images.paste,
+                  onChanged: (_) => setState(() {}),
+                  expands: true,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.terminal, semanticLabel: 'Prompt'),
+                  ),
                 ),
               ),
             ),
