@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
-from todoimpl.term import host, keys, opener
+from todoimpl.term import host, keys, opener, shellpane
 
 from . import api, live, mark, markstore, phonestore, sendguard, takeover, where
 from .chain import Chains
@@ -114,6 +114,13 @@ def send(session_id: str, text: str) -> MutationResult:
             return _refused(reason, session_id)
         try:
             if found is not None and found.place.card is not None:
+                if shellpane.held(found.place.card):
+                    if not own(found.place.card):
+                        return _refused("A shell holds its terminal: send from the task's card", session_id)
+                    shellpane.clear(found.place.card)
+                    line = host.claude_line(None, resume=session_id, text=text)
+                    host.start(found.place.card, Path(session.cwd), None, line)
+                    return MutationResult(ok=True, refused=False, summary="Resumed.", session=session_id)
                 keys.send(found.place.card, text)
                 return MutationResult(ok=True, refused=False, summary="Sent.", session=session_id)
             if found is not None and found.pid is not None:  # in his own terminal, doing nothing

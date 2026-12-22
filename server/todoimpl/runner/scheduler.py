@@ -14,13 +14,10 @@ from todoimpl.board.types import MANUAL_REASON
 from todoimpl.errors import marks
 from todoimpl.repotask.files import mark_own
 from todoimpl.repotask.start import prepare
-from todoimpl.term import capped as term_capped
+from todoimpl.term import deliver as term_deliver
 from todoimpl.term import driver as term_driver
-from todoimpl.term import host as term_host
-from todoimpl.term import keys as term_keys
 from todoimpl.term import parts as term_parts
 from todoimpl.term import revive as term_revive
-from todoimpl.term import status as term_status
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
@@ -280,17 +277,8 @@ class Scheduler(Engine):
 
     def _send_term(self, card: str, st: RunState, text: str) -> None:
         """Paste `text` into the card's session; an ended one resumes with it as its next prompt."""
-        sid = term_status.read_term(self.root / card).get("session_id")
         try:
-            if term_host.alive(card) and (not sid or term_capped.handoff(str(sid)) is None):
-                term_keys.send(card, text)
-            elif sid:  # ended, or capped: its pane takes no prompt and a fresh session continues it
-                if term_host.alive(card):
-                    term_host.kill(card)
-                term_driver.resume(st, self.root / card, str(sid), text)
-            else:
-                msg = f"{card} has no session to resume yet"
-                raise RunnerError(msg, "conflict")
+            term_deliver.deliver(st, self.root / card, card, text)
         except RuntimeError as exc:
             raise RunnerError(str(exc), "conflict") from exc
         self.bus.publish(

@@ -55,7 +55,7 @@ describe("contracts/sessions.schema.json", () => {
       expect(contractValidator("sessions", "transcript")(page)).toBe(true);
       expect(transcript.safeParse(page).success).toBe(true);
     }
-    const bad = transcriptPage(1, { entries: [entry({ kind: "thinking" as "reply" })] });
+    const bad = transcriptPage(1, { entries: [entry({ kind: "hook" as "reply" })] });
     expect(contractValidator("sessions", "transcript")(bad)).toBe(false);
     expect(transcript.safeParse(bad).success).toBe(false);
   });

@@ -51,9 +51,9 @@
     },
     "transcript_entry": {
       "type": "object",
-      "description": "`prompt` what kuhy typed (full), `reply` Claude's text (full), `tool` one tool call (`text` its one-line summary, `input` its input in full as JSON text, or a sub-agent's prompt, `output` its result cut at 4,000 characters with `cut`, null while it has none), `result` a tool's output that arrived after its call was served (an `after` page): the client fills the row with the same `id`. Thinking, hook, system and sub-agent inner records are never sent.",
+      "description": "`prompt` what kuhy typed (full), `reply` Claude's text (full), `thinking` Claude's thinking where the session kept its text, `tool` one tool call (`text` its one-line summary, `input` its input in full as JSON text, or a sub-agent's prompt, `output` its result cut at 4,000 characters with `cut`, null while it has none), `result` a tool's output that arrived after its call was served (an `after` page): the client fills the row with the same `id`. Hook, system and sub-agent inner records are never sent.",
       "properties": {
-        "kind": {"enum": ["prompt", "reply", "tool", "result"]},
+        "kind": {"enum": ["prompt", "reply", "thinking", "tool", "result"]},
         "id": {"type": ["string", "null"], "description": "tool and result: the tool_use id."},
         "ts": {"type": ["string", "null"]},
         "text": {"type": "string"},

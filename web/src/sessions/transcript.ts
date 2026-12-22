@@ -227,6 +227,7 @@ export class Transcript {
     if (entry.kind === "prompt") {
       return h("li", { attrs: { "data-kind": "prompt" }, class: "tx-prompt" }, glyph("person", talk.prompt, "tx-who"), h("p", { class: "tx-text", text: entry.text }));
     }
+    if (entry.kind === "thinking") return h("li", { attrs: { "data-kind": "thinking" }, class: "tx-thinking" }, h("p", { class: "tx-text", text: entry.text }));
     return entry.kind === "reply" ? h("li", { attrs: { "data-kind": "reply" }, class: "tx-reply" }, glyph("robot", talk.reply, "tx-who"), renderMarkdown(entry.text)) : this.#tool(entry);
   }
 

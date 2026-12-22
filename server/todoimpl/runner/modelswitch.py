@@ -24,6 +24,7 @@ from todoimpl.board import state as store
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
+from todoimpl.term import shellpane as term_shellpane
 from todoimpl.term import status as term_status
 
 from . import adopt, prepin
@@ -116,7 +117,7 @@ def _term_pick(sched: Scheduler, card: str, model: str, note: str) -> None:
     try:
         if term_host.alive(card) and not term_status.read_term(sched.root / card):
             _restart_fresh(sched, card)
-        elif term_host.alive(card):
+        elif term_host.alive(card) and not term_shellpane.held(card):  # held: the next Send resumes on the pin
             term_keys.model(card, model)
     except RuntimeError as exc:
         raise RunnerError(str(exc), "conflict") from exc
