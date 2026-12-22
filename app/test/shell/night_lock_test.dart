@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/shell/app.dart';
 import 'package:todo_implementer/shell/night_lock.dart';
+import 'package:todo_implementer/shell/shell.dart';
 
 Widget _app(DateTime at) => MaterialApp(
   home: NightLock(now: () => at, child: const Text('board')),
@@ -49,5 +50,14 @@ void main() {
     addTearDown(() => nightClock = day);
     await tester.pumpWidget(const TodoImplementerApp());
     expect(find.byIcon(Icons.bedtime), findsOneWidget);
+  });
+
+  testWidgets('the PC page stays open at night', (tester) async {
+    final day = nightClock;
+    nightClock = () => DateTime(2026, 11, 21, 23);
+    addTearDown(() => nightClock = day);
+    await tester.pumpWidget(const TodoImplementerApp(nightLock: false));
+    expect(find.byIcon(Icons.bedtime), findsNothing);
+    expect(find.byType(Shell), findsOneWidget);
   });
 }
