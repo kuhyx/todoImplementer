@@ -72,7 +72,7 @@ same transcript goes on:
 
 - Send pastes the text and then sends the Enter key (`term/keys.py`).
 - In the midst of a turn, Claude Code queues the text, as when he types.
-- Send on a dead session runs `claude --resume <id> <text>` in the same tmux session.
+- Send on a dead session runs `claude --resume <id> <text>` in the same tmux session. A capped one: DOCS-term-reboot.md.
 - A model pick types `/model <id>` in the session.
 - A session that has not reached its first hook (no `term.json`) is started again on the new pin instead.
   `/model` and Enter would land in whatever dialog holds it.

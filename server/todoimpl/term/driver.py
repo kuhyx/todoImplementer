@@ -21,7 +21,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
 from todoimpl.runner import worktree
 
-from . import appstore, creditrepl, cutover, host
+from . import appstore, capped, creditrepl, cutover, host
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -161,5 +161,14 @@ def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None
 
 
 def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:
-    """Start an ended session again with `text` as its next prompt (`--resume`); None: idle."""
+    """Start an ended session again with `text` as its next prompt (`--resume`); None: idle.
+
+    A session the context cap handed off refuses every prompt: a fresh one continues it from the handoff,
+    `text` under the `Implement <handoff>` line (`capped.py`).
+    """
+    if (handoff := capped.handoff(session_id)) is not None:
+        path = run_dir / host.PROMPT
+        write_text(path, capped.prompt(handoff, text))
+        host.start(st.task_id, cwd_of(st, run_dir), run_dir, session_line(st, run_dir, prompt_file=path))
+        return
     host.start(st.task_id, cwd_of(st, run_dir), run_dir, session_line(st, run_dir, resume=session_id, text=text))
