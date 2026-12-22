@@ -134,6 +134,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | limit | the turn hit the plan limit | Paused: plan limit |
 | working | no `turn_duration` came since the last prompt | Working |
 | working | the transcript grew in the last 10 s | Working |
+| working | the turn is over but the pane says background agents or tasks still run ("Waiting for 8 background agents to finish", `status.background`; 1a0b134a-0 read "Says done" with 9 agents at work, 2026-12-22) | Working |
 | needs | the turn is over, and its last words give him work | Needs you |
 | finished | the turn is over, with no work for him | Says done (Needs you) |
 
@@ -155,6 +156,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
     The status hook stamps `done_word_at` in `term.json`. `term/doneclose.py` sees it within 3 s
     and runs Done manually, as his click does. Any other prompt clears the stamp.
   - It pings the phone like any Needs you card.
+  - The app draws it with the flag, never the Done check (`cardStatusIcon`).
 - A heading that hands him work, such as "**Manual steps (only one):**", brings the lines under it.
   - So the card shows the step itself, not only the heading.
 - Its card line shows the last line that Claude wrote.

@@ -9,6 +9,8 @@ Kinds, the first that fits wins:
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
 - `permission`: a `permission_prompt` notification came after the last transcript write.
+  So does a turn that ended while its background agents or tasks run: the pane says "Waiting for 8
+  background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
 - `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`).
 - `finished`: the turn ended with nothing for him.
 """
@@ -16,6 +18,7 @@ Kinds, the first that fits wins:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -30,6 +33,11 @@ FRESH = 10.0
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 TEXT = 1500
 STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hook
+BACKGROUND = re.compile(
+    r"waiting for \d+ background (?:agents?|tasks?)|← \d+ (?:agents?|background tasks?)|\b\d+ background tasks?\b",
+    re.IGNORECASE,
+)  # Claude Code's footer while background agents, shells or monitors of the session still run
+FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
 
 
@@ -143,7 +151,8 @@ def _last_reply(records: list[dict[str, Any]]) -> str:
 def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | None = None) -> View:
     """Return what the card's session does now; `alive` = its tmux pane still runs `claude`.
 
-    `screen` reads the pane; it is called only for a session that has had no hook for `STARTUP` seconds.
+    `screen` reads the pane; it is called for a session that has had no hook for `STARTUP` seconds, and for a
+    turn that ended, whose background agents may still run.
     """
     term = read_term(run_dir)
     sid, path = term.get("session_id"), term.get("transcript")
@@ -161,9 +170,15 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
-    if state == "working" or now - mtime < FRESH:
+    if state == "working" or now - mtime < FRESH or (screen is not None and background(screen())):
         return View("working", "", sid, path)
     return settled(reply, sid, path)
+
+
+def background(screen: str) -> bool:
+    """Say whether the pane's footer shows background agents or tasks still at work."""
+    tail = [ln for ln in screen.splitlines() if ln.strip()][-FOOTER:]
+    return any(BACKGROUND.search(ln) for ln in tail)
 
 
 def _started(run_dir: Path, now: float) -> float:
