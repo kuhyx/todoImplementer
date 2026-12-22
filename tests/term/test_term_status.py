@@ -74,8 +74,16 @@ def test_1a0b134a_a_turn_that_waits_on_background_agents_is_working(tmp_path: Pa
     assert status.read(run, alive=True, now=NOW, screen=lambda: PANE).kind == "working"
     idle = PANE.replace("✻ Waiting for 8 background agents to finish", "✻ Cooked for 2m 3s")
     assert status.read(run, alive=True, now=NOW, screen=lambda: idle).kind == "finished"
-    assert status.background("x\n  ↓ 4 more\n  esc to interrupt · ← 4 agents\n")
     assert status.background("✻ 1 background task\n")
+
+
+def test_21b9c44a_the_agent_switcher_is_no_background_work(tmp_path: Path) -> None:
+    """kuhy, 2026-12-22: "it thinks this particular session is in progress still": `← 4 agents` on all."""
+    run = _session(tmp_path, [_user("go"), _reply("All shipped."), DONE])
+    footer = PANE.replace("✻ Waiting for 8 background agents to finish", "✻ Baked for 16m 59s · done 17:51")
+    footer += "  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 4 agents\n"
+    assert not status.background(footer)
+    assert status.read(run, alive=True, now=NOW, screen=lambda: footer).kind == "finished"
 
 
 def test_a_fresh_write_is_still_working(tmp_path: Path) -> None:
@@ -177,7 +185,9 @@ def test_the_hook_does_nothing_outside_a_card(tmp_path: Path) -> None:
 def test_the_start_line_is_his_wrapper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(host, "SOCKET", "todoimpl")  # the live name; the tests' guard gives each its own
     line = host.claude_line(tmp_path / "p.md", model="claude-opus-5-5")
-    assert line == f'claude --model claude-opus-5-6 "$(<{tmp_path / "p.md"})"'  # an old pin runs the newest Opus
+    assert (
+        line == f'claude --model claude-opus-5-6 "$(<{tmp_path / "p.md"})"'
+    )  # an old pin runs the newest Opus
     argv = host.start_argv("abc-0", tmp_path, tmp_path, line)
     assert argv[:4] == ["new-session", "-d", "-s", "ti-abc-0"]
     assert "TODOIMPL_RUN_DIR=" + str(tmp_path) in argv
