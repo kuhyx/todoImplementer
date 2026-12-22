@@ -22,6 +22,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
@@ -42,8 +43,8 @@ import 'package:todo_implementer/ui/track/track_page.dart';
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
 String kindOf(String actionId) => 'task_${actionId.replaceAll('-', '_')}';
 
-/// How long the sheet waits for the PC to answer `task_detail` (T2314): a
-/// dead worker ends in the failure glyph instead of a spinner forever.
+/// The sheet's wait for `task_detail` (T2314): a dead worker ends in the
+/// failure glyph, not an endless spinner.
 const kDetailPatience = Duration(seconds: 15);
 
 /// Actions drawn in their own place (the message box's send, the pickers)
@@ -247,6 +248,9 @@ class _CardSheetState extends State<CardSheet> {
   /// The transcript, or the note (and its images) while there is no session.
   Widget _feedView(TaskCard card, {required bool all}) {
     final detail = _detail;
+    if (widget.relay case final SiteRelay s) {
+      return SiteStepView(relay: s, id: card.id, onChanged: _load);
+    }
     if (_feed case final feed?) {
       return TranscriptView(feed: feed, all: all);
     }

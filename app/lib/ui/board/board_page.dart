@@ -39,6 +39,7 @@ class BoardPage extends StatefulWidget {
     this.onSession,
     this.openCard,
     this.onGateway,
+    this.header,
     super.key,
   });
 
@@ -51,6 +52,10 @@ class BoardPage extends StatefulWidget {
 
   /// Opens the gateway panel; null (the phone) shows no button.
   final VoidCallback? onGateway;
+
+  /// Drawn in place of the status strip (the browser demo, which has no PC
+  /// to report on).
+  final Widget? header;
 
   /// The link to the PC.
   final BoardRelay relay;
@@ -197,7 +202,7 @@ class _BoardPageState extends State<BoardPage> {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         child: Column(
           children: [
-            StatusStrip(
+            widget.header ?? StatusStrip(
               board: board,
               usage: _usage,
               onGateway: widget.onGateway,

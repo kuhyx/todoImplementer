@@ -15,6 +15,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
+import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/new_task_text.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
@@ -229,7 +230,11 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                 ),
               ),
             ),
-            ImageStrip(attach: _images, prefix: 'nt', trailing: _send(ok)),
+            // The demo's prompts are text: no pictures to attach there.
+            if (siteApp)
+              Align(alignment: Alignment.centerRight, child: _send(ok))
+            else
+              ImageStrip(attach: _images, prefix: 'nt', trailing: _send(ok)),
           ],
         ),
       ),
