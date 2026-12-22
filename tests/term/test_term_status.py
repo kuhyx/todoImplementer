@@ -59,6 +59,25 @@ def test_a_settled_turn_is_finished_with_its_reply(tmp_path: Path) -> None:
     assert (view.kind, view.text, view.session_id) == ("finished", "All shipped.", "s1")
 
 
+PANE = """● I've set up a watch that reports each new commit on origin/main.
+✻ Waiting for 8 background agents to finish
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  [Opus 5.5] ~/.cache/todoImplementer/1a0b134a-0/wt | 43t/676k/ctx 45k
+"""
+
+
+def test_1a0b134a_a_turn_that_waits_on_background_agents_is_working(tmp_path: Path) -> None:
+    """kuhy, 2026-12-22: "if it is not done yet why does it show in done": 9 agents ran, the card said done."""
+    run = _session(tmp_path, [_user("go"), _reply("Not done yet: 50 ideas are left."), DONE])
+    assert status.read(run, alive=True, now=NOW, screen=lambda: PANE).kind == "working"
+    idle = PANE.replace("✻ Waiting for 8 background agents to finish", "✻ Cooked for 2m 3s")
+    assert status.read(run, alive=True, now=NOW, screen=lambda: idle).kind == "finished"
+    assert status.background("x\n  ↓ 4 more\n  esc to interrupt · ← 4 agents\n")
+    assert status.background("✻ 1 background task\n")
+
+
 def test_a_fresh_write_is_still_working(tmp_path: Path) -> None:
     run = _session(tmp_path, [_user("do it"), _reply("All shipped."), DONE], age=2.0)
     assert status.read(run, alive=True, now=NOW).kind == "working"

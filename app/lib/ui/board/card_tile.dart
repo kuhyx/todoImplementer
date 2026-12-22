@@ -105,6 +105,10 @@ IconData cardStatusIcon(String status) => switch (status) {
   'waiting_phone_update' => Icons.autorenew,
   'needs_you' || 'paused_limit' => Icons.priority_high,
   'backlog' || 'yours' || 'unsent' => Icons.radio_button_unchecked,
+  // a session that says it is done only claims it (Needs you until he
+  // checks): its flag, never the Done check (kuhy, 2026-12-22: "if it is
+  // not done yet why doe sit show in done column?")
+  'finished' => Icons.flag_outlined,
   _ => Icons.check_circle_outline,
 };
 
