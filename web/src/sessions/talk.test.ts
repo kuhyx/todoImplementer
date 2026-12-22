@@ -1,9 +1,9 @@
-/** Talking to a session from the page: the row's continue, turn and waiting glyphs, the prompt box, stop, the continuation link and "new session". */
+/** Talking to a session from the page: the row's continue, turn and waiting glyphs, the prompt box, stop and the continuation link ("new session": talk-new.test.ts). */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { make, result, sid, transcriptPage } from "#fixtures/fixture-sessions";
 import { image } from "#fixtures/newtask";
-import { click, flush, install, mount, q, qa, uninstall } from "#fixtures/sessions-harness";
+import { click, flush, install, mount, q, uninstall } from "#fixtures/sessions-harness";
 import { MAX_SEND_IMAGES } from "@/sessions/compose";
 
 beforeEach(() => {
@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(uninstall);
 
 const row = (n: number): string => `tr[data-id="${sid(n)}"]`;
-const tx = (n: number): string => `GET /api/sessions/${sid(n)}/transcript`;
+const TX1 = `GET /api/sessions/${sid(1)}/transcript`;
 const UPLOAD = "e".repeat(32);
 
 async function expand(app: Element, n: number): Promise<HTMLElement> {
@@ -92,7 +92,7 @@ describe("the prompt box", () => {
           harness.rows[0] = make(1, { send_ok: false, send_reason: "a turn is already running", stop_ok: true, turn: { ended: null, origin: "web", reason: null, started: 1, state: "running" } });
           return result({ session: sid(1), summary: "sent" });
         },
-        [tx(1)]: () => transcriptPage(1, { running: true }),
+        [TX1]: () => transcriptPage(1, { running: true }),
       },
     });
     const detail = await expand(harness.app, 1);
@@ -116,7 +116,7 @@ describe("the prompt box", () => {
       routes: {
         "POST /api/sessions/send": () => result({ session: sid(1) }),
         "POST /api/upload": () => ({ ok: true, upload: { id: UPLOAD, name: "red.png", size: 2 } }),
-        [tx(1)]: () => transcriptPage(1),
+        [TX1]: () => transcriptPage(1),
       },
     });
     const detail = await expand(harness.app, 1);
@@ -158,7 +158,7 @@ describe("the prompt box", () => {
 
   it("[C6] offers stop only while a page turn runs, and stop posts {id}", async () => {
     const harness = await mount("", {
-      routes: { "POST /api/sessions/stop": () => result({ session: sid(1) }), [tx(1)]: () => transcriptPage(1) },
+      routes: { "POST /api/sessions/stop": () => result({ session: sid(1) }), [TX1]: () => transcriptPage(1) },
       rows: [make(1, { send_ok: false, send_reason: "a turn is already running", stop_ok: true }), make(2)],
     });
     const detail = await expand(harness.app, 1);
@@ -181,7 +181,7 @@ describe("the prompt box", () => {
   });
 
   it("[C3][C4] opens the transcript from the expanded row and closes it again", async () => {
-    const harness = await mount("", { routes: { [tx(1)]: () => transcriptPage(1) } });
+    const harness = await mount("", { routes: { [TX1]: () => transcriptPage(1) } });
     await expand(harness.app, 1);
     const toggle = q(harness.app, `[data-transcript-toggle="${sid(1)}"]`);
     expect(harness.stub.calls.some((call) => call.url.includes("/transcript"))).toBe(false);
@@ -193,7 +193,7 @@ describe("the prompt box", () => {
   });
 
   it("keeps the panel (typed prompt, open transcript) across a list redraw", async () => {
-    const harness = await mount("", { routes: { [tx(1)]: () => transcriptPage(1) } });
+    const harness = await mount("", { routes: { [TX1]: () => transcriptPage(1) } });
     const detail = await expand(harness.app, 1);
     q<HTMLTextAreaElement>(detail, "textarea").value = "half typed";
     await click(q(harness.app, `[data-transcript-toggle="${sid(1)}"]`));
@@ -203,75 +203,5 @@ describe("the prompt box", () => {
     expect(q(harness.app, `${row(2)} .title-btn`).textContent).toBe("renamed");
     expect(q<HTMLTextAreaElement>(harness.app, `${row(1)} + .detail-row textarea`).value).toBe("half typed");
     expect(q(harness.app, `[data-transcript="${sid(1)}"]`).hidden).toBe(false);
-  });
-});
-
-describe("new session", () => {
-  const board = { "GET /api/board": () => ({ repos: ["kuhyx/todoImplementer", "kuhyx/utils"] }) };
-
-  it("[C2] picks one repo of the board's and a model (the board's default first), then posts {repo, model, text} and opens the new row", async () => {
-    const harness = await mount("", {
-      routes: {
-        ...board,
-        "POST /api/sessions/new": () => {
-          harness.rows.unshift(make(9, { group: 3, status: "running", turn: { ended: null, origin: "web", reason: null, started: 1, state: "running" } }));
-          return result({ session: sid(9), summary: "started" });
-        },
-        [tx(9)]: () => transcriptPage(9, { running: true }),
-      },
-    });
-    const { app } = harness;
-    await click(q(app, '[data-new-session="open"]'));
-    const panel = q(app, ".ns-panel");
-    expect(panel.hidden).toBe(false);
-    expect(qa(panel, "[data-repo]").map((chip) => chip.dataset.repo)).toEqual(["kuhyx/todoImplementer", "kuhyx/utils"]);
-    expect(qa(panel, "[data-scope]").every((chip) => chip.hidden)).toBe(true);
-    expect(q(panel, '[aria-pressed="true"][data-model]').dataset.model).toBe("claude-sonnet-5-5");
-    const create = q(panel, '[data-new-session="create"]');
-    expect(create.title).toBe("pick a repo");
-    await click(q(panel, '[data-repo="kuhyx/todoImplementer"]'));
-    expect(create.title).toBe("type a prompt first");
-    await click(q(panel, '[data-model="claude-opus-5-5"]'));
-    await type(q(panel, "textarea"), "reply with the word pong");
-    expect(create.getAttribute("aria-disabled")).toBe("false");
-    await click(create);
-    expect(harness.posts().at(-1)).toEqual(expect.objectContaining({ body: { model: "claude-opus-5-5", repo: "kuhyx/todoImplementer", text: "reply with the word pong" }, url: "/api/sessions/new" }));
-    expect(panel.hidden).toBe(true);
-    expect(q(app, `${row(9)} .title-btn`).getAttribute("aria-expanded")).toBe("true");
-    expect(q(app, `${row(9)} [data-turn="running"]`)).not.toBeNull();
-    expect(q(app, `[data-transcript="${sid(9)}"]`).hidden).toBe(false);
-    expect(harness.stub.calls.some((call) => call.url === `/api/sessions/${sid(9)}/transcript`)).toBe(true);
-  });
-
-  it("asks for one repo when two are picked", async () => {
-    const { app } = await mount("", { routes: board });
-    await click(q(app, '[data-new-session="open"]'));
-    const panel = q(app, ".ns-panel");
-    await click(q(panel, '[data-repo="kuhyx/todoImplementer"]'));
-    await click(q(panel, "[data-new-session=scope], .nt-picked"));
-    await click(q(panel, '[data-repo="kuhyx/utils"]'));
-    expect(q(panel, '[data-new-session="create"]').title).toBe("pick one repo: a session runs in one checkout");
-  });
-
-  it("shows a loader naming GET /api/board while the repos take a second, and closes on Escape", async () => {
-    const { app } = await mount("", { routes: { "GET /api/board": () => new Promise(() => {}) } });
-    await click(q(app, '[data-new-session="open"]'));
-    await vi.advanceTimersByTimeAsync(1000);
-    const panel = q(app, ".ns-panel");
-    expect(q(panel, ".loader").textContent).toContain("GET /api/board");
-    panel.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
-    expect(panel.hidden).toBe(true);
-  });
-
-  it("keeps the form and names the refusal", async () => {
-    const harness = await mount("", { routes: { ...board, "POST /api/sessions/new": () => result({ ok: false, refused: true, summary: "3 phone turns already running" }) } });
-    await click(q(harness.app, '[data-new-session="open"]'));
-    const panel = q(harness.app, ".ns-panel");
-    await click(q(panel, '[data-repo="kuhyx/utils"]'));
-    await type(q(panel, "textarea"), "hi");
-    await click(q(panel, '[data-new-session="create"]'));
-    expect(panel.hidden).toBe(false);
-    expect(q(panel, ".outcome").title).toBe("3 phone turns already running");
-    expect(q<HTMLTextAreaElement>(panel, "textarea").value).toBe("hi");
   });
 });

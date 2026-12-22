@@ -26,6 +26,17 @@ def test_for_model_exact_prefix_and_default() -> None:
     assert BOOK.for_model("mystery").input == 5.0
 
 
+def test_21b9c44a_a_newer_model_costs_its_family_last_listed_price() -> None:
+    # modelfeed runs the newest model (kuhy, 2026-12-22: "i would always want to use newest ones"); one the table
+    # does not list yet costs what its family's last listed model costs, not the assumed `claude-opus-5` row.
+    assert BOOK.for_model("claude-opus-5-6") == BOOK.models["claude-opus-5-5"]
+    assert BOOK.for_model("claude-opus-5-6-20261201") == BOOK.models["claude-opus-5-5"]
+    assert BOOK.for_model("claude-opus-5-4").input == 5.0  # nothing listed at or below: the prefix row
+    shipped = prices.load()
+    assert shipped.for_model("claude-sonnet-5-6") == shipped.models["claude-sonnet-5-5"]
+    assert shipped.for_model("claude-haiku-5-6") == shipped.models["claude-haiku-5-5"]
+
+
 def test_load_reads_shipped_table() -> None:
     book = prices.load()
     assert book.default in book.models

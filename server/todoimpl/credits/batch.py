@@ -18,6 +18,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import modelfeed
 from todoimpl.apikey import store
 
 from . import errors, marks, pacing, route, setting
@@ -32,7 +33,6 @@ VERSION = "2023-06-01"
 TIMEOUT_S = 10.0  # every create, retrieve and results call
 POLL_S = 60.0  # a pending batch is asked about at most once a minute
 MAX_TOKENS = 4000  # Haiku 5.5 thinks by default: room for the thinking and the JSON reply
-MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
 EXHAUSTED_S = 3600.0  # a billing error rests the credits an hour; the key monitor knows better later
 HTTP_OK = 200
 
@@ -63,8 +63,8 @@ def base() -> str:  # noqa: D103
 
 
 def model_id(model: str) -> str:
-    """Return the API id of a CLI alias (`haiku` -> claude-haiku-5-5); a full id passes through."""
-    return MODELS.get(model, model)
+    """Return the API id of a CLI alias (`haiku` -> the newest Haiku); an older family id is its newest."""
+    return modelfeed.newest(model) if model in modelfeed.FAMILIES else modelfeed.upgrade(model)
 
 
 def refusal(root: Path, now: float) -> str | None:

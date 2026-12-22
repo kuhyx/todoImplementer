@@ -14,6 +14,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl import modelfeed
 from todoimpl.board.state import run_root
 from todoimpl.relay import worker as relay
 from todoimpl.runner import disktmp
@@ -102,6 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
     # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
     threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
+    modelfeed.start()  # the newest model of each family, off the request path (todoimpl/modelfeed.py)
     try:
         backend = load_backend()
     except ImportError as exc:

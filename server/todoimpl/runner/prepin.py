@@ -27,14 +27,14 @@ if TYPE_CHECKING:
     from .scheduler import Scheduler
 
 FILE = "pin.json"
-PICKS = tuple(m.id for m in modelpick.MODELS)
 
 
 def read(directory: Path | str) -> str | None:
     """Return the model saved before Start, None when there is none (or the file names no known model)."""
     saved: Any = read_json(os.path.join(directory, FILE))  # noqa: PTH118 - every card of every board asks
     model = saved.get("model") if isinstance(saved, dict) else None
-    return model if model in PICKS else None
+    ok = isinstance(model, str) and model != modelpick.DEFAULT and modelpick.known(model)
+    return modelpick.resolve(model) if ok else None  # an old pick (opus 5.5) is its family's newest
 
 
 def read_card(root: Path, card: str) -> str | None:

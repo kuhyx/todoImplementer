@@ -3,7 +3,7 @@
 import pytest
 from todoimpl import modelpick
 
-FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.MODELS)
+FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.models())
 
 
 @pytest.mark.parametrize(
@@ -35,6 +35,7 @@ def test_t2215_a_model_note_names_the_model(note: str, model: str) -> None:
     [
         "run it on gpt 5",  # an unknown model: a normal note
         "run it on opus 4.1",  # a version that is not ours
+        "run it on opus 9",  # above the newest
         "use sonnet 5.5 for the classifier",  # more words: an instruction to the session
         "the opus logo looks bad",
         "make the default theme darker",
@@ -49,11 +50,24 @@ def test_t2215_any_other_note_is_no_model_command(note: str) -> None:
 def test_t2215_the_picker_offers_every_model() -> None:
     rows = modelpick.choices()
     assert [r["id"] for r in rows] == list(
-        modelpick.IDS[:-1]
+        modelpick.ids()[:-1]
     )  # `default` stays a note word, no button (T2470)
     assert rows[0] == {"id": FABLE, "label": "Fable 5.2"}
-    assert modelpick.label(OPUS) == "Opus 5.5"
+    assert modelpick.label("claude-opus-5-6") == "Opus 5.6"
     assert modelpick.label("opus") == "opus"
+    assert [r for r in rows if r.get("note") == "default"] == [{"id": SONNET, "label": modelpick.label(SONNET), "note": "default"}]
+
+
+def test_an_old_version_of_a_family_means_its_newest() -> None:
+    """kuhy (2026-12-22): "i would always want to use newest ones": opus 5.5 names, pins and runs Opus 5.6."""
+    assert OPUS == "claude-opus-5-6"
+    assert SONNET == "claude-sonnet-5-6"
+    assert modelpick.parse("run it on opus 5.5") == OPUS
+    assert modelpick.resolve("claude-opus-5-5") == OPUS
+    assert modelpick.resolve("claude-sonnet-5-5") == SONNET
+    assert modelpick.known("claude-opus-5-5")
+    assert modelpick.known(modelpick.DEFAULT)
+    assert not modelpick.known("gpt-5")
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,7 @@
  * first prompt and images, POST /api/sessions/new. Every wait of 1 s or more shows a loader naming it.
  */
 import type { Action } from "@/sessions/api";
-import type { ModelId, MutationResult, Session } from "@/sessions/schemas";
+import type { ModelChoice, MutationResult, Session } from "@/sessions/schemas";
 
 import { loader, SLOW_MS } from "@/components/feedback";
 import { icon, iconButton, type IconName } from "@/components/icons";
@@ -20,6 +20,7 @@ import { errorText } from "@/lib/http";
 import { routes } from "@/lib/routes";
 import { actionUrl, loadRepos, postSessions } from "@/sessions/api";
 import { talk } from "@/sessions/labels";
+import { modelLabel } from "@/sessions/models";
 import { type Outcome, outcomeGlyph } from "@/sessions/parts";
 import { DEFAULT_MODEL, MODELS } from "@/sessions/schemas";
 
@@ -33,9 +34,6 @@ export function outcomeOf(result: MutationResult): Outcome {
   if (result.ok) kind = "ok";
   return { kind, summary: [result.summary, result.ok ? "" : result.stderr].filter(Boolean).join("\n") };
 }
-
-/** A model id as its short label ("Opus 5.5"); an id the page does not know stays as it is. */
-export const modelLabel = (id: string): string => MODELS.find((model) => model.id === id)?.label ?? id;
 
 /** Runs one talk POST (uploads first) with a loader after 1 s; answers the outcome, or null when it went through. */
 abstract class Busy {
@@ -200,7 +198,9 @@ export class NewSession extends Busy {
   readonly #create: HTMLButtonElement;
   readonly #slot = h("div", { class: "compose-slot" });
   readonly #repoSlot = h("div", { class: "ns-repo-slot" });
-  #model: ModelId = DEFAULT_MODEL;
+  #model: string = DEFAULT_MODEL;
+  #default: string = DEFAULT_MODEL;
+  #shown = "";
   #repos: "loading" | "ready" | null | { error: string } = null;
   #reposSlow = false;
   readonly opener: HTMLButtonElement;
@@ -224,14 +224,8 @@ export class NewSession extends Busy {
     box.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void this.#submit();
     });
-    this.#models = h("div", { attrs: { "aria-label": talk.pickModel, role: "group" }, class: "model-picker" }, ...MODELS.map((model) => {
-      return h(
-        "button",
-        { attrs: { "aria-pressed": model.id === this.#model, "data-model": model.id, type: "button" }, class: "btn", on: { click: () => { this.#pick(model.id); } } },
-        model.label,
-        model.id === DEFAULT_MODEL && h("span", { class: "choice-note", text: "default" }),
-      );
-    }));
+    this.#models = h("div", { attrs: { "aria-label": talk.pickModel, role: "group" }, class: "model-picker" });
+    this.models = MODELS;
     this.#create = iconButton("send", talk.create, { "data-new-session": "create" }, () => { void this.#submit(); });
     this.panel = h(
       "div",
@@ -243,6 +237,23 @@ export class NewSession extends Busy {
       box,
       h("div", { class: "send-row" }, ...this.#images.nodes, this.#create, this.#slot),
     );
+  }
+
+  /** The picker's models: the board's own (the newest of each family, `boardModels`), else the built-in list. */
+  set models(choices: readonly ModelChoice[]) {
+    const ids = choices.map((model) => model.id).join(" ");
+    if (ids === this.#shown) return; // the board polls: redraw only when the list changes
+    this.#shown = ids;
+    this.#default = choices.find((model) => model.note === "default")?.id ?? choices[0]?.id ?? DEFAULT_MODEL;
+    if (choices.every((model) => model.id !== this.#model)) this.#model = this.#default;
+    this.#models.replaceChildren(...choices.map((model) => {
+      return h(
+        "button",
+        { attrs: { "aria-pressed": model.id === this.#model, "data-model": model.id, type: "button" }, class: "btn", on: { click: () => { this.#pick(model.id); } } },
+        model.label,
+        model.id === this.#default && h("span", { class: "choice-note", text: "default" }),
+      );
+    }));
   }
 
   open(): void {
@@ -272,7 +283,7 @@ export class NewSession extends Busy {
     this.paint();
   }
 
-  #pick(model: ModelId): void {
+  #pick(model: string): void {
     this.#model = model;
     for (const button of this.#models.querySelectorAll<HTMLElement>("[data-model]")) button.setAttribute("aria-pressed", String(button.dataset.model === model));
   }
@@ -304,8 +315,7 @@ export class NewSession extends Busy {
       this.#images.box.value = "";
       this.#images.clear();
       this.#chooser.reset("");
-      this.#model = DEFAULT_MODEL;
-      this.#pick(DEFAULT_MODEL);
+      this.#pick(this.#default);
       this.outcome = undefined;
       this.panel.hidden = true;
       this.#host.onCreated(answer.session);

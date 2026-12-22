@@ -46,7 +46,7 @@ REDO = "(runner) kuhy asked for this stage again on {model}: do its work again o
 def pinned(st: RunState) -> str | None:
     """Return the model the card is pinned to, None when the role and tier rules pick."""
     pin = st.extra.get(modelpick.PIN)
-    return pin if isinstance(pin, str) and pin else None
+    return modelpick.resolve(pin) if isinstance(pin, str) and pin else None  # an old pin runs the newest
 
 
 def _pin(st: RunState, model: str) -> None:
@@ -62,15 +62,16 @@ def _nudge(st: RunState, model: str, text: str) -> None:
 
 
 def pick(sched: Scheduler, card: str, model: str, note: str = "") -> None:
-    """Pin `card` to `model` (an id of `modelpick.IDS`) and run its current stage again on it.
+    """Pin `card` to `model` (`modelpick.known`; an old id pins its family's newest) and run its current stage again on it.
 
     `note` is the rest of a note that started with the command (T2221): it waits in the inbox for that turn.
     """
     from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
 
-    if model not in modelpick.IDS:
+    if not modelpick.known(model):
         msg = f"unknown model {model}"
         raise RunnerError(msg, "bad_request")
+    model = model if model == modelpick.DEFAULT else modelpick.resolve(model)
     if not note and prepin.resting(store.load(sched.root / card)):
         prepin.check(sched, card)  # the note's read stays outside the lock, as in Scheduler.start
     with sched._cv:  # noqa: SLF001 - the Scheduler's own lock, as in stopping.done_manually

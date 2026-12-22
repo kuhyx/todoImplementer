@@ -2,9 +2,13 @@
 
 A note is a model command only when the whole note is one: an optional verb phrase ("run it on", "rerun on",
 "use", "switch to"), then a known model ("claude fable 5.2", "opus", "sonnet 5.5"), or `default`. Anything
-else (another version, more words, "use sonnet for the classifier") is a normal note. The pin lives in
-`state.extra.model_pin` and wins over the role, tier and escalation models until kuhy names another
-or `default`.
+else (a version newer than the family's newest, more words, "use sonnet for the classifier") is a normal note.
+The pin lives in `state.extra.model_pin` and wins over the role, tier and escalation models until kuhy names
+another or `default`.
+
+The choices are the newest model of each family (`modelfeed`: the Anthropic models list, kuhy 2026-12-22: "i
+would always want to use newest ones"), so they are functions, never constants. A family named with an older
+version ("opus 5.5") or an old pin (`claude-opus-5-5`) means that family's newest (`resolve`).
 """
 
 from __future__ import annotations
@@ -12,6 +16,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Final
+
+from todoimpl import modelfeed
 
 
 @dataclass(frozen=True)
@@ -24,17 +30,40 @@ class Model:
     label: str
 
 
-MODELS: Final = (
-    Model("claude-fable-5-2", "fable", "5.2", "Fable 5.2"),
-    Model("claude-opus-5-5", "opus", "5.5", "Opus 5.5"),
-    Model("claude-sonnet-5-5", "sonnet", "5.5", "Sonnet 5.5"),
-    Model("claude-haiku-5-5", "haiku", "5.5", "Haiku 5.5"),
-)
 DEFAULT: Final = "default"  # a note's word that drops the pin: the role, tier and escalation rules pick again
 # What the roles run unpinned (kuhy, 2026-11-27, T2615: Sonnet, Opus only by a pick); its button says so.
-DEFAULT_MODEL: Final = "claude-sonnet-5-5"
+DEFAULT_FAMILY: Final = "sonnet"
 PIN: Final = "model_pin"  # state.extra key
-IDS: Final = (*(m.id for m in MODELS), DEFAULT)
+
+
+def label_of(model_id: str) -> str:
+    """Return the short label of a family id (`claude-opus-5-6` -> `Opus 5.6`), else the id itself."""
+    found = modelfeed.parse(model_id)
+    return model_id if found is None else f"{found[0].capitalize()} {modelfeed.version(model_id)}"
+
+
+def models() -> tuple[Model, ...]:
+    """Return the picker's models: the newest of each family, in `modelfeed.FAMILIES` order."""
+    return tuple(
+        Model(model_id, family, modelfeed.version(model_id), label_of(model_id))
+        for family, model_id in modelfeed.newest_all().items()
+    )
+
+
+def default_model() -> str:
+    """Return the id the roles run unpinned: the newest Sonnet."""
+    return modelfeed.newest(DEFAULT_FAMILY)
+
+
+def ids() -> tuple[str, ...]:
+    """Return every id a pick may name: the newest of each family and `default`."""
+    return (*(m.id for m in models()), DEFAULT)
+
+
+def known(model_id: str) -> bool:
+    """Say whether a posted pick is valid: `default` or any id of a known family (an old one means its newest)."""
+    return model_id == DEFAULT or modelfeed.parse(model_id) is not None
+
 
 _VERB = r"(?:(?:please\s+)?(?:go\s+)?(?:back\s+)?(?:re\s*run|run|re\s*do|redo|do|use|switch|try|go)?"
 _VERB += r"(?:\s+(?:it|this|that|the\s+task|the\s+card|again))*\s*)?"
@@ -52,12 +81,17 @@ def _norm(text: str) -> str:
 
 
 def _known(family: str, version: str | None) -> str | None:
-    """Return the id of `family` when the version (if any) is its own: `5.2`, `5 2` or the major `5`."""
-    found = next(m for m in MODELS if m.family == family)
+    """Return the newest id of `family` when the version (if any) is its major and not above the newest.
+
+    With Opus 5.6 the newest, `5.6`, `5 6`, `5` and an older `5.5` name it (kuhy: always the newest); `4.1` or
+    `5.7` is a normal note.
+    """
+    found = next(m for m in models() if m.family == family)
     if version is None:
         return found.id
-    given = version.replace(" ", ".")
-    return found.id if given in {found.version, found.version.split(".")[0]} else None
+    given = tuple(int(n) for n in re.split(r"[.\s]", version))
+    newest = tuple(int(n) for n in found.version.split("."))
+    return found.id if given[0] == newest[0] and given <= newest[: len(given)] else None
 
 
 def parse(text: str) -> str | None:
@@ -92,19 +126,20 @@ def command(text: str) -> tuple[str, str] | None:
 
 
 def label(model_id: str) -> str:
-    """Return the short label of an id the picker knows, else the id itself."""
-    return next((m.label for m in MODELS if m.id == model_id), model_id)
+    """Return the short label of an id (`claude-sonnet-5-6` -> `Sonnet 5.6`), else the id itself."""
+    return label_of(model_id)
 
 
 def resolve(name: str) -> str:
-    """Return the picker id of a model a turn ran on ("sonnet", "claude-sonnet-5-5"), else the name itself."""
+    """Return the picker id of a model a turn ran on or a pin names, else the name itself.
+
+    A family id or alias ("sonnet", "claude-sonnet-5-5") is that family's newest, so an old pin runs the newest.
+    """
     flat = name.lower().removeprefix("claude-").split("-")[0]
-    return next((m.id for m in MODELS if name == m.id or flat == m.family), name)
+    return next((m.id for m in models() if name == m.id or flat == m.family), name)
 
 
 def choices() -> list[dict[str, str]]:
     """Return the picker's choices (action.schema `choices`): every model; the default one carries a note."""
-    return [
-        {"id": m.id, "label": m.label} | ({"note": "default"} if m.id == DEFAULT_MODEL else {})
-        for m in MODELS
-    ]
+    default = default_model()
+    return [{"id": m.id, "label": m.label} | ({"note": "default"} if m.id == default else {}) for m in models()]

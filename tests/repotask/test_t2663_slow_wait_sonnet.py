@@ -31,13 +31,13 @@ def test_t2663_a_slow_wait_runs_on_sonnet_private_or_public(
 ) -> None:
     monkeypatch.setattr(freeok, "public", lambda repo: public)
     assert ticketmodel.slow_wait(SLOW)
-    assert ticketmodel.choose("kuhyx/leetcode-guard", [], SLOW) == ticketmodel.SONNET == "claude-sonnet-5-5"
+    assert ticketmodel.choose("kuhyx/leetcode-guard", [], SLOW) == ticketmodel.sonnet() == "claude-sonnet-5-6"
 
 
 def test_t2687_other_tickets_run_on_sonnet_too(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(freeok, "public", lambda repo: True)
     assert not ticketmodel.slow_wait(CRASH)
-    assert ticketmodel.choose("kuhyx/diet-guard", [], CRASH) == ticketmodel.SONNET
+    assert ticketmodel.choose("kuhyx/diet-guard", [], CRASH) == ticketmodel.sonnet()
 
 
 @pytest.mark.parametrize("kind", ["perf.slowstep", "perf.heavybuild", "perf.stall"])
@@ -47,13 +47,13 @@ def test_t2663_only_perf_slow_itself_counts(kind: str) -> None:
 
 def test_t2663_one_slow_wait_puts_the_run_on_sonnet(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(freeok, "public", lambda repo: True)
-    assert ticketmodel.choose("kuhyx/leetcode-guard", [], f"{CRASH}\n\n{SLOW}") == ticketmodel.SONNET
+    assert ticketmodel.choose("kuhyx/leetcode-guard", [], f"{CRASH}\n\n{SLOW}") == ticketmodel.sonnet()
 
 
 def test_t2663_a_foreign_slow_wait_stays_on_opus() -> None:
-    assert ticketmodel.choose("Sepci0/codename-game", [], SLOW) == foreign.OPUS
+    assert ticketmodel.choose("Sepci0/codename-game", [], SLOW) == foreign.opus()
     assert (
-        ticketmodel.choose("Sepci0/codename-game", [], "## Fix the plate\nkuhy's own words") == foreign.OPUS
+        ticketmodel.choose("Sepci0/codename-game", [], "## Fix the plate\nkuhy's own words") == foreign.opus()
     )
 
 
@@ -62,4 +62,4 @@ def test_t2663_mark_records_sonnet(monkeypatch: pytest.MonkeyPatch) -> None:
     st = store.RunState(task_id="5ad97967-0", stage="implement", repo="kuhyx/leetcode-guard")
     item = type("Item", (), {"repo": "kuhyx/leetcode-guard", "parts": [], "body": SLOW})()
     ticketmodel.mark(st, item, None)  # type: ignore[arg-type]
-    assert ticketmodel.of(st) == ticketmodel.SONNET
+    assert ticketmodel.of(st) == ticketmodel.sonnet()

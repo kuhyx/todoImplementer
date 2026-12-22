@@ -213,7 +213,9 @@ def test_t2532_replies_of_odd_shape(root: Path) -> None:
     assert batch.retrieve(root, "b", _send(200, "[]")) == {}
     lines = "\n" + json.dumps({"custom_id": "other"}) + "\n[2]\n"
     assert batch.result(root, "u", "mine", _send(200, lines)) == ("missing", "", {})
-    assert batch.model_id("claude-opus-5-5") == "claude-opus-5-5"
+    assert batch.model_id("claude-opus-5-6") == "claude-opus-5-6"
+    assert batch.model_id("claude-opus-5-5") == "claude-opus-5-6"  # an old id: the newest Opus
+    assert batch.model_id("haiku") == "claude-haiku-5-5"
 
 
 def test_t2532_still_running_stays_pending(root: Path) -> None:

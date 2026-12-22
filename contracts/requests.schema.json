@@ -78,7 +78,7 @@
     "model": {
       "type": "object",
       "description": "Model picker (modelswitch): pin the card to a model, or drop the pin with `default`; its current stage runs again on it (a live turn is cut and resumed on it).",
-      "properties": {"model": {"enum": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "default"]}},
+      "properties": {"model": {"type": "string", "pattern": "^(default|claude-(fable|opus|sonnet|haiku)-[0-9]+(-[0-9]{1,2})?(-[0-9]{8})?)$", "description": "default, or a family id (server modelpick.known); an older version pins its family's newest (modelfeed)."}},
       "required": ["model"],
       "additionalProperties": false
     },

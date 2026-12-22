@@ -4,9 +4,14 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/sessions/new_session_sheet.dart'
+    show kModelChoices;
+import 'package:todo_implementer/ui/sessions/session_glyphs.dart'
+    show modelLabel;
 
 void main() {
   _finishedIsNoDoneCheck();
+  _anyFamilyIdHasItsLabel();
   test('every server id has its own glyph, unknown ids a fallback', () {
     const actions = [
       'start',
@@ -57,5 +62,18 @@ void _finishedIsNoDoneCheck() {
     expect(cardStatusIcon('finished'), Icons.flag_outlined);
     expect(cardStatusIcon('done'), Icons.check_circle_outline);
     expect(cardStatusIcon('finished'), isNot(cardStatusIcon('done')));
+  });
+}
+
+void _anyFamilyIdHasItsLabel() {
+  test('[21b9c44a] any family id is labelled as the server labels it', () {
+    expect(modelLabel('claude-opus-5-6'), 'Opus 5.6');
+    expect(modelLabel('claude-sonnet-5-7'), 'Sonnet 5.7');
+    expect(modelLabel('claude-haiku-6'), 'Haiku 6');
+    expect(modelLabel('claude-sonnet-5-6-20261201'), 'Sonnet 5.6');
+    expect(modelLabel('gpt-5'), 'gpt-5');
+    for (final c in kModelChoices) {
+      expect(modelLabel(c.id), c.label);
+    }
   });
 }

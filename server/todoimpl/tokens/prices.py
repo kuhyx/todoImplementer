@@ -13,6 +13,7 @@ than the 2x the headline prices suggest.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -46,13 +47,34 @@ class PriceBook:
     default: str
 
     def for_model(self, model: str) -> Price:
-        """Exact id, else the longest known id it starts with, else default."""
+        """Exact id, else its family's newest listed version at or below it, else the longest prefix, else default.
+
+        A model newer than the table (`claude-opus-5-6` with only `claude-opus-5-5` listed, modelfeed) costs
+        what its family's last listed model costs, not the assumed `claude-opus-5` row its prefix matches.
+        """
         if model in self.models:
             return self.models[model]
+        kin = _kin(model, self.models)
+        if kin is not None:
+            return self.models[kin]
         matches = [known for known in self.models if model.startswith(known)]
         if matches:
             return self.models[max(matches, key=len)]
         return self.models[self.default]
+
+
+_FAMILY_ID = re.compile(r"(claude-[a-z]+)-(\d+)-(\d{1,2})(?:-\d{8})?")
+
+
+def _kin(model: str, known: Mapping[str, Price]) -> str | None:
+    """Return the listed `claude-<family>-<major>-<minor>` id of the model's family at or below its version."""
+    found = _FAMILY_ID.fullmatch(model)
+    if found is None:
+        return None
+    family, want = found.group(1), (int(found.group(2)), int(found.group(3)))
+    rows = [(m, (int(m.group(2)), int(m.group(3)))) for m in map(_FAMILY_ID.fullmatch, known) if m is not None]
+    below = [(version, m.group(0)) for m, version in rows if m.group(1) == family and version <= want]
+    return max(below)[1] if below else None
 
 
 def load(path: Path = PRICES_PATH) -> PriceBook:

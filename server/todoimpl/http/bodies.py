@@ -98,7 +98,8 @@ def _start(body: dict[str, Any]) -> str | None:
 def _model(body: dict[str, Any]) -> str | None:
     if (bad := _only(body, "model")) is not None:
         return bad
-    return None if body["model"] in modelpick.IDS else f"model must be one of {', '.join(modelpick.IDS)}"
+    ok = isinstance(body["model"], str) and modelpick.known(body["model"])
+    return None if ok else f"model must be one of {', '.join(modelpick.ids())}"
 
 
 def _effort(body: dict[str, Any]) -> str | None:

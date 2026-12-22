@@ -11,7 +11,7 @@ from todoimpl.board.state import RunState
 from todoimpl.runner import prepin
 from todoimpl.runner.scheduler import RunnerError
 
-FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.MODELS)
+FABLE, OPUS, SONNET, HAIKU = (m.id for m in modelpick.models())
 
 
 def test_t2478_a_pick_on_a_card_with_no_run_saves_it_and_starts_nothing(world: Env) -> None:
