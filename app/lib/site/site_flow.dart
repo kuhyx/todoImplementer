@@ -295,11 +295,7 @@ List<Json> parseSelfCheck(String text) => [
 List<Json> parseLive(String text) => [
   for (final line in text.split('\n'))
     if (_liveRow.firstMatch(line) case final m?)
-      {
-        'criterion': m[2] ?? '',
-        'state': m[1]!.toLowerCase(),
-        'note': m[4],
-      },
+      {'criterion': m[2] ?? '', 'state': m[1]!.toLowerCase(), 'note': m[4]},
 ];
 
 // --- Stage moves (DOCS-spec.md, "Stage machine") ---
@@ -343,7 +339,8 @@ String? applyReply(SiteNote n, String reply) {
       n.live = rows;
       final red = [
         for (final r in rows)
-          if (str(r, 'state') == ' ') '${str(r, 'criterion')}: ${str(r, 'note')}',
+          if (str(r, 'state') == ' ')
+            '${str(r, 'criterion')}: ${str(r, 'note')}',
       ];
       if (red.isEmpty) {
         n.stage = 'checks';
