@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/shell/app.dart';
 import 'package:todo_implementer/shell/error_tile.dart';
+import 'package:todo_implementer/site/site_app.dart';
+import 'package:todo_implementer/site/site_relay.dart';
+import 'package:todo_implementer/site/site_shell.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
 
@@ -11,6 +14,10 @@ import 'package:todo_implementer/sync/services.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   installErrorTile();
+  if (siteApp) {
+    runApp(SiteShell(relay: SiteRelay.open()));
+    return;
+  }
   final page = pageEnv;
   runApp(
     TodoImplementerApp(
