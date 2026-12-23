@@ -64,7 +64,8 @@ find_real() {
 # needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
 # lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after
 # `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
-# emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`).
+# emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
+# FILE.dart` when FILE itself binds a server socket.
 needs_lock() {
 	local tool="${1##*/}" sub word bin=""
 	shift
@@ -79,6 +80,14 @@ needs_lock() {
 		while (($#)) && [[ "$1" != -jar ]]; do shift; done
 		word="${2:-}"
 		[[ "$word" == */firebase/emulators/* || "${word##*/}" == *-emulator-*.jar ]] && return 1
+		return 0
+		;;
+	dart)
+		for word in "$@"; do
+			[[ "$word" == run || "$word" == -* ]] && continue
+			[[ "$word" == *.dart ]] && grep -qsE '\b(HttpServer|ServerSocket|SecureServerSocket)\.bind(Secure)?\(' "$word" && return 1
+			return 0
+		done
 		return 0
 		;;
 	vite) bin=vite ;;

@@ -79,16 +79,30 @@ build_toolchain() {
 	"${REPO_DIR}/scripts/build_page.sh"
 }
 
+# pip_install_changed VENV SPEC ARGS...: `uv pip install ARGS` into VENV, unless the last install there had the same
+# SPEC file and ARGS. Even with nothing to do, uv takes a build slot and reads the whole venv: 0.5-10 s, and 63 s
+# while other cards kept the disk busy (b4ea6b6c).
+pip_install_changed() {
+	local venv="$1" spec="$2" stamp want
+	shift 2
+	stamp="${venv}/.installed"
+	want="$(sha256sum <"$spec") $*"
+	[[ -f "$stamp" && "$(<"$stamp")" == "$want" ]] && return 0
+	rm -f "$stamp"
+	uv pip install --quiet --python "${venv}/bin/python" "$@"
+	mkdir -p "$venv"
+	printf '%s\n' "$want" >"$stamp"
+}
+
 # ensure_sdk_venv: the Claude Agent SDK lives in its own venv (credit turns only), exact-pinned in
-# deploy/requirements-sdk.txt; the server itself stays stdlib-only. Idempotent: the venv is created once and
-# `uv pip install` is a no-op while the pin is met.
+# deploy/requirements-sdk.txt; the server itself stays stdlib-only. Idempotent: the venv is created once.
 ensure_sdk_venv() {
 	local venv="${TODOIMPL_SDK_VENV:-${HOME}/.local/share/todoImplementer/sdk-venv}"
 	step "agent sdk venv ${venv}"
 	if [[ ! -x "${venv}/bin/python" ]]; then
 		uv venv --quiet --python "$(<"${REPO_DIR}/.python-version")" "$venv"
 	fi
-	uv pip install --quiet --python "${venv}/bin/python" -r "${DEPLOY_DIR}/requirements-sdk.txt"
+	pip_install_changed "$venv" "${DEPLOY_DIR}/requirements-sdk.txt" -r "${DEPLOY_DIR}/requirements-sdk.txt"
 }
 
 # ensure_peer_mcp: the `peer` MCP server's venv (mcp/, editable, so a pull updates it) for board turns
@@ -99,7 +113,7 @@ ensure_peer_mcp() {
 	if [[ ! -x "${venv}/bin/python" ]]; then
 		uv venv --quiet --python "$(<"${REPO_DIR}/.python-version")" "$venv"
 	fi
-	uv pip install --quiet --python "${venv}/bin/python" -e "${REPO_DIR}/mcp"
+	pip_install_changed "$venv" "${REPO_DIR}/mcp/pyproject.toml" -e "${REPO_DIR}/mcp"
 	if jq -e '.mcpServers.peer' "${HOME}/.claude.json" >/dev/null 2>&1; then
 		return 0
 	fi

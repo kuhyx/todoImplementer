@@ -83,8 +83,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   the only argument) and a long-running server skip it, since it would hold a slot for as long as it serves
   (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after `run`), a package runner's
   `[exec|dlx|x] <bin> dev` (`pnpm exec astro dev`; never after `add`, `install` and other package verbs), `vite`
-  unless `build` or `optimize`, `firebase emulators:start` and a Firebase emulator jar (`java -jar` a path under
-  `firebase/emulators/` or a `*-emulator-*.jar`).
+  unless `build` or `optimize`, `firebase emulators:start`, a Firebase emulator jar (`java -jar` a path under
+  `firebase/emulators/` or a `*-emulator-*.jar`), and `dart [run] FILE.dart` when FILE binds a server socket
+  (`HttpServer.bind`: google-calendar-client's demo server held a slot for as long as it was used, 29615ef4).
 - Only the wrapper's bash holds the lock fds; the tool runs without them (in the background, so the wrapper hears
   SIGUSR1 and forwards TERM, INT as TERM, and HUP), so a daemon it leaves never keeps the lock.
 - The board's checks (`checks.run_capped`: done_check, `make test`, pre-commit, gate steps) take

@@ -84,6 +84,17 @@ def test_t1857_an_existing_sdk_venv_is_kept_and_only_the_pin_is_applied(box: tup
     assert "uv pip install" in env.calls
 
 
+def test_b4ea6b6c_a_deploy_with_the_same_pins_runs_no_pip_install(box: tuple[Env, Stubber]) -> None:
+    env, stub = box
+    _stubs(stub)
+    sdk = str(env.home / "sdk-venv")
+    assert env.run("bash", str(DEPLOY_SH), TODOIMPL_SDK_VENV=sdk, **FAST_WAIT).returncode == 0
+    first = env.calls.count("uv pip install")
+    assert first == 2  # the agent SDK's venv and the peer mcp's
+    assert env.run("bash", str(DEPLOY_SH), TODOIMPL_SDK_VENV=sdk, **FAST_WAIT).returncode == 0
+    assert env.calls.count("uv pip install") == first
+
+
 def test_t1906_deploy_turns_lingering_on_so_the_board_survives_a_reboot_without_a_login(
     box: tuple[Env, Stubber],
 ) -> None:
