@@ -23,9 +23,9 @@ def test_t1910_an_unchanged_stream_is_read_once_across_requests(
     read: list[Path] = []
     real = events.iter_events
 
-    def counting(path: Path) -> Any:
+    def counting(path: Path, needle: bytes = b"") -> Any:
         read.append(path)
-        return real(path)
+        return real(path, needle)
 
     monkeypatch.setattr(cost, "iter_events", counting)
     monkeypatch.setattr(summary, "iter_events", counting)
@@ -76,3 +76,31 @@ def test_t2689_a_full_memo_drops_gone_files_then_the_least_recently_used(
     events.per_file("t", two, fold)
     assert read == ["1", "2", "3", "4"]
     assert {key[1].name for key in events._MEMO} == {"2", "4"}
+
+
+def test_a_restart_reads_no_finished_stream_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = tmp_path / "abcd1234-0"
+    run.mkdir()
+    stream = run / "build.stream.jsonl"
+    stream.write_text('{"type":"result","session_id":"s","total_cost_usd":1.5}\n', encoding="utf-8")
+    monkeypatch.setattr(events, "SAVE_MISSES", 1)
+    first = summary.usage_summary(tmp_path, 1.0)
+    monkeypatch.setattr(events, "_MEMO", {})  # what a restart loses
+    monkeypatch.setattr(events, "_restored", set())
+    monkeypatch.setattr(cost, "iter_events", lambda *_: pytest.fail("a finished stream was read again"))
+    monkeypatch.setattr(summary, "iter_events", lambda *_: pytest.fail("a finished stream was read again"))
+    assert summary.usage_summary(tmp_path, 1.0) == first
+    assert first["cost"]["total_usd"] == 1.5
+
+
+def test_a_broken_memo_file_is_a_cold_start(tmp_path: Path) -> None:
+    (tmp_path / events.STORE).write_text("[[1,2", encoding="utf-8")
+    events.restore(tmp_path)
+    assert summary.usage_summary(tmp_path, 1.0)["cost"]["total_usd"] == 0
+
+
+def test_the_needle_picks_whole_lines_and_skips_torn_ones(tmp_path: Path) -> None:
+    path = tmp_path / "a.stream.jsonl"
+    path.write_text('{"a":1}\n{"k":2,"b":"x"}\n\n{"k":3}\n[4]\n{"k":5', encoding="utf-8")
+    assert list(events.iter_events(path, b'"k"')) == [{"k": 2, "b": "x"}, {"k": 3}]
+    assert list(events.iter_events(path)) == [{"a": 1}, {"k": 2, "b": "x"}, {"k": 3}]

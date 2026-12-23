@@ -31,9 +31,9 @@ def session_costs(streams: list[Path]) -> list[tuple[float, float]]:
 
 
 def _results(stream: Path) -> tuple[tuple[str, int, float], ...]:
-    """(session id or "", event number, cost) of every result event with a numeric cost in one stream."""
+    """(session id or "", its number among them, cost) of every result event with a numeric cost in one stream."""
     found = []
-    for number, event in enumerate(iter_events(stream)):
+    for number, event in enumerate(iter_events(stream, b'"total_cost_usd"')):
         cost = event.get("total_cost_usd")
         if event.get("type") == "result" and isinstance(cost, int | float):
             sid = event.get("session_id")
