@@ -82,7 +82,7 @@ def serve(
         backend, host, port, dist=dist, build=build, build_name=git_build_name(REPO), store=store
     )
     if isinstance(backend, Late):
-        backend.start(server.shutdown)
+        backend.start_loading(server.shutdown)
     relay.start(server.router, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
     try:
         server.serve_forever()
@@ -117,11 +117,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     backend = Late(load_backend)
     with contextlib.suppress(KeyboardInterrupt):
         serve(backend, args.host, args.port)
-    if isinstance(backend.failed, ImportError):
-        print(f"todoimpl: cannot wire the backend: {backend.failed}", file=sys.stderr)
+    if isinstance(backend.load_failed, ImportError):
+        print(f"todoimpl: cannot wire the backend: {backend.load_failed}", file=sys.stderr)
         return 2
-    if backend.failed is not None:
-        raise backend.failed
+    if backend.load_failed is not None:
+        raise backend.load_failed
     return 0
 
 
