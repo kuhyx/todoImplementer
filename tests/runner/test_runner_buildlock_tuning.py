@@ -65,6 +65,45 @@ def test_t2489_other_flutter_commands_are_untouched(probe: tuple[Path, Path]) ->
     assert _run(probe, "flutter", "build", "apk").startswith("build apk|")
 
 
+MARK = "# buildlock: one-compile\nconcurrency: 3\n"
+FAST = "--experimental-faster-testing"
+
+
+@pytest.mark.parametrize(
+    ("argv", "fast"),
+    [
+        (("flutter", "test"), True),
+        (("fvm", "flutter", "test", "--reporter=compact"), True),
+        (("flutter", "test", "-j2", "test/ui"), True),
+        (("flutter", "test", "test/a_test.dart", "test/b_test.dart"), True),
+        (("flutter", "test", "test/a_test.dart"), False),
+        (("flutter", "test", "--coverage"), False),
+        (("flutter", "test", "integration_test"), False),
+        (("flutter", "test", "--platform=chrome"), False),
+        (("flutter", "build", "apk"), False),
+    ],
+)
+def test_38ffe144_a_package_that_asks_compiles_its_tests_once(
+    probe: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...], fast: bool
+) -> None:
+    package = probe[1].parent / "package"
+    package.mkdir()
+    (package / "dart_test.yaml").write_text(MARK)
+    monkeypatch.chdir(package)
+    assert (FAST in _run(probe, *argv)) is fast
+
+
+def test_38ffe144_other_packages_keep_one_engine_per_file(
+    probe: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = probe[1].parent / "package"
+    package.mkdir()
+    monkeypatch.chdir(package)
+    assert FAST not in _run(probe, "flutter", "test")
+    (package / "dart_test.yaml").write_text("concurrency: 3\n")
+    assert FAST not in _run(probe, "flutter", "test")
+
+
 def test_t2490_a_build_runs_at_the_lowest_priority(probe: tuple[Path, Path]) -> None:
     assert _run(probe, "cargo", "build").endswith("|nice=19")
 

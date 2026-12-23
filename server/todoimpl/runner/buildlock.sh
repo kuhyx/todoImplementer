@@ -165,12 +165,29 @@ quiet() {
 	return 0
 }
 
+# one_compile ARGS...: true when a `flutter test` with these ARGS can compile all its files at once: the package
+# asks for it (a `# buildlock: one-compile` line in ./dart_test.yaml) and nothing in ARGS needs an engine per
+# file. Flutter compiles the files one after another otherwise, 67 of them for 60 s (38ffe144).
+one_compile() {
+	grep -qsx '# buildlock: one-compile' dart_test.yaml || return 1
+	local word files=0
+	for word in "$@"; do
+		case "$word" in
+		--*experimental-faster-testing | --*coverage* | --start-paused | --enable-vmservice | --platform* | \
+			-d | --device-id* | integration_test*) return 1 ;;
+		*.dart) files=$((files + 1)) ;;
+		esac
+	done
+	((files != 1)) # flutter compiles a single file the plain way and says so
+}
+
 # tune TOOL ARGS...: set ARGS to the whole command line, with `--concurrency=$TEST_JOBS` after `flutter test`
 # (also `fvm flutter test`) unless the caller already set a width (-j, --concurrency): an unbounded run starts
-# one flutter_tester per half the cores, about 12 on this PC, for every card at once.
+# one flutter_tester per half the cores, about 12 on this PC, for every card at once. A package that asks for it
+# gets one compile for all its test files (one_compile).
 tune() {
-	local -a words=("$@")
-	local at=0 i
+	local -a words=("$@") extra=()
+	local at=0 i wide=0
 	ARGS=("$@")
 	quiet "$@"
 	case "${words[0]##*/}" in
@@ -179,9 +196,11 @@ tune() {
 	esac
 	((at)) && [[ "${words[at]:-}" == test ]] || return 0
 	for ((i = at + 1; i < ${#words[@]}; i++)); do
-		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && return 0
+		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
 	done
-	ARGS=("${words[@]:0:at+1}" "--concurrency=$TEST_JOBS" "${words[@]:at+1}")
+	((wide)) || extra+=("--concurrency=$TEST_JOBS")
+	one_compile "${words[@]:at+1}" && extra+=(--experimental-faster-testing)
+	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")
 }
 
 # release: hand the lock on (holder line, build.lock, then the ticket); once only.
