@@ -136,6 +136,14 @@ class TaskCard {
 
   /// A repo card's parts, in work order; empty on any other card.
   final List<RepoPart> parts;
+
+  /// Open todo notes behind this card's parts. A repo is one card whatever
+  /// notes it has, so the todo app lists more rows than the board has cards.
+  /// A `held` part is on its older run's own card, a `done` one is closed.
+  int get openNotes => {
+    for (final p in parts)
+      if (p.state != 'held' && p.state != 'done') p.id.split('-').first,
+  }.length;
 }
 
 /// A column header: id, the server's label (spoken) and its card count.
