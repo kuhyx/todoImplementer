@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
 
 import 'package:todo_implementer/sync/page_address.dart';
@@ -47,6 +48,19 @@ PageEnv? get pageEnv {
     path: _location.pathname,
     hash: hash.startsWith('#') ? hash.substring(1) : hash,
   );
+}
+
+@JS('todoimplEarly')
+external JSObject? get _early;
+
+/// The body `web/index.html` read ahead from [target], once; null when it
+/// read none, a null body when that read failed.
+Future<String?>? takeEarly(String target) {
+  final early = _early;
+  final found = early?.getProperty<JSPromise<JSString?>?>(target.toJS);
+  if (early == null || found == null) return null;
+  early.delete(target.toJS);
+  return found.toDart.then((text) => text?.toDart);
 }
 
 /// Loads the page again (a new server build).

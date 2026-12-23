@@ -8,15 +8,20 @@ after its note left `list_tasks`. A closed note never changes, so it is fetched 
 
 from __future__ import annotations
 
+import contextlib
+import json
 import logging
-from typing import TYPE_CHECKING
+from dataclasses import asdict
+from typing import TYPE_CHECKING, Any
 
+from todoimpl import atomic
 from todoimpl.board.parse import StateError
 from todoimpl.board.repos import canonical
-from todoimpl.board.state import FILE, load
+from todoimpl.board.state import FILE, peek
 from todoimpl.board.status import CYCLE_ENDS, DONE_STAGES, MANUAL_STAGE
 from todoimpl.repotask.ids import norm, repo_card_id
 from todoimpl.todo_mcp.items import Item
+from todoimpl.todo_mcp.model import Task
 
 from . import repoalias
 from .cards import CardTask, card_tasks
@@ -35,10 +40,34 @@ class ClosedNotes:
     """Finds shipped run dirs whose note is no longer open and memoizes the cards of those notes."""
 
     def __init__(self, client: TodoClient, root: Path) -> None:
-        """`root` is the run root holding one `<id8>-<n>` dir per item."""
+        """`root` is the run root holding one `<id8>-<n>` dir per item.
+
+        The fetched notes are also kept in `<root>/kept`: a restart does not fetch hundreds of them again.
+        """
         self._client = client
         self._root = root
         self._cards: dict[str, list[CardTask]] = {}
+        self._store = root / "kept" / "closed-notes.json"
+        self._notes = self._stored()
+
+    def _stored(self) -> dict[str, dict[str, Any]]:
+        with contextlib.suppress(OSError, ValueError):
+            found = json.loads(self._store.read_bytes())
+            if isinstance(found, dict):
+                return found
+        return {}
+
+    def _save(self) -> None:
+        with contextlib.suppress(OSError):
+            atomic.write_text(self._store, json.dumps(self._notes, ensure_ascii=False), durable=False)
+
+    def _note(self, id8: str) -> Task:
+        """Return the closed note: the kept copy, else a fetch."""
+        with contextlib.suppress(KeyError, TypeError):  # none kept, or other fields than a Task has now
+            return Task(**self._notes[id8])
+        note = self._client.get_task(id8)
+        self._notes[id8] = asdict(note)
+        return note
 
     def cards(self, open_ids: set[str], on_board: Collection[str] = ()) -> list[CardTask]:
         """Return the cards of closed notes with a shipped item; a failed fetch skips that note this round.
@@ -49,14 +78,20 @@ class ClosedNotes:
         found = [
             c for c in self._repo_cards() if c.id not in board and repo_card_id(c.repo or "") not in board
         ]
+        before = set(self._notes)
+        for id8 in open_ids & self._notes.keys():  # reopened: its text may change before it closes again
+            del self._notes[id8]
+            self._cards.pop(id8, None)
         for id8 in sorted(self._shipped_ids() - open_ids):
             if id8 not in self._cards:
                 try:
-                    self._cards[id8] = card_tasks(self._client.get_task(id8))
+                    self._cards[id8] = card_tasks(self._note(id8))
                 except Exception as exc:  # noqa: BLE001 - one unreachable closed note must not blank the board
                     log.warning("closed note %s not fetched: %s", id8, exc)
                     continue
             found.extend(repoalias.card(card) for card in self._cards[id8])
+        if set(self._notes) != before:
+            self._save()
         return found
 
     def _shipped_ids(self) -> set[str]:
@@ -69,7 +104,7 @@ class ClosedNotes:
             if not (id8 and index.isdigit() and (directory / FILE).is_file()):
                 continue
             try:
-                run = load(directory)
+                run = peek(directory)
             except StateError:
                 continue
             if (
@@ -91,7 +126,7 @@ class ClosedNotes:
             if not (directory / FILE).is_file():
                 continue
             try:
-                run = load(directory)
+                run = peek(directory)
             except StateError:
                 continue
             if run is None or run.stage not in CYCLE_ENDS or not run.extra.get("repotask") or not run.repo:

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import fastjson
+from todoimpl import atomic, fastjson
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -82,12 +83,8 @@ def keep(root: Path) -> None:
         for (tag, path), (sig, value) in list(_MEMO.items())
         if path.is_relative_to(root)
     ]
-    tmp = root / f".{STORE}.{os.getpid()}.tmp"
-    try:
-        tmp.write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(root / STORE)
-    except OSError:
-        tmp.unlink(missing_ok=True)
+    with contextlib.suppress(OSError):
+        atomic.write_text(root / STORE, json.dumps(rows, separators=(",", ":")), durable=False)
 
 
 def stream_files(run_dir: Path) -> list[Path]:

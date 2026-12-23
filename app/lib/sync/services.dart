@@ -8,13 +8,14 @@ import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/early_client.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/login_mirror_startup.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
-import 'package:todo_implementer/sync/page_env_base.dart';
+import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
@@ -52,7 +53,7 @@ class AppServices {
   /// HTTP API, no Google session and no key to unlock.
   factory page(PageEnv page, {http.Client? client, Uri? base}) {
     final relay = HttpRelay(
-      client: client ?? http.Client(),
+      client: client ?? EarlyClient(http.Client(), takeEarly),
       base: base ?? Uri.base,
       csrf: page.csrf,
     );

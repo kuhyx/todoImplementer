@@ -9,5 +9,8 @@ PageEnv? get pageEnv => null;
 /// No address bar on the phone.
 AddressBar? openAddressBar() => null;
 
+/// Nothing is read ahead on the phone.
+Future<String?>? takeEarly(String target) => null;
+
 /// Nothing to reload on the phone.
 void reloadPage() {}

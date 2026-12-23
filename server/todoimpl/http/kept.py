@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 import threading
 import time
 from typing import TYPE_CHECKING
+
+from todoimpl import atomic
 
 from .reply import Reply, json_reply
 
@@ -105,7 +106,5 @@ class Kept:
         if self._store is None or reply.status != OK or (self._stored_at and now - self._stored_at < STORE_EVERY):
             return
         self._stored_at = now
-        tmp = self._store.with_name(f".{self._store.name}.{os.getpid()}.tmp")
         with contextlib.suppress(OSError):
-            tmp.write_bytes(reply.body)
-            tmp.replace(self._store)
+            atomic.write_bytes(self._store, reply.body, durable=False)

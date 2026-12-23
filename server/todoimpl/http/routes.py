@@ -20,6 +20,7 @@ from . import sessions as sessions_http
 from .auth import check_post
 from .backend import ERROR_CODES, BackendError
 from .kept import Kept
+from .late import Late
 from .reply import Reply, error_reply, json_reply
 
 if TYPE_CHECKING:
@@ -134,11 +135,17 @@ class Router:
             sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self))),
         }
         self._simple: dict[str, Callable[[], Reply]] = {
-            "/version": lambda: json_reply({"build": self.build, "version": __version__}),
+            "/version": self._version,
             **{path: kept.get for path, kept in self.kept.items()},
             sessions_http.STATE_PATH: lambda: sessions_http.state(self),
         }
         self.sessions_runner: CommandRunner = SubprocessRunner()  # tests swap in a recorder
+
+    def _version(self) -> Reply:
+        """Name the build once the backend runs: the deploy script takes this answer as `the server is up`."""
+        if isinstance(self.backend, Late):
+            self.backend.wait()
+        return json_reply({"build": self.build, "version": __version__})
 
     def _merges(self) -> merge_http.MergeApi | None:
         """Return the merge service the backend carries (`merge_service`), None when it has none."""
@@ -147,8 +154,7 @@ class Router:
 
     def _merge_get(self, path: str) -> Callable[[], Reply] | None:
         """Return the GET /api/merges handler when the backend has a merge service."""
-        api = self._merges()
-        if path != merge_http.GET_PATH or api is None:
+        if path != merge_http.GET_PATH or (api := self._merges()) is None:  # the path first: `Late` waits
             return None
         return lambda: json_reply(api.suggestions())
 

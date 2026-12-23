@@ -34,6 +34,7 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
+import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
@@ -94,6 +95,7 @@ class _CardSheetState extends State<CardSheet> {
   final _doneWhen = TextEditingController();
   final _doneFocus = FocusNode();
   late final _images = ImageAttach(_message);
+  late final _draft = DraftKeeper.message(widget.card.id, _message, _images);
   TaskDetail? _detail;
   TranscriptFeed? _feed;
   RelayFailed? _failure;
@@ -113,11 +115,13 @@ class _CardSheetState extends State<CardSheet> {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_draft.start((d) => _message.text = d.text));
   }
 
   @override
   void dispose() {
     _feed?.dispose(); // stops the poll: nothing is read after the close
+    _draft.dispose(); // what was not sent stays for the next open
     _images.dispose();
     _message.dispose();
     _doneWhen.dispose();
@@ -207,6 +211,7 @@ class _CardSheetState extends State<CardSheet> {
       if (images.isNotEmpty) 'images': images,
     });
     if (out is RelayFailed) return await _settle(out);
+    await _draft.sent();
     if (!mounted) return;
     _message.clear();
     _images.clear();

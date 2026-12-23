@@ -83,7 +83,10 @@ def test_main_wires_the_loaded_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(http_main, "load_backend", lambda: backend)
     monkeypatch.setattr(http_main, "serve", lambda b, host, port: seen.update(b=b, host=host, port=port))
     assert http_main.main(["--port", "0"]) == 0
-    assert seen == {"b": backend, "host": "127.0.0.1", "port": 0}
+    late = seen.pop("b")
+    late.start(lambda: None)
+    assert late.wait() is backend
+    assert seen == {"host": "127.0.0.1", "port": 0}
 
 
 def test_main_reports_a_backend_that_cannot_load(
@@ -93,8 +96,17 @@ def test_main_reports_a_backend_that_cannot_load(
         raise ImportError("no scheduler")
 
     monkeypatch.setattr(http_main, "load_backend", boom)
-    assert http_main.main([]) == 2
+    assert http_main.main(["--port", "0"]) == 2
     assert "no scheduler" in capsys.readouterr().err
+
+
+def test_main_raises_what_else_stopped_the_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> Any:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(http_main, "load_backend", boom)
+    with pytest.raises(OSError, match="disk full"):
+        http_main.main(["--port", "0"])
 
 
 def test_main_ctrl_c_exits_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:

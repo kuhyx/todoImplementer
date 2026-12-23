@@ -11,18 +11,22 @@ import 'package:todo_implementer/ui/board/draft_images_base.dart';
 export 'package:todo_implementer/ui/board/draft_images_base.dart';
 
 /// The store this platform uses.
-DraftImages platformDraftImages() => FileDraftImages();
+DraftImages platformDraftImages([String name = 'newtask-draft']) =>
+    FileDraftImages(name: name);
 
 /// The images as files in one directory.
 class FileDraftImages implements DraftImages {
   /// The store; [root] gives the parent directory (tests pass a temp one).
-  new({Future<Directory> Function()? root})
+  /// [name] is the draft's own directory in it.
+  new({Future<Directory> Function()? root, this.name = 'newtask-draft'})
     : _root = root ?? getApplicationSupportDirectory;
 
   final Future<Directory> Function() _root;
 
-  Future<Directory> _dir() async =>
-      Directory('${(await _root()).path}/newtask-draft');
+  /// The directory of this draft.
+  final String name;
+
+  Future<Directory> _dir() async => Directory('${(await _root()).path}/$name');
 
   static int? _index(FileSystemEntity f) =>
       int.tryParse(f.uri.pathSegments.last.split('.img').first);

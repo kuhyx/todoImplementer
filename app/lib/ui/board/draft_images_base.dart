@@ -1,4 +1,5 @@
-/// The draft images' store and its preferences form (the web build's).
+/// The draft images' store and its preferences form (a web page without
+/// Cache storage).
 library;
 
 import 'dart:convert';
@@ -17,12 +18,16 @@ abstract interface class DraftImages {
 
 /// The images as one base64 list in the preferences.
 class PrefsDraftImages implements DraftImages {
-  /// The store; [prefs] opens the preferences (tests pass a failing one).
-  new({Future<SharedPreferences> Function()? prefs})
-    : _prefs = prefs ?? SharedPreferences.getInstance;
+  /// The store; [prefs] opens the preferences (tests pass a failing one),
+  /// [name] is the draft's own key in them.
+  new({
+    Future<SharedPreferences> Function()? prefs,
+    String name = 'newtask.draft',
+  }) : _prefs = prefs ?? SharedPreferences.getInstance,
+       _key = '$name.images';
 
   final Future<SharedPreferences> Function() _prefs;
-  static const _key = 'newtask.draft.images';
+  final String _key;
 
   @override
   Future<List<Uint8List>> load() async {

@@ -16,6 +16,7 @@ import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
+import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
@@ -61,6 +62,7 @@ class NewSessionSheet extends StatefulWidget {
 class _NewSessionSheetState extends State<NewSessionSheet> {
   final _text = TextEditingController();
   late final _images = ImageAttach(_text);
+  late final _draft = DraftKeeper.message('new-session', _text, _images);
   StreamSubscription<Board>? _boards;
   Board? _board;
   String? _repo;
@@ -73,11 +75,13 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
   void initState() {
     super.initState();
     _boards = widget.relay.boards().listen((b) => setState(() => _board = b));
+    unawaited(_draft.start((d) => setState(() => _text.text = d.text)));
   }
 
   @override
   void dispose() {
     unawaited(_boards?.cancel());
+    _draft.dispose(); // what was not sent stays for the next open
     _images.dispose();
     _text.dispose();
     super.dispose();
@@ -104,14 +108,14 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
       kSessionNew,
       newBody(repo, _picked, text, _images.inline()),
     );
+    final gone = out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued;
+    if (gone) await _draft.finish();
     if (!mounted) return;
     setState(() {
       _busy = false;
       _outcome = out;
     });
-    if (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued) {
-      await Navigator.of(context).maybePop();
-    }
+    if (gone) await Navigator.of(context).maybePop();
   }
 
   Widget _send(bool ok) => Row(

@@ -5,6 +5,8 @@ import logging
 import pytest
 from fake_todo_mcp import FakeTodoMcp
 from servicefakes import Rig
+from todoimpl.service.closed import ClosedNotes
+from todoimpl.todo_mcp.client import TodoClient
 
 
 def _closed_shipped(rig: Rig, fake: FakeTodoMcp, *, stage: str = "shipped") -> str:
@@ -61,3 +63,31 @@ def test_missing_run_root_adds_nothing(rig: Rig) -> None:
     rig.note()
     assert len(rig.backend.cache.snapshot().tasks) == 1
 
+
+
+def _reads(fake: FakeTodoMcp) -> int:
+    return sum(1 for name, _ in fake.calls if name == "get_task")
+
+
+def test_a_restart_reads_closed_notes_from_disk(rig: Rig, fake: FakeTodoMcp) -> None:
+    card = _closed_shipped(rig, fake)
+    before = _reads(fake)
+    assert [c.id for c in ClosedNotes(TodoClient(fake.url, fake.token), rig.root).cards(set())] == [card]
+    assert _reads(fake) == before
+
+
+def test_a_reopened_note_is_read_again_when_it_closes(rig: Rig, fake: FakeTodoMcp) -> None:
+    card = _closed_shipped(rig, fake)
+    closed = ClosedNotes(TodoClient(fake.url, fake.token), rig.root)
+    assert closed.cards({card[:8]}) == []
+    before = _reads(fake)
+    assert [c.id for c in closed.cards(set())] == [card]
+    assert _reads(fake) == before + 1
+
+
+def test_a_kept_copy_with_other_fields_is_fetched(rig: Rig, fake: FakeTodoMcp) -> None:
+    card = _closed_shipped(rig, fake)
+    (rig.root / "kept" / "closed-notes.json").write_text(f'{{"{card[:8]}": {{"old": 1}}}}', encoding="utf-8")
+    assert [c.id for c in ClosedNotes(TodoClient(fake.url, fake.token), rig.root).cards(set())] == [card]
+    (rig.root / "kept" / "closed-notes.json").write_text("[]", encoding="utf-8")
+    assert [c.id for c in ClosedNotes(TodoClient(fake.url, fake.token), rig.root).cards(set())] == [card]
