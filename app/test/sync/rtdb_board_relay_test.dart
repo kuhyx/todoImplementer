@@ -20,6 +20,7 @@ void main() {
   late Map<String, StreamController<Object?>> watches;
   late StreamController<int> moves;
   var putFails = false;
+  var drops = 0;
 
   RtdbBoardRelay relay() => RtdbBoardRelay(
     client: RtdbClient(
@@ -30,6 +31,9 @@ void main() {
         final path = req.url.path.replaceAll('.json', '').substring(1);
         calls.add((req.method, path));
         if (req.method == 'PUT') {
+          if (drops-- > 0) {
+            throw http.ClientException('connection abort', req.url);
+          }
           if (putFails) return http.Response('nope', 500);
           tree[path] = jsonDecode(req.body);
           return http.Response(req.body, 200);
@@ -49,6 +53,7 @@ void main() {
     watches = {};
     moves = StreamController<int>();
     putFails = false;
+    drops = 0;
   });
 
   test('send writes a sealed-path req and returns the result', () async {
@@ -88,6 +93,27 @@ void main() {
     putFails = true;
     final out = await relay().send('task_go', const {}) as RelayFailed;
     expect((out.code, out.retry), ('offline', true));
+  });
+
+  test('a PUT the network dropped is sent again under the same rid', () async {
+    drops = 1;
+    final out = relay().send('task_go', const {'card': 'c'});
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    final rid = watches.keys.single;
+    final path = fullPath('requests/$rid/req');
+    expect(calls, [('PUT', path), ('PUT', path)]);
+    watches[rid]!.add({
+      'result': {'ok': true, 'at': 1},
+    });
+    expect(await out, isA<RelayOk>());
+  });
+
+  test('a lasting network failure never shows the login token', () async {
+    drops = 9;
+    final out = await relay().send('task_go', const {}) as RelayFailed;
+    expect(out.code, 'offline');
+    expect(out.error, contains('connection abort'));
+    expect(out.error, isNot(contains('auth=')));
   });
 
   test('boards: refresh request, first snapshot, then each move', () async {
