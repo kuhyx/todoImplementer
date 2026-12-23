@@ -27,7 +27,7 @@ readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the ca
 REAL=""
 BIN=""
 ARGS=()
-PARTS=() # what runs the tool instead of the tool itself: flutter_parts.py, for a big one-compile suite (tune)
+PARTS=() # what runs the tool instead of the tool itself: flutter_parts.py, for one compile of all test files (tune)
 # A build is batch work: it yields CPU to claude and the desktop (idle IO class where ionice exists).
 # `nice -n` adds to the shim's own niceness, which ananicy-cpp sets to -4 for every bash (T2497): 39 lands on
 # 19 from any start, since the kernel clamps at 19.
@@ -210,9 +210,13 @@ tune() {
 		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
 	done
 	((wide)) || extra+=("--concurrency=$TEST_JOBS")
+	local -a parts=()
+	[[ -x /usr/bin/python3 && -e "$HERE/flutter_parts.py" ]] && parts=(/usr/bin/python3 -IS "$HERE/flutter_parts.py")
 	if one_compile "${words[@]:at+1}"; then
 		extra+=(--experimental-faster-testing)
-		[[ -x /usr/bin/python3 && -e "$HERE/flutter_parts.py" ]] && PARTS=(/usr/bin/python3 -IS "$HERE/flutter_parts.py")
+		PARTS=("${parts[@]}")
+	elif [[ " ${words[*]:at+1} " == *" --coverage"* ]] && grep -qsx '# buildlock: one-bundle-coverage' dart_test.yaml; then
+		PARTS=("${parts[@]}") # the faster mode cannot measure coverage: one generated test file does (2637d18d)
 	fi
 	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")
 }

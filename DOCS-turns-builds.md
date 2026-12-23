@@ -79,6 +79,12 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   line sums them up. A small suite takes a build dir no other run holds (`build/partN.lock`) too: two one-compile
   runs that shared one overwrote each other's compiled tests, and failed or hung. A run with `--file-reporter`,
   shards, `--machine`, a JSON reporter or `--update-goldens` stays whole.
+- One bundle for coverage (2637d18d): `--coverage` rules out that mode, and each test file's own program goes to
+  the disk, so personal-finance's 26 files took 14-21 s, and 49-111 s from cold on a busy disk. With the line
+  `# buildlock: one-bundle-coverage` in `dart_test.yaml`, `flutter_parts.py` writes one test file that calls the
+  `main()` of all (`build/bundle/<hash>/all_test.dart`) and flutter compiles that: 23-24 s on the same busy disk,
+  same tests, same lines. The files then share their statics too, more than in one-compile mode, so it is a line of
+  its own. The plain command runs when a file has a library annotation, a golden or a `flutter_test_config.dart`.
 - The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
 - APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
   R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker

@@ -4,13 +4,19 @@
 one flutter_tester runs every test file on a single thread, so kartka's 516 files took 80 s however wide the run,
 and a test that waits a fixed real time starved (1b05a45d). From `FILES_PER_PART` files on, each part gets its
 own share of the files, its own flutter and its own build dir; below that the plain command runs, in a build
-dir no other such run uses. Standard library only: buildlock.py copies this file next to the wrapper, and the
-system python runs it.
+dir no other such run uses.
+
+A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
+disk, so personal-finance's 26 files took 14 s, and 49-111 s from cold while the disk was busy (2637d18d). In a
+package that asks for it, one generated file calls the main() of every test file, and flutter compiles that one.
+
+Standard library only: buildlock.py copies this file next to the wrapper, and the system python runs it.
 """
 
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import itertools
 import json
 import os
@@ -27,11 +33,16 @@ NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
 VALUED = frozenset(
     "--name --plain-name --tags -t --exclude-tags -x --timeout --reporter -r --concurrency -j --dart-define -D"
-    " --dart-define-from-file --flavor --test-randomize-ordering-seed".split()
+    " --dart-define-from-file --flavor --test-randomize-ordering-seed --coverage-path --coverage-package".split()
 )
 # One run only: what it writes, or how it picks tests, cannot be put together from parts.
-WHOLE = ("--file-reporter", "--total-shards", "--shard-index", "--machine", "--update-goldens", "--help", "-h")
+WHOLE = tuple(
+    "--file-reporter --total-shards --shard-index --machine --update-goldens --help -h"
+    " --platform -d --device-id --start-paused --enable-vmservice".split()
+)
 WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
+# What another file's call of main() would lose: library annotations, and goldens beside the test file.
+ALONE = re.compile(r"^@(?:TestOn|Skip|Tags|Timeout|OnPlatform|Retry)\b|matchesGoldenFile", re.MULTILINE)
 END = re.compile(
     r"^\d+:\d\d (?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "
     r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
@@ -47,7 +58,7 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
             return None
         if word.startswith("-") or before in VALUED:
             rest.append(word)
-        elif Path(word).exists():
+        elif Path(word).exists() and not word.startswith("integration_test"):
             paths.append(Path(word))
         else:
             return None  # `a_test.dart?line=3`, a glob, a typo: flutter's to judge
@@ -56,6 +67,22 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
         found.update(path.rglob("*_test.dart") if path.is_dir() else [path])
     # A browser-only file never runs here, but its dart:ui_web import floods the one compile with errors.
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
+
+
+def _bundle(files: list[Path]) -> Path | None:
+    """Write the test file that runs all `files` as one program; None when one of them must run on its own."""
+    configs = {d / "flutter_test_config.dart" for f in files for d in f.parents}
+    if len(files) < 2 or any(c.exists() for c in configs):
+        return None
+    if any(ALONE.search(f.read_text(encoding="utf-8")) for f in files):
+        return None
+    where = Path("build/bundle") / hashlib.sha256("\n".join(map(str, files)).encode()).hexdigest()[:12]
+    lines = ["import 'package:flutter_test/flutter_test.dart';"]
+    lines += [f"import '{os.path.relpath(f, where)}' as t{n};" for n, f in enumerate(files)]
+    lines += ["", "void main() {", *(f"  group('{f}', t{n}.main);" for n, f in enumerate(files)), "}", ""]
+    where.mkdir(parents=True, exist_ok=True)
+    (where / "all_test.dart").write_text("\n".join(lines), encoding="utf-8")
+    return where / "all_test.dart"
 
 
 def _claim(count: int) -> list[int]:
@@ -126,9 +153,12 @@ def _report(texts: list[str], codes: list[int]) -> int:
 
 
 def main(command: list[str]) -> int:
-    """Run `command` in parts when it has enough files, else as it is."""
+    """Run `command` in parts when it has enough files, as one program for coverage, else as it is."""
     at = command.index("test") + 1
     split = _split(command[at:])
+    if any(word.startswith("--coverage") for word in command[at:]):
+        one = _bundle(split[1]) if split else None
+        os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
     parts = min(MAX_PARTS, len(split[1]) // FILES_PER_PART) if split else 0
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
