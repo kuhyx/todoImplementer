@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
@@ -110,6 +111,19 @@ def test_a_small_suite_a_part_of_one_and_a_report_file_stay_one_run(package: Pat
         _, runs = _run(package, "flutter", "test", *argv)
         assert len(runs) == 1, argv
         assert runs[0]["argv"][-len(argv) :] == list(argv)
+
+
+def test_a_run_beside_another_one_takes_a_free_build_dir(package: Path) -> None:
+    _files(package, 3)
+    _, alone = _run(package, "flutter", "test")
+    assert [r["settings"].get("build-dir") for r in alone] == [None]
+    with (package / "build/part0.lock").open("w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        _, small = _run(package, "flutter", "test")
+        _files(package, 2 * flutter_parts.FILES_PER_PART)
+        _, big = _run(package, "flutter", "test")
+    assert [r["settings"]["build-dir"] for r in small] == ["build/part1"]
+    assert sorted(r["settings"]["build-dir"] for r in big) == ["build/part1", "build/part2"]
 
 
 def test_an_option_value_is_no_path_and_browser_files_are_left_out(package: Path) -> None:

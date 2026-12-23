@@ -3,12 +3,15 @@
 `flutter_parts.py FLUTTER ARGS...`, called by buildlock.sh for a package that asks for one compile. In that mode
 one flutter_tester runs every test file on a single thread, so kartka's 516 files took 80 s however wide the run,
 and a test that waits a fixed real time starved (1b05a45d). From `FILES_PER_PART` files on, each part gets its
-own share of the files, its own flutter and its own build dir; below that the plain command runs. Standard
-library only: buildlock.py copies this file next to the wrapper, and the system python runs it.
+own share of the files, its own flutter and its own build dir; below that the plain command runs, in a build
+dir no other such run uses. Standard library only: buildlock.py copies this file next to the wrapper, and the
+system python runs it.
 """
 
 from __future__ import annotations
 
+import fcntl
+import itertools
 import json
 import os
 import re
@@ -55,8 +58,30 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
 
 
+def _claim(count: int) -> list[int]:
+    """Return the numbers of `count` build dirs that no run of this package uses, held while this process lives.
+
+    Two one-compile runs that shared a build dir wrote their compiled tests to the same file: kartka's shards,
+    three at a time, failed or hung.
+    """
+    Path("build").mkdir(exist_ok=True)
+    mine: list[int] = []
+    for number in itertools.count():
+        lock = os.open(f"build/part{number}.lock", os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(lock)
+            continue
+        os.set_inheritable(lock, True)  # (the plain command replaces this process and keeps it)
+        mine.append(number)
+        if len(mine) == count:
+            break
+    return mine
+
+
 def _settings(part: int) -> dict[str, str]:
-    """Return the env of part `part`: flutter's own settings with a build dir of its own (part 0: the usual)."""
+    """Return the env for build dir `part`: flutter's own settings with that dir in them (0: the usual one)."""
     if not part:
         return dict(os.environ)
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config/flutter")
@@ -106,8 +131,7 @@ def main(command: list[str]) -> int:
     split = _split(command[at:])
     parts = min(MAX_PARTS, len(split[1]) // FILES_PER_PART) if split else 0
     if split is None or parts < 2:
-        sys.stdout.flush()
-        os.execvp(command[0], command)
+        os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
     if "--no-pub" not in rest and _stale():
         got = subprocess.run([*command[: at - 1], "pub", "get"], check=False)
@@ -124,7 +148,7 @@ def main(command: list[str]) -> int:
         signal.signal(number, stop)
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         outs = [Path(tmp) / str(part) for part in range(parts)]
-        for part, out in enumerate(outs):
+        for part, (out, build) in enumerate(zip(outs, _claim(parts), strict=True)):
             share = [str(f) for f in files[part::parts]]
             with out.open("wb") as sink:
                 runs.append(
@@ -135,7 +159,7 @@ def main(command: list[str]) -> int:
                         stdin=subprocess.DEVNULL,
                         stdout=sink,
                         stderr=subprocess.STDOUT,
-                        env=_settings(part),
+                        env=_settings(build),
                     )
                 )
         codes = [run.wait() for run in runs]
