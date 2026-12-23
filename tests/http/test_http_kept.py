@@ -1,0 +1,57 @@
+"""A polled GET never waits on a slow build (todoimpl/http/kept.py)."""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import TYPE_CHECKING
+
+from todoimpl.http.kept import Kept
+from todoimpl.http.reply import json_reply
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def test_a_slow_build_hands_out_the_last_answer() -> None:
+    gate, calls = threading.Event(), []
+    gate.set()
+
+    def build():  # noqa: ANN202
+        calls.append(1)
+        gate.wait(10)
+        return json_reply(len(calls))
+
+    kept = Kept(build)
+    assert kept.get().body == b"1"
+    gate.clear()
+    began = time.monotonic()
+    assert [kept.get().body, kept.get().body] == [b"1", b"1"]
+    assert time.monotonic() - began < 1
+    assert len(calls) == 2  # the second caller joined the running build
+    gate.set()
+
+
+def test_after_a_write_only_a_newer_build_counts() -> None:
+    state = {"value": "old"}
+    kept = Kept(lambda: json_reply(state["value"]))
+    assert kept.get().body == b'"old"'
+    state["value"] = "new"
+    kept.wrote()
+    assert kept.get().body == b'"new"'
+
+
+def test_a_restart_answers_with_the_stored_body(tmp_path: Path) -> None:
+    store, gate = tmp_path / "board.json", threading.Event()
+    Kept(lambda: json_reply("kept"), store).get()
+    for _ in range(100):
+        if store.exists():
+            break
+        time.sleep(0.01)
+
+    def slow():  # noqa: ANN202
+        gate.wait(10)
+        return json_reply("fresh")
+
+    assert Kept(slow, store).get().body == b'"kept"'
+    gate.set()
