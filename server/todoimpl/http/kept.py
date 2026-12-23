@@ -103,7 +103,11 @@ class Kept:
 
     def _save(self, reply: Reply) -> None:
         now = time.monotonic()
-        if self._store is None or reply.status != OK or (self._stored_at and now - self._stored_at < STORE_EVERY):
+        if (
+            self._store is None
+            or reply.status != OK
+            or (self._stored_at and now - self._stored_at < STORE_EVERY)
+        ):
             return
         self._stored_at = now
         with contextlib.suppress(OSError):

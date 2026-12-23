@@ -17,7 +17,9 @@ def _said(text: str) -> str:
     return json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}) + "\n"
 
 
-def test_a_transcript_is_parsed_again_only_when_it_grew(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_transcript_is_parsed_again_only_when_it_grew(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = tmp_path / "s.jsonl"
     path.write_text(_said("one"))
     reads: list[object] = []

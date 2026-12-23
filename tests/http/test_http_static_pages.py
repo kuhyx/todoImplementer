@@ -13,7 +13,9 @@ def usage_page(live: Live) -> Live:
     return live
 
 
-@pytest.mark.parametrize("path", ["/", "/usage", "/usage/", "/sessions", "/issues", "/gateway", "/plain.html"])
+@pytest.mark.parametrize(
+    "path", ["/", "/usage", "/usage/", "/sessions", "/issues", "/gateway", "/plain.html"]
+)
 def test_t203_subpages_are_served_and_stamped(usage_page: Live, path: str) -> None:
     r = call(usage_page.port, "GET", path)
     assert r.status == 200

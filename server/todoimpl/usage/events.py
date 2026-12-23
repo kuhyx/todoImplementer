@@ -73,9 +73,7 @@ def restore(root: Path) -> None:
 def keep(root: Path) -> None:
     """Write the memo beside the runs when enough of it is new; a failed write only costs a reread."""
     now = time.monotonic()
-    if not _unsaved["misses"] or (
-        _unsaved["misses"] < SAVE_MISSES and now - _unsaved["at"] < SAVE_EVERY
-    ):
+    if not _unsaved["misses"] or (_unsaved["misses"] < SAVE_MISSES and now - _unsaved["at"] < SAVE_EVERY):
         return
     _unsaved.update(misses=0, at=now)
     rows = [
