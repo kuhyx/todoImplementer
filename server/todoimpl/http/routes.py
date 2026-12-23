@@ -144,7 +144,7 @@ class Router:
     def _version(self) -> Reply:
         """Name the build once the backend runs: the deploy script takes this answer as `the server is up`."""
         if isinstance(self.backend, Late):
-            self.backend.wait()
+            self.backend.loaded()
         return json_reply({"build": self.build, "version": __version__})
 
     def _merges(self) -> merge_http.MergeApi | None:

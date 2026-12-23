@@ -84,8 +84,8 @@ def test_main_wires_the_loaded_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(http_main, "serve", lambda b, host, port: seen.update(b=b, host=host, port=port))
     assert http_main.main(["--port", "0"]) == 0
     late = seen.pop("b")
-    late.start(lambda: None)
-    assert late.wait() is backend
+    late.start_loading(lambda: None)
+    assert late.loaded() is backend
     assert seen == {"host": "127.0.0.1", "port": 0}
 
 
