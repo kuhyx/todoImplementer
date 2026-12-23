@@ -21,7 +21,7 @@ from todoimpl.term import revive as term_revive
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import effortswitch, foldguard, jobs, modelswitch, phone, prepin, retry, stopping
+from . import effortswitch, foldguard, jobs, modelswitch, partsend, phone, prepin, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
 
-    from todoimpl.repotask.model import Part
     from todoimpl.todo_mcp.items import Item
 
 log = logging.getLogger("todoimpl.runner")
@@ -103,6 +102,8 @@ class Scheduler(Engine):
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
     set_effort = effortswitch.pick  # the effort picker: a live terminal session switches (b5c887e4-0)
     foldable = foldguard.foldable  # the repo's notes become one: may they now (21b9c44a-0)
+    send_parts = partsend.send_parts  # Start: the parts its terminal session never saw
+    send_new = partsend.send_new  # ...and those written in the todo app, by themselves
     rekey = foldguard.rekey  # ...and the new keys of the parts that moved
 
     def mark(self, card: str, key: str, value: dict[str, Any] | None) -> None:
@@ -154,7 +155,7 @@ class Scheduler(Engine):
             if st is None or not new:
                 self._restart(card, st, item, auto_ship=auto_ship, extra=extra)
                 return
-        self._send_parts(card, st, new)
+        self.send_parts(card, st, item, new)
 
     def _restart(
         self,
@@ -188,14 +189,6 @@ class Scheduler(Engine):
         mark_own(self.root / card, item)  # kuhy's card: no board hold (DOCS-tracking-allowance)
         if st.stage != "gate":
             self.enqueue(card, first=marks.is_tokenopt_run(st))  # the reset's tokenopt run goes first
-
-    def _send_parts(self, card: str, st: RunState, new: list[Part]) -> None:
-        """Type the parts the session never saw into it, then record them as given."""
-        self._send_term(card, st, term_parts.text(new, self.root / card))
-        with self._cv:
-            if (now := store.load(self.root / card)) is not None:
-                term_parts.mark(now, self.root / card, [p.key for p in new])
-                self.save(card, now)
 
     def spec_answers(self, card: str, answers: dict[str, str]) -> None:  # noqa: D102
         with self._cv:

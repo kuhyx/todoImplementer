@@ -107,7 +107,8 @@ state, a number for steps, names in `aria-label` and `title`).
   dir, `ClosedNotes`). A note sent after the Ship waits in the inbox and reaches cycle N+1.
 - **A new part reaches a running session** (`term/parts.py`, DOCS-term.md "New parts"). A part that lands on a
   card whose terminal session exists (the board's +, a moved session, a ticket) is typed into that session at the
-  next Start, which every one of those paths presses. The old flag that started the next cycle when a Ship
+  next Start, which every one of those paths presses. One he writes in the todo app is sent by itself
+  (`repotask/autosend.py`). The old flag that started the next cycle when a Ship
   completed (`runner/whenfree.py`, kuhy 2026-11-18) is gone: a terminal card never ships.
 - **Ship ledger.** `ItemView.close_task` / `done_manually` append one line per closed part to `<run root>/ships.jsonl`
   (`repotask/ledger.py`: card, part, title, repo, cycle, ISO time, kind, the cycle's session ids), before `new_cycle`

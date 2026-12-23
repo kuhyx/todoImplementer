@@ -116,12 +116,13 @@ class TermDriver:
                     self.ctx.publish({"type": "stage", "stage": st.stage})
                     return
                 resume(st, run_dir, str(st.session_id), cutover.text_of(st, self.ctx.inbox()))
-                term_parts.mark(st, run_dir, [p.key for p in term_parts.work(self.item)])
+                term_parts.give(st, run_dir, self.item)
             elif not host.alive(card):
                 path, cwd = run_dir / host.PROMPT, cwd_of(st, run_dir)
                 write_text(path, "\n\n".join([prompt(self.item), *self.ctx.inbox()]))
                 host.start(card, cwd, run_dir, session_line(st, run_dir, prompt_file=path))
-                st.extra[term_parts.SEEN] = [p.key for p in term_parts.work(self.item)]  # a new session
+                st.extra[term_parts.SEEN] = []  # a new session
+                term_parts.give(st, run_dir, self.item)
                 st.extra.pop(term_parts.MOVED, None)  # its prompt has the keys of now
         except Exception as exc:  # noqa: BLE001 - shown on the card; Retry starts it again
             st.stage, st.error = "failed", f"The terminal session could not start: {exc}"

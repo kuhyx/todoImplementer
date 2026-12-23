@@ -18,7 +18,7 @@ from .creating import overlay as being_created
 from .needs import needs
 from .norepo import is_yours
 from .partedit import with_edit
-from .parts import is_repo_task, kuhys, manual_ask, parts_of
+from .parts import is_repo_task, kuhys, manual_ask, parts_of, told
 from .status import (
     CYCLE_ENDS,
     SHIP_STEP,
@@ -239,7 +239,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
     if (umbrella := card_view(task, run)) is not None:
         card["umbrella"] = umbrella
     if (parts := parts_of(task, run, working=status == Status.WORKING)) is not None:
-        card["parts"] = imagelinks.part_titles(with_edit(parts, status))  # editable parts (856c0f0a)
+        card["parts"] = imagelinks.part_titles(with_edit(parts, status, told(run)))  # editable parts (856c0f0a)
     if tid in ctx.creating:
         being_created(card)
     return card
