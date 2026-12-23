@@ -8,6 +8,7 @@ import 'package:todo_implementer/site/site_shell.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
+import 'package:todo_implementer/ui/board/first_picture.dart';
 
 // The entry point is the one line flutter_test cannot run; everything it
 // builds (TodoImplementerApp, AppServices.open) is tested.
@@ -21,6 +22,7 @@ void main() {
     return;
   }
   final page = pageEnv;
+  if (page?.path == '/') firstPicture.hold();
   runApp(
     TodoImplementerApp(
       address: bar == null ? null : PageAddress(bar),
