@@ -1,0 +1,38 @@
+// Compiles the Dart code beside the rest of the app, not before it. Gradle runs one task of a project at a time,
+// so `compileFlutterBuild<Variant>` (25 s) held :app while R8, dex and packaging (15 s) queued behind it, and a
+// release build held one of this PC's three build slots for over 60 s. In a Gradle worker the same Flutter task
+// gives :app back while it runs.
+// The APK is the same: no step is skipped.
+import java.util.concurrent.ConcurrentHashMap
+
+interface DartCompileParams extends WorkParameters { Property<String> getTask() }
+
+abstract class DartCompile implements WorkAction<DartCompileParams> {
+    static final Map<String, Runnable> RUNS = new ConcurrentHashMap<>()
+
+    void execute() { RUNS.remove(parameters.task.get()).run() }
+}
+
+abstract class Workers {
+    @javax.inject.Inject abstract WorkerExecutor getExecutor()
+}
+
+def workers = objects.newInstance(Workers).executor
+
+tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach { compile ->
+    compile.actions = []
+    compile.doLast {
+        DartCompile.RUNS.put(compile.path, { compile.build() } as Runnable)
+        workers.noIsolation().submit(DartCompile) { it.task.set(compile.path) }
+    }
+}
+
+// First in line for a worker, before the plugin projects take them all. shouldRunAfter only orders: nothing waits
+// for the compile, and it joins no build that did not have it.
+def app = project
+rootProject.allprojects { other ->
+    other.tasks.named { it ==~ /pre(Debug|Profile|Release)Build/ }.configureEach { pre ->
+        def variant = pre.name.substring(3, pre.name.length() - 5)
+        pre.shouldRunAfter(app.tasks.named { it == "compileFlutterBuild$variant" })
+    }
+}
