@@ -113,6 +113,13 @@ def test_t2491_a_sessions_slice_less_unit_runs_at_low_weight(shim: tuple[Path, P
     assert _run(shim, "--user", "--unit=emu", "qemu", slice_=None) == ["--user", "--unit=emu", "qemu"]
 
 
+def test_a_slice_less_scope_gets_no_nice_property(shim: tuple[Path, Path]) -> None:
+    # systemd refuses Nice for a scope, so testsAndMisc's prettier push hook failed in every board session.
+    assert _run(shim, "--user", "--scope", "x") == [*LOW[:-2], "--user", "--scope", "x"]
+    # A --scope after "--" belongs to the command, so the unit is a service and keeps Nice.
+    assert _run(shim, "--user", "--", "x", "--scope") == [*LOW, "--user", "--", "x", "--scope"]
+
+
 def test_t2401_cancel_stops_the_cards_whole_slice(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[list[str]] = []
     monkeypatch.setenv(launch.LAUNCH_VAR, "systemd")

@@ -30,6 +30,7 @@ args=()
 prev=""
 opts=1
 placed=0 # a --slice was named: the caller chose where the unit runs
+scope=0
 for arg in "$@"; do
 	if [[ -n "$slice" && "$opts" == 1 ]]; then
 		if [[ "$arg" == "--slice=$PARENT" ]]; then
@@ -38,6 +39,7 @@ for arg in "$@"; do
 			arg="$slice"
 		fi
 		[[ "$arg" == --slice=* || "$prev" == --slice ]] && placed=1
+		[[ "$arg" == --scope ]] && scope=1
 		[[ "$arg" == -- ]] && opts=0
 	fi
 	args+=("$arg")
@@ -46,8 +48,16 @@ done
 # A session's unit with no slice (an emulator, a dev server, a full test run) would run uncapped in app.slice
 # (2026-12-04: that ran the desktop out of RAM/CPU). It joins the shared capped side slice
 # (deploy/todoimpl-side.slice; not a card slice, so a card's Cancel still leaves it alone), at the board's
-# low weight and nice 10. A caller's own -p comes later on the line and wins.
+# low weight and nice 10. A caller's own -p comes later on the line and wins. systemd refuses Nice for a --scope
+# ("Unknown assignment: Nice=10"); a scope's command is a child of this process, so it gets nice 10 from here.
 readonly SIDE=todoimpl-side.slice
 low=()
-[[ -n "$slice" && "$placed" == 0 ]] && low=(--slice="$SIDE" -p CPUWeight=20 -p IOWeight=20 -p Nice=10)
+if [[ -n "$slice" && "$placed" == 0 ]]; then
+	low=(--slice="$SIDE" -p CPUWeight=20 -p IOWeight=20)
+	if ((!scope)); then
+		low+=(-p Nice=10)
+	elif (($(nice) < 10)); then
+		renice -n 10 -p $$ >/dev/null
+	fi
+fi
 exec "$real" "${low[@]}" "${args[@]}"
