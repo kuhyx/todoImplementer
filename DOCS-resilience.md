@@ -58,7 +58,7 @@ its `resume_at`; a note from kuhy ends the wait. The reason is `state.extra.retr
 ## Resource cap (one slice per card)
 
 `todoimpl.slice` (`deploy/todoimpl.slice`, installed by `scripts/deploy.sh`) caps the whole board: `MemoryMax` 18G,
-`MemorySwapMax` 8G, `CPUQuota` 1600 %, `CPUWeight` 20, `TasksMax` 8192. It has no `MemoryHigh`. Each card also gets
+`MemorySwapMax` 8G, `CPUQuota` 1600 %, `CPUWeight` 20, `IOWeight` 20, `TasksMax` 8192. It has no `MemoryHigh`. Each card also gets
 its own slice, `todoimpl-<card>.slice`, one level below it (`runner/cardslice.py`); the card's turn, gate and deploy
 units run there. A prefix drop-in (`deploy/todoimpl-.slice.d/50-card-cap.conf`, installed by `scripts/deploy.sh`
 before the reload) hard-caps every card slice at `MemoryMax` 10G and `MemorySwapMax` 2G. Past its cap, the kernel

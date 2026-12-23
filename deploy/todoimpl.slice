@@ -5,7 +5,8 @@
 # kernel OOM-kills inside this slice (a turn dies and the board's retry ladder resumes it) instead of
 # freezing the machine. No MemoryHigh (T2400): on 2026-11-20 its throttling froze every card in the slice for
 # 47 min behind one card's 16 GB render. Each card has its own hard cap one level down
-# (todoimpl-.slice.d/, runner/cardslice.py). Installed by scripts/deploy.sh; units pick it up via --slice.
+# (todoimpl-.slice.d/, runner/cardslice.py). IOWeight: the desktop's apps have 4500, so they go first
+# on the disk (testsAndMisc arch_priority.sh). Installed by scripts/deploy.sh; units pick it up via --slice.
 [Unit]
 Description=todoImplementer board sessions (memory, swap and CPU capped)
 
@@ -14,4 +15,5 @@ MemoryMax=18G
 MemorySwapMax=8G
 CPUQuota=1600%
 CPUWeight=20
+IOWeight=20
 TasksMax=8192
