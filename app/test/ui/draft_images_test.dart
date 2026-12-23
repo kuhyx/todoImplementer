@@ -7,13 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/ui/board/draft_images.dart';
 
+import '../support/scratch.dart';
+
 Uint8List _b(List<int> bytes) => Uint8List.fromList(bytes);
 
 void main() {
   test(
     '[T2493] files keep the images in order and drop the extra ones',
     () async {
-      final root = Directory.systemTemp.createTempSync('draft-images');
+      final root = scratchDir('draft-images');
       addTearDown(() => root.deleteSync(recursive: true));
       final store = FileDraftImages(root: () async => root);
       expect(await store.load(), isEmpty); // no directory yet
