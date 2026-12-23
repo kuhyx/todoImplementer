@@ -27,7 +27,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-FILES_PER_PART = 100
+FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
 NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
@@ -67,6 +67,22 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
         found.update(path.rglob("*_test.dart") if path.is_dir() else [path])
     # A browser-only file never runs here, but its dart:ui_web import floods the one compile with errors.
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
+
+
+def _share(files: list[Path], parts: int) -> list[list[Path]]:
+    """Deal the files into parts that take about as long as each other, each part in path order.
+
+    A part runs one file at a time, so its real waits add up, and a widget test can only wait inside `runAsync`.
+    Dealt in turn, diet-guard's parts ran 18, 37, 24 and 20 s; by the `runAsync` calls in each file 25, 28, 23, 23.
+    """
+    weights = {f: 1 + 10 * f.read_text(encoding="utf-8").count("runAsync(") for f in files}
+    dealt: list[list[Path]] = [[] for _ in range(parts)]
+    loads = [0] * parts
+    for file in sorted(files, key=lambda f: (-weights[f], f)):
+        least = loads.index(min(loads))
+        dealt[least].append(file)
+        loads[least] += weights[file]
+    return [sorted(part) for part in dealt]
 
 
 def _bundle(files: list[Path]) -> Path | None:
@@ -178,8 +194,8 @@ def main(command: list[str]) -> int:
         signal.signal(number, stop)
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         outs = [Path(tmp) / str(part) for part in range(parts)]
-        for part, (out, build) in enumerate(zip(outs, _claim(parts), strict=True)):
-            share = [str(f) for f in files[part::parts]]
+        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts), strict=True):
+            share = [str(f) for f in dealt]
             with out.open("wb") as sink:
                 runs.append(
                     subprocess.Popen(

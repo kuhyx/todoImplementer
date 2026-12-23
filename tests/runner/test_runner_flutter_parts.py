@@ -81,9 +81,19 @@ def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package:
     assert all({"--experimental-faster-testing", "--reporter=compact"} <= set(r["argv"]) for r in runs)
     dirs = sorted((r["settings"].get("build-dir", ""), r["settings"].get("enable-web")) for r in runs)
     assert dirs == [("", None), ("build/part1", True)]
-    assert "+200 ~2: All tests passed!" in done.stdout
+    assert f"+{2 * flutter_parts.FILES_PER_PART} ~2: All tests passed!" in done.stdout
     assert done.stdout.count("All tests passed!") == 1
     assert "All other tests passed!" not in done.stdout
+
+
+def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_path: Path) -> None:
+    files = [tmp_path / f"f{n:02}_test.dart" for n in range(12)]
+    for n, file in enumerate(files):
+        file.write_text("await tester.runAsync(() async {});\n" * (4 if n % 4 == 1 else 0))
+    dealt = flutter_parts._share(files, 4)
+    assert sorted(f for part in dealt for f in part) == files
+    assert max(sum(f in files[1::4] for f in part) for part in dealt) == 1  # in turn: all three in one part
+    assert all(part == sorted(part) for part in dealt)
 
 
 def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None:
@@ -93,7 +103,7 @@ def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None
     done, _ = _run(package, "flutter", "test")
     assert done.returncode == 1
     assert "a failure [E]" in done.stdout
-    assert "+199 ~2 -1: Some tests failed." in done.stdout
+    assert f"+{2 * flutter_parts.FILES_PER_PART - 1} ~2 -1: Some tests failed." in done.stdout
     assert "All tests passed!" not in done.stdout
 
 
