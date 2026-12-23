@@ -26,6 +26,10 @@ const kPollSessions = Duration(seconds: 10);
 /// `GET /api/usage` and `GET /api/merges`.
 const kPollSlow = Duration(seconds: 10);
 
+/// How long one read may take. A read that never answered used to be the
+/// node's last: the board stood still until a reload (2026-12-23).
+const kReadPatience = Duration(seconds: 30);
+
 /// The error codes a resend may fix (`relay/bridge.py` RETRY).
 const _retry = {'internal', 'upstream_unavailable', 'conflict'};
 
@@ -81,17 +85,20 @@ class HttpRelay implements BoardRelay, UsageRelay {
       busy = true;
       timer?.cancel();
       try {
-        final reply = await client.get(base.resolve(target));
+        final reply = await client
+            .get(base.resolve(target))
+            .timeout(kReadPatience);
         final text = utf8.decode(reply.bodyBytes);
         online.value = true;
         if (reply.statusCode == 200 && text != last && out.hasListener) {
           if (jsonDecode(text) case final Json body) out.add(body);
           last = text;
         }
-      } on http.ClientException {
-        online.value = false;
       } on FormatException {
         // Not JSON: a proxy's error page. The next read decides.
+      } on Object {
+        // Whatever ended it, the next read still comes.
+        online.value = false;
       }
       busy = false;
       if (!out.hasListener) return;
