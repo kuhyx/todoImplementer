@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// Holds back the page's first picture until it shows the board or the card
-/// its link names: drawing the loader, then the board, then the card cost a
-/// new browser 0.3 s of the 1 s a load may take (DOCS-page-load.md).
+/// Holds back the page's first picture until it shows the board, or the card
+/// its link names with its session read: drawing the loader, the board and an
+/// empty card first cost a new browser 0.4 s of the 1 s a load may take
+/// (DOCS-page-load.md).
 class FirstPicture {
   Timer? _cap;
 

@@ -30,6 +30,7 @@ import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
 import 'package:todo_implementer/ui/board/card_head.dart';
 import 'package:todo_implementer/ui/board/done_when_row.dart';
+import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
@@ -143,8 +144,10 @@ class _CardSheetState extends State<CardSheet> {
           if (objOr(data, 'card') != null) _fresh = detail.card;
           _follow(detail.sessionId);
         });
+        if (_feed == null) firstPicture.show(); // the note is all there is
       case final RelayFailed f:
         setState(() => _failure = f);
+        firstPicture.show();
     }
   }
 
@@ -154,7 +157,7 @@ class _CardSheetState extends State<CardSheet> {
     _feed?.dispose();
     final feed = TranscriptFeed(id, widget.relay.send);
     _feed = feed;
-    unawaited(feed.open());
+    unawaited(feed.open().whenComplete(firstPicture.show));
   }
 
   Future<RelayOutcome> _send(String kind, Json args) =>
