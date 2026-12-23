@@ -11,7 +11,7 @@ from todoimpl.runner.oneshot import spend as oneshot_spend
 from todoimpl.usage import hold, oauth
 from todoimpl.usage.autonomy import autonomy_summary
 from todoimpl.usage.cost import session_costs
-from todoimpl.usage.events import iter_events, per_file, stream_files
+from todoimpl.usage.events import iter_events, keep, per_file, restore, stream_files
 from todoimpl.usage.limits import limit_state
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ def _file_rate_limits(stream: Path) -> tuple[dict[str, Any], str | None, bool | 
     windows: dict[str, Any] = dict.fromkeys(WINDOWS)
     status: str | None = None
     using: bool | None = None
-    for event in iter_events(stream):
+    for event in iter_events(stream, b'"rate_limit_info"'):
         info = event.get("rate_limit_info")
         if event.get("type") != "rate_limit_event" or not isinstance(info, dict):
             continue
@@ -99,6 +99,7 @@ def usage_summary(
     title (the run dir does not store it); unknown ids show the id.
     """
     now = time.time() if now is None else now
+    restore(root)
     today = datetime.fromtimestamp(now).astimezone().date()
     per_task: list[dict[str, Any]] = []
     all_streams: list[Path] = []
@@ -122,6 +123,7 @@ def usage_summary(
     oneshot = oneshot_spend(root, 0.0)  # Haiku one-shots (merge classifier, lesson drafts) belong to no task
     today_usd += oneshot_spend(root, midnight)
     folded, overage = _fold_rate_limits(all_streams)
+    keep(root)
     windows = _live_windows(root, folded, now)
     limit = limit_state(root)
     active = limit.active(now)

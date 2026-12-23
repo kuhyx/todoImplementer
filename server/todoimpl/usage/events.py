@@ -3,14 +3,23 @@
 from __future__ import annotations
 
 import json
+import os
+import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from todoimpl import fastjson
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
 MEMO_MAX = 100_000  # T2689: two tags per stream; 4604 live streams overflowed 8192 and reread 5.4 GB a poll
 _MEMO: dict[tuple[str, Path], tuple[tuple[int, int], Any]] = {}
+STORE = "usage-memo.json"  # the memo on disk: a restart reread 5.5 GB for 4 minutes and served no page
+SAVE_EVERY = 600.0  # live streams change all the time; losing their last entries costs one reread each
+SAVE_MISSES = 200  # this many new entries are worth a write at once
+_restored: set[Path] = set()
+_unsaved = {"misses": 0, "at": 0.0}
 
 
 def per_file[T](tag: str, path: Path, fold: Callable[[Path], T]) -> T:
@@ -26,6 +35,7 @@ def per_file[T](tag: str, path: Path, fold: Callable[[Path], T]) -> T:
         _MEMO[tag, path] = _MEMO.pop((tag, path))  # newest last: eviction takes the least recently used
         return hit[1]  # type: ignore[no-any-return]
     value = fold(path)
+    _unsaved["misses"] += 1
     _MEMO.pop((tag, path), None)
     if len(_MEMO) >= MEMO_MAX:
         _make_room()
@@ -44,23 +54,65 @@ def _make_room() -> None:
         del _MEMO[next(iter(_MEMO))]
 
 
+def restore(root: Path) -> None:
+    """Fill the memo from `<root>/usage-memo.json`, once per root; a missing or broken file is a cold start."""
+    if root in _restored:
+        return
+    _restored.add(root)
+    _unsaved["at"] = time.monotonic()
+    try:
+        rows = fastjson.loads((root / STORE).read_bytes())
+        found = {(tag, root / rel): ((mtime, size), value) for tag, rel, mtime, size, value in rows}
+    except OSError, ValueError, TypeError:
+        return
+    for key, entry in found.items():
+        _MEMO.setdefault(key, entry)
+
+
+def keep(root: Path) -> None:
+    """Write the memo beside the runs when enough of it is new; a failed write only costs a reread."""
+    now = time.monotonic()
+    if not _unsaved["misses"] or (
+        _unsaved["misses"] < SAVE_MISSES and now - _unsaved["at"] < SAVE_EVERY
+    ):
+        return
+    _unsaved.update(misses=0, at=now)
+    rows = [
+        (tag, os.path.relpath(path, root), *sig, value)
+        for (tag, path), (sig, value) in list(_MEMO.items())
+        if path.is_relative_to(root)
+    ]
+    tmp = root / f".{STORE}.{os.getpid()}.tmp"
+    try:
+        tmp.write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(root / STORE)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
 def stream_files(run_dir: Path) -> list[Path]:
     """Stream files of one run, name-sorted (plan before implement is not implied)."""
     return sorted(run_dir.glob("*.stream.jsonl"))
 
 
-def iter_events(path: Path) -> Iterator[dict[str, Any]]:
+def iter_events(path: Path, needle: bytes = b"") -> Iterator[dict[str, Any]]:
     """Yield every JSON-object line; blank, torn or non-object lines are skipped.
 
-    A live session appends to the file, so the last line may be half-written.
+    A live session appends to the file, so the last line may be half-written. With `needle` only the lines
+    holding those bytes are parsed: a stream has a handful of them among megabytes of messages.
     """
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        raw = path.read_bytes()
     except OSError:
         return
-    for line in text.splitlines():
+    at = 0
+    while (hit := raw.find(needle, at)) >= 0 and at < len(raw):
+        start = raw.rfind(b"\n", at, hit) + 1 or at
+        end = raw.find(b"\n", hit)
+        end = len(raw) if end < 0 else end
+        at = end + 1
         try:
-            obj = json.loads(line)
+            obj = json.loads(raw[start:end].decode("utf-8", "replace"))
         except ValueError:
             continue
         if isinstance(obj, dict):
