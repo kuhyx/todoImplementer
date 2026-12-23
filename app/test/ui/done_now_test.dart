@@ -2,12 +2,18 @@
 // it and is not instant, it should trigger and process within 100ms". One
 // tap closes the sheet and the card sits in Done before the PC answers; a
 // refusal puts it back.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 
 import '../support/fakes.dart';
@@ -74,5 +80,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('card-b1')), findsOneWidget);
     expect(find.byKey(const Key('board-failure')), findsOneWidget);
+  });
+
+  // kuhy, 2026-12-23: a card at work sat in Done, its chat still moving. The
+  // server never had it there; a tap it never answered draws just that.
+  testWidgets('a tap the PC never answers does not hold the card in Done', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    final relay = HttpRelay(
+      client: MockClient((ask) {
+        if (ask.method == 'POST') return Completer<http.Response>().future;
+        final body = ask.url.path == '/api/board' ? _board : const {};
+        return Future.value(http.Response(jsonEncode(body), 200));
+      }),
+      base: Uri.parse('http://127.0.0.1:8786/'),
+      csrf: 'x',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Scaffold(
+          body: SafeArea(child: BoardPage(relay: relay)),
+        ),
+      ),
+    );
+    Future<void> seconds(int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    await seconds(2);
+    await tester.tap(find.byKey(const ValueKey('card-b1')));
+    await seconds(2);
+    await tester.tap(find.byKey(const ValueKey('action-done-manually')));
+    await seconds(2);
+    expect(find.byKey(const ValueKey('card-b1')), findsNothing);
+    await seconds(40);
+    expect(find.byKey(const ValueKey('card-b1')), findsOneWidget);
+    expect(find.byKey(const Key('board-failure')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await seconds(60);
   });
 }

@@ -168,12 +168,16 @@ class HttpRelay implements BoardRelay, UsageRelay {
       return RelayFailed(code: 'unsupported', error: 'no route for $kind');
     }
     final reply = call == null ? _upload(body) : request(call);
-    if (timeout == null) return await reply;
+    // The page draws the card in Done until this answers (`done_now.dart`):
+    // one never answered kept a card at work there (2026-12-23).
+    final patience =
+        timeout ?? (kind == 'task_done_manually' ? kReadPatience : null);
+    if (patience == null) return await reply;
     return await reply.timeout(
-      timeout,
+      patience,
       onTimeout: () => RelayFailed(
         code: 'timeout',
-        error: 'no answer to $kind from the server in $timeout',
+        error: 'no answer to $kind from the server in $patience',
         retry: true,
       ),
     );
