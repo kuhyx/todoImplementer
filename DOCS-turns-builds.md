@@ -75,8 +75,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
 - APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
   R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker
-  and first in line, so they overlap: 69 s became 47-55 s at the same load, with the same APK. kuhy's other Flutter
-  apps carry the same file.
+  and starts it once `:app` is configured, so they overlap: 69 s became 41-44 s (all three ABIs, cold; 62 s with 12
+  more busy processes in the card's scope), with the same APK. kuhy's other Flutter apps carry the same file. JVM flags
+  and a larger Dart heap gained nothing; 15-18 s of the rest is one single-threaded Dart kernel compile.
 - Under a held lock `TODOIMPL_BUILD_LOCK_HELD=1` is set, so nested tools (flutter -> gradle -> java, uv ->
   pytest) run at once. A version or help probe (`--version`, `-version`, `version`, `--help`, `-h`, `-V`, `help` as
   the only argument) and a long-running server skip it, since it would hold a slot for as long as it serves
