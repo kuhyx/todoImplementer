@@ -96,6 +96,14 @@ same transcript goes on:
 - Start then types the new parts into the session, as he types a new ask (`term/parts.py`).
   - A session that has quit resumes with them as its next prompt.
   - `run.extra["term_parts"]` keeps the keys the session was given.
+- A part written in the todo app presses no Start. `repotask/autosend.py` sends it (kuhy, 2026-12-23).
+  - It waits until the part has read the same for 5 minutes, as he may still be typing.
+  - The session must be at work, finished, or waiting for his answer. One that has quit waits for Start.
+  - Its input box must be empty (`term/inputbox.py`). So no draft of his goes out, and no dialog is answered.
+  - An error ticket is not sent so. Its own loop has a usage gate (`DOCS-errors.md`); Start still sends it.
+- A part's key is its place in the note, so a section put in or taken out shifts the keys.
+  - `run.extra["term_texts"]` keeps a digest of each given part's text. After a shift, only a new text is sent.
+- The card shows "working" only on a part the session was given. He can still edit any other.
 - With no new part, Start says the card already has a run.
 - Without this, Done would close a part the session never saw.
 

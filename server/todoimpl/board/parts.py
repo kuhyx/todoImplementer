@@ -39,11 +39,18 @@ def kuhys(title: str, parts: tuple[Part, ...] | list[Part] = ()) -> bool:
     return not any(part.actionable for part in parts) if parts else is_manual(title)
 
 
+def told(run: RunState | None) -> frozenset[str] | None:
+    """Return the keys of the parts the card's terminal session was given; None when no record says."""
+    keys = run.extra.get("term_parts") if run is not None and run.stage == "term" else None
+    return frozenset(map(str, keys)) if isinstance(keys, list) else None
+
+
 def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dict[str, Any]] | None:
     """Return the card's `parts`, None for a card that is not a repo task.
 
     built = ticked in the run, not yet deployed; done = ticked and the run shipped (DEPLOYED); human / held =
     never the run's; working = the first part still owed while the run works; every other part waits (todo).
+    A terminal session works only on the parts it was given (`term/parts.py`): one it was not told of waits.
     """
     parts = getattr(task, "parts", ())
     if not parts:
@@ -52,6 +59,7 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
     done = set(ticks.get("done", ()))
     progress = ticks.get("progress", {})
     ticked = "done" if run is not None and run.stage in DEPLOYED else "built"
+    given = told(run)
     out, current = [], working
     for part in parts:
         if part.held:
@@ -60,7 +68,7 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
             state = "human"
         elif part.key in done:
             state = ticked
-        elif current:
+        elif current and (given is None or part.key in given):
             state, current = "working", False
         else:
             state = "todo"

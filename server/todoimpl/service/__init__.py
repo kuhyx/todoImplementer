@@ -117,6 +117,7 @@ def build_backend(
     from todoimpl.merge.service import MergeService  # noqa: PLC0415 - merge.apply imports service.cards
     from todoimpl.newtask.service import NewTaskService  # noqa: PLC0415 - it imports service.cards
     from todoimpl.repotask.automerge import OneNote  # noqa: PLC0415 - kept with the merge loop above
+    from todoimpl.repotask.autosend import NewParts  # noqa: PLC0415 - runner imports the service view
     from todoimpl.runner.holdceiling import Ceiling  # noqa: PLC0415 - runner imports the service view
     from todoimpl.runner.limitprobe import LimitProbe  # noqa: PLC0415 - runner imports the service view
     from todoimpl.stall.watch import StallWatch  # noqa: PLC0415 - runner imports the service view
@@ -153,6 +154,8 @@ def build_backend(
         auto_merge.start()  # Haiku groups similar notes, the board merges them itself (DOCS-merge.md)
         # The open notes of one repo become one note, as they are one card (DOCS-repotask-migrate.md).
         OneNote(client, cast("Scheduler", scheduler), root, wrote=cache.poke).start()
+        # A part he wrote in the todo app goes into the card's running session (DOCS-term.md, "New parts").
+        NewParts(cast("Scheduler", scheduler), root, lambda: cache.snapshot().tasks).start()
         backend.triage_service.watch()  # labels notes without a repo (DOCS-triage.md)
         NoteDoneWatcher(cache, client, scheduler, root).start()  # a note done in the todo app (T2065)
         # Each first check runs on its own thread: a slow network never delays startup; a dead gateway

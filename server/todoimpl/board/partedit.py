@@ -3,7 +3,8 @@
 A live run holds the first part it still owes, whether the card shows it `working` (the run works) or
 `todo` (it waits in Needs you, a pause, the gate, the queue or a Cancel that Start resumes): the run has
 already read that part. Every later part, every part of a resting card and kuhy's manual parts stay
-editable. The route checks the same `edit` again before it writes (http/partedit.py).
+editable, and so does a part its terminal session was not given. The route checks the same `edit` again before
+it writes (http/partedit.py).
 """
 
 from __future__ import annotations
@@ -26,12 +27,17 @@ REASONS = {
 }
 
 
-def with_edit(parts: list[dict[str, Any]], status: Status) -> list[dict[str, Any]]:
-    """Add `edit: {enabled, reason}` to each part the card shows; a disabled one says why."""
+def with_edit(
+    parts: list[dict[str, Any]], status: Status, told: frozenset[str] | None = None
+) -> list[dict[str, Any]]:
+    """Add `edit: {enabled, reason}` to each part the card shows; a disabled one says why.
+
+    `told` = the parts the card's terminal session was given (`board/parts.py`); it has not read any other.
+    """
     owed = status not in RESTING
     for part in parts:
         reason = REASONS.get(part["state"])
-        if part["state"] in {"todo", "working"} and owed:
+        if part["state"] in {"todo", "working"} and owed and (told is None or part["id"] in told):
             reason, owed = REACHED, False
         part["edit"] = {"enabled": reason is None, "reason": reason}
     return parts
