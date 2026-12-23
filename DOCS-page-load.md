@@ -20,8 +20,8 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
 - **The page reads ahead.** A script in `app/web/index.html` fetches the board, and for `#task=<id>` the card and its
   transcript, while the engine loads; `app/lib/sync/early_client.dart` hands each answer over once. A card opened by
   its link shows without the sheet's 250 ms slide.
-- **Nothing is drawn twice.** The first picture is the board, or the card a link names, not a loader and then the board
-  and then the card (`app/lib/ui/board/first_picture.dart`). After 0.4 s without a board the loader shows.
+- **Nothing is drawn twice.** The first picture is the board, or the card a link names with its session read, not a loader,
+  the board and an empty card before it (`app/lib/ui/board/first_picture.dart`). After 0.4 s without it the loader shows.
 
 ## How a message survives
 

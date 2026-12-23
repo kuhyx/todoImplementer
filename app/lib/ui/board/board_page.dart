@@ -111,9 +111,8 @@ class _BoardPageState extends State<BoardPage> {
       if (!mounted || widget.openCard?.value != id) return;
       widget.openCard?.value = null;
       final card = read.tasks.where((t) => t.id == id).firstOrNull;
-      if (card != null) _open(card, still: true);
-      firstPicture.show(); // with the card already in it
-      if (card != null) return;
+      if (card != null) return _open(card, still: true); // it calls `show`
+      firstPicture.show();
       _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));
     });
   }
