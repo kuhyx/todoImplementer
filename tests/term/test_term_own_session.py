@@ -105,3 +105,26 @@ def test_a_lost_card_needs_him_and_says_why() -> None:
     assert compute(card, run, live=False, limit_until=None) == Status.NEEDS_YOU
     assert "lost this session's transcript" in needs(run).text
     assert "❯ hi" in needs(run).text
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_a_session_from_before_the_build_queue_env_gets_it_at_its_next_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fresh: bool
+) -> None:
+    """2026-12-23: open cards kept building outside the queue; a handoff keeps the env the shell began with."""
+    monkeypatch.setattr(ti_status, "own", lambda _chain, _tmux: True)
+    target = tmp_path / "claude-env.sh"
+    monkeypatch.setenv("CLAUDE_ENV_FILE", str(target))
+    monkeypatch.delenv("TODOIMPL_BUILD_CARD", raising=False)
+    if fresh:
+        monkeypatch.setenv("TODOIMPL_BUILD_CARD", "c-0")  # `host.card_env` gave it all
+    start = {"hook_event_name": "SessionStart", "session_id": "s"}
+    _hook(tmp_path, monkeypatch, start)
+    assert not target.exists()  # nothing kept for this card
+    (tmp_path / ti_status.ENV_FILE).write_text("export TODOIMPL_BUILD_CARD=c-0\n", encoding="utf-8")
+    _hook(tmp_path, monkeypatch, {**start, "hook_event_name": "Stop"})
+    assert not target.exists()
+    _hook(tmp_path, monkeypatch, start)
+    assert target.exists() is not fresh
+    if not fresh:
+        assert target.read_text(encoding="utf-8") == f". {tmp_path / ti_status.ENV_FILE}\n"

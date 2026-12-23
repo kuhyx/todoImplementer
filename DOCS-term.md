@@ -25,6 +25,11 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
   - The session works in the card's worktree.
   - A note with no repo works in its run folder.
   - A model pin adds `--model`. With no pin, his own model runs.
+  - The session gets the env of a board turn (`host.card_env`, `buildlock.turn_env`).
+    - So its builds wait for one of the three build slots, and its side jobs run in the card's capped slice.
+    - Without it, a dozen open cards built at once and swapped the PC to a crawl (2026-12-23).
+    - A session opened before that has the old env in its shell, so each 150k handoff starts in it again.
+      There the `SessionStart` hook (`ti_status.backfill`) sources `<run>/term-env.sh`, written once for the open cards.
   - Before the start the board trusts the folder for Claude Code (`term/trust.py`).
     - Claude Code asks "trust this folder?" the first time it opens a repo, and its first choice is "No, exit".
     - Nobody answers it in the pane: 7d988c9f-0 (a repo triage had just made) sat there 5 h as Working.

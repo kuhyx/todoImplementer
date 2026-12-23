@@ -45,7 +45,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   phone_deploy's `board_lock_first` holds it for a deploy) takes a ticket and waits its turn, `flock -n` fails
   while anyone is queued, the holder or queue files exit 2, and under a held lock it runs as asked. A Bash deny
   rule would be inert: kuhy's session policy has `deny: []`.
-- Every turn gets one-line shims in `$TODOIMPL_HOME/shims` (flutter, dart, gradle, java for `./gradlew`, pnpm,
+- Every turn and every card terminal (`term/host.py`, `card_env`, 2026-12-23) gets one-line shims in `$TODOIMPL_HOME/shims` (flutter, dart, gradle, java for `./gradlew`, pnpm,
   npm, yarn, vite, vitest, cargo, go, cmake, ninja, godot, pytest, uv) that run
   `buildlock.sh <tool>`, plus the `flock` guard. `make` is no shim (T2415): a gate step like `make lint` did
   0.04 s of work but queued minutes; each tool its recipes run locks itself, and `uv run <linter>` (the lanes'
