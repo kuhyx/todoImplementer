@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -124,3 +125,12 @@ def test_t2498_a_suite_run_under_the_lock_still_probes_unlocked(
     # `make test-shard` runs pytest under the uv shim, which exports the held flag: the probe drops it.
     monkeypatch.setenv("TODOIMPL_BUILD_LOCK_HELD", "1")
     assert _run(probe, "cargo", "build").endswith("|nice=19")
+
+
+def test_gradle_reads_the_tuning_as_three_properties_with_room_for_r8() -> None:
+    """9b61aed5: gradlew splits GRADLE_OPTS like a shell; C1 without a bigger code cache breaks R8."""
+    words = shlex.split(buildlock.TUNING["GRADLE_OPTS"])
+    props = dict(word.removeprefix("-D").split("=", 1) for word in words)
+    assert set(props) == {"org.gradle.daemon", "org.gradle.workers.max", "org.gradle.jvmargs"}
+    flags = props["org.gradle.jvmargs"].split()
+    assert {"-Xmx3g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=256m"} == set(flags)
