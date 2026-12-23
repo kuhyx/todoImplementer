@@ -13,7 +13,8 @@ board made one card per `## ` section and the cards of one repo ran in parallel 
   without sections is one part. A section marked `## [x]` is not a part.
 - The card id is `<sha1(repo)[:8]>-0` (`ids.repo_card_id`): stable whatever notes the repo has or loses, shaped like
   every card id, so the run dir `<root>/<id>/`, the branch `todo/<id>`, the gate unit and the phone lease need no new
-  rules. The card title is the repo name.
+  rules. The card title is the repo name. A tile whose card holds two or more open notes shows a note glyph and
+  their number, so the board's cards add up to the todo app's rows (kuhy, 2026-12-23: 13 notes there, 11 cards here).
 - Human parts (`MANUAL WORK REQUIRED:`) sit on the same card (kuhy, 2026-11-19, T2114: "should be merged into one").
   T1980 had moved them to a card of their own, `<sha1(repo)[:8]>-1`; kuhy reversed that when teatr-pw showed two
   cards. They are never run or ticked (state `human`); once kuhy answered every ask of one it is Claude's work

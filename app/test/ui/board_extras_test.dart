@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/merges.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
@@ -72,6 +73,33 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const ValueKey('group-kuhyx/demo')), findsOneWidget);
     expect(find.byKey(const ValueKey('group-__yours__')), findsOneWidget);
+  });
+
+  testWidgets('a tile counts its open notes, not its parts', (tester) async {
+    final relay = await _pump(tester);
+    Json parts(String id, List<(String, String)> of) => card(id)
+      ..['parts'] = [
+        for (final (part, state) in of)
+          {'id': part, 'title': part, 'state': state},
+      ];
+    relay.push(
+      boardJson([
+        parts('two', [
+          ('aaaa1111-0', 'working'),
+          ('aaaa1111-1', 'todo'),
+          ('bbbb2222-0', 'built'),
+        ]),
+        parts('one', [('cccc3333-0', 'working'), ('cccc3333-1', 'todo')]),
+        parts('rest', [
+          ('dddd4444-0', 'todo'),
+          ('eeee5555-0', 'held'), // on its older run's own card
+          ('ffff6666-0', 'done'), // closed in the todo app
+        ]),
+      ]),
+    );
+    await _settle(tester);
+    expect(tester.widget<Text>(find.byKey(const Key('card-notes'))).data, '2');
+    expect(find.bySemanticsLabel(RegExp('2 notes')), findsOneWidget);
   });
 
   testWidgets('merge strip: dismiss taps, merge long-presses, refusals', (

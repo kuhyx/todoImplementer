@@ -30,7 +30,12 @@ class CardTile extends StatelessWidget {
     final repo = card.repo;
     return Semantics(
       button: true,
-      label: [card.title, card.current, ?needs?.text].join('. '),
+      label: [
+        card.title,
+        card.current,
+        if (card.openNotes > 1) '${card.openNotes} notes',
+        ?needs?.text,
+      ].join('. '),
       excludeSemantics: true,
       child: Material(
         color: AppPalette.inkRaised1,
@@ -134,6 +139,25 @@ class _Badges extends StatelessWidget {
           Text(
             '${u.done}/${u.total}',
             key: const Key('card-kids'),
+            style: const TextStyle(
+              color: AppPalette.mutedOnDark,
+              fontSize: AppTextSize.caption,
+            ),
+          ),
+        ],
+        // Two notes of one repo are one card: without the number the board
+        // looks short of notes next to the todo app (19c45736).
+        if (card.openNotes > 1) ...[
+          const SizedBox(width: AppSpacing.sm),
+          const Icon(
+            Icons.sticky_note_2_outlined,
+            size: AppTextSize.body,
+            color: AppPalette.mutedOnDark,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            '${card.openNotes}',
+            key: const Key('card-notes'),
             style: const TextStyle(
               color: AppPalette.mutedOnDark,
               fontSize: AppTextSize.caption,
