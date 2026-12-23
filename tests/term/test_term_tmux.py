@@ -10,6 +10,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 import pytest
+from todoimpl.runner import buildlock
 from todoimpl.term import host, keys, shellpane
 
 if TYPE_CHECKING:
@@ -78,6 +79,33 @@ def test_the_card_env_reaches_the_session(socket: str, tmp_path: Path) -> None:
     )
     _until(lambda: out.is_file() and out.read_text(encoding="utf-8").strip() != "")
     assert out.read_text(encoding="utf-8").split() == ["c-2", str(tmp_path / "run")]
+
+
+def test_a_card_terminal_builds_through_the_queue(socket: str, tmp_path: Path) -> None:
+    """kuhy, 2026-12-23: a dozen open cards built at once, outside the queue, and swapped his PC to a crawl."""
+    out = tmp_path / "env.txt"
+    show = f'echo "$TODOIMPL_BUILD_CARD|$TODOIMPL_SLICE|$GRADLE_OPTS|$CLAUDE_ENV_FILE" > {out}'
+    want = ["c-4", "todoimpl-c_4.slice", buildlock.TUNING["GRADLE_OPTS"]]
+
+    def got() -> list[str]:
+        return out.read_text(encoding="utf-8").strip().split("|") if out.is_file() else []
+
+    host.start("c-4", tmp_path, tmp_path / "run", show)
+    _until(lambda: got()[:3] == want and not host.alive("c-4"))
+    env_file = got()[3]
+    found = subprocess.run(
+        ["bash", "-c", '. "$1"; command -v flutter', "_", env_file], capture_output=True, text=True, check=True
+    )  # what claude sources before each Bash command
+    assert found.stdout.strip() == str(buildlock.root() / buildlock.SHIM_DIR / "flutter")
+
+    out.unlink()
+    host.run("set-environment", "-u", "-t", "=ti-c-4", "TODOIMPL_BUILD_CARD")  # a session from before the fix
+    host.start("c-4", tmp_path, tmp_path / "run", show)
+    _until(lambda: got()[:3] == want)
+
+
+def test_his_own_session_keeps_his_env(tmp_path: Path) -> None:
+    assert "-e" not in host.start_argv("s-1", tmp_path, None, "claude")
 
 
 def test_a_model_pick_confirms_the_switch_dialog(socket: str, tmp_path: Path) -> None:

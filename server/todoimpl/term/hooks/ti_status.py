@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -23,6 +24,7 @@ FILE = "term.json"
 DONE_KEY = "done_word_at"  # term/doneword.py KEY: kuhy typed "yes we are done"; the board closes the card
 DONE = re.compile(r"^\W*yes\W+we(?:'re|\W+are)\W+done\W*$", re.IGNORECASE)  # term/doneword.py PHRASE
 
+ENV_FILE = "term-env.sh"  # the build queue's env, for a session opened before `term/host.py` gave it one
 SOCKET = "todoimpl"  # term/host.py SOCKET: the tmux server every card's session runs under
 
 
@@ -87,6 +89,20 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
     return data
 
 
+def backfill(run_dir: Path, event: dict[str, Any]) -> None:
+    """Give a session opened before 2026-12-23 the env of a board turn (`buildlock.turn_env`).
+
+    Its shell starts each next `claude` (a 150k handoff) in the env the session was opened with, so
+    `host.card_env` never reaches it. Claude Code sources `CLAUDE_ENV_FILE` before each Bash command.
+    """
+    target, source = os.environ.get("CLAUDE_ENV_FILE"), run_dir / ENV_FILE
+    if event.get("hook_event_name") != "SessionStart" or not target or "TODOIMPL_BUILD_CARD" in os.environ:
+        return
+    if source.is_file():
+        with Path(target).open("a", encoding="utf-8") as out:
+            out.write(f". {shlex.quote(str(source))}\n")
+
+
 def main() -> int:
     """Fold the hook event on stdin into `$TODOIMPL_RUN_DIR/term.json`."""
     run_dir = os.environ.get("TODOIMPL_RUN_DIR")
@@ -96,6 +112,7 @@ def main() -> int:
         event = json.load(sys.stdin)
         if not own(above(os.getppid()), os.environ.get("TMUX")):
             return 0
+        backfill(Path(run_dir), event)
         path = Path(run_dir) / FILE
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

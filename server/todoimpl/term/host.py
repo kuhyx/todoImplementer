@@ -12,6 +12,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from todoimpl import modelfeed
+from todoimpl.runner import buildlock
 
 from . import trust
 
@@ -83,15 +84,25 @@ def claude_line(prompt_file: Path | None, *, model: str | None = None, resume: s
     return " ".join(args)
 
 
-def start_argv(card: str, cwd: Path, run_dir: Path | None, line: str) -> list[str]:
-    """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh.
+def card_env(card: str, run_dir: Path | None) -> list[str]:
+    """Return the tmux `-e` flags of a card's session: its card, its run dir and the env of a board turn.
 
+    `buildlock.turn_env` sends its builds through the build queue, its side jobs into the card's slice and
+    bounds Gradle. Without it (until 2026-12-23) every open card built at once and swapped the PC to a crawl.
     `run_dir` None: one of kuhy's own sessions the board hosts (`sessions/termsession.py`): no card env, so
     the status hook leaves it alone, as in his terminal.
     """
-    env = ["-e", f"TODOIMPL_CARD={card}", "-e", f"TODOIMPL_RUN_DIR={run_dir}"] if run_dir is not None else []
+    if run_dir is None:
+        return []
+    env = {"TODOIMPL_CARD": card, "TODOIMPL_RUN_DIR": str(run_dir), **buildlock.turn_env(card)}
+    return [arg for key, value in env.items() for arg in ("-e", f"{key}={value}")]
+
+
+def start_argv(card: str, cwd: Path, run_dir: Path | None, line: str) -> list[str]:
+    """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh."""
     return [
-        "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd), *env,
+        "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd),
+        *card_env(card, run_dir),
         f"zsh -ic {shlex.quote(line)}",
         ";", "set-option", "-w", "-t", pane(card), "remain-on-exit", "on",  # also without the unit's conf
     ]  # fmt: skip
@@ -107,7 +118,8 @@ def start(card: str, cwd: Path, run_dir: Path | None, line: str) -> None:
         return
     trust.ensure(cwd)
     if exists(card):  # a dead pane (claude ended): run the new line in it
-        done = run("respawn-pane", "-k", "-t", pane(card), "-c", str(cwd), f"zsh -ic {shlex.quote(line)}")
+        env = card_env(card, run_dir)  # again: a session older than a new variable does not have it
+        done = run("respawn-pane", "-k", "-t", pane(card), "-c", str(cwd), *env, f"zsh -ic {shlex.quote(line)}")
     else:
         done = run(*start_argv(card, cwd, run_dir, line))
     if done.returncode != 0:
