@@ -64,6 +64,16 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - The shims reach claude's Bash tool through `CLAUDE_ENV_FILE` (`$TODOIMPL_HOME/shims-env/<card>.sh`, sourced
   before every Bash command), not a PATH prefix: kuhy's zshrc puts `~/.local/bin` (flutter, dart, uv, pytest)
   in front of any inherited PATH. MCP servers and hooks keep the plain PATH, so none of them can hold the lock.
+- One compile (38ffe144, d488fb1a): `flutter test` compiles every test file on its own, one after another, so 67
+  files took 67-127 s however wide the run. In a package whose `dart_test.yaml` holds the line
+  `# buildlock: one-compile` the wrapper adds `--experimental-faster-testing` (one compile, all files in one
+  `flutter_tester`; 38 s, the same 349 tests). It stays off for a single file, coverage, `--platform`, `-d` and
+  `integration_test`. The files then share one process: a test that waits a fixed real time for work of its own
+  fails there first; make it wait for the result. Opt in once the suite is green with the flag three times in a row.
+- APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
+  R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker
+  and first in line, so they overlap: 69 s became 47-55 s at the same load, with the same APK. kuhy's other Flutter
+  apps carry the same file.
 - Under a held lock `TODOIMPL_BUILD_LOCK_HELD=1` is set, so nested tools (flutter -> gradle -> java, uv ->
   pytest) run at once. A version or help probe (`--version`, `-version`, `version`, `--help`, `-h`, `-V`, `help` as
   the only argument) and a long-running server skip it, since it would hold a slot for as long as it serves

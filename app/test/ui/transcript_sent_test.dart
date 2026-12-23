@@ -44,8 +44,12 @@ void main() {
       ..follow(text: 'again')
       ..follow(text: 'again');
     expect(feed.sent, ['again', 'again']); // the prompt read before stays
+    // Until the later reads come in, however slow the PC is right now.
+    for (var i = 0; i < 1000 && feed.sent.length > 1; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
     await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(feed.sent, ['again']);
+    expect(feed.sent, ['again']); // and no later read takes the second copy
     feed.dispose();
   });
 
