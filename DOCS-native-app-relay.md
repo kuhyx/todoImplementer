@@ -14,7 +14,7 @@ this app's own Firebase session `~/.config/todoImplementer/firebase_auth.json` (
 `python3 -m tool.seed_session --client-id ... --client-secret ... --app todoImplementer`) and the passphrase in
 `~/.config/crdt-sync/password`. Missing any of them, it serves nothing, the board banner (`alert` kind `relay`)
 names the cause, and it retries after 5 s, 15 s, then every 60 s. Snap nodes are polled: board every 1 s,
-sessions 5 s, usage and merges 10 s. The FCM pinger plugs into `Publisher(on_board=...)` and `notify_test`.
+sessions 5 s, usage and merges 10 s; when no phone has sent a request for 10 minutes, 4 times slower. The FCM pinger plugs into `Publisher(on_board=...)` and `notify_test`.
 
 Live checks of a slot build (`phone_deploy.sh --slot`, `SYNC_NAMESPACE=sandbox/slotN`) run a scratch server with
 `TODOIMPL_RELAY_NAMESPACE=sandbox/slotN` (anything else outside `sandbox/<lowercase>` is refused): every path, the

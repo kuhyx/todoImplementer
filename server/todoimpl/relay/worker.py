@@ -85,15 +85,16 @@ def handlers(router: Router, publisher: Publisher, notify: Handler) -> dict[str,
         "notify_test": notify,
         "image_upload": imageupload.handle,
     }
-    return {name: by_day(handler) for name, handler in {**table, **local}.items()}
+    return {name: by_day(handler, publisher.touch) for name, handler in {**table, **local}.items()}
 
 
-def by_day(handler: Handler) -> Handler:
-    """Refuse the request while kuhy sleeps (DOCS-phone.md "Night"); serve it by day."""
+def by_day(handler: Handler, served: Callable[[], None]) -> Handler:
+    """Refuse the request while kuhy sleeps (DOCS-phone.md "Night"); by day call `served` and serve it."""
 
     async def run(body: dict[str, Any]) -> dict[str, Any]:
         if night.is_night():
             raise RequestError(code="disabled", message="night")
+        served()
         return await handler(body)
 
     return run

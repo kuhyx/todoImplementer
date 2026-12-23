@@ -1,6 +1,7 @@
 """Sealed snapshot nodes: snap/{board,usage,sessions,merges}, each exactly its GET body, then rev bumped.
 
-The worker reads each node from the Router on its own interval and writes it only when the JSON changed. A
+The worker reads each node from the Router on its own interval and writes it only when the JSON changed. The
+interval is short while a phone is looking (`touch`: it sent a request, as the app does when it starts). A
 client streams the clear `rev` counters and GETs a snap node when its counter moves. After a board write the
 `on_board` seam sees the old and the new board (the FCM pinger hooks in there,
 DOCS-native-app-relay-fcm.md "Notifications").
@@ -26,6 +27,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.relay")
 INTERVALS: Final = {"board": 1.0, "usage": 10.0, "sessions": 5.0, "merges": 10.0}
+# With no phone or page open, over half of the server's CPU built nodes nobody read (kuhy, 2026-12-23).
+IDLE_INTERVALS: Final = {"board": 4.0, "usage": 40.0, "sessions": 20.0, "merges": 40.0}
+WATCHED_S: Final = 600.0  # a phone counts as looking this long after its last request
 TICK: Final = 0.25  # no node is written more often than this
 
 
@@ -48,6 +52,11 @@ class Publisher:
         self._board: dict[str, Any] | None = None
         self.rev = dict.fromkeys(NODES, 0)
         self._lock = asyncio.Lock()
+        self._touched: float | None = None
+
+    def touch(self) -> None:
+        """Note a phone's request: every node is on its short interval for the next WATCHED_S."""
+        self._touched = self._clock()
 
     async def start(self) -> None:
         """Write meta and carry on from the counters already in the tree (a restart never moves rev back)."""
@@ -85,13 +94,18 @@ class Publisher:
         for name in self._sources:
             await self.publish(name, force=True)
 
+    def _intervals(self, now: float) -> Mapping[str, float]:
+        looking = self._touched is not None and now - self._touched < WATCHED_S
+        return INTERVALS if looking else IDLE_INTERVALS
+
     async def run(self) -> None:
-        """Poll each node on its interval until cancelled."""
-        due = dict.fromkeys(self._sources, 0.0)
+        """Poll each node on its interval until cancelled; the first round publishes them all."""
+        read: dict[str, float] = {}
         while True:
             now = self._clock()
-            for name, at in due.items():
-                if at <= now:
+            every = self._intervals(now)
+            for name in self._sources:
+                if name not in read or now - read[name] >= every.get(name, 1.0):
                     await self.publish(name)
-                    due[name] = now + INTERVALS.get(name, 1.0)
+                    read[name] = now
             await self._sleep(TICK)

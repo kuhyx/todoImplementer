@@ -68,15 +68,11 @@ def test_publish_only_on_change_and_the_board_seam(fake: FakeRtdb, caplog: pytes
     assert "cannot read usage" in caplog.text
 
 
-def test_run_polls_each_node_on_its_interval(fake: FakeRtdb, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(publisher_mod, "INTERVALS", {"board": 1.0})
+def reads_until(fake: FakeRtdb, end: float, touches: tuple[float, ...] = ()) -> list[float]:
+    """Run the publisher on a fake clock until `end`, a phone asking at each of `touches`; the board's reads."""
     clock = [0.0]
     reads: list[float] = []
-
-    async def sleep(seconds: float) -> None:
-        clock[0] += seconds
-        if clock[0] > 2.1:
-            raise StopLoopError
+    left = list(touches)
 
     def board() -> dict[str, Any]:
         reads.append(clock[0])
@@ -84,18 +80,31 @@ def test_run_polls_each_node_on_its_interval(fake: FakeRtdb, monkeypatch: pytest
 
     async def go() -> None:
         db = fake.rtdb()
-        pub = Publisher(
-            db,
-            {"board": board},
-            sleep=sleep,
-            clock=lambda: clock[0],
-        )
+
+        async def sleep(seconds: float) -> None:
+            clock[0] += seconds
+            if clock[0] > end:
+                raise StopLoopError
+            if left and clock[0] >= left[0]:
+                left.pop(0)
+                pub.touch()
+
+        pub = Publisher(db, {"board": board}, sleep=sleep, clock=lambda: clock[0])
         with pytest.raises(StopLoopError):
             await pub.run()
         await db.aclose()
 
     run(go())
-    assert reads == [0.0, 1.0, 2.0]
+    return reads
+
+
+def test_run_is_slow_with_no_phone_and_fast_from_its_first_request(fake: FakeRtdb) -> None:
+    assert reads_until(fake, 12.1, touches=(9.5,)) == [0.0, 4.0, 8.0, 9.5, 10.5, 11.5]
+
+
+def test_run_slows_down_once_the_phone_is_gone(fake: FakeRtdb, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(publisher_mod, "WATCHED_S", 3.0)
+    assert reads_until(fake, 12.1, touches=(0.25,)) == [0.0, 1.0, 2.0, 3.0, 7.0, 11.0]
 
 
 def test_sources_read_the_router(router: Router, backend: FakeBackend) -> None:

@@ -10,6 +10,7 @@ from todoimpl import night
 from todoimpl.http.routes import Router
 from todoimpl.relay import pinger
 from todoimpl.relay.pinger import Pinger
+from todoimpl.relay.publisher import Publisher
 
 
 def test_every_kind_is_refused_at_night(
@@ -23,6 +24,18 @@ def test_every_kind_is_refused_at_night(
 def test_by_day_a_kind_is_served(fake: FakeRtdb, router: Router) -> None:
     [result] = answer(fake, board_handlers(router), [req("snapshot_refresh", {})])
     assert result["ok"] is True
+
+
+def test_a_served_request_marks_a_phone_as_looking_a_night_one_does_not(
+    fake: FakeRtdb, router: Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    touches: list[int] = []
+    monkeypatch.setattr(Publisher, "touch", lambda _self: touches.append(1))
+    answer(fake, board_handlers(router), [req("notify_test", {})])
+    assert touches == [1]
+    monkeypatch.setenv("TODOIMPL_NIGHT", "00:00-23:59")
+    answer(fake, board_handlers(router), [req("notify_test", {})])
+    assert touches == [1]
 
 
 def test_a_night_ping_waits_for_the_morning(fake: FakeRtdb, monkeypatch: pytest.MonkeyPatch) -> None:
