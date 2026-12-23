@@ -27,6 +27,7 @@ readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the ca
 REAL=""
 BIN=""
 ARGS=()
+PARTS=() # what runs the tool instead of the tool itself: flutter_parts.py, for a big one-compile suite (tune)
 # A build is batch work: it yields CPU to claude and the desktop (idle IO class where ionice exists).
 # `nice -n` adds to the shim's own niceness, which ananicy-cpp sets to -4 for every bash (T2497): 39 lands on
 # 19 from any start, since the kernel clamps at 19.
@@ -193,7 +194,8 @@ one_compile() {
 # tune TOOL ARGS...: set ARGS to the whole command line, with `--concurrency=$TEST_JOBS` after `flutter test`
 # (also `fvm flutter test`) unless the caller already set a width (-j, --concurrency): an unbounded run starts
 # one flutter_tester per half the cores, about 12 on this PC, for every card at once. A package that asks for it
-# gets one compile for all its test files (one_compile).
+# gets one compile for all its test files (one_compile), and flutter_parts.py then runs a big suite as several
+# flutter runs side by side, since one compile also means one thread for all tests (1b05a45d).
 tune() {
 	local -a words=("$@") extra=()
 	local at=0 i wide=0
@@ -208,7 +210,10 @@ tune() {
 		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
 	done
 	((wide)) || extra+=("--concurrency=$TEST_JOBS")
-	one_compile "${words[@]:at+1}" && extra+=(--experimental-faster-testing)
+	if one_compile "${words[@]:at+1}"; then
+		extra+=(--experimental-faster-testing)
+		[[ -x /usr/bin/python3 && -e "$HERE/flutter_parts.py" ]] && PARTS=(/usr/bin/python3 -IS "$HERE/flutter_parts.py")
+	fi
 	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")
 }
 
@@ -243,7 +248,7 @@ run_locked() {
 	trap '[[ -n "$CHILD" ]] && kill -HUP "$CHILD" 2>/dev/null' HUP
 	tune "$@"
 	{ exec 6<&0; } 2>/dev/null || exec 6</dev/null
-	"${LOW[@]}" "$BIN" "${ARGS[@]:1}" <&6 6<&- {TFD}>&- 9>&- &
+	"${LOW[@]}" "${PARTS[@]}" "$BIN" "${ARGS[@]:1}" <&6 6<&- {TFD}>&- 9>&- &
 	CHILD=$!
 	exec 6<&-
 	local rc again
@@ -301,7 +306,7 @@ main() {
 	}
 	if [[ "${TODOIMPL_BUILD_LOCK_HELD:-}" == 1 || "$UNLOCKED" == 1 ]] || ! needs_lock "$@" || is_light "$@"; then
 		tune "$@"
-		exec "$REAL" "${ARGS[@]:1}"
+		exec "${PARTS[@]}" "$REAL" "${ARGS[@]:1}"
 	fi
 	BIN="$REAL"
 	run_locked "$@"

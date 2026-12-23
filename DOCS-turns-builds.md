@@ -72,6 +72,12 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   fails there first; make it wait for the result. Opt in once the suite is green with the flag three times in a row.
   A test that writes files takes its directory from `app/test/support/scratch.dart` (memory): on a disk the builds
   keep busy, one flush took seconds and three tests ran into their 30 s limit.
+- A big one-compile suite runs in parts (1b05a45d): one compile also means one thread for all tests, so kartka's
+  516 files took 80 s and its real-time tests starved. From 200 test files on, `flutter_parts.py` (copied next to
+  the wrapper) starts one flutter per 100 files, at most 4, side by side in the one slot. Each gets its share of
+  the files, `--concurrency=1` and its own build dir (`build/partN`, set through `XDG_CONFIG_HOME`), and the last
+  line sums them up. A run with `--file-reporter`, shards, `--machine`, a JSON reporter or `--update-goldens`
+  stays whole.
 - The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
 - APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
   R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker

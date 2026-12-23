@@ -38,6 +38,7 @@ SLOTS_VAR = "TODOIMPL_BUILD_SLOTS"  # tests pin it; the wrapper reads it too
 SLOTS_MARK = "@SLOTS@"
 WRAPPER = "buildlock.sh"
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
+PARTS = "flutter_parts.py"  # the wrapper runs a big one-compile test suite through it
 SHIM_DIR = "shims"
 ENV_DIR = "shims-env"
 # Real build tools only (`fvm` runs its pinned flutter by path: unshimmed it dodged the lock, T2488).
@@ -91,6 +92,7 @@ def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
     _put(base / QUEUE_LIB, Path(__file__).with_name(QUEUE_LIB).read_text(encoding="utf-8"), 0o644)
+    _put(base / PARTS, Path(__file__).with_name(PARTS).read_text(encoding="utf-8"), 0o644)
     source = Path(__file__).with_name(WRAPPER).read_text(encoding="utf-8")
     source = source.replace(LINTERS_MARK, " ".join(sorted(LINTERS))).replace(SLOTS_MARK, str(SLOTS))
     _put(wrapper, source, 0o755)
