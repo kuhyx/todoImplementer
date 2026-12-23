@@ -19,6 +19,7 @@ from . import merge as merge_http
 from . import sessions as sessions_http
 from .auth import check_post
 from .backend import ERROR_CODES, BackendError
+from .kept import Kept
 from .reply import Reply, error_reply, json_reply
 
 if TYPE_CHECKING:
@@ -113,11 +114,14 @@ class Router:
         self.token = token
         self.origins = origins
         self.build = build
+        self.kept = {
+            "/api/board": Kept(lambda: _guard(lambda: json_reply(self.backend.board()))),
+            "/api/usage": Kept(lambda: _guard(lambda: json_reply(self.backend.usage()))),
+            sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self))),
+        }
         self._simple: dict[str, Callable[[], Reply]] = {
             "/version": lambda: json_reply({"build": self.build, "version": __version__}),
-            "/api/board": lambda: json_reply(self.backend.board()),
-            "/api/usage": lambda: json_reply(self.backend.usage()),
-            sessions_http.GET_PATH: lambda: sessions_http.listing(self),
+            **{path: kept.get for path, kept in self.kept.items()},
             sessions_http.STATE_PATH: lambda: sessions_http.state(self),
         }
         self.sessions_runner: CommandRunner = SubprocessRunner()  # tests swap in a recorder
@@ -235,6 +239,8 @@ class Router:
             reply = _guard(lambda: partedit.handle(self.backend, edit.group(1), raw))
         else:
             reply = _guard(lambda: self._action(path, raw))
+        for kept in self.kept.values():
+            kept.wrote()
         return reply
 
     def start_card(self, card: str) -> Reply:  # noqa: D102 - the card's own Start click
