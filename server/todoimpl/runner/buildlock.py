@@ -64,9 +64,13 @@ GUARDS = ("flock",)
 # Wait shims: a long `timeout` around a waiter and a following `tail` end after 40 s (T2591, waitshim.sh).
 WAITS = ("timeout", "tail")
 WAIT_SOURCE = "waitshim.sh"
+# Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took 475 s of
+# CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB code cache, which R8
+# overflows ("Out of space in CodeCache").
+GRADLE_JVM = "-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"
 # Build tuning for every turn: no Gradle daemon left behind, bounded workers and heap, four cargo jobs.
 TUNING = {
-    "GRADLE_OPTS": "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx3g",
+    "GRADLE_OPTS": f'-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs="{GRADLE_JVM}"',
     "CARGO_BUILD_JOBS": "4",
 }
 # A card's build waits at most this many seconds per call for its turn (buildlock.sh CAP, stall-buildlock):

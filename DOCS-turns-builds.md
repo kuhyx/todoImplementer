@@ -118,7 +118,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   checks copy the context into their pool threads). Of the 212 min the analysis of 2026-11-19 called scheduler
   queueing, 139 min were kuhy's own spec answers and 73 min were checks queued here (T2187); `Engine._take` waits
   only on the usage limit, a retry timer and the per-repo lock (`DOCS-repotask.md`).
-- Turn env build tuning (`buildlock.TUNING`): `GRADLE_OPTS` (no daemon, 4 workers, `-Xmx3g`) and
+- Turn env build tuning (`buildlock.TUNING`): `GRADLE_OPTS` (no daemon, 4 workers, `-Xmx3g`, C1 and one GC thread:
+  kartka's release APK takes 42 s and 180 s of CPU, not 50 s and 475 s, 9b61aed5; it beats `~/.gradle/gradle.properties`) and
   `CARGO_BUILD_JOBS=4`; no `MAKEFLAGS` (make already runs one job; `-j4` would raise it). The standing prompt says a wait is normal and never to kill a waiting build.
 - An idle turn names its wait (T2124, `runner/bgwait.py`): once a turn's result is in and its stream has been
   silent 1 s, the follower looks every 1 s at the live shell jobs below claude. If a waiter on `build.lock` (a
