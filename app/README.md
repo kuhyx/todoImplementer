@@ -20,4 +20,4 @@ sign-in, unlock and the relay plug in next.
 - icon: shared family, key `todo_implementer` in `~/src/testsAndMisc/python_pkg/app_icons`
 
 CI (`../.github/workflows/app.yml`) analyses, tests and publishes a release-signed APK on every push to main
-that touches `app/`. versionCode is that workflow file's run number: never rename the file.
+that touches `app/`. versionCode is the commit count, as in kuhy's app store, so each can update the other's build.
