@@ -28,6 +28,8 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
 - The boxes of a card, a session and a new session save each change (`DraftKeeper.message` in
   `app/lib/ui/board/new_task_draft.dart`). Only an accepted send or an emptied box clears the draft; a refused send, a
   closed sheet, a reload and a restart do not. Each card and session has its own.
+- The editor of a card's part keeps its title and text the same way (`app/lib/ui/board/part_draft.dart`), and opens a
+  draft also when the PC does not answer. Its cancel drops the draft; a part changed since the draft was begun says so.
 - Images: files on the phone, the browser's Cache storage on the PC page (`draft_images_web.dart`). The preferences
   hold about 5 MB, too little for a few screenshots. A store that fails says so in the console.
 - The CSRF token is kept in `<run root>/kept/csrf-token` (mode 0600, `http/auth.py`). One token per start refused an

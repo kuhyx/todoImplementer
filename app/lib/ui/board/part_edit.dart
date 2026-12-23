@@ -6,6 +6,8 @@
 /// draws it (kuhy, 2026-12-15: the one-format sheet had dropped it).
 library;
 
+import 'dart:async';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,11 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart' show kDetailPatience;
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/board/part_draft.dart';
+
+/// Under a draft whose part was changed elsewhere after it was begun.
+const kPartMoved =
+    'Your draft. The part has changed since: cancel, then edit, shows it.';
 
 /// The parts of [card], each with its pencil, and the one open editor.
 class PartEdits extends StatefulWidget {
@@ -47,6 +54,23 @@ class PartEditsState extends State<PartEdits> {
   String? _open;
   String? _busy;
   RelayFailed? _failure;
+  PartText _from = (title: '', body: ''); // the open part's own text
+  bool _moved = false; // it changed after the shown draft was begun
+
+  @override
+  void initState() {
+    super.initState();
+    _title.addListener(_keep);
+    _body.addListener(_keep);
+  }
+
+  /// Every change of the open editor goes to its draft.
+  void _keep() {
+    final part = _open;
+    if (part == null) return;
+    final now = (title: _title.text, body: _body.text);
+    unawaited(keepPartDraft(widget.card.id, part, (now: now, from: _from)));
+  }
 
   @override
   void dispose() {
@@ -68,12 +92,31 @@ class PartEditsState extends State<PartEdits> {
     final out = await widget.relay.send('task_detail', {
       'card': widget.card.id,
     }, timeout: kDetailPatience);
+    final draft = await loadPartDraft(widget.card.id, p.id);
     if (!mounted) return;
     setState(() => _busy = null);
-    if (out is RelayFailed) return _fail(out);
-    _title.text = _shown[p.id] ?? p.titleSource ?? p.title;
-    _body.text = partBodies((out as RelayOk).data)[p.id] ?? '';
-    setState(() => _open = p.id);
+    if (out is RelayFailed) _fail(out);
+    final own = out is RelayOk
+        ? (
+            title: _shown[p.id] ?? p.titleSource ?? p.title,
+            body: partBodies(out.data)[p.id] ?? '',
+          )
+        : draft?.from; // unread: only a draft can be shown
+    if (own == null) return;
+    _open = null; // the last part's draft stays as it was typed
+    final (:title, :body) = draft?.now ?? own;
+    _title.text = title;
+    _body.text = body;
+    setState(() {
+      _from = draft?.from ?? own;
+      _moved = draft != null && draft.from != own;
+      _open = p.id;
+    });
+  }
+
+  void _cancel(RepoPart p) {
+    unawaited(dropPartDraft(widget.card.id, p.id));
+    setState(() => _open = null);
   }
 
   Future<void> _save(RepoPart p) async {
@@ -89,6 +132,8 @@ class PartEditsState extends State<PartEdits> {
       'card': widget.card.id,
       'args': {'part': p.id, 'title': title, 'body': _body.text},
     });
+    // also when the sheet is closed by now
+    if (out is RelayOk) await dropPartDraft(widget.card.id, p.id);
     if (!mounted) return;
     setState(() => _busy = null);
     if (out is RelayFailed) {
@@ -163,7 +208,11 @@ class PartEditsState extends State<PartEdits> {
           enabled: free,
           minLines: 3,
           maxLines: 10,
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.notes)),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.notes),
+            helperText: _moved ? kPartMoved : null,
+            helperMaxLines: 2,
+          ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -172,7 +221,7 @@ class PartEditsState extends State<PartEdits> {
               key: ValueKey('part-cancel-${p.id}'),
               tooltip: 'cancel',
               icon: const Icon(Icons.close, semanticLabel: 'Cancel'),
-              onPressed: free ? () => setState(() => _open = null) : null,
+              onPressed: free ? () => _cancel(p) : null,
             ),
             IconButton.filledTonal(
               key: ValueKey('part-save-${p.id}'),
