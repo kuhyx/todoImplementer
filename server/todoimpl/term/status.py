@@ -110,6 +110,25 @@ def _records(path: Path) -> list[dict[str, Any]]:
     return out
 
 
+# What a transcript's tail said, by path, for as long as the file is the same (mtime_ns, size): the watch
+# asks every 3 s per card, and most sessions rest. Only the verdict is kept, never the parsed records.
+_READ: dict[tuple[str, Path], tuple[tuple[int, int], Any]] = {}
+READ_MAX = 512
+
+
+def _once[T](path: Path, fold: Callable[[list[dict[str, Any]]], T]) -> T:
+    """Return `fold(_records(path))`, computed once per version of the file."""
+    st = path.stat()  # before the read: a write in between is read again next time
+    sig, key = (st.st_mtime_ns, st.st_size), (fold.__name__, path)
+    hit = _READ.get(key)
+    if hit is None or hit[0] != sig:
+        if len(_READ) >= READ_MAX:
+            _READ.clear()
+        hit = _READ[key] = (sig, fold(_records(path)))
+    found: T = hit[1]
+    return found
+
+
 def _text(content: object) -> str:
     if isinstance(content, str):
         return content
@@ -193,7 +212,7 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
             return View("lost" if term else "blocked", shown(screen()), sid, path)
         return View("working", "", sid, path)  # just started: no SessionStart yet
     mtime = transcript.stat().st_mtime
-    state, reply = _turn(_records(transcript))
+    state, reply = _once(transcript, _turn)
     note = term.get("notification") or {}
     if note.get("type") == "permission_prompt" and float(note.get("at") or 0) >= mtime - 1:
         return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
@@ -236,7 +255,7 @@ def last_reply(transcript: str | None, limit: int = 6000) -> str:
     """Return the session's last reply in full (its end when longer than `limit`), "" when none reads."""
     path = Path(transcript) if isinstance(transcript, str) else None
     try:
-        reply = _last_reply(_records(path)) if path is not None and path.is_file() else ""
+        reply = _once(path, _last_reply) if path is not None and path.is_file() else ""
     except OSError:
         return ""
     return reply[-limit:]

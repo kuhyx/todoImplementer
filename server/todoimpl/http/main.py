@@ -72,7 +72,11 @@ def serve(
 ) -> None:
     """Bind and serve until shutdown() is called on the server (or the process is stopped)."""
     build = build or git_build_id(REPO)
-    server = make_server(backend, host, port, dist=dist, build=build, build_name=git_build_name(REPO))
+    store = run_root() / "kept"  # the last board and usage: the first page after a restart shows at once
+    store.mkdir(parents=True, exist_ok=True)
+    server = make_server(
+        backend, host, port, dist=dist, build=build, build_name=git_build_name(REPO), store=store
+    )
     relay.start(server.router, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
     try:
         server.serve_forever()

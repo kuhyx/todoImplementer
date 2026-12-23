@@ -24,6 +24,7 @@ from .reply import Reply, error_reply, json_reply
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
+    from pathlib import Path
 
     from .backend import Backend
     from .static import StaticSite
@@ -106,7 +107,14 @@ class Router:
     """Maps requests onto the Backend and the static site."""
 
     def __init__(
-        self, backend: Backend, site: StaticSite, *, token: str, origins: tuple[str, ...], build: str
+        self,
+        backend: Backend,
+        site: StaticSite,
+        *,
+        token: str,
+        origins: tuple[str, ...],
+        build: str,
+        store: Path | None = None,
     ) -> None:
         """Wire the collaborators; token and origins gate every POST."""
         self.backend = backend
@@ -115,8 +123,14 @@ class Router:
         self.origins = origins
         self.build = build
         self.kept = {
-            "/api/board": Kept(lambda: _guard(lambda: json_reply(self.backend.board()))),
-            "/api/usage": Kept(lambda: _guard(lambda: json_reply(self.backend.usage()))),
+            "/api/board": Kept(
+                lambda: _guard(lambda: json_reply(self.backend.board())),
+                store and store / "board.json",
+                version=build,
+            ),
+            "/api/usage": Kept(
+                lambda: _guard(lambda: json_reply(self.backend.usage())), store and store / "usage.json"
+            ),
             sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self))),
         }
         self._simple: dict[str, Callable[[], Reply]] = {

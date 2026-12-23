@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.board.state import load, run_dir
+from todoimpl.board.state import load, peek, run_dir
 from todoimpl.http.backend import BackendError
 from todoimpl.runner import crithash
 
@@ -158,7 +158,7 @@ class AskService:
         now, count = self._clock(), 0
         for task in self.cache.snapshot().tasks:
             directory = run_dir(self.root, task.id)
-            run = load(directory)
+            run = peek(directory)
             asks = source(task.body, run, task.parts)
             if asks:
                 scope = _scope(asks, work_asks(task.body, run, task.parts))

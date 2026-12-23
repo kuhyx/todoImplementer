@@ -6,6 +6,7 @@ survives a newer writer and a load/save cycle never drops them.
 
 from __future__ import annotations
 
+import copy
 import fcntl
 import json
 import os
@@ -251,6 +252,36 @@ def load(directory: Path | str) -> RunState | None:
         raise StateError(msg) from exc
 
 
+# Parsed states by path, for `peek`: (mtime_ns, size, inode) -> the state. `save` replaces the file, so every
+# write is a new inode. A board of ~330 runs plus every umbrella child reads ~1,000 states, each second.
+_PEEKED: dict[str, tuple[tuple[int, int, int], RunState]] = {}
+PEEK_MAX = 20_000
+
+
+def peek(directory: Path | str) -> RunState | None:
+    """Return what `load` returns, parsed once per version of the file. For readers only.
+
+    The caller gets its own RunState, but the lists and dicts inside are shared: build new ones
+    (`replace(run, extra={...})`), never change them. A caller that saves the state uses `load`.
+    """
+    path = os.path.join(directory, FILE)  # noqa: PTH118 - no Path per state
+    try:
+        st = os.stat(path)  # noqa: PTH116
+    except OSError:
+        _PEEKED.pop(path, None)
+        return load(directory)
+    sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+    hit = _PEEKED.get(path)
+    if hit is None or hit[0] != sig:
+        found = load(directory)
+        if found is None:
+            return None
+        if len(_PEEKED) >= PEEK_MAX:
+            _PEEKED.clear()
+        hit = _PEEKED[path] = (sig, found)
+    return copy.copy(hit[1])
+
+
 def save(directory: Path, state: RunState) -> None:
     """Write state.json atomically (tmp file + os.replace) while holding an exclusive flock."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -271,12 +302,12 @@ def save(directory: Path, state: RunState) -> None:
 
 
 def load_runs(root: Path, task_ids: list[str]) -> dict[str, RunState]:
-    """Return the run of every task that has one; an unreadable state becomes a failed run saying why."""
+    """Return the run of every task that has one (`peek`: readers only); an unreadable state is a failed run."""
     runs: dict[str, RunState] = {}
     base = os.fspath(root)
     for task_id in task_ids:
         try:
-            run = load(os.path.join(base, task_id))  # noqa: PTH118 - no Path per run
+            run = peek(os.path.join(base, task_id))  # noqa: PTH118 - no Path per run
         except StateError as exc:
             run = RunState(task_id=task_id, stage="failed", error=str(exc))
         if run is not None:

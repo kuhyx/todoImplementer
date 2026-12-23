@@ -82,12 +82,12 @@ type Loaded = list[tuple[dict[str, Any], RunState | None]]  # each child of the 
 
 
 def _loaded(run_dir: Path, st: RunState) -> Loaded:
-    """Return each child with its state, read once: the rows and the wait line share the one read."""
+    """Return each child with its state (`peek`: read only), read once: the rows and the wait line share the one read."""
     base = os.path.join(run_dir, CHILDREN_DIR)  # noqa: PTH118 - no Path per child on the board's path
     out: Loaded = []
     for kid in st.extra.get(RECORD, {}).get("kids", []):
         try:
-            child = store.load(os.path.join(base, kid["id"]))  # noqa: PTH118
+            child = store.peek(os.path.join(base, kid["id"]))  # noqa: PTH118
         except StateError as exc:  # as `child_state`: an unreadable one reads as a failed run that says why
             child = store.RunState(task_id=kid["id"], stage="failed", error=str(exc))
         out.append((kid, child))

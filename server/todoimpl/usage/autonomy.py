@@ -5,13 +5,14 @@ Higher is better for `done_unassisted`; lower is better (target 0) for the other
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.board.parse import StateError
-from todoimpl.board.state import RunState, load
+from todoimpl.board.state import RunState, peek
 from todoimpl.runner.live import verdict
 from todoimpl.runner.parsing import parse_criteria, parse_live
 from todoimpl.usage.asks import is_permission_ask, turns
@@ -44,6 +45,51 @@ class Tally:
     def add(self, name: str, epoch: float, amount: int) -> None:
         """Add `amount` to the metric's week (an amount of 0 still opens the week)."""
         self.counts[name][week_of(epoch)] += amount
+
+    def merge(self, other: Tally) -> None:
+        """Add one card's numbers."""
+        self.cards += other.cards
+        self.backfilled += other.backfilled
+        self.finished.update(other.finished)
+        self.unassisted.update(other.unassisted)
+        for name in COUNTS:
+            self.counts[name].update(other.counts[name])
+
+
+# A card's numbers for as long as its files are the same. Its dir's own mtime moves with every new file and
+# every state.json (`state.save` replaces it); the files written in place are stamped one by one.
+_CARDS: dict[str, tuple[tuple[int, ...], Tally]] = {}
+IN_PLACE = ("interventions.jsonl", "events.jsonl", "plan.md", "live_check.md")
+
+
+def _stamp(directory: str) -> tuple[int, ...]:
+    stamp = [os.stat(directory).st_mtime_ns]  # noqa: PTH116 - no Path per file, 330 cards each 10 s
+    for name in IN_PLACE:
+        try:
+            st = os.stat(f"{directory}/{name}")  # noqa: PTH116
+        except OSError:
+            stamp.append(0)
+        else:
+            stamp += (st.st_mtime_ns, st.st_size)
+    return tuple(stamp)
+
+
+def _card(directory: Path) -> Tally | None:
+    """Return one card's tally, read again only when a file of the card changed; None without a run."""
+    path = os.fspath(directory)
+    try:
+        stamp = _stamp(path)
+        hit = _CARDS.get(path)
+        if hit is None or hit[0] != stamp:
+            state = peek(directory)
+            if state is None:
+                return None
+            tally = Tally()
+            _tally_card(tally, directory, state)
+            hit = _CARDS[path] = (stamp, tally)
+    except StateError, FileNotFoundError:
+        return None
+    return hit[1]
 
 
 def _finished_at(state: RunState) -> float | None:
@@ -105,12 +151,8 @@ def autonomy_summary(root: Path) -> dict[str, Any]:
     """Build the `autonomy` block of GET /api/usage (see contracts/autonomy.schema.json)."""
     tally = Tally()
     for directory in sorted(root.glob("*/")):
-        try:
-            state = load(directory)
-        except StateError:
-            continue
-        if state is not None:
-            _tally_card(tally, directory, state)
+        if (card := _card(directory)) is not None:
+            tally.merge(card)
     done, finished = sum(tally.unassisted.values()), sum(tally.finished.values())
     out: dict[str, Any] = {
         "done_unassisted": {

@@ -177,7 +177,7 @@ class Autopilot:
     def look(self, card: CardTask) -> str:
         """Move one automatic card on; return what it did (a word for the log and the tests)."""
         try:
-            st = store.load(store.run_dir(self.root, card.id))
+            st = store.peek(store.run_dir(self.root, card.id))
         except StateError:
             return "unreadable"
         if st is None or st.stage != TERM_STAGE:

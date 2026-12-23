@@ -29,7 +29,7 @@ def cards(root: Path) -> list[str]:
     out = []
     for path in root.glob("*/state.json"):
         try:
-            st = store.load(path.parent)
+            st = store.peek(path.parent)
         except Exception:  # noqa: BLE001, S112 - one bad state never stops the watch
             continue
         if st is not None and st.stage == STAGE:
@@ -42,6 +42,9 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
     """Read one card's session (tmux and files, outside `lock`) and store its view; True when it changed."""
     run_dir = root / card
     view = status.read(run_dir, alive=host.alive(card), now=now, screen=lambda: host.screen(card)).as_dict()
+    seen = store.peek(run_dir)
+    if seen is not None and seen.stage == STAGE and seen.extra.get(KEY) == view:
+        return False
     with lock or threading.Lock():
         st = store.load(run_dir)
         if st is None or st.stage != STAGE or st.extra.get(KEY) == view:

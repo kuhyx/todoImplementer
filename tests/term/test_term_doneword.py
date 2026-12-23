@@ -111,7 +111,7 @@ def test_board_sessions_lists_open_and_recent_done_but_not_a_continued_link(monk
         )
     }
     view = SimpleNamespace(sessions=sessions, rows={})
-    monkeypatch.setattr(api, "_view", lambda: view)
+    monkeypatch.setattr(api, "_view", lambda **_: view)
     monkeypatch.setattr(api, "read_marks", lambda _p: {_ids(6): {"mark": "done", "at": 1}})
     shown, done, _ = api.board_sessions()
     assert [s.id for s in shown] == [_ids(1)]
