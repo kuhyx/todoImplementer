@@ -164,6 +164,7 @@ def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword se
     dist: Path = DEFAULT_DIST,
     build: str = "unknown",
     build_name: str | None = None,
+    store: Path | None = None,
 ) -> AppServer:
     """Bind a server on a loopback address; the bound loopback origin is always an allowed Origin."""
     if host not in LOOPBACK:
@@ -174,6 +175,11 @@ def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword se
     origins = (*DEFAULT_ORIGINS, f"http://127.0.0.1:{server.server_address[1]}")
     server.gate = Gate.create(server.server_address[1])
     server.router = Router(
-        backend, StaticSite(dist, token, build, build_name), token=token, origins=origins, build=build
+        backend,
+        StaticSite(dist, token, build, build_name),
+        token=token,
+        origins=origins,
+        build=build,
+        store=store,
     )
     return server

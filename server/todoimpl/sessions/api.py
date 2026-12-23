@@ -123,10 +123,10 @@ class _View:
     rows: dict[str, dict[str, Any]]
 
 
-def _view() -> _View:
+def _view(*, lazy: bool = False) -> _View:
     """Scan, settle each status by whether its claude still runs, then lay the phone and page turns over it."""
     rows = phonestore.settle()
-    sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows))
+    sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows), lazy=lazy)
     running = live.running()
     settled = live.settle(sessions, running)
     return _View(_with_turns(settled, rows, running), scanned, running, rows)
@@ -307,7 +307,7 @@ def board_sessions() -> tuple[list[Session], list[Session], Chains]:
     newer one continues (`cont-auto-` chains): the chain shows once, as its newest session (kuhy, 2026-12-15:
     "I cannot find yesterday's done cs2 session"; a done session used to leave the board altogether).
     """
-    view = _view()
+    view = _view(lazy=True)  # each second, for the relay and the page
     marks = read_marks(marks_path())
     chains = Chains(view.sessions)
     shown: list[Session] = []

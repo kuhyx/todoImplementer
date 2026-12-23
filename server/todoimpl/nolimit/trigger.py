@@ -37,7 +37,7 @@ def _paused(root: Path) -> Iterator[RunState]:
         if not (directory / store.FILE).is_file():
             continue
         try:
-            st = store.load(directory)
+            st = store.peek(directory)
         except StateError:
             continue
         if st is not None and st.stage == PAUSED:

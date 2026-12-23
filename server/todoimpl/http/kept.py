@@ -9,12 +9,13 @@ nothing kept waits for its build, unless `store` holds the answer of the server 
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import threading
 import time
 from typing import TYPE_CHECKING
 
-from .reply import Reply
+from .reply import Reply, json_reply
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -29,9 +30,14 @@ OK = 200
 class Kept:
     """One GET's answer: built single-flight, handed out stale rather than late."""
 
-    def __init__(self, build: Callable[[], Reply], store: Path | None = None) -> None:
-        """`build` never raises (the routes' `_guard`); `store` keeps the last good body across restarts."""
-        self._build, self._store = build, store
+    def __init__(
+        self, build: Callable[[], Reply], store: Path | None = None, *, version: str | None = None
+    ) -> None:
+        """`build` never raises (the routes' `_guard`); `store` keeps the last good body across restarts.
+
+        `version` is this server's build id: it replaces the `build` field of a body the last server stored.
+        """
+        self._build, self._store, self._version = build, store, version
         self._cond = threading.Condition()
         self._reply = self._stored()
         self._writes = 0  # clicks so far
@@ -43,14 +49,25 @@ class Kept:
     def _stored(self) -> Reply | None:
         if self._store is None:
             return None
-        with contextlib.suppress(OSError):
-            return Reply(OK, self._store.read_bytes(), headers=(("Cache-Control", "no-store"),))
+        with contextlib.suppress(OSError, ValueError):
+            body = json.loads(self._store.read_bytes())
+            if self._version is not None and "build" in body:
+                body["build"] = self._version
+            return json_reply(body)
         return None
 
     def wrote(self) -> None:
         """Something changed through a click: a build that began before now is old."""
         with self._cond:
             self._writes += 1
+
+    def built(self) -> Reply:
+        """Return `get`, but never the last server's answer: the first call waits for a build (the relay's)."""
+        with self._cond:
+            if not self._done:
+                self._start()
+                self._cond.wait_for(lambda: self._done > 0)
+        return self.get()
 
     def get(self) -> Reply:
         """Return the newest answer the wait allows."""

@@ -55,3 +55,18 @@ def test_a_restart_answers_with_the_stored_body(tmp_path: Path) -> None:
 
     assert Kept(slow, store).get().body == b'"kept"'
     gate.set()
+
+
+def test_a_stored_board_carries_this_servers_build_and_the_relay_waits_for_a_new_one(tmp_path: Path) -> None:
+    store = tmp_path / "board.json"
+    store.write_text('{"build":"old","columns":[]}')
+    kept = Kept(lambda: json_reply({"build": "new", "columns": [1]}), store, version="new")
+    assert kept._reply is not None
+    assert kept._reply.body == b'{"build":"new","columns":[]}'
+    assert kept.built().body == b'{"build":"new","columns":[1]}'  # a ping never compares with the stored one
+
+
+def test_a_torn_store_reads_as_none(tmp_path: Path) -> None:
+    store = tmp_path / "board.json"
+    store.write_text('{"build":')
+    assert Kept(lambda: json_reply(1), store).get().body == b"1"
