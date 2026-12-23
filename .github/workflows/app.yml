@@ -2,7 +2,7 @@ name: App
 
 # Only the Flutter app (phone APK and PC page) is built here; the Python server
 # keeps its local `make fast` gate. Path-filtered so server-only commits
-# do not spend runs (versionCode = run_number of THIS file, see below).
+# do not spend runs.
 on:
   push:
     branches: [main]
@@ -36,9 +36,11 @@ jobs:
   # it to Releases. Gated on `app` so a commit that fails the tests never
   # reaches the releases page.
   #
-  # NOTE: versionCode is github.run_number, which is per-workflow-FILE. Never
-  # rename or replace this file — the counter resets to 1, versionCode goes
-  # backwards, and Android silently refuses every future update.
+  # NOTE: versionCode is the commit count (`git rev-list --count HEAD`), as in
+  # kuhy's app store and phone_deploy. It was github.run_number until
+  # 2026-12-23: build 110 could not go over the store's builds, whose codes
+  # were past 660, since Android refuses a lower code. The checkout below
+  # needs fetch-depth: 0; a shallow clone counts 1 commit.
   release:
     name: release (APK)
     needs: app
@@ -52,6 +54,13 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          # versionCode is the commit count; a shallow clone would report 1.
+          fetch-depth: 0
+
+      - name: Derive versionCode from the commit count
+        id: vc
+        run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -68,7 +77,7 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          # 0.1.0+1 -> 0.1.0; the +build part is replaced by the run number.
+          # 0.1.0+1 -> 0.1.0; the +build part is replaced by the commit count.
           raw=$(grep -m1 -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*//')
           semver=${raw%%+*}
           if ! echo "$semver" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -126,7 +135,7 @@ jobs:
         run: |
           flutter build apk --release \
             --build-name="${{ steps.ver.outputs.semver }}" \
-            --build-number="${{ github.run_number }}"
+            --build-number="${{ steps.vc.outputs.code }}"
 
       # Fail closed. `findByName("release") ?: debug` silently falls back to
       # the debug key if key.properties is misplaced, producing a green build
@@ -154,7 +163,7 @@ jobs:
         id: art
         run: |
           set -euo pipefail
-          out="todo-implementer-${{ steps.ver.outputs.semver }}-build.${{ github.run_number }}.apk"
+          out="todo-implementer-${{ steps.ver.outputs.semver }}-build.${{ steps.vc.outputs.code }}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$out"
           echo "path=$out" >> "$GITHUB_OUTPUT"
 
@@ -163,12 +172,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v${{ steps.ver.outputs.semver }}-build.${{ github.run_number }}"
+          tag="v${{ steps.ver.outputs.semver }}-build.${{ steps.vc.outputs.code }}"
+          # A manual rebuild of the same commit has the same code: it replaces the APK.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${{ steps.art.outputs.path }}" --clobber; exit 0
+          fi
           gh release create "$tag" "${{ steps.art.outputs.path }}" \
             --prerelease \
             --target "${{ github.sha }}" \
             --title "$tag" \
-            --notes "Automated build of ${{ github.sha }} (versionCode ${{ github.run_number }})."
+            --notes "Automated build of ${{ github.sha }} (versionCode ${{ steps.vc.outputs.code }})."
 
       # Cut a clean vX.Y.Z the first time a pubspec version is seen. A failing
       # `gh release view` is the "not published yet" signal, which also covers
@@ -188,4 +201,4 @@ jobs:
           gh release create "$tag" "${{ steps.art.outputs.path }}" \
             --target "${{ github.sha }}" \
             --title "$tag" \
-            --notes "Release $tag (versionCode ${{ github.run_number }})."
+            --notes "Release $tag (versionCode ${{ steps.vc.outputs.code }})."
