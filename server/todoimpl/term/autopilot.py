@@ -124,7 +124,14 @@ def opus(root: Path) -> Callable[[str], str]:
     """Return the default decider: a narrow, tool-less Opus one-shot whose cost is recorded."""
 
     def decide(prompt: str) -> str:
-        return oneshot.run(prompt, model=modelfeed.newest("opus"), kind="autopilot", root=root, timeout=TIMEOUT, error=OverseerError)
+        return oneshot.run(
+            prompt,
+            model=modelfeed.newest("opus"),
+            kind="autopilot",
+            root=root,
+            timeout=TIMEOUT,
+            error=OverseerError,
+        )
 
     return decide
 
@@ -221,7 +228,9 @@ class Autopilot:
             return "wait"
         try:
             self._send(card.id, text)
-        except Exception as exc:  # tmux refused, or the run moved on: the next look after the wait tries again
+        except (
+            Exception
+        ) as exc:  # tmux refused, or the run moved on: the next look after the wait tries again
             log.warning("autopilot: could not type into %s: %s", card.id, exc)
             self._mark(card.id, autorun.KEY, {**new, "error": f"send failed: {exc}"[:300]})
             return "send failed"

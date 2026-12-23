@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import pytest
 from todoimpl.usage import cost, events, summary, usage_summary
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    import pytest
 
 
 def test_t1910_an_unchanged_stream_is_read_once_across_requests(

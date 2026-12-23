@@ -23,12 +23,16 @@ HOOK = Path(status.__file__).parent / "hooks" / "ti_status.py"
 NOW_NS = time.time_ns()
 
 
-@pytest.mark.parametrize("text", ["yes we are done", "Yes, we're done!", "  YES WE ARE DONE.  ", "yes, we are done"])
+@pytest.mark.parametrize(
+    "text", ["yes we are done", "Yes, we're done!", "  YES WE ARE DONE.  ", "yes, we are done"]
+)
 def test_the_words_count(text: str) -> None:
     assert doneword.said(text)
 
 
-@pytest.mark.parametrize("text", ["are we done?", "yes we are done, but fix the README", "we are done", None, ""])
+@pytest.mark.parametrize(
+    "text", ["are we done?", "yes we are done, but fix the README", "we are done", None, ""]
+)
 def test_other_prompts_do_not(text: str | None) -> None:
     assert not doneword.said(text)
 
@@ -59,7 +63,9 @@ def _card(root: Path, card: str, stamp: float | None) -> None:
     run_dir = root / card
     run_dir.mkdir()
     store.save(run_dir, store.RunState(task_id=card, stage="term", assignee="claude", updated=1.0))
-    (run_dir / "term.json").write_text(json.dumps({} if stamp is None else {doneword.KEY: stamp}), encoding="utf-8")
+    (run_dir / "term.json").write_text(
+        json.dumps({} if stamp is None else {doneword.KEY: stamp}), encoding="utf-8"
+    )
 
 
 def test_the_loop_closes_a_card_that_heard_the_words_once(tmp_path: Path) -> None:
@@ -86,7 +92,9 @@ def test_a_refused_close_is_logged_and_not_retried(tmp_path: Path) -> None:
     assert calls == ["aaaaaaaa-0"]
 
 
-def _session(sid: str, *, status: str = "untagged", user: str = "go", title: str = "t", age_days: float = 0) -> Session:
+def _session(
+    sid: str, *, status: str = "untagged", user: str = "go", title: str = "t", age_days: float = 0
+) -> Session:
     return Session(
         id=sid, cwd="/home/kuhy/x", title=title, status=status, last_ts="2026-12-14T08:00:00.000Z",
         last_user=user, last_assistant="All pushed.", mtime_ns=NOW_NS - int(age_days * 86_400e9), path="/x",
@@ -98,7 +106,9 @@ def _ids(n: int) -> str:
     return f"{n:08d}-2222-4333-8444-555555555555"
 
 
-def test_board_sessions_lists_open_and_recent_done_but_not_a_continued_link(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_board_sessions_lists_open_and_recent_done_but_not_a_continued_link(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     sessions = {
         s.id: s
         for s in (

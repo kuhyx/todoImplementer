@@ -64,7 +64,6 @@ def test_missing_run_root_adds_nothing(rig: Rig) -> None:
     assert len(rig.backend.cache.snapshot().tasks) == 1
 
 
-
 def _reads(fake: FakeTodoMcp) -> int:
     return sum(1 for name, _ in fake.calls if name == "get_task")
 

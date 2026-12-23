@@ -16,6 +16,7 @@ Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule
 Phone over mobile data (Host-based device gate, pairing QR, cookie, device store, exemptions): `DOCS-phone.md`.
 Native Flutter app (phone + PC, Firebase RTDB relay, FCM pings; the PC page is the same app): `DOCS-native-app.md`; relay kinds,
 nodes and guards: `DOCS-native-app-relay.md`; FCM notifications: `DOCS-native-app-relay-fcm.md`.
+Page load budget (1 s), kept answers, message drafts, the kept CSRF token: `DOCS-page-load.md`.
 App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
 the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
 One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`.

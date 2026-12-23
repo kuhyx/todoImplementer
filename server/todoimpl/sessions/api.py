@@ -287,12 +287,7 @@ def state_listing(runner: CommandRunner) -> dict[str, Any]:
     sessions, _ = _scan()
     marks = read_marks(marks_path())
     horizon_ns = time.time_ns() - WINDOW_DAYS * 86_400 * 1_000_000_000
-    open_ones = [
-        s
-        for s in sessions.values()
-        if not _closed(s, marks.get(s.id))
-        and s.mtime_ns >= horizon_ns
-    ]
+    open_ones = [s for s in sessions.values() if not _closed(s, marks.get(s.id)) and s.mtime_ns >= horizon_ns]
     return STATE.compute(runner, open_ones)
 
 

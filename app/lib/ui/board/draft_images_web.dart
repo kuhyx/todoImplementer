@@ -3,12 +3,13 @@
 library;
 
 import 'dart:js_interop';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:todo_implementer/ui/board/draft_images_base.dart';
 
 export 'package:todo_implementer/ui/board/draft_images_base.dart';
 
+@JS('Response')
 extension type _Response._(JSObject _) implements JSObject {
   external factory(JSAny body);
   external JSPromise<JSArrayBuffer> arrayBuffer();
@@ -53,8 +54,8 @@ class CacheDraftImages implements DraftImages {
         if (reply == null) break;
         found.add((await reply.arrayBuffer().toDart).toDart.asUint8List());
       }
-    } on Object {
-      // Blocked: what was read so far.
+    } on Object catch (e) {
+      debugPrint('TodoImpl: DRAFT IMAGES UNREADABLE in $name: $e');
     }
     return found;
   }
@@ -73,8 +74,9 @@ class CacheDraftImages implements DraftImages {
       while ((await cache.delete('/draft/$extra').toDart).toDart) {
         extra++;
       }
-    } on Object {
-      // Blocked or full: the images live in the page.
+    } on Object catch (e) {
+      // Blocked or full: the images live in the page only.
+      debugPrint('TodoImpl: DRAFT IMAGES NOT KEPT in $name: $e');
     }
   }
 }
