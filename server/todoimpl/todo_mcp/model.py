@@ -38,3 +38,4 @@ class Task:
     priority: str
     done_check: str | None
     created_by: str = "kuhy"
+    evidence: str | None = None  # what its close said; `merged into <id8>`: the work goes on in that note

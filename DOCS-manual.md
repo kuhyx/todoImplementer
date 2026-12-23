@@ -43,7 +43,10 @@ The todo app lists open notes only, so a done note used to leave the board (a ru
   parts loses a part when its note is done; once every part is done it goes to Done manually. A part never stops
   the run.
 - Never touched: a run that is `shipping`, a note this process closed itself (`TodoClient.closed_here`:
-  Ship, merge, migrate, the API key monitor), a failed refresh. Notes are never reopened or deleted.
+  Ship, merge, migrate, the API key monitor), a note or section closed as `merged into <id>`, a failed
+  refresh. Notes are never reopened or deleted.
+  - `closed_here` is empty after a restart. Until 2026-12-23 a deploy so ended the running terminals of three cards
+    kuhy had merged into an umbrella two hours before.
 - Asked at most 10 cards per tick; a card whose note is still open is asked again after 60 s; an unanswered one
   is retried at the next snapshot. Cards of the snapshot before a restart that closed meanwhile are only found
   when they have a run dir.

@@ -67,6 +67,7 @@ def parse_detail(text: str) -> Task:
         meta["priority"],
         meta.get("done_check"),
         creator(meta.get("created_by", meta.get("by"))),
+        meta.get("evidence"),
     )
 
 
