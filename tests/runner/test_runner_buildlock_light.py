@@ -70,7 +70,8 @@ def test_t2415_uv_run_of_a_linter_skips_a_busy_build_lock(busy: dict[str, str], 
     [
         ["uv", "run", "env", "pytest"],
         ["uv", "run", "--with", "ruff", "pytest"],
-        ["uv", "sync"],
+        ["uv", "build"],
+        ["uv", "tool", "run", "pytest"],
         ["uv", "run", "bash", "x.sh"],
         ["flutter", "test"],
         ["dart", "run", "analyze"],
@@ -79,6 +80,22 @@ def test_t2415_uv_run_of_a_linter_skips_a_busy_build_lock(busy: dict[str, str], 
 def test_t2415_other_uv_commands_still_wait_for_the_lock(busy: dict[str, str], argv: list[str]) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
         _wrap(argv, busy, 1.5)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["uv", "pip", "install", "-q", "--target", "deps", "claude-agent-sdk==0.2.204"],
+        ["uv", "sync", "--frozen"],
+        ["uv", "lock"],
+        ["uv", "add", "ruff"],
+        ["uv", "venv"],
+    ],
+)
+def test_931dbccf_a_uv_download_holds_no_slot(busy: dict[str, str], argv: list[str]) -> None:
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
 
 
 def test_t2415_the_wrapper_and_the_lanes_share_one_linter_list() -> None:

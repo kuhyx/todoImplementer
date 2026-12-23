@@ -21,6 +21,7 @@ readonly QUEUE="$HERE/build.queue"
 readonly QLOCK="$HERE/build.queue.lock"
 readonly SHELLS=" bash sh zsh dash ksh fish node "
 readonly SERVES=" dev serve start preview watch mcp-server "
+readonly FETCHES=" pip sync lock add remove venv python " # uv commands that only fetch packages (is_light)
 readonly LINTERS=" @LINTERS@ " # filled in by buildlock.py from LINTERS (lanes.py shares it)
 readonly PREFIXES=" env nice nohup timeout ionice stdbuf time setsid capped.sh "
 readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the caller names none (its default is half the cores)
@@ -114,10 +115,13 @@ needs_lock() {
 }
 
 # is_light TOOL ARGS...: true for `uv run [options] <linter> ...` and `flutter|dart analyze`: a linter only
-# reads the tree (T2415).
+# reads the tree (T2415). Also for a uv command of FETCHES: it downloads and unpacks wheels, which needs the
+# network, not the CPU (a 158 MB wheel at 300 KB/s held a slot for 8.5 min, 931dbccf). A package it builds from
+# source still queues: cargo, cmake and ninja are shims of their own.
 is_light() {
 	[[ "${1##*/}" == flutter || "${1##*/}" == dart ]] && [[ "${2:-}" == analyze ]] && return 0
 	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ && "${3:-}" == analyze ]] && return 0
+	[[ "${1##*/}" == uv && "$FETCHES" == *" ${2:-} "* ]] && return 0
 	[[ "${1##*/}" == uv && "${2:-}" == run ]] || return 1
 	shift 2
 	while (($#)); do
