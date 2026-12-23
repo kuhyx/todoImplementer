@@ -20,6 +20,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
+import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/sessions/session_buttons.dart';
 import 'package:todo_implementer/ui/sessions/session_compose.dart';
 import 'package:todo_implementer/ui/sessions/session_details.dart';
@@ -94,6 +95,7 @@ class _SessionSheetState extends State<SessionSheet> {
   SessionOutcome? _outcome;
   final _text = TextEditingController();
   late final _images = ImageAttach(_text);
+  late final _draft = DraftKeeper.message(widget.session.id, _text, _images);
   late final _feed = TranscriptFeed(widget.session.id, widget.read);
   final List<String> _kept = [];
   Timer? _unsentTick;
@@ -111,6 +113,7 @@ class _SessionSheetState extends State<SessionSheet> {
     unawaited(_feed.open());
     if (widget.session.works) _feed.follow();
     _watchUnsent();
+    unawaited(_draft.start((d) => _text.text = d.text));
   }
 
   @override
@@ -118,6 +121,7 @@ class _SessionSheetState extends State<SessionSheet> {
     widget.lists?.removeListener(_moved);
     _unsentTick?.cancel();
     _feed.dispose(); // stops the poll: nothing is read after the close
+    _draft.dispose(); // what was not sent stays for the next open
     _images.dispose();
     _text.dispose();
     super.dispose();
@@ -167,11 +171,15 @@ class _SessionSheetState extends State<SessionSheet> {
       _outcome = null;
     });
     final out = await widget.call(kind, body);
+    final gone =
+        kind == kSessionSend &&
+        (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued);
+    if (gone) await _draft.sent();
     if (!mounted) return;
     setState(() {
       _talking = false;
       _outcome = out;
-      if (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued) {
+      if (gone) {
         _text.clear();
         _images.clear();
       }

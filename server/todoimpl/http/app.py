@@ -5,21 +5,23 @@ from __future__ import annotations
 import contextlib
 import logging
 import socket
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
 from . import peer, upload
-from .auth import DEFAULT_ORIGINS, new_token
+from .auth import DEFAULT_ORIGINS, kept_token, new_token
 from .device_gate import Admission, Gate
-from .reply import Reply
+from .reply import Reply, unchanged
 from .routes import Router, SseReply
 from .sse import stream
 from .static import StaticSite
 
 if TYPE_CHECKING:
     from .backend import Backend
+    from .late import Late
 
 log = logging.getLogger("todoimpl.http")
 DEFAULT_DIST = Path(__file__).resolve().parents[3] / "app" / "build" / "web"
@@ -79,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(reply, SseReply):
             self._sse(reply)
         else:
-            self._send(gate.renew(reply, access))
+            self._send(gate.renew(unchanged(reply, self.headers.get("If-None-Match")), access))
 
     def _post(self) -> None:
         if (access := self._admit()) is None:
@@ -114,7 +116,8 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, reply: Reply) -> None:
         self.send_response(reply.status)
         self.send_header("Content-Type", reply.ctype)
-        self.send_header("Content-Length", str(len(reply.body)))
+        if reply.status != HTTPStatus.NOT_MODIFIED:  # a 304 has no body, so a 0 here would lie about the file
+            self.send_header("Content-Length", str(len(reply.body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         for name, value in reply.headers:
             self.send_header(name, value)
@@ -157,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword seams
-    backend: Backend,
+    backend: Backend | Late,
     host: str = "127.0.0.1",
     port: int = 8786,
     *,
@@ -171,11 +174,11 @@ def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword se
         msg = f"refusing to bind {host!r}: the server is loopback only"
         raise ValueError(msg)
     server = AppServer((host, port), Handler)
-    token = new_token()
+    token = kept_token(store / "csrf-token") if store else new_token()
     origins = (*DEFAULT_ORIGINS, f"http://127.0.0.1:{server.server_address[1]}")
     server.gate = Gate.create(server.server_address[1])
     server.router = Router(
-        backend,
+        cast("Backend", backend),
         StaticSite(dist, token, build, build_name),
         token=token,
         origins=origins,

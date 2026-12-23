@@ -41,6 +41,27 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Reads what the page opens with while the engine loads: the board, and for `#task=<id>` the card and its
+    // session's transcript. `lib/sync/early_client.dart` takes each answer once; what nobody took in 10 s is
+    // old and goes. Only on a page the server stamped: the public demo has no server to ask.
+    (() => {
+      if (!document.querySelector('meta[name="todoimpl-csrf"]')) return;
+      const early = (window.todoimplEarly = {});
+      const read = (target) => (early[target] = fetch(target)
+        .then((reply) => (reply.ok ? reply.text() : null))
+        .catch(() => null));
+      read('/api/board');
+      const card = new URLSearchParams(location.hash.slice(1)).get('task');
+      if (card) {
+        read(`/api/task/${encodeURIComponent(card)}`).then((text) => {
+          const session = text && JSON.parse(text).session_id;
+          if (session) read(`/api/sessions/${encodeURIComponent(session)}/transcript`);
+        });
+      }
+      setTimeout(() => Object.keys(early).forEach((target) => delete early[target]), 10000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

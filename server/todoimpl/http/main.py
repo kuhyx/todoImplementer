@@ -22,6 +22,7 @@ from todoimpl.sessions import api as sessions_api
 
 from . import buildname, sandboxguard
 from .app import DEFAULT_DIST, make_server
+from .late import Late
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -63,20 +64,25 @@ def git_build_name(repo: Path) -> str:
 
 
 def serve(
-    backend: Backend,
+    backend: Backend | Late,
     host: str = "127.0.0.1",
     port: int = 8786,
     *,
     dist: Path = DEFAULT_DIST,
     build: str | None = None,
 ) -> None:
-    """Bind and serve until shutdown() is called on the server (or the process is stopped)."""
+    """Bind and serve until shutdown() is called on the server (or the process is stopped).
+
+    A `Late` backend is loaded once the port is bound.
+    """
     build = build or git_build_id(REPO)
     store = run_root() / "kept"  # the last board and usage: the first page after a restart shows at once
     store.mkdir(parents=True, exist_ok=True)
     server = make_server(
         backend, host, port, dist=dist, build=build, build_name=git_build_name(REPO), store=store
     )
+    if isinstance(backend, Late):
+        backend.start(server.shutdown)
     relay.start(server.router, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
     try:
         server.serve_forever()
@@ -108,13 +114,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
     threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
     modelfeed.start()  # the newest model of each family, off the request path (todoimpl/modelfeed.py)
-    try:
-        backend = load_backend()
-    except ImportError as exc:
-        print(f"todoimpl: cannot wire the backend: {exc}", file=sys.stderr)
-        return 2
+    backend = Late(load_backend)
     with contextlib.suppress(KeyboardInterrupt):
         serve(backend, args.host, args.port)
+    if isinstance(backend.failed, ImportError):
+        print(f"todoimpl: cannot wire the backend: {backend.failed}", file=sys.stderr)
+        return 2
+    if backend.failed is not None:
+        raise backend.failed
     return 0
 
 

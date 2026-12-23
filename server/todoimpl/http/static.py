@@ -71,5 +71,8 @@ class StaticSite:
         if target.suffix == ".html":
             body = self._index(target.read_text(encoding="utf-8"), local=local).encode()
             return Reply(200, body, ctype, (("Cache-Control", "no-store"),))
-        # No name in a Flutter build carries a hash, so nothing may be kept across a deploy.
-        return Reply(200, target.read_bytes(), ctype, (("Cache-Control", "no-cache"),))
+        # No name in a Flutter build carries a hash, so nothing may be used across a deploy unasked: the
+        # browser asks each time and gets a 304 for a file it already has (9 MB of script and wasm a load).
+        info = target.stat()
+        tag = f'"{info.st_mtime_ns:x}-{info.st_size:x}"'
+        return Reply(200, target.read_bytes(), ctype, (("Cache-Control", "no-cache"), ("ETag", tag)))

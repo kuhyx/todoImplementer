@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import Any
 
 JSON_TYPE = "application/json; charset=utf-8"
@@ -27,6 +28,15 @@ class Reply:
     ctype: str = JSON_TYPE
     headers: tuple[tuple[str, str], ...] = ()
     close: bool = False
+
+
+def unchanged(reply: Reply, asked: str | None) -> Reply:
+    """Return a bodyless 304 when `asked` (If-None-Match) names the reply's ETag, else the reply."""
+    tag = next((value for name, value in reply.headers if name == "ETag"), None)
+    if reply.status != HTTPStatus.OK or tag is None or asked is None:
+        return reply
+    held = {part.strip().removeprefix("W/") for part in asked.split(",")}
+    return Reply(HTTPStatus.NOT_MODIFIED, b"", reply.ctype, reply.headers) if tag in held else reply
 
 
 def json_reply(obj: Any, status: int = 200) -> Reply:  # noqa: ANN401 - any JSON value

@@ -102,14 +102,30 @@ class PrefsNewTaskDrafts implements NewTaskDrafts, RawDrafts {
     DraftImages? images,
     this.backup,
   }) : _prefs = prefs ?? SharedPreferences.getInstance,
-       _images = images ?? platformDraftImages();
+       _images = images ?? platformDraftImages(),
+       _state = 'newtask.draft',
+       _mirrored = true;
+
+  /// The message box of card or session [id]: its own draft, no mirror.
+  new message(
+    String id, {
+    Future<SharedPreferences> Function()? prefs,
+    DraftImages? images,
+  }) : _prefs = prefs ?? SharedPreferences.getInstance,
+       _images =
+           images ??
+           platformDraftImages('message-draft-${Uri.encodeComponent(id)}'),
+       _state = 'message.draft.$id',
+       _mirrored = false,
+       backup = null;
 
   final Future<SharedPreferences> Function() _prefs;
   final DraftImages _images;
 
   /// The mirror; null is the app's [sdcardBackup] (read at each write).
   final SdcardBackup? backup;
-  static const _state = 'newtask.draft';
+  final String _state;
+  final bool _mirrored;
 
   SdcardBackup get _mirror => backup ?? sdcardBackup;
 
@@ -173,13 +189,13 @@ class PrefsNewTaskDrafts implements NewTaskDrafts, RawDrafts {
       'open': draft.open,
     };
     await _write((p) => p.setString(_state, jsonEncode(state)));
-    await _mirror.writeDraft(state);
+    if (_mirrored) await _mirror.writeDraft(state);
   }
 
   @override
   Future<void> saveImages(List<Uint8List> images) async {
     await _images.save(images);
-    await _mirror.writeDraftImages(images);
+    if (_mirrored) await _mirror.writeDraftImages(images);
   }
 
   /// A sent task clears both copies.
@@ -187,6 +203,7 @@ class PrefsNewTaskDrafts implements NewTaskDrafts, RawDrafts {
   Future<void> clear() async {
     await _write((p) => p.remove(_state));
     await _images.save(const []);
+    if (!_mirrored) return;
     await _mirror.writeDraft(null);
     await _mirror.writeDraftImages(const []);
   }
@@ -195,10 +212,20 @@ class PrefsNewTaskDrafts implements NewTaskDrafts, RawDrafts {
 /// The store the page uses (tests swap in a [MemoryNewTaskDrafts]).
 NewTaskDrafts newTaskDrafts = PrefsNewTaskDrafts();
 
+/// The store of the message box of card or session `id` (kuhy, 2026-12-23:
+/// "the prompt should stay drafted even when everything fails"; tests swap
+/// in memory ones).
+NewTaskDrafts Function(String id) messageDrafts = PrefsNewTaskDrafts.message;
+
 /// Ties the page's box and images to the store: [state] is the page now.
 class DraftKeeper {
   /// A keeper for [text] and [images].
   new(this.text, this.images, this.state) : store = newTaskDrafts;
+
+  /// A keeper for the message box of card or session [id].
+  new message(String id, this.text, this.images)
+    : store = messageDrafts(id),
+      state = (() => NewTaskDraft(text: text.text, picked: const []));
 
   /// The store.
   final NewTaskDrafts store;
@@ -221,6 +248,7 @@ class DraftKeeper {
     text.addListener(keep);
     images.addListener(_keepImages);
     final found = await store.load();
+    if (_done) return; // closed or sent while it was read
     _ready = true;
     _saved = found?.images ?? const [];
     if (found != null && text.text.isEmpty && images.images.isEmpty) {
@@ -260,8 +288,13 @@ class DraftKeeper {
     await store.clear();
   }
 
-  /// Stops listening.
+  /// The message went out, also when its sheet is closed by now: the next
+  /// one starts from an empty box.
+  Future<void> sent() => store.clear();
+
+  /// Stops listening; the draft stays.
   void dispose() {
+    _done = true;
     text.removeListener(keep);
     images.removeListener(_keepImages);
   }

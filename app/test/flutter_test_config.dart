@@ -9,6 +9,10 @@ import 'package:todo_implementer/ui/board/new_task_draft.dart';
 /// test before it, and none reaches the device's preferences.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   nightClock = () => DateTime(2026, 11, 21, 12);
-  setUp(() => newTaskDrafts = MemoryNewTaskDrafts());
+  setUp(() {
+    newTaskDrafts = MemoryNewTaskDrafts();
+    final kept = <String, NewTaskDrafts>{};
+    messageDrafts = (id) => kept.putIfAbsent(id, MemoryNewTaskDrafts.new);
+  });
   await testMain();
 }
