@@ -18,7 +18,8 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
   are kept in `kept/closed-notes.json` (`service/closed.py`), and the board peeks at a `state.json` only when it changed.
 - **Static files answer 304** to a browser that has them (`http/static.py`, ETag).
 - **The page reads ahead.** A script in `app/web/index.html` fetches the board, and for `#task=<id>` the card and its
-  transcript, while the engine loads; `app/lib/sync/early_client.dart` hands each answer over once.
+  transcript, while the engine loads; `app/lib/sync/early_client.dart` hands each answer over once. A card opened by
+  its link shows without the sheet's 250 ms slide.
 
 ## How a message survives
 
