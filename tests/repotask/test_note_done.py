@@ -6,6 +6,7 @@ from repofakes import Rig
 from todoimpl.board.state import RunState, load, save
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.service.notedone import NoteDoneWatcher
+from todoimpl.todo_mcp.items import mark_done
 
 
 def _watcher(rig: Rig) -> NoteDoneWatcher:
@@ -80,6 +81,38 @@ def test_t2065_the_boards_own_close_is_not_a_manual_one(rig: Rig) -> None:
     rig.cache.refresh()
     watcher.tick()
     assert _stage(rig, repo_card_id(repo)) is None
+
+
+def test_a_restart_does_not_end_the_terminal_of_a_card_merged_into_another_note(rig: Rig) -> None:
+    """2026-12-23: a deploy ended three running sessions whose notes were merged two hours before."""
+    repo = rig.repo()
+    note = rig.note(repo, "a note", "x")
+    card = repo_card_id(repo)
+    save(rig.run_dir(card), RunState(task_id=card, stage="term", repo=repo, extra={"repotask": True}))
+    rig.run_dir(card).joinpath("parts.json").write_text(
+        f'[{{"key":"{note}-0","title":"a","human":false,"held":false}}]'
+    )
+    rig.client.close_task(note, "merged into 2d0704cd")
+    rig.client.closed_here.clear()  # the restart
+    rig.cache.refresh()
+    _watcher(rig).tick()
+    assert _stage(rig, card) == "term"
+
+
+def test_a_section_merged_into_another_note_does_not_end_the_terminal(rig: Rig) -> None:
+    repo = rig.repo()
+    note = rig.note(repo, "a note", "## one\nx\n\n## two\ny")
+    card = repo_card_id(repo)
+    save(rig.run_dir(card), RunState(task_id=card, stage="term", repo=repo, extra={"repotask": True}))
+    rig.run_dir(card).joinpath("parts.json").write_text(
+        f'[{{"key":"{note}-0","title":"one","human":false,"held":false}}]'
+    )
+    watcher = _watcher(rig)
+    body = rig.client.get_task(note).body
+    rig.client.update_task(note, body=mark_done(body, 0, "merged into 2d0704cd"))
+    assert watcher._is_done(f"{note}-0", {}) is False
+    rig.client.update_task(note, body=mark_done(body, 0, "ticked in the app"))
+    assert watcher._is_done(f"{note}-0", {}) is True
 
 
 def test_t2065_a_push_in_flight_is_left_alone(rig: Rig) -> None:

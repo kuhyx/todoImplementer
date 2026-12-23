@@ -27,7 +27,7 @@ from todoimpl.board.status import CYCLE_ENDS
 from todoimpl.repotask import files
 from todoimpl.runner.files import read_json
 from todoimpl.runner.scheduler import RunnerError
-from todoimpl.todo_mcp.items import split_items
+from todoimpl.todo_mcp.items import sections, split_items
 from todoimpl.todo_mcp.model import TodoError
 
 if TYPE_CHECKING:
@@ -47,6 +47,7 @@ INTERVAL = 2.0
 QUIET = 60.0  # seconds before a card whose note is still open is asked about again
 BUDGET = 10  # cards asked about per tick: the todo app answers one note at a time
 RESTING = ("failed", "spec_wait")  # a run here that an open note still names was folded into a repo card
+MERGED = "merged into "  # the evidence of a note merge or migrate closed: its work goes on in another note
 OWN_CLOSE = ("shipping",)  # the board closes the notes of a run in these stages itself
 
 
@@ -206,7 +207,12 @@ class NoteDoneWatcher:
         if note8 in self._client.closed_here:
             return False
         note = notes.get(note8) or notes.setdefault(note8, self._client.get_task(note8))
+        if (note.evidence or "").startswith(MERGED):  # `closed_here` is empty after a restart
+            return False
         if note.status == "done":
             return True
         items = split_items(note) if note.status != "abandoned" else []
-        return index.isdigit() and int(index) < len(items) and items[int(index)].status == "done"
+        if not index.isdigit() or int(index) >= len(items) or items[int(index)].status != "done":
+            return False
+        parts = sections(note.body)
+        return not parts or f"closed: {MERGED}" not in "\n".join(parts[int(index)].lines)
