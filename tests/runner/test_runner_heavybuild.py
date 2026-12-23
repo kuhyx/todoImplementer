@@ -45,9 +45,24 @@ def test_t2424_a_card_and_a_child_card_find_their_repo(tmp_path: Path) -> None:
     assert heavybuild.repo_of(tmp_path, "?") is None
 
 
-def test_t2424_the_hold_ceiling_files_a_long_held_build_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("origin", "known", "app", "repo"),
+    [
+        (None, True, "demo-app", "kuhyx/Demo.App"),
+        ("https://github.com/kuhyx/other.git", True, "other", "kuhyx/other"),
+        ("https://github.com/someone/lib.git", False, "demo-app", "kuhyx/Demo.App"),
+    ],
+)
+def test_t2424_the_hold_ceiling_files_a_long_held_build_once_in_the_repo_it_ran_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, origin: str | None, known: bool, app: str, repo: str
 ) -> None:
+    """The card's repo only counts when the build ran in no checkout the board knows (fa853f1d)."""
+    where = tmp_path / "checkout" / "sub"
+    where.mkdir(parents=True)
+    if origin is not None:
+        subprocess.run(["git", "init", "-q", str(where.parent)], check=True)
+        subprocess.run(["git", "-C", str(where.parent), "remote", "add", "origin", origin], check=True)
+    monkeypatch.setattr(heavybuild.origin, "has_clone", lambda _repo: known)
     home = tmp_path / "home"
     (home / "c1-0").mkdir(parents=True)
     (home / "c1-0" / "state.json").write_text(json.dumps({"repo": "kuhyx/Demo.App"}))
@@ -60,7 +75,7 @@ def test_t2424_the_hold_ceiling_files_a_long_held_build_once(
     log = tmp_path / "log"
     env = {**os.environ, "PATH": f"{shims}:{fakebin}:{os.environ['PATH']}", "BUILD_LOG": str(log)}
     argv = ["cargo", "build", "--release"]
-    build = subprocess.Popen(argv, env={**env, buildlock.CARD_VAR: "c1-0"}, start_new_session=True)
+    build = subprocess.Popen(argv, env={**env, buildlock.CARD_VAR: "c1-0"}, cwd=where, start_new_session=True)
     try:
         deadline = time.monotonic() + 15
         ceiling = holdceiling.Ceiling(object(), quiet=60)
@@ -77,7 +92,7 @@ def test_t2424_the_hold_ceiling_files_a_long_held_build_once(
     data = json.loads(report.read_text())
     validate("app-error", data, "report")
     (record,) = data["errors"]
-    assert (record["app"], record["repo"]) == ("demo-app", "kuhyx/Demo.App")
+    assert (record["app"], record["repo"]) == (app, repo)
     assert record["signature"] == "heavy-cargo-build"
     assert record["kind"] == "perf.heavybuild"
     assert record["count"] == 1

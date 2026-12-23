@@ -2,8 +2,8 @@
 
 kuhy, 2026-11-21: "if we get a heavy build optimize the hell out of it". A build that holds a build slot for
 over `LIMIT` s is heavy: three slots only help while builds are short. The hold ceiling files each such ticket
-once into the contract report `<error state>/app-errors/heavy-builds.json`, against the repo of the card that
-ran it (its run dir's state.json). The errors loop turns each record into a part of that repo's card
+once into the contract report `<error state>/app-errors/heavy-builds.json`, against the repo it ran in, else the
+one of the card that ran it (its run dir's state.json). The errors loop turns each record into a part of that repo's card
 (DOCS-errors-stalls.md): make this build finish under 60 s.
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl import atomic
 from todoimpl.errors.sources import state_base
 from todoimpl.runner.files import read_json
+from todoimpl.sessions import origin
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,6 +57,20 @@ def repo_of(root: Path, card: str) -> str | None:
         if isinstance(data, dict) and isinstance(data.get("repo"), str) and "/" in data["repo"]:
             return str(data["repo"])
     return None
+
+
+def repo_in(cwd: Path) -> str | None:
+    """Return the repo of the checkout a build runs in, None outside one or when the board has no clone of it.
+
+    A card builds other repos too: phone-focus-mode's 65 s APK was filed against foss-messenger-client (fa853f1d).
+    """
+    argv = ["git", "-C", str(cwd), "remote", "get-url", "origin"]
+    try:
+        out = subprocess.run(argv, capture_output=True, text=True, timeout=origin.GIT_TIMEOUT, check=False)
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    repo = origin.github_repo(out.stdout) if out.returncode == 0 else None
+    return repo if repo is not None and origin.has_clone(repo) else None
 
 
 def held_for(ticket: Ticket, now: float) -> float:
