@@ -31,7 +31,7 @@ WHOLE = ("--file-reporter", "--total-shards", "--shard-index", "--machine", "--u
 WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
 END = re.compile(
     r"^\d+:\d\d (?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "
-    r"(?:All tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
+    r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
 )
 
 

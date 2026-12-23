@@ -27,7 +27,9 @@ if "none" in sys.argv:
     print("No tests ran."); sys.exit(79)
 bad = any("bad_test" in f for f in files)
 print("00:01 +1: ran" + (" a failure [E]" if bad else ""))
-print(f"00:02 +{{len(files) - bad}} ~1{{' -1' if bad else ''}}: " + ("Some tests failed." if bad else "All tests passed!"))
+# The compact reporter names the skipped ones: "All other tests passed!", padded to the terminal's width.
+good = "All other tests passed!   " if "--reporter=compact" in sys.argv else "All tests passed!"
+print(f"00:02 +{{len(files) - bad}} ~1{{' -1' if bad else ''}}: " + ("Some tests failed." if bad else good))
 sys.exit(bad)
 """
 
@@ -80,6 +82,7 @@ def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package:
     assert dirs == [("", None), ("build/part1", True)]
     assert "+200 ~2: All tests passed!" in done.stdout
     assert done.stdout.count("All tests passed!") == 1
+    assert "All other tests passed!" not in done.stdout
 
 
 def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None:
