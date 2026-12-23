@@ -19,6 +19,7 @@ import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 
 import '../support/detail_harness.dart';
 import '../support/fakes.dart';
+import '../support/scratch.dart';
 import '../support/session_fakes.dart';
 
 const _badToken = RelayFailed(code: 'forbidden', error: 'bad token');
@@ -163,7 +164,7 @@ void main() {
   test('each box has its own place on the device, apart from the '
       'add-task page', () async {
     SharedPreferences.setMockInitialValues({});
-    final root = Directory.systemTemp.createTempSync('message-draft');
+    final root = scratchDir('message-draft');
     addTearDown(() => root.deleteSync(recursive: true));
     PrefsNewTaskDrafts open(String id) => PrefsNewTaskDrafts.message(
       id,

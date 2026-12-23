@@ -20,6 +20,7 @@ import 'package:todo_implementer/ui/board/repo_chooser.dart';
 
 import '../support/backup_fakes.dart';
 import '../support/fakes.dart';
+import '../support/scratch.dart';
 
 Json _task(String title) => {
   'kind': 'new_task',
@@ -250,7 +251,7 @@ void main() {
   group('[ac034412-0] the files on disk', () {
     late Directory dir;
 
-    setUp(() => dir = Directory.systemTemp.createTempSync('sdcard'));
+    setUp(() => dir = scratchDir('sdcard'));
     tearDown(() => dir.deleteSync(recursive: true));
 
     test('backup.json and the images round-trip', () async {

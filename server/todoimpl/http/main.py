@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from todoimpl import modelfeed
 from todoimpl.board.state import run_root
 from todoimpl.relay import worker as relay
-from todoimpl.runner import disktmp
+from todoimpl.runner import buildlock, disktmp
 from todoimpl.sessions import api as sessions_api
 
 from . import buildname, sandboxguard
@@ -111,6 +111,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     with contextlib.suppress(OSError, ValueError):  # a closed fd 2 skips it
         faulthandler.register(signal.SIGUSR2, file=2, all_threads=True)  # fd 2: the journal
     disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
+    # Open terminals call the build shims this server's code writes: a deploy reaches them now, not at the next
+    # session start (38ffe144).
+    with contextlib.suppress(OSError):
+        buildlock.ensure(buildlock.root())
     # the Sessions list's first request after a restart finds the scan warm (sessions/scanstore.py)
     threading.Thread(target=sessions_api.warm, name="sessions-warm", daemon=True).start()
     modelfeed.start()  # the newest model of each family, off the request path (todoimpl/modelfeed.py)

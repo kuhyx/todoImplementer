@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 
+import '../support/scratch.dart';
+
 const MethodChannel _channel = MethodChannel('plugins.flutter.io/image_picker');
 
 /// Answers the channel with [paths] and records each call.
@@ -28,7 +30,7 @@ List<MethodCall> _answer(List<String> paths) {
 }
 
 List<String> _files(List<List<int>> contents) {
-  final dir = Directory.systemTemp.createTempSync('pick_images_test');
+  final dir = scratchDir('pick_images_test');
   addTearDown(() => dir.deleteSync(recursive: true));
   return [
     for (var i = 0; i < contents.length; i++)

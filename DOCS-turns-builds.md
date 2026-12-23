@@ -70,6 +70,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   `flutter_tester`; 38 s, the same 349 tests). It stays off for a single file, coverage, `--platform`, `-d` and
   `integration_test`. The files then share one process: a test that waits a fixed real time for work of its own
   fails there first; make it wait for the result. Opt in once the suite is green with the flag three times in a row.
+  A test that writes files takes its directory from `app/test/support/scratch.dart` (memory): on a disk the builds
+  keep busy, one flush took seconds and three tests ran into their 30 s limit.
+- The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
 - APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
   R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker
   and first in line, so they overlap: 69 s became 47-55 s at the same load, with the same APK. kuhy's other Flutter

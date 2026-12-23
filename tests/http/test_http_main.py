@@ -89,6 +89,27 @@ def test_main_wires_the_loaded_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == {"host": "127.0.0.1", "port": 0}
 
 
+def test_main_writes_the_build_shims_of_its_own_version(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """38ffe144: after a deploy the open terminals still ran the old build wrapper until a session started."""
+    monkeypatch.setenv("TODOIMPL_BUILD_ROOT", str(tmp_path))
+    wrapper = tmp_path / "buildlock.sh"
+    wrapper.write_text("the last version", encoding="utf-8")
+    monkeypatch.setattr(http_main, "load_backend", FakeBackend)
+    monkeypatch.setattr(http_main, "serve", lambda *_: None)
+    assert http_main.main([]) == 0
+    assert "one_compile" in wrapper.read_text(encoding="utf-8")
+    assert (tmp_path / "shims" / "flutter").exists()
+
+
+def test_main_starts_when_the_shims_cannot_be_written(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    blocked = tmp_path / "file"
+    blocked.write_text("", encoding="utf-8")
+    monkeypatch.setenv("TODOIMPL_BUILD_ROOT", str(blocked))
+    monkeypatch.setattr(http_main, "load_backend", FakeBackend)
+    monkeypatch.setattr(http_main, "serve", lambda *_: None)
+    assert http_main.main([]) == 0
+
+
 def test_main_reports_a_backend_that_cannot_load(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
