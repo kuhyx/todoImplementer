@@ -110,7 +110,7 @@ class _BoardPageState extends State<BoardPage> {
       if (!mounted || widget.openCard?.value != id) return;
       widget.openCard?.value = null;
       final card = read.tasks.where((t) => t.id == id).firstOrNull;
-      if (card != null) return _open(card);
+      if (card != null) return _open(card, still: true);
       _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));
     });
   }
@@ -142,8 +142,11 @@ class _BoardPageState extends State<BoardPage> {
     ClipboardData(text: _errors.map((e) => '${e.code}: ${e.error}').join('\n')),
   );
 
-  void _open(TaskCard card) => showModalBottomSheet<void>(
+  /// Shows [card]'s sheet; [still] is without the slide, a quarter of the
+  /// second a page may take to load (DOCS-page-load.md).
+  void _open(TaskCard card, {bool still = false}) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: still ? AnimationStyle.noAnimation : null,
     routeSettings: RouteSettings(name: cardAddress(card.id)),
     isScrollControlled: true,
     // full screen, not Material 3's 640 dp wide sheet: all the room goes to
