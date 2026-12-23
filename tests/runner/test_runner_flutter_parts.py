@@ -147,3 +147,35 @@ def test_pub_get_runs_once_before_the_parts_when_it_is_due(package: Path) -> Non
     _, runs = _run(package, "flutter", "test")
     assert [r["argv"][:2] for r in runs][0] == ["pub", "get"]
     assert len(runs) == 3
+
+
+def test_a_coverage_run_compiles_one_file_that_calls_every_test_file(package: Path) -> None:
+    _files(package, 3)
+    argv = ("flutter", "test", "--coverage", "--coverage-path", "coverage/x.info", "test/ui")
+    _, plain = _run(package, *argv)
+    assert plain[0]["argv"][-1] == "test/ui"  # the package did not ask for it
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    (package / "coverage").mkdir()
+    (package / "coverage/x.info").write_text("")  # an option's value, though the path exists
+    _, runs = _run(package, *argv)
+    assert len(runs) == 1
+    assert runs[0]["argv"][-4:-1] == ["--coverage", "--coverage-path", "coverage/x.info"]
+    assert "--experimental-faster-testing" not in runs[0]["argv"]
+    bundle = package / runs[0]["files"][0]
+    text = bundle.read_text()
+    for n in range(3):
+        assert f"import '../../../test/ui/a{n:03}_test.dart' as t{n};" in text
+        assert f"group('test/ui/a{n:03}_test.dart', t{n}.main);" in text
+    assert (bundle.parent / "../../../test/ui/a000_test.dart").resolve().exists()
+
+
+@pytest.mark.parametrize("text", ["@Tags(['slow'])\nlibrary;\n", "matchesGoldenFile('a.png');\n", None])
+def test_a_file_a_bundle_would_change_keeps_the_plain_coverage_run(package: Path, text: str | None) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    _files(package, 3)
+    if text is None:
+        (package / "test/flutter_test_config.dart").write_text("")
+    else:
+        (package / "test/other_test.dart").write_text(text)
+    _, runs = _run(package, "flutter", "test", "--coverage")
+    assert [r["argv"][-1] for r in runs] == ["--coverage"]
