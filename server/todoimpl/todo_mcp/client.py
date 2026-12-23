@@ -60,6 +60,10 @@ class TodoClient:
             raise TodoError(msg)
         return cls(env.get("TODOIMPL_MCP_URL") or DEFAULT_URL, token)
 
+    def writing(self) -> threading.Lock:
+        """Return the lock of one read-modify-write of note bodies (a fold, a cut)."""
+        return self._write
+
     def list_tasks(
         self,
         status: str | None = None,
@@ -146,8 +150,9 @@ class TodoClient:
             args["body"] = body
         if done_check is not None:
             args["done_check"] = done_check
-        made = added_id(self._transport.call_tool("add_task", args))
-        self._wrote(made)
+        with self._write:  # never between another write's read and its update
+            made = added_id(self._transport.call_tool("add_task", args))
+            self._wrote(made)
         return self.get_task(made)
 
     def close_item(self, item: Item, evidence: str) -> None:

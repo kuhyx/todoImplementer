@@ -15,37 +15,11 @@ from todoimpl.board import state as store
 from todoimpl.repotask import files
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner.scheduler import RunnerError
-from todoimpl.term import driver, host, keys
+from todoimpl.term import driver
 from todoimpl.term import parts as term_parts
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from repofakes import Rig
-
-
-class Tmux:
-    """A fake tmux: the sessions started and the text typed into them."""
-
-    def __init__(self) -> None:
-        self.started: list[str] = []
-        self.typed: list[tuple[str, str]] = []
-        self.live: set[str] = set()
-
-    def start(self, card: str, _cwd: Path, _run_dir: Path, line: str) -> None:
-        self.started.append(line)
-        self.live.add(card)
-
-
-@pytest.fixture
-def tmux(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> Tmux:
-    fake = Tmux()
-    monkeypatch.setattr(host, "start", fake.start)
-    monkeypatch.setattr(host, "alive", lambda card: card in fake.live)
-    monkeypatch.setattr(keys, "send", lambda card, text: fake.typed.append((card, text)))
-    rig.world.root.mkdir(parents=True, exist_ok=True)
-    (rig.world.root / driver.SWITCH).touch()
-    return fake
+    from repofakes import Rig, Tmux
 
 
 def _started(rig: Rig, repo: str) -> str:

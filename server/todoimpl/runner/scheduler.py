@@ -21,7 +21,7 @@ from todoimpl.term import revive as term_revive
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import effortswitch, jobs, modelswitch, phone, prepin, retry, stopping
+from . import effortswitch, foldguard, jobs, modelswitch, phone, prepin, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -102,6 +102,8 @@ class Scheduler(Engine):
     done_manually = stopping.done_manually  # kuhy did the work himself (T2064)
     set_model = modelswitch.pick  # a note naming a model, or the picker: the stage again on it
     set_effort = effortswitch.pick  # the effort picker: a live terminal session switches (b5c887e4-0)
+    foldable = foldguard.foldable  # the repo's notes become one: may they now (21b9c44a-0)
+    rekey = foldguard.rekey  # ...and the new keys of the parts that moved
 
     def mark(self, card: str, key: str, value: dict[str, Any] | None) -> None:
         """Set one `extra` key of a card's run (None drops it) under the lock the term watch writes under.

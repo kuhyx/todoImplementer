@@ -130,6 +130,32 @@ Widget failureGlyph(RelayFailed f, {required Key key}) => tapTip(
   ),
 );
 
+/// The server's error text of a refusal, in words on the page: a lone glyph
+/// did not say what is wrong (kuhy, 2026-12-23: "no error message no what is
+/// wrong"). Screen readers get it from the glyph, which always stands by.
+Widget failureWords(RelayFailed f) => ExcludeSemantics(
+  child: SelectableText(
+    f.error,
+    style: const TextStyle(
+      fontSize: AppTextSize.caption,
+      color: AppPalette.danger,
+    ),
+  ),
+);
+
+/// A refusal's glyph with its words beside it; [key] is the glyph's.
+Widget failureNote(RelayFailed f, {required Key key}) => Padding(
+  padding: const EdgeInsets.all(AppSpacing.sm),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: AppSpacing.sm,
+    children: [
+      failureGlyph(f, key: key),
+      Flexible(child: failureWords(f)),
+    ],
+  ),
+);
+
 /// The colour a status is drawn in.
 Color statusColor(String status) => switch (status) {
   'needs_you' || 'waiting_phone_update' => AppPalette.warning,

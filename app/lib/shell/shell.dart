@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 
 /// One page of the shell: its navigation icon and its placeholder glyph.
 @immutable
@@ -41,6 +42,7 @@ class Shell extends StatefulWidget {
     this.jump,
     this.initial,
     this.first,
+    this.address,
     super.key,
   });
 
@@ -51,6 +53,10 @@ class Shell extends StatefulWidget {
   /// A page to push over the shell on its first frame (the PC page's
   /// `/issues`, `/gateway` or `#umbrella=`).
   final Widget? first;
+
+  /// The browser's address, which the tabs write and follow; null on the
+  /// phone.
+  final PageAddress? address;
 
   /// A session id to show (a board session card's tap): the shell turns to
   /// the Sessions page, which opens it.
@@ -85,11 +91,15 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     widget.jump?.addListener(_follow);
+    widget.address
+      ?..home = _path(_index)
+      ..wanted.addListener(_wish);
     if (widget.first case final page?) {
+      final at = RouteSettings(name: widget.address?.bar.current);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => page))
+            .push(MaterialPageRoute<void>(settings: at, builder: (_) => page))
             .ignore();
       });
     }
@@ -106,17 +116,31 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    widget.address?.wanted.removeListener(_wish);
     widget.jump?.removeListener(_follow);
     super.dispose();
   }
 
-  void _follow() {
-    if (widget.jump?.value == null) return;
-    final i = shellPages.indexWhere((p) => p.key == 'sessions');
+  static String _path(int i) => i == 0 ? '/' : '/${shellPages[i].key}';
+
+  void _go(int i) {
     setState(() {
       _index = i;
       _opened.add(i);
     });
+    widget.address?.tab(_path(i));
+  }
+
+  void _follow() {
+    if (widget.jump?.value == null) return;
+    _go(shellPages.indexWhere((p) => p.key == 'sessions'));
+  }
+
+  /// The browser went to another address: turns to its page. A page that is
+  /// none of the three (`/issues`) opens over the board.
+  void _wish() {
+    final path = widget.address?.wanted.value?.split('#').first;
+    _go(max(0, shellPages.indexWhere((p) => '/${p.key}' == path)));
   }
 
   Widget _body(ShellPage page) =>
@@ -152,10 +176,7 @@ class _ShellState extends State<Shell> {
     bottomNavigationBar: NavigationBar(
       selectedIndex: _index,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-      onDestinationSelected: (i) => setState(() {
-        _index = i;
-        _opened.add(i);
-      }),
+      onDestinationSelected: _go,
       destinations: [
         for (final p in shellPages)
           NavigationDestination(

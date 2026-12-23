@@ -17,7 +17,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
-import 'package:todo_implementer/ui/board/glyphs.dart' show failureGlyph;
+import 'package:todo_implementer/ui/board/glyphs.dart' show failureNote;
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 
 /// The scrolling transcript of [feed], with [unsent] prompts at its end.
@@ -71,7 +71,7 @@ class _TranscriptViewState extends State<TranscriptView> {
       final unsent = widget.unsent;
       if (!feed.loaded) {
         final head = switch (feed.failure) {
-          final f? => failureGlyph(f, key: const Key('transcript-failure')),
+          final f? => failureNote(f, key: const Key('transcript-failure')),
           null => CircularProgressIndicator(
             key: const Key('transcript-wait'),
             semanticsLabel: spoken['wait'],

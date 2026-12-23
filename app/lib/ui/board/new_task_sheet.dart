@@ -230,6 +230,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                 ),
               ),
             ),
+            if (_failure case final failure?) failureWords(failure),
             // The demo's prompts are text: no pictures to attach there.
             if (siteApp)
               Align(alignment: Alignment.centerRight, child: _send(ok))

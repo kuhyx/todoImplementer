@@ -7,9 +7,9 @@ Cheap tier (Sonnet manager, free models, Opus escalation), human-made-first orde
 Multi-day survival (kills, reboot, power cut, no internet, gateway down, durable writes, backoff ladder): `DOCS-resilience.md`.
 Umbrella tracking view and the free-token strip (gateway quotas, cooldowns, ETA): `DOCS-tracking.md`; the cap for each day: `DOCS-tracking-allowance.md`.
 Merging similar tasks (Haiku groups, merged by the board itself with no click, umbrella notes, CLI): `DOCS-merge.md`.
-Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term.md`; after a reboot: `DOCS-term-reboot.md`; the app's slim sheet: `DOCS-term-slim.md`.
+Manual Claude Code sessions (status tags, resume, mark, delete, guard, phone): `DOCS-sessions.md`, talking to one: `DOCS-sessions-talk.md`; as board cards: `DOCS-term-sessions.md`; after a reboot: `DOCS-term-reboot.md`; the app's slim sheet: `DOCS-term-slim.md`.
 Cards as Claude Code terminal sessions in tmux (host, status hook, Send, attach): `DOCS-term.md`; the automatic note's overseer: `DOCS-term-autopilot.md`; a card with one of kuhy's Android apps is told to put its build on his app store (`kuhyx/app-store`, `~/src/app-store/scripts/store.sh release`): `DOCS-appstore.md`.
-One card, one run per repo (parts, ticks): `DOCS-repotask.md`; section-run transition, note migration CLI:
+One card, one run per repo (parts, ticks): `DOCS-repotask.md`; section-run transition, a repo's open notes fold into one note by themselves:
 `DOCS-repotask-migrate.md`; kuhy's own task from the board (`POST /api/new-task`): `DOCS-repotask-newtask.md`.
 Priority picker, Backlog order, Start confirm modal: `DOCS-priority.md`.
 Asks as buttons in the note (`ask` block: choice, command, screenshot, risk rule, 24 h auto-adopt, sweep): `DOCS-asks.md`.
@@ -35,7 +35,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - coverage-gaps: n/a: dropped with coverage (kuhy, 2026-11-27)
 - apk: `make apk` (release APK, one ABI: arm64 for the Pixel, x64 with `ADB_SERIAL=emulator-5554`; CI builds every ABI)
 - gate: `make fast` (private scan, markdown names, web build, existing tests)
-- gate-steps: `scripts/gate_steps.sh` (the same gate as one command per line, each under 60 s: the no-limit runner runs them as separate steps, T2676)
+- gate-steps: `scripts/gate_steps.sh` (the same gate as one command per line, each under 60 s: the no-limit runner runs them as separate steps, T2676); `scripts/gate_steps.sh --run` runs them, three side by side
 
 ## Rules
 

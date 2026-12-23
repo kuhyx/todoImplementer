@@ -8,7 +8,8 @@ deployed. A name is one of:
 - an umbrella child of the card's note: its box label (`6bb3e5b5-0`, or the bare `6bb3e5b5` for the first
   box of that id) or its run id (`52aa4dbd-3`); its box is ticked (`- [x]`);
 - a part `<note id8>-<section index>` (`### Part <key>:` in the prompt), or the card itself for a section
-  card; its section is closed (`TodoClient.close_item`).
+  card; its section is closed (`TodoClient.close_item`). A key from before the repo's notes were folded into
+  one (`repotask/automerge.py`) still names its part (`renamed`).
 
 Every name is checked before any write. Only automatic work closes so (an `Error-Signature:` or `Reset-Key:`
 line, `marks.own`): kuhy's own parts wait for his Done click. Then the signatures of what closed are marked
@@ -26,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl.board import state as store
+from todoimpl.board.parse import StateError
 from todoimpl.board.state import run_root
 from todoimpl.repotask import ledger as ship_ledger
 from todoimpl.repotask.ids import repo_card_id
@@ -142,12 +145,21 @@ def _part(notes: _Notes, card: str, name: str) -> Target:
     return Target(name, note8, item.title, item.body, item.status == "done", item=item)
 
 
-def resolve(tasks: Tasks, card: str, names: list[str]) -> list[Target]:
+def renamed(root: Path, card: str) -> dict[str, str]:
+    """Return the new key of each part whose note was folded into another since the session was told the old."""
+    try:
+        st = store.load(root / card)
+    except StateError:
+        return {}
+    return (st.extra.get("moved_parts") or {}) if st else {}  # term/parts.py MOVED, which imports this module
+
+
+def resolve(tasks: Tasks, card: str, names: list[str], moved: dict[str, str] | None = None) -> list[Target]:
     """Return what each name closes; raise CloseError naming the first that cannot close, before any write."""
     notes = _Notes(tasks)
     found = []
     for name in dict.fromkeys(names):
-        target = _child(notes, card, name) or _part(notes, card, name)
+        target = _child(notes, card, name) or _part(notes, card, (moved or {}).get(name, name))
         if not marks.own(target.text):
             msg = f"{name}: kuhy's own work (no Error-Signature or Reset-Key line); his Done click closes it"
             raise CloseError(msg)
@@ -174,7 +186,7 @@ def close(  # noqa: PLR0913 - the todo app, the run root, what to close and the 
     head: Callable[[str], str] | None = None,
 ) -> list[str]:
     """Close the named tickets of `card` and mark their errors shipped; return one line per thing done."""
-    targets = resolve(tasks, card, names)
+    targets = resolve(tasks, card, names, renamed(root, card))
     now = time.time() if now is None else now
     lines = [f"already closed: {t.name}" for t in targets if t.done]
     boxes: dict[str, list[str]] = {}

@@ -5,6 +5,8 @@ Kinds, the first that fits wins:
 - `blocked`: `STARTUP` s after the start no hook has run: Claude Code waits at a dialog of its own (trust,
   login, an API key) that nobody in the pane answers; the text is what the pane shows (7d988c9f-0 sat 5 h
   as Working at "trust this folder?").
+- `lost`: `STARTUP` s after the start its transcript is nowhere, so nothing says what it does; the text is what
+  the pane shows (c37edd04-0 read as Working for 9 h, 2026-12-23).
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
@@ -23,6 +25,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl.tokens_api import paths
+
 from . import needs
 
 if TYPE_CHECKING:
@@ -40,6 +44,7 @@ BACKGROUND = re.compile(
     r"waiting for \d+ background (?:agents?|tasks?)|\b\d+ background tasks?\b", re.IGNORECASE
 )
 FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
+UNSAFE = re.compile(r"[^A-Za-z0-9]")  # Claude Code names a project's dir by its cwd, every other char a dash
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
 
 
@@ -57,12 +62,33 @@ class View:
 
 
 def read_term(run_dir: Path) -> dict[str, Any]:
-    """Return the card's `term.json` (what the status hook saw), {} when it has none."""
+    """Return the card's `term.json` (what the status hook saw), {} when it has none.
+
+    When the transcript it names is gone, the newest one of the card's worktree is its session: a test session
+    the card's own one started had put itself in the file (`hooks/ti_status.py`, `own`).
+    """
     try:
         data = json.loads((run_dir / FILE).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    path = data.get("transcript")
+    if isinstance(path, str) and not Path(path).is_file() and (found := _newest(run_dir / "wt")) is not None:
+        data.update(session_id=found.stem, transcript=str(found))
+    return data
+
+
+def _newest(cwd: Path) -> Path | None:
+    """Return the transcript last written by a session that started in `cwd`, None without one."""
+    folder = paths.user_path(".claude/projects") / UNSAFE.sub("-", str(cwd))
+    times = {}
+    for path in folder.glob("*.jsonl"):
+        try:
+            times[path] = path.stat().st_mtime
+        except OSError:
+            continue
+    return max(times, key=times.__getitem__, default=None)
 
 
 def _records(path: Path) -> list[dict[str, Any]]:
@@ -162,8 +188,9 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("ended", str(term.get("last_message") or "")[-TEXT:], sid, path)
     transcript = Path(path) if isinstance(path, str) else None
     if transcript is None or not transcript.is_file():
-        if not term and screen is not None and now - _started(run_dir, now) > STARTUP:
-            return View("blocked", shown(screen()), sid, path)
+        started = float(term.get("started_at") or now) if term else _started(run_dir, now)
+        if screen is not None and now - started > STARTUP:
+            return View("lost" if term else "blocked", shown(screen()), sid, path)
         return View("working", "", sid, path)  # just started: no SessionStart yet
     mtime = transcript.stat().st_mtime
     state, reply = _turn(_records(transcript))

@@ -14,6 +14,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
@@ -47,8 +48,9 @@ class BoardPage extends StatefulWidget {
   /// tap); null leaves the tile inert.
   final ValueChanged<String>? onSession;
 
-  /// A card to open with the first board (the PC page's `#task=<id>`).
-  final String? openCard;
+  /// A card to open once the board is there (the PC page's `#task=<id>`);
+  /// the page clears it.
+  final ValueNotifier<String?>? openCard;
 
   /// Opens the gateway panel; null (the phone) shows no button.
   final VoidCallback? onGateway;
@@ -71,7 +73,6 @@ class BoardPage extends StatefulWidget {
 }
 
 class _BoardPageState extends State<BoardPage> {
-  late String? _openCard = widget.openCard;
   late final Stream<Board> _boards = widget.relay.boards();
   ViewState _state = const ViewState();
   final List<RelayFailed> _errors = [];
@@ -86,12 +87,32 @@ class _BoardPageState extends State<BoardPage> {
   void initState() {
     super.initState();
     _usageSub = widget.usage?.listen((u) => setState(() => _usage = u));
+    widget.openCard?.addListener(_wanted);
   }
 
   @override
   void dispose() {
+    widget.openCard?.removeListener(_wanted);
     unawaited(_usageSub?.cancel());
     super.dispose();
+  }
+
+  void _wanted() {
+    if (widget.openCard?.value != null) setState(() {});
+  }
+
+  /// Opens the card the address names, after the frame; a card the board
+  /// does not have is said so.
+  void _openWanted(Board read) {
+    final id = widget.openCard?.value;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.openCard?.value != id) return;
+      widget.openCard?.value = null;
+      final card = read.tasks.where((t) => t.id == id).firstOrNull;
+      if (card != null) return _open(card);
+      _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));
+    });
   }
 
   void _record(RelayFailed f) => setState(() {
@@ -123,6 +144,7 @@ class _BoardPageState extends State<BoardPage> {
 
   void _open(TaskCard card) => showModalBottomSheet<void>(
     context: context,
+    routeSettings: RouteSettings(name: cardAddress(card.id)),
     isScrollControlled: true,
     // full screen, not Material 3's 640 dp wide sheet: all the room goes to
     // the session (kuhy, 2026-12-16)
@@ -181,14 +203,7 @@ class _BoardPageState extends State<BoardPage> {
           ),
         );
       }
-      if (_openCard case final id?) {
-        _openCard = null;
-        if (read.tasks.where((t) => t.id == id).firstOrNull case final card?) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _open(card);
-          });
-        }
-      }
+      _openWanted(read);
       // a tap the PC's board shows as Done is no longer drawn by hand
       _doneNow = stillPending(read, _doneNow);
       final board = doneNow(read, _doneNow);
@@ -202,20 +217,21 @@ class _BoardPageState extends State<BoardPage> {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         child: Column(
           children: [
-            widget.header ?? StatusStrip(
-              board: board,
-              usage: _usage,
-              onGateway: widget.onGateway,
-              errors: _errors.length,
-              onCredits: (on) => _global('credits_fallback', {
-                'args': {'enabled': on},
-              }),
-              onRefresh: () => _global('snapshot_refresh', const {}),
-              onCopyErrors: _copyErrors,
-            ),
+            widget.header ??
+                StatusStrip(
+                  board: board,
+                  usage: _usage,
+                  onGateway: widget.onGateway,
+                  errors: _errors.length,
+                  onCredits: (on) => _global('credits_fallback', {
+                    'args': {'enabled': on},
+                  }),
+                  onRefresh: () => _global('snapshot_refresh', const {}),
+                  onCopyErrors: _copyErrors,
+                ),
             BackupBanner(backup: widget.backup ?? sdcardBackup),
             if (last != null)
-              failureGlyph(last, key: const Key('board-failure')),
+              failureNote(last, key: const Key('board-failure')),
             MergeStrip(relay: widget.relay, onError: _record),
             Toolbar(
               board: board,

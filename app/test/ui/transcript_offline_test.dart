@@ -8,7 +8,7 @@ import '../support/fakes.dart';
 
 /// c519e970-2 C18: a sheet opened offline cannot read its transcript, yet
 /// the prompt queued for the next sync shows as unsent, and the failure
-/// glyph tells why on a tap.
+/// says why in words (21b9c44a-0, 2026-12-23).
 void main() {
   Future<TranscriptFeed> pump(WidgetTester tester, List<String> unsent) async {
     pixel6a(tester);
@@ -37,13 +37,11 @@ void main() {
     expect(find.byKey(const ValueKey('transcript-unsent-0')), findsOneWidget);
     expect(find.text('say hi offline'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('transcript-failure')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('no network'), findsOneWidget);
+    expect(find.text('no network'), findsOneWidget); // in words, no tap
     feed.dispose();
   });
 
-  testWidgets('with nothing queued only the glyph shows', (tester) async {
+  testWidgets('with nothing queued only the failure shows', (tester) async {
     final feed = await pump(tester, const []);
     expect(find.byKey(const Key('transcript-failure')), findsOneWidget);
     expect(find.byKey(const ValueKey('transcript-unsent-0')), findsNothing);

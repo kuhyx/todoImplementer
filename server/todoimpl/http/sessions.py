@@ -248,7 +248,7 @@ def transcript_page(session_id: str, query: str) -> Reply:
     session = api.find(session_id)
     path = (Path(session.path) if session.path else None) if session is not None else _board_hosted(session_id)
     if session is None and path is None:
-        return error_reply("not_found", "no such session")
+        return error_reply("not_found", "no such session: its transcript is not on this PC (deleted, or never written)")
     before, after = (int(offsets[k]) if k in offsets else None for k in ("before", "after"))
     if wait and after is not None and path is not None:
         grown(path, after)

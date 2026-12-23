@@ -8,6 +8,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
+import 'package:todo_implementer/ui/board/done_when_row.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 import '../support/fakes.dart';

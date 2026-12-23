@@ -32,6 +32,7 @@ _TERM_STATUS = {  # term/status.py kinds; a session not read yet is working
     "limit": "paused_limit",
     "permission": "needs_you",
     "blocked": "needs_you",
+    "lost": "needs_you",
     "needs": "needs_you",
     "finished": "finished",
     "ended": "finished",

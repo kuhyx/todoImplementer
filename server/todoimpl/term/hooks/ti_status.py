@@ -4,6 +4,9 @@
 Registered once in ~/.claude/settings.json for SessionStart, UserPromptSubmit, Stop, Notification and
 SessionEnd. It exits at once without `TODOIMPL_RUN_DIR`, so kuhy's own sessions pay nothing. It prints
 nothing, never blocks, and any error exits 0 (fail open). Standard library only: it runs in every session.
+
+A `claude` the card's session starts (a live test) inherits `TODOIMPL_RUN_DIR`: its events are not the card's
+(`own`). c37edd04-0 showed a deleted test session, "working" with nothing in its sheet, for 9 h (2026-12-23).
 """
 
 from __future__ import annotations
@@ -19,6 +22,37 @@ from typing import Any
 FILE = "term.json"
 DONE_KEY = "done_word_at"  # term/doneword.py KEY: kuhy typed "yes we are done"; the board closes the card
 DONE = re.compile(r"^\W*yes\W+we(?:'re|\W+are)\W+done\W*$", re.IGNORECASE)  # term/doneword.py PHRASE
+
+SOCKET = "todoimpl"  # term/host.py SOCKET: the tmux server every card's session runs under
+
+
+def above(pid: int, proc: Path = Path("/proc")) -> list[tuple[int, str]]:
+    """Return the process `pid` and all above it as (pid, name), nearest first."""
+    out: list[tuple[int, str]] = []
+    while pid > 1:
+        try:
+            head, _, tail = (proc / str(pid) / "stat").read_text(encoding="utf-8").rpartition(")")
+            out.append((pid, head.partition("(")[2]))
+            pid = int(tail.split()[1])
+        except OSError, ValueError, IndexError:
+            break
+    return out
+
+
+def own(chain: list[tuple[int, str]], tmux: str | None) -> bool:
+    """Say whether the hook's `claude` is the card's session, not one that a session of the card started.
+
+    `chain`: the processes above the hook; `tmux`: its $TMUX (`<socket>,<server pid>,<session>`). The card's
+    `claude` has no other above it. One started detached has none either, but left the card's tmux server;
+    one in a tmux of its own names another socket.
+    """
+    if sum(name == "claude" for _, name in chain) > 1:
+        return False
+    if not tmux or not chain:
+        return True
+    socket, _, rest = tmux.partition(",")
+    server = rest.partition(",")[0]
+    return Path(socket).name == SOCKET and server in {str(pid) for pid, _ in chain}
 
 
 def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str, Any]:
@@ -45,9 +79,11 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
         data["notification"] = {"type": event.get("notification_type"), "message": message, "at": now}
     elif kind == "SessionEnd":
         data.update(ended_at=now, end_reason=event.get("reason"))
-    if event.get("session_id") and kind != "SessionStart":
+    if event.get("session_id") and kind == "SessionEnd":  # may come after the next session's start
         data.setdefault("session_id", event.get("session_id"))
         data.setdefault("transcript", event.get("transcript_path"))
+    elif event.get("session_id") and event.get("transcript_path"):
+        data.update(session_id=event.get("session_id"), transcript=event.get("transcript_path"))
     return data
 
 
@@ -58,6 +94,8 @@ def main() -> int:
         return 0
     try:
         event = json.load(sys.stdin)
+        if not own(above(os.getppid()), os.environ.get("TMUX")):
+            return 0
         path = Path(run_dir) / FILE
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

@@ -13,10 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runner"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_todo_mcp import FakeTodoMcp
-from repofakes import Rig, build_rig
+from repofakes import Rig, Tmux, build_rig
 from runnerfakes import Env, make_env
 from tierfakes import Free
 from todoimpl.runner import retry
+from todoimpl.term import driver, host, keys
 
 
 @pytest.fixture
@@ -57,3 +58,14 @@ def rig(world: Env, fake: FakeTodoMcp) -> Iterator[Rig]:
     built = build_rig(world, fake)
     yield built
     built.sched.close()
+
+
+@pytest.fixture
+def tmux(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> Tmux:
+    fake = Tmux()
+    monkeypatch.setattr(host, "start", fake.start)
+    monkeypatch.setattr(host, "alive", lambda card: card in fake.live)
+    monkeypatch.setattr(keys, "send", lambda card, text: fake.typed.append((card, text)))
+    rig.world.root.mkdir(parents=True, exist_ok=True)
+    (rig.world.root / driver.SWITCH).touch()
+    return fake

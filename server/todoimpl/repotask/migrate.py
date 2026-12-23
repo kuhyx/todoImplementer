@@ -1,5 +1,6 @@
 """One todo note per repo (kuhy's rule): merge a repo's open notes into one.
 
+The board does this by itself (`automerge.py`); by hand,
 `python -m todoimpl.repotask.migrate` prints the plan and writes nothing; `--apply` does it. Sections move
 as `## ` sections to the end of the repo's target note (no existing section id changes), then the emptied
 note is closed with evidence `merged into <target id8>`. A note with an older run in flight is skipped until
@@ -11,8 +12,9 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
 from todoimpl.todo_mcp.client import TodoClient
@@ -21,61 +23,25 @@ from todoimpl.todo_mcp.model import Task, TodoError
 from todoimpl.umbrella.note import is_umbrella
 
 from . import legacy
+from .fold import blocks, flat, fold, open_sections
 from .ids import norm
 
-PRIORITIES = ("low", "medium", "high")
-CHECK = "done_check:"
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+BUSY = "an older run is still in flight"
+FULL = "does not fit: a note holds at most 15 KB"
+OPEN = ("todo", "in progress")
 
 
 @dataclass
 class RepoPlan:
-    """What to do for one repo that has several open notes."""
+    """The notes to fold into one kept note; `skipped` says why a note of the repo stays by itself."""
 
     repo: str
     target: str
-    priority: str
     sources: list[str] = field(default_factory=list)
     skipped: dict[str, str] = field(default_factory=dict)
-
-
-def _flat(text: str) -> str:
-    return " ".join(text.split())
-
-
-def _has_check(lines: list[str]) -> bool:
-    return any(line.strip().lower().startswith(CHECK) for line in lines)
-
-
-def _block(title: str, lines: list[str], check: str | None) -> str:
-    """One `## ` section; the note-level done_check becomes a line inside it when the section has none."""
-    body = list(lines)
-    if check and not _has_check(body):
-        body.insert(0, f"{CHECK} {check}")
-    return "\n".join([f"## {title}", *body]).rstrip()
-
-
-def blocks(note: Task) -> list[str]:
-    """Return the open `## ` sections of a note as text (a note with none is one; so is text before them)."""
-    found = sections(note.body)
-    if not found:
-        return [_block(note.title, note.body.split("\n"), note.done_check)]
-    lines = note.body.split("\n")
-    preamble = "\n".join(lines[: found[0].heading]).strip()
-    check = note.done_check if len(found) == 1 else None
-    out = [_block(note.title, preamble.split("\n"), None)] if preamble else []
-    return out + [_block(s.title, s.lines, check) for s in found if not s.done]
-
-
-def target_body(note: Task) -> str:
-    """Return the target's body as the merge starts from it: a note without sections becomes section 0."""
-    found = sections(note.body)
-    if not found:
-        return "\n".join(blocks(note))
-    if len(found) == 1 and note.done_check and not _has_check(found[0].lines):
-        lines = note.body.split("\n")
-        lines.insert(found[0].heading + 1, f"{CHECK} {note.done_check}")
-        return "\n".join(lines)
-    return note.body
 
 
 def _busy(root: Path, note: Task) -> bool:
@@ -83,8 +49,31 @@ def _busy(root: Path, note: Task) -> bool:
     return any(legacy.in_flight(root, f"{note.id[:8]}-{i}") for i in range(count))
 
 
+def _place(kept: list[Task], note: Task) -> int | str:
+    """Return which kept note takes this one, or why none does.
+
+    The todo app can hide the notes Claude made, so a note of kuhy's never goes into one of those.
+    """
+    why = FULL
+    for at, target in enumerate(kept):
+        if target.created_by == "claude" != note.created_by:
+            continue
+        try:
+            new = fold(target, note)
+        except TodoError as exc:
+            why = str(exc)
+            continue
+        if new.fits:
+            kept[at] = replace(target, title=new.title, body=new.body, priority=new.priority, done_check=None)
+            return at
+    return why
+
+
 def plan(notes: list[Task], root: Path) -> list[RepoPlan]:
-    """Return one plan per repo with more than one open note (umbrellas and repo-less notes never merge)."""
+    """Return the folds of every repo with more than one open note (umbrellas and repo-less notes never merge).
+
+    A repo has one plan; a second only when its notes do not fit in one (15 KB).
+    """
     by_repo: dict[str, list[Task]] = {}
     for note in notes:
         if note.repo and not is_umbrella(note.body):
@@ -93,34 +82,60 @@ def plan(notes: list[Task], root: Path) -> list[RepoPlan]:
     for group in by_repo.values():
         if len(group) < 2:  # noqa: PLR2004 - one note is already what the rule asks for
             continue
-        busy = {note.id[:8] for note in group if _busy(root, note)}
-        order = sorted(group, key=lambda n: (n.id[:8] not in busy, -len(sections(n.body)), n.id))
-        target, rest = order[0], order[1:]
-        top = max((n.priority for n in group), key=lambda p: PRIORITIES.index(p) if p in PRIORITIES else 1)
-        found = RepoPlan(target.repo or "", target.id[:8], top)
-        for note in rest:
-            if note.id[:8] in busy:
-                found.skipped[note.id[:8]] = "an older run is still in flight"
-            else:
-                found.sources.append(note.id[:8])
-        plans.append(found)
+        busy = {note.id for note in group if _busy(root, note)}
+        order = sorted(
+            group, key=lambda n: (n.id not in busy, n.created_by == "claude", -len(sections(n.body)), n.id)
+        )
+        kept: list[Task] = []
+        found: list[RepoPlan] = []
+        for note in order:
+            at = BUSY if note.id in busy and kept else _place(kept, note)
+            if isinstance(at, int):
+                found[at].sources.append(note.id[:8])
+                continue
+            if kept:
+                found[0].skipped[note.id[:8]] = at
+            kept.append(note)
+            found.append(RepoPlan(note.repo or "", note.id[:8]))
+        plans += [one for one in found if one is found[0] or one.sources]
     return sorted(plans, key=lambda p: p.repo)
 
 
-def move(client: TodoClient, one: RepoPlan, source_id: str) -> int:
-    """Append the source's open sections to the target, check they arrived, close the source."""
-    source, target = client.get_task(source_id), client.get_task(one.target)
-    moving = [text for text in blocks(source) if _flat(text) not in _flat(target.body)]
-    if moving:
-        body = "\n\n".join([target_body(target).rstrip(), *moving])
-        priority = one.priority if one.priority != target.priority else None
-        updated = client.update_task(one.target, body=body, priority=priority)
-        missing = [text for text in moving if _flat(text) not in _flat(updated.body)]
-        if missing:
-            msg = f"{one.target} did not take the sections of {source_id}: nothing was closed"
-            raise TodoError(msg)
-    client.close_task(source_id, f"merged into {one.target}")
-    return len(moving)
+def move(
+    client: TodoClient,
+    one: RepoPlan,
+    source_id: str,
+    *,
+    unchanged: Callable[[Task], bool] = lambda _note: True,
+    rekey: Callable[[dict[str, str]], None] = lambda _moved: None,
+) -> int:
+    """Append the source's open sections to the target, check they arrived, close the source.
+
+    Both notes are read fresh and must still be open and `unchanged`; a source edited while the target was
+    written gets its target put back. `rekey` learns the new part keys before the source closes.
+    """
+    with client.writing():
+        source, target = client.get_task(source_id), client.get_task(one.target)
+        for note in (source, target):
+            if note.status not in OPEN or not unchanged(note):
+                msg = f"{note.id[:8]} changed meanwhile: nothing was merged"
+                raise TodoError(msg)
+        new = fold(target, source)
+        if new.added:
+            keep = {k: getattr(target, k) for k in ("title", "body", "priority", "status")}
+            fields = {k: getattr(new, k) for k, was in keep.items() if getattr(new, k) != was}
+            updated = client.update_task(one.target, **fields)
+            have = open_sections(updated.body).values()
+            if missing := [text for _, text in blocks(source) if flat(text) not in have]:
+                msg = f"{one.target} did not take the sections of {source_id} ({len(missing)}): nothing was closed"
+                raise TodoError(msg)
+            if client.get_task(source_id) != source:
+                client.update_task(one.target, **{k: keep[k] for k in fields})
+                msg = f"{source_id} changed meanwhile: {one.target} was put back"
+                raise TodoError(msg)
+        rekey(new.moved)
+        client.close_task(source_id, f"merged into {one.target}")
+        return new.added
 
 
 def open_notes(client: TodoClient, tries: int = 3) -> list[Task]:
@@ -145,7 +160,7 @@ def render(plans: list[RepoPlan], *, applied: bool) -> list[str]:
     verb = "merged" if applied else "would merge"
     lines.append(
         f"repos with more than one note: {len(plans)}; notes {verb}: {merging}; "
-        f"skipped (run in flight): {skipped}"
+        f"skipped (run in flight or no room): {skipped}"
     )
     return lines
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart'
     show DefaultMaterialLocalizations;
 import 'package:todo_implementer/shell/night_lock.dart';
 import 'package:todo_implementer/shell/shell.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/gate.dart';
 
@@ -13,10 +14,13 @@ import 'package:todo_implementer/ui/gate.dart';
 /// shows the shell with placeholder pages.
 class TodoImplementerApp extends StatelessWidget {
   /// Creates the app.
-  const new({this.services, this.nightLock = true, super.key});
+  const new({this.services, this.address, this.nightLock = true, super.key});
 
   /// The production (or fake) services, built once at start.
   final Future<AppServices>? services;
+
+  /// The browser's address, on the PC page only.
+  final PageAddress? address;
 
   /// Whether the night hides the app: on the phone, never on the PC page
   /// (the server itself refuses a public page at night).
@@ -29,6 +33,7 @@ class TodoImplementerApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'todoImplementer', // the browser tab's name
       theme: buildDarkTheme(),
+      navigatorObservers: [?address],
       builder: (context, child) {
         final app = child ?? const SizedBox();
         return nightLock ? NightLock(child: app) : app;
@@ -46,7 +51,7 @@ class TodoImplementerApp extends StatelessWidget {
           : FutureBuilder<AppServices>(
               future: services,
               builder: (context, snap) => switch (snap.data) {
-                final s? => AppGate(services: s),
+                final s? => AppGate(services: s, address: address),
                 null => const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
                 ),

@@ -1,5 +1,7 @@
 import 'dart:js_interop';
+import 'dart:ui_web' as ui_web;
 
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env_base.dart';
 
 export 'package:todo_implementer/sync/page_env_base.dart';
@@ -16,6 +18,17 @@ extension type _Location(JSObject _) implements JSObject {
 
 @JS('document.querySelector')
 external _Element? _query(String selector);
+
+extension type _History(JSObject _) implements JSObject {
+  external void pushState(JSAny? state, String unused, String url);
+  external void replaceState(JSAny? state, String unused, String url);
+}
+
+@JS('history')
+external _History get _history;
+
+@JS('addEventListener')
+external void _on(String event, JSFunction handler);
 
 @JS('location')
 external _Location get _location;
@@ -38,3 +51,27 @@ PageEnv? get pageEnv {
 
 /// Loads the page again (a new server build).
 void reloadPage() => _location.reload();
+
+/// The address bar of the serving page, null when no server stamped it.
+/// Flutter's own handling of the URL is turned off: it wrote its route name
+/// (`/`) over the card's hash.
+AddressBar? openAddressBar() {
+  if (pageEnv == null) return null;
+  ui_web.urlStrategy = null;
+  return _BrowserBar();
+}
+
+class _BrowserBar implements AddressBar {
+  @override
+  String get current => '${_location.pathname}${_location.hash}';
+
+  @override
+  void push(String address) => _history.pushState(null, '', address);
+
+  @override
+  void replace(String address) => _history.replaceState(null, '', address);
+
+  @override
+  void listen(void Function(String address) onMove) =>
+      _on('popstate', ((JSAny _) => onMove(current)).toJS);
+}

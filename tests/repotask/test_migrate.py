@@ -47,7 +47,7 @@ def test_t1915_a_dry_run_reports_the_merge_and_writes_nothing(
     assert migrate.main(["--root", str(tmp_path)], client(fake)) == 0
     out = capsys.readouterr().out
     assert f"kuhyx/r: into {first} <- {third}, {second}" in out
-    assert "repos with more than one note: 1; notes would merge: 2; skipped (run in flight): 0" in out
+    assert "repos with more than one note: 1; notes would merge: 2; skipped (run in flight or no room): 0" in out
     assert not [name for name, _ in fake.calls if name in WRITES]
     assert {key: note.text for key, note in fake.store.notes.items()} == before
 
@@ -199,3 +199,37 @@ def test_the_module_runs_with_the_environments_todo_app(
         runpy.run_module("todoimpl.repotask.migrate", run_name="__main__")
     assert done.value.code == 0
     assert "notes would merge: 2" in capsys.readouterr().out
+
+
+def test_an_open_code_block_cannot_swallow_the_moved_sections(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    fake.seed("kuhyx/r", "One", "## a\n```\nnever closed", id="aaaa1111-0000")
+    fake.seed("kuhyx/r", "Two", "## b\ntext", id="bbbb2222-0000")
+    (one,) = migrate.plan(migrate.open_notes(client(fake)), tmp_path)
+    assert one.sources == []
+    assert "would not stay sections" in one.skipped["bbbb2222"]
+
+
+def test_labels_inside_a_code_block_stay_as_written(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    a = fake.seed("kuhyx/r", "One", "## a\nx\n\n## b\ny", id="aaaa1111-0000")
+    fake.seed("kuhyx/r", "Two", "how it looks:\n```\n## in the code\n```\nend", id="bbbb2222-0000")
+    (one,) = migrate.plan(migrate.open_notes(client(fake)), tmp_path)
+    migrate.move(client(fake), one, "bbbb2222")
+    assert "```\n## in the code\n```\nend" in fake.store.notes[a].text
+
+
+def test_a_note_done_since_the_plan_is_left_alone(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    first, second, _ = seed_repo(fake)
+    (one,) = migrate.plan(migrate.open_notes(client(fake)), tmp_path)
+    fake.store.notes[full(fake, second)].status = "done"
+    before = fake.store.notes[full(fake, first)].text
+    with pytest.raises(TodoError, match="changed meanwhile"):
+        migrate.move(client(fake), one, second)
+    assert fake.store.notes[full(fake, first)].text == before
+
+
+def test_notes_over_15_kb_together_make_a_second_note(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    for key, letter, size in (("aaaa1111", "a", 9000), ("bbbb2222", "b", 9000), ("cccc3333", "c", 4000)):
+        fake.seed("kuhyx/r", letter, f"## {letter}\n" + letter * size, id=f"{key}-0000")
+    (one,) = migrate.plan(migrate.open_notes(client(fake)), tmp_path)
+    assert (one.target, one.sources) == ("aaaa1111", ["cccc3333"])
+    assert one.skipped == {"bbbb2222": migrate.FULL}
