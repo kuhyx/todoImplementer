@@ -20,10 +20,10 @@ JAR = "/home/u/.cache/firebase/emulators/cloud-firestore-emulator-v1.19.7.jar"
 
 @pytest.fixture
 def fakebin(tmp_path: Path) -> Path:
-    """Fake pnpm, npm, vite and java that print their words and whether they got the lock."""
+    """Fake pnpm, npm, vite, java, cargo and dart that print their words and whether they got the lock."""
     found = tmp_path / "fakebin"
     found.mkdir()
-    for tool in ("pnpm", "npm", "vite", "java", "cargo"):
+    for tool in ("pnpm", "npm", "vite", "java", "cargo", "dart"):
         held = "${TODOIMPL_BUILD_LOCK_HELD:-0}"
         executable(found / tool, f'#!/bin/bash\necho "{tool}${{*:+ $*}} held={held}"\n')
     return found
@@ -70,6 +70,27 @@ def test_t2516_dev_servers_and_emulators_skip_a_busy_build_lock(
     busy: dict[str, str], argv: list[str]
 ) -> None:
     assert _wrap(argv, busy, 3) == f"{' '.join(argv)} held=0\n"
+
+
+def _dart(folder: Path) -> tuple[str, str]:
+    """Write a Dart server (google-calendar-client's demo) and a script that only calls one."""
+    folder.mkdir(exist_ok=True)
+    server, script = folder / "demo.dart", folder / "gen.dart"
+    server.write_text("main() async {\n  final s = await HttpServer.bind(\n    'localhost', 8099);\n}\n")
+    script.write_text("main() => HttpClient().get('localhost', 8099, '/');\n")
+    return str(server), str(script)
+
+
+def test_29615ef4_a_dart_server_skips_a_busy_build_lock(busy: dict[str, str], tmp_path: Path) -> None:
+    server, _ = _dart(tmp_path / "tool")
+    assert _wrap(["dart", "run", server, "8100"], busy, 3) == f"dart run {server} 8100 held=0\n"
+    assert _wrap(["dart", server], busy, 3) == f"dart {server} held=0\n"
+
+
+@pytest.mark.parametrize("words", [["run"], ["compile", "exe"], ["run", "build_runner", "build"]])
+def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Path, words: list[str]) -> None:
+    server, script = _dart(tmp_path / "tool")
+    test_t2516_builds_still_wait_for_the_lock(busy, ["dart", *words, script if words == ["run"] else server])
 
 
 @pytest.mark.parametrize(
