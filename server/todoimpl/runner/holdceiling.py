@@ -139,7 +139,9 @@ class Ceiling:
             return
         self._heavy.add((head.seq, head.pid))
         card = _card(head, base)
-        repo = heavybuild.repo_of(store.run_root(), card) if card is not None else None
+        if card is None:
+            return
+        repo = heavybuild.repo_in(PROC / str(head.pid) / "cwd") or heavybuild.repo_of(store.run_root(), card)
         if repo is not None:
             heavybuild.file(head, repo, now)
 

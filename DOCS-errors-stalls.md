@@ -93,8 +93,8 @@ Each got its text in `2-16.3 s`; the last call with no race took `223.5 s`.
 kuhy, 2026-11-21: three builds run at once (DOCS-turns-builds.md), and "if we get a heavy build optimize the hell out of
 it". The hold ceiling (`runner/holdceiling.py`) files every build that holds a build slot for over 60 s, once
 per ticket, into `<error state>/app-errors/heavy-builds.json` (`runner/heavybuild.py`, kind `perf.heavybuild`).
-The record's repo is the one of the card that ran the build (its run dir's `state.json`); the app is that repo's
-name; the signature is `heavy-<tool>-<step>` (`godot --import` is `heavy-godot-import`). The errors loop makes it
+The record's repo is the one the build ran in (the origin of its working directory, when the board has a clone), else
+the one of the card that ran it (its run dir's `state.json`); the app is that repo's name; the signature is `heavy-<tool>-<step>` (`godot --import` is `heavy-godot-import`). The errors loop makes it
 a part of that repo's card: make this build finish under 60 s. A build of no known card is not filed.
 
 A `perf.*` ticket never asks kuhy to act (2026-11-21, T2467). Its text tells the session to optimise first and
