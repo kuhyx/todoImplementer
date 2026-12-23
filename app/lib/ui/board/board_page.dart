@@ -22,6 +22,7 @@ import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/merge_strip.dart';
+import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 
 /// The width from which every column shows at once, its tab as its head.
@@ -102,15 +103,17 @@ class _BoardPageState extends State<BoardPage> {
   }
 
   /// Opens the card the address names, after the frame; a card the board
-  /// does not have is said so.
+  /// does not have is said so. The page's first picture waits for it.
   void _openWanted(Board read) {
     final id = widget.openCard?.value;
-    if (id == null) return;
+    if (id == null) return firstPicture.show();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.openCard?.value != id) return;
       widget.openCard?.value = null;
       final card = read.tasks.where((t) => t.id == id).firstOrNull;
-      if (card != null) return _open(card, still: true);
+      if (card != null) _open(card, still: true);
+      firstPicture.show(); // with the card already in it
+      if (card != null) return;
       _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));
     });
   }
