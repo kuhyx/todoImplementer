@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from todoimpl.todo_mcp.items import Item
 
 SEEN = "term_parts"
+MOVED = "moved_parts"  # old part key -> new one: the repo's notes were folded into one
 HEAD = "New work was added to this card's note. Do it as well:"
 
 
@@ -42,6 +43,18 @@ def given(st: RunState, run_dir: Path) -> list[str]:
 def mark(st: RunState, run_dir: Path, keys: list[str]) -> None:
     """Record that the session was given these parts too."""
     st.extra[SEEN] = list(dict.fromkeys([*given(st, run_dir), *keys]))
+
+
+def rekey(st: RunState, run_dir: Path, moved: dict[str, str]) -> None:
+    """Record the new keys of parts that moved to another note (`repotask/automerge.py`).
+
+    A part the session has under its old key is not new work; the old key stays known, since the session was
+    told that one (`errors/close.py` takes it).
+    """
+    seen = given(st, run_dir)
+    mark(st, run_dir, [new for old, new in moved.items() if old in seen])
+    before = st.extra.get(MOVED) or {}
+    st.extra[MOVED] = {**{old: moved.get(new, new) for old, new in before.items()}, **moved}
 
 
 def unseen(st: RunState, item: Item, run_dir: Path) -> list[Part]:

@@ -49,16 +49,17 @@ def remove_members(
     removed: list[CardTask] = []
     finished: list[str] = []
     for note_id, members in by_note.items():
-        note = client.get_task(note_id)
-        parts = sections(note.body)
-        indexes = {card.item.index for card in members}
-        titles_match = all(
-            card.item.index < len(parts) and parts[card.item.index].title == card.title for card in members
-        )
-        if not parts or not titles_match or not _removable(root, note_id, indexes, len(parts)):
-            continue
-        body = cut(note.body, indexes)
-        client.update_task(note_id, body=body)
+        with client.writing():
+            note = client.get_task(note_id)
+            parts = sections(note.body)
+            indexes = {card.item.index for card in members}
+            titles_match = all(
+                card.item.index < len(parts) and parts[card.item.index].title == card.title for card in members
+            )
+            if not parts or not titles_match or not _removable(root, note_id, indexes, len(parts)):
+                continue
+            body = cut(note.body, indexes)
+            client.update_task(note_id, body=body)
         left = sections(body)
         if (left and all(part.done for part in left)) or (not left and not body.strip()):
             finished.append(note_id)

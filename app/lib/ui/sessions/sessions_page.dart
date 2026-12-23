@@ -15,6 +15,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
@@ -168,6 +169,7 @@ class _SessionsPageState extends State<SessionsPage> {
 
   void _open(Session s) => showModalBottomSheet<void>(
     context: context,
+    routeSettings: RouteSettings(name: sessionAddress(s.id)),
     isScrollControlled: true,
     // full screen, not Material 3's 640 dp wide sheet: all the room goes to
     // the session (kuhy, 2026-12-16)

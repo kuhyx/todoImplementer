@@ -205,12 +205,7 @@ class PartEditsState extends State<PartEdits> {
           if (_open == p.id) _editor(p),
         ],
         if (failure != null)
-          Icon(
-            codeIcon(failure.code),
-            key: const Key('part-failure'),
-            color: AppPalette.danger,
-            semanticLabel: failure.error,
-          ),
+          failureNote(failure, key: const Key('part-failure')),
       ],
     );
   }

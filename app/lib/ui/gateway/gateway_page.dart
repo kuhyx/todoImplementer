@@ -232,7 +232,10 @@ class _GatewayPageState extends State<GatewayPage> {
       ),
       final rows => ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
-        children: [for (final conn in rows ?? const <Json>[]) _row(conn)],
+        children: [
+          if (_failed case final f?) failureWords(f),
+          for (final conn in rows ?? const <Json>[]) _row(conn),
+        ],
       ),
     },
   );

@@ -9,6 +9,7 @@ import 'package:todo_implementer/model/issues.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 
 /// How often the page reads the log again.
@@ -24,6 +25,7 @@ Future<void> openIssuesPage(
   String task,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
+    settings: RouteSettings(name: issuesAddress(task)),
     builder: (_) => IssuesPage(relay: relay, task: task),
   ),
 );
@@ -184,7 +186,7 @@ class _IssuesPageState extends State<IssuesPage> {
       null when _failed == null => const Center(
         child: CircularProgressIndicator(),
       ),
-      null => null,
+      null => Center(child: failureWords(_failed!)),
       [] => const Center(
         child: Icon(
           Icons.check_circle_outline,

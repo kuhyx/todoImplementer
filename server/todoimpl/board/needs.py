@@ -15,6 +15,11 @@ if TYPE_CHECKING:
 
 PHONE_TEXT = "Plug in the Pixel: the app passed on the emulator and the install is staged"
 
+STUCK = {  # term/status.py kinds the board cannot read further: why, before what the terminal shows
+    "blocked": "Claude Code is stuck at a prompt in its terminal",
+    "lost": "The board lost this session's transcript, so it cannot tell what Claude does or show it here",
+}
+
 
 @dataclass(frozen=True)
 class Needs:
@@ -82,13 +87,10 @@ def _term(run: RunState) -> Needs:
     text = term_text(run)
     if ask := autorun.kuhy(run.extra):  # the automatic note's overseer found one thing only he can do
         return Needs("claude_action", f"The overseer: {ask}", "action", 3)
-    if term_kind(run) == "blocked":
+    if (kind := term_kind(run)) in STUCK:
         last = text.splitlines()[-6:]
         shown = " / ".join(last) if last else "see the terminal"
-        return Needs(
-            "claude_action", f"Claude Code is stuck at a prompt in its terminal (Open in terminal): {shown}",
-            "action", 1,
-        )  # fmt: skip
+        return Needs("claude_action", f"{STUCK[kind]} (Open in terminal): {shown}", "action", 1)
     if term_kind(run) == "permission":
         return Needs(
             "claude_question", f"Claude asks for permission: {text or 'see the terminal'}", "questions", 1

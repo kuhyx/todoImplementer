@@ -7,6 +7,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 import '../support/fakes.dart';
@@ -108,6 +109,11 @@ void main() {
       moreOrLessEquals(tester.getCenter(_key('send-text')).dy, epsilon: 1),
     );
     expect(find.text('hi'), findsOne);
+    final sheet = find.byType(CardSheet); // the board under it says so too
+    expect(
+      find.descendant(of: sheet, matching: find.text('no network')),
+      findsOne, // why, in words, without a tap
+    );
   });
 
   testWidgets('a detail that never came keeps the full form', (tester) async {

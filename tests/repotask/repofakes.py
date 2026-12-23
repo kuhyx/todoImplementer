@@ -102,6 +102,19 @@ class Rig:
             self.world.script(card.partition("-")[0], *turn)
 
 
+class Tmux:
+    """A fake tmux: the sessions started and the text typed into them."""
+
+    def __init__(self) -> None:
+        self.started: list[str] = []
+        self.typed: list[tuple[str, str]] = []
+        self.live: set[str] = set()
+
+    def start(self, card: str, _cwd: Path, _run_dir: Path, line: str) -> None:
+        self.started.append(line)
+        self.live.add(card)
+
+
 def build_rig(world: Env, fake: FakeTodoMcp) -> Rig:
     """Wire the cache, the real Scheduler (check timeout 20 s) and the backend over the fake MCP."""
     client = TodoClient(fake.url, fake.token)

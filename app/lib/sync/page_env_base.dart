@@ -24,6 +24,17 @@ class PageEnv {
   /// The URL hash without `#` (`task=T12`).
   final String hash;
 
+  /// The same page at [address] (`/usage#t=1`).
+  PageEnv at(String address) {
+    final cut = address.indexOf('#');
+    return PageEnv(
+      csrf: csrf,
+      build: build,
+      path: cut < 0 ? address : address.substring(0, cut),
+      hash: cut < 0 ? '' : address.substring(cut + 1),
+    );
+  }
+
   /// The shell page [path] names, null for the board.
   String? get page => switch (path.split('/').where((s) => s.isNotEmpty)) {
     final parts when parts.isNotEmpty => parts.first,

@@ -152,7 +152,7 @@ def test_a_heading_brings_the_steps_under_it_as_written() -> None:
 
 
 def test_the_hook_writes_term_json_and_follows_a_handoff(tmp_path: Path) -> None:
-    env = {**os.environ, "TODOIMPL_RUN_DIR": str(tmp_path)}
+    env = {**os.environ, "TODOIMPL_RUN_DIR": str(tmp_path), "TMUX": ""}
     for event in (
         {
             "hook_event_name": "SessionStart",

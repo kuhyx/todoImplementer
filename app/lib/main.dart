@@ -5,6 +5,7 @@ import 'package:todo_implementer/shell/error_tile.dart';
 import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/site/site_shell.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
 
@@ -12,6 +13,7 @@ import 'package:todo_implementer/sync/services.dart';
 // builds (TodoImplementerApp, AppServices.open) is tested.
 // coverage:ignore-start
 void main() {
+  final bar = siteApp ? null : openAddressBar(); // before the engine starts
   WidgetsFlutterBinding.ensureInitialized();
   installErrorTile();
   if (siteApp) {
@@ -21,6 +23,7 @@ void main() {
   final page = pageEnv;
   runApp(
     TodoImplementerApp(
+      address: bar == null ? null : PageAddress(bar),
       nightLock: page == null,
       services: page == null
           ? AppServices.open(FirebaseConfig.compiled)

@@ -7,6 +7,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/issues/issues_page.dart';
 import 'package:todo_implementer/ui/track/track_parts.dart';
@@ -24,6 +25,7 @@ Future<void> openTrackPage(
   String card,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
+    settings: RouteSettings(name: trackAddress(card)),
     builder: (_) => TrackPage(relay: relay, card: card),
   ),
 );
@@ -108,7 +110,10 @@ class _TrackPageState extends State<TrackPage> {
       ),
       body: track == null
           ? Center(
-              child: _failed == null ? const CircularProgressIndicator() : null,
+              child: switch (_failed) {
+                null => const CircularProgressIndicator(),
+                final f => failureWords(f),
+              },
             )
           : ListView(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -165,7 +170,7 @@ class _LogView extends StatelessWidget {
           child: SelectableText(str(data, 'text')),
         ),
         final RelayFailed f => Center(
-          child: failureGlyph(f, key: const Key('log-failed')),
+          child: failureNote(f, key: const Key('log-failed')),
         ),
       },
     ),

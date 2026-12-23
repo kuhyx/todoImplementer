@@ -106,6 +106,25 @@ Steps, in order (tick when committed):
 - [x] c. Pages only Astro had: umbrella tracking view, `/issues`, `/gateway`, no-limit and free strips; paste an image
 - [x] d. `web/` removed, docs and `make` targets with it
 
+The browser's address names what the page shows (`sync/page_address.dart`; kuhy, 2026-12-23: "we lost the full path to
+notes in url"):
+
+| Address | Shows |
+|---|---|
+| `/`, `/sessions`, `/usage` | the tab |
+| `/#task=<id>` | that card's sheet |
+| `/sessions#session=<id>` | that session's sheet |
+| `/#umbrella=<id>`, `/issues#task=<id>`, `/gateway` | the page over the shell |
+
+- A route gets its address from the name in its `RouteSettings`. `PageAddress` watches the navigator and writes the
+  address of the topmost named route. A new page over the shell needs only a name.
+- Reload keeps what is open. Back closes it, Forward opens it again. Closing by hand replaces the address, and the next
+  card takes that history entry over, so entries do not pile up.
+- Flutter's own URL handling is off (`ui_web.urlStrategy = null`): it wrote `/` over the hash.
+- A link to a card the board does not have says so in words. So does every refusal: `failureNote` in
+  `ui/board/glyphs.dart`, never a glyph alone.
+- Check it live with `tests/e2e/address_check.py <sandbox url> <output dir>`.
+
 ## Tests
 
 - Server: pytest at 100 % line and branch as today. The relay worker runs against a fake RTDB (no network) and,

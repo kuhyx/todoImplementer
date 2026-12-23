@@ -15,6 +15,7 @@ import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
+import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
@@ -33,10 +34,13 @@ const kKeyRetryMax = Duration(seconds: 60);
 /// The gate in front of the shell.
 class AppGate extends StatefulWidget {
   /// Creates the gate.
-  const new({required this.services, super.key});
+  const new({required this.services, this.address, super.key});
 
   /// Session, key gate and relay.
   final AppServices services;
+
+  /// The browser's address, on the PC page only.
+  final PageAddress? address;
 
   @override
   State<AppGate> createState() => _AppGateState();
@@ -56,12 +60,29 @@ class _AppGateState extends State<AppGate> {
 
   /// A session card tapped on the board: the shell shows the Sessions page,
   /// which opens that session's sheet and clears it.
-  final _jump = ValueNotifier<String?>(null);
+  late final _jump = ValueNotifier<String?>(switch (widget.services.page) {
+    final page? when page.page == 'sessions' => page.hashValue('session'),
+    _ => null,
+  });
+
+  /// The card the address names: the board opens its sheet and clears it.
+  late final _card = ValueNotifier<String?>(switch (widget.services.page) {
+    final page? when page.page == null => page.hashValue('task'),
+    _ => null,
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    widget.address?.wanted.addListener(_wish);
+  }
 
   @override
   void dispose() {
     _keyRetry?.cancel();
+    widget.address?.wanted.removeListener(_wish);
     _jump.dispose();
+    _card.dispose();
     super.dispose();
   }
 
@@ -178,6 +199,27 @@ class _AppGateState extends State<AppGate> {
     return run == null ? null : TrackPage(relay: relay, card: run);
   }
 
+  /// The browser went to another address (Back, Forward, a typed hash):
+  /// opens what it names; the shell turns to its tab.
+  void _wish() {
+    final address = widget.address?.wanted.value;
+    if (address == null) return;
+    final page = widget.services.page?.at(address);
+    if (page == null) return;
+    if (_first(page) case final over?) return _push(over, address);
+    if (page.page == null) _card.value = page.hashValue('task');
+    if (page.page == 'sessions') _jump.value = page.hashValue('session');
+  }
+
+  void _push(Widget page, String address) => Navigator.of(context)
+      .push(
+        MaterialPageRoute<void>(
+          settings: RouteSettings(name: address),
+          builder: (_) => page,
+        ),
+      )
+      .ignore();
+
   Widget _gateway() {
     final relay = widget.services.relay as HttpRelay;
     return GatewayPage(ask: relay.request, origin: relay.base.origin);
@@ -192,14 +234,12 @@ class _AppGateState extends State<AppGate> {
       jump: sessions == null ? null : _jump,
       initial: page?.page,
       first: page == null ? null : _first(page),
+      address: widget.address,
       board: BoardPage(
         relay: s.relay,
         usage: usage?.usage(),
-        openCard: page?.page == null ? page?.hashValue('task') : null,
-        onGateway: page == null
-            ? null
-            : () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => _gateway())),
+        openCard: _card,
+        onGateway: page == null ? null : () => _push(_gateway(), '/gateway'),
         onSession: sessions == null ? null : (id) => _jump.value = id,
       ),
       sessions: sessions == null

@@ -29,6 +29,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
 import 'package:todo_implementer/ui/board/card_head.dart';
+import 'package:todo_implementer/ui/board/done_when_row.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
@@ -87,9 +88,6 @@ class CardSheet extends StatefulWidget {
   @override
   State<CardSheet> createState() => _CardSheetState();
 }
-
-/// The Done when input's question, as on the web drawer.
-const doneWhy = 'Start needs a done line: how will you tell this is done?';
 
 class _CardSheetState extends State<CardSheet> {
   final _message = TextEditingController();
@@ -342,6 +340,7 @@ class _CardSheetState extends State<CardSheet> {
                 ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(child: _feedView(card, all: head)),
+              if (failure != null) failureWords(failure),
               if (offers['send'] case final send?) ...[
                 if (panel)
                   for (final (i, pick) in _pickers(
@@ -384,26 +383,11 @@ class _CardSheetState extends State<CardSheet> {
                 ),
               ] else ...[
                 if (offers['done-when'] case final done?)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('done-when-text'),
-                          controller: _doneWhen,
-                          focusNode: _doneFocus,
-                          minLines: 1,
-                          maxLines: 3,
-                          // kuhy, 2026-12-20: a bare flag field did not say
-                          // why Start waits, nor that this is what it waits for.
-                          decoration: InputDecoration(
-                            prefixIcon: Icon(actionIcon(done.id)),
-                            labelText: doneWhy,
-                            hintText: 'e.g. the page shows the new menu',
-                          ),
-                        ),
-                      ),
-                      ActionBar(actions: [done], onRun: _run),
-                    ],
+                  DoneWhenRow(
+                    action: done,
+                    text: _doneWhen,
+                    focus: _doneFocus,
+                    onRun: _run,
                   ),
                 ..._pickers(offers['model'], offers['effort']),
                 ?priorityRow(offers['priority'], (p) async {
