@@ -134,3 +134,17 @@ def test_gradle_reads_the_tuning_as_three_properties_with_room_for_r8() -> None:
     assert set(props) == {"org.gradle.daemon", "org.gradle.workers.max", "org.gradle.jvmargs"}
     flags = props["org.gradle.jvmargs"].split()
     assert {"-Xmx3g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=256m"} == set(flags)
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_card_opened_before_a_deploy_builds_with_the_new_gradle_flags(tmp_path: Path, own: bool) -> None:
+    """9b61aed5: its environment is from its start, 69 s for a 42 s build; flags a caller chose itself stay."""
+    shims = buildlock.ensure(buildlock.root())
+    fakebin, out = tmp_path / "fakebin", tmp_path / "opts"
+    fakebin.mkdir()
+    executable(fakebin / "flutter", f'#!/bin/bash\nprintf %s "$GRADLE_OPTS" > {out}\n')
+    old = "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx" + ("6g" if own else "3g")
+    env = {**os.environ, "PATH": f"{shims}:{fakebin}:/usr/bin:/bin", "GRADLE_OPTS": old}
+    env.pop("TODOIMPL_BUILD_LOCK_HELD", None)
+    subprocess.run([str(shims / "flutter"), "build", "apk"], env=env, check=True, timeout=20)
+    assert out.read_text(encoding="utf-8") == (old if own else buildlock.TUNING["GRADLE_OPTS"])

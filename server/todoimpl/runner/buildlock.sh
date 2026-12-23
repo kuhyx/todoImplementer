@@ -24,6 +24,8 @@ readonly SERVES=" dev serve start preview watch mcp-server "
 readonly LINTERS=" @LINTERS@ " # filled in by buildlock.py from LINTERS (lanes.py shares it)
 readonly PREFIXES=" env nice nohup timeout ionice stdbuf time setsid capped.sh "
 readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the caller names none (its default is half the cores)
+readonly GRADLE_NOW=@GRADLE@ # filled in by buildlock.py from TUNING
+readonly GRADLE_OLD="${GRADLE_NOW%%jvmargs=*}jvmargs=-Xmx3g" # what the board set until 2026-12-23
 REAL=""
 BIN=""
 ARGS=()
@@ -251,6 +253,8 @@ run_locked() {
 	trap '[[ -n "$CHILD" ]] && kill -TERM "$CHILD" 2>/dev/null' TERM INT
 	trap '[[ -n "$CHILD" ]] && kill -HUP "$CHILD" 2>/dev/null' HUP
 	tune "$@"
+	# A card opened before a deploy still has the Gradle flags of its start: 69 s for a 42 s build (9b61aed5).
+	[[ "${GRADLE_OPTS:-}" != "$GRADLE_OLD" ]] || export GRADLE_OPTS="$GRADLE_NOW"
 	{ exec 6<&0; } 2>/dev/null || exec 6</dev/null
 	"${LOW[@]}" "${PARTS[@]}" "$BIN" "${ARGS[@]:1}" <&6 6<&- {TFD}>&- 9>&- &
 	CHILD=$!

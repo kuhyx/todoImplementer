@@ -59,6 +59,7 @@ LINTERS = frozenset(
     )
 )
 LINTERS_MARK = "@LINTERS@"
+GRADLE_MARK = "@GRADLE@"
 # Guard shims: `flock` on the build lock, its holder or its queue is refused (it would jump the queue, T2167).
 GUARDS = ("flock",)
 # Wait shims: a long `timeout` around a waiter and a following `tail` end after 40 s (T2591, waitshim.sh).
@@ -99,6 +100,7 @@ def ensure(base: Path) -> Path:
     _put(base / PARTS, Path(__file__).with_name(PARTS).read_text(encoding="utf-8"), 0o644)
     source = Path(__file__).with_name(WRAPPER).read_text(encoding="utf-8")
     source = source.replace(LINTERS_MARK, " ".join(sorted(LINTERS))).replace(SLOTS_MARK, str(SLOTS))
+    source = source.replace(GRADLE_MARK, shlex.quote(TUNING["GRADLE_OPTS"]))
     _put(wrapper, source, 0o755)
     shims = base / SHIM_DIR
     keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM}
