@@ -64,9 +64,15 @@ start=$EPOCHSECONDS
 # PAGE_CAP: the gate's slot and cap (Makefile), around this build only: the lock is never held for a whole script.
 read -ra cap <<<"${PAGE_CAP:-env}"
 "${cap[@]}" flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
-# Only a page this build wrote is stamped.
+# Only a page this build wrote is stamped, and only when its files are still those of the key: the build stands in
+# the queue for minutes, and a pull meanwhile gave the new page the old files' key (556f758b-0, 2026-12-24).
 if (($(stat -c %Y build/web/main.dart.js 2>/dev/null || echo 0) >= start)); then
-	printf '%s\n' "$key" >"$stamp"
-	pack
-	keep || echo "build_page.sh: not kept for the other checkouts"
+	if [[ "$(inputs | sha256sum)" == "$key" ]]; then
+		printf '%s\n' "$key" >"$stamp"
+		pack
+		keep || echo "build_page.sh: not kept for the other checkouts"
+	else
+		pack
+		echo "build_page.sh: app/ changed while this build waited or ran: the next run builds it again"
+	fi
 fi

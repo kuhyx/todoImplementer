@@ -26,7 +26,8 @@ UNITS = (
 )
 # The board unit is active, the preview unit is not (unless PREVIEW_RC=0 makes it active too).
 SYSTEMCTL = (
-    'case "$*" in *is-active*preview*) exit "${PREVIEW_RC:-3}";; *is-active*) exit "${BOARD_RC:-0}";; esac'
+    'case "$*" in *is-active*todoimpl-page*) exit 3;;'
+    ' *is-active*preview*) exit "${PREVIEW_RC:-3}";; *is-active*) exit "${BOARD_RC:-0}";; esac'
 )
 
 

@@ -11,8 +11,8 @@
 # the tools, build and venvs still run and /version is still checked, but a resumed Ship that runs this again
 # no longer cuts itself off. `--restart` or DEPLOY_RESTART=1 forces the restart.
 #
-# Exit 75: the server is live, but the page build still stands in the build queue: run the same command again
-# (21b9c44a-0, 2026-12-24: a server fix stood behind 9 other builds that only the page needed to wait for).
+# A page build that finds no free slot goes on in the queue as its own unit (deploy_page.sh).
+# Exit 75: that unit did not start, so nothing builds the page: run the same command again.
 #
 # On the PC that does not run the board now (failover, DOCS-resilience.md "One PC runs the board"), everything is built and
 # installed and nothing is started, `--restart` included: only failover.py starts the board there.
@@ -27,6 +27,8 @@ set -euo pipefail
 
 # shellcheck source=deploy/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../deploy/lib.sh"
+# shellcheck source=scripts/deploy_page.sh
+source "$(dirname "${BASH_SOURCE[0]}")/deploy_page.sh"
 
 readonly UNIT=todoimplementer.service
 readonly PREVIEW_UNIT=todoimplementer-preview.service
@@ -82,13 +84,6 @@ build_toolchain() {
 	uv python install "$python_version"
 	step "uv sync"
 	(cd "$REPO_DIR" && uv sync --frozen)
-}
-
-# build_page: exit 75 = the build queue is full and this build keeps its place (buildlock_queue.sh, `park`).
-build_page() {
-	step "page build (flutter web)"
-	command -v flutter >/dev/null || die "flutter is not on PATH: the page is a Flutter web build"
-	"${REPO_DIR}/scripts/build_page.sh"
 }
 
 # pip_install_changed VENV SPEC ARGS...: `uv pip install ARGS` into VENV, unless the last install there had the same
@@ -216,11 +211,15 @@ main() {
 	local expected
 	expected="$(head_build)"
 	build_toolchain
-	# A queued page does not hold the server back: it goes live now, with the page built last, and this ends with
-	# 75 so that the caller runs it again for the page. A build that fails still ends the deploy here.
+	# A queued page does not hold the server back: it goes live now, with the page built last. A build that fails
+	# here still ends the deploy.
 	local page=0
 	build_page || page=$?
 	((page == 0 || page == QUEUED)) || exit "$page"
+	if ((page == QUEUED)) && queue_page; then
+		page=0
+		step "no free build slot: ${PAGE_UNIT} builds the page when its turn comes"
+	fi
 	ensure_sdk_venv
 	ensure_peer_mcp
 	ensure_linger

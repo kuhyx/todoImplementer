@@ -22,8 +22,11 @@ HEAD = subprocess.run(
 VERSION_OK = f'echo \'{{"build": "{HEAD}", "version": "0.1.0"}}\''  # what /version says
 URL = "http://127.0.0.1:8786/"
 FAST_WAIT = {"RUN_WAIT_TRIES": "3", "RUN_WAIT_INTERVAL": "0.01"}
-# Direct systemctl stub body: the preview unit is active unless PREVIEW_RC says otherwise.
-SYSTEMCTL = 'case "$*" in *is-active*) exit "${PREVIEW_RC:-0}";; esac'
+# Stub body: the preview unit is active and the page unit is not, unless PREVIEW_RC or PAGE_RC says so.
+SYSTEMCTL = (
+    'case "$*" in *is-active*todoimpl-page*) exit "${PAGE_RC:-3}";;'
+    ' *is-active*) exit "${PREVIEW_RC:-0}";; esac'
+)
 
 
 def _stubs(stub: Stubber, *, flutter: str = "", curl: str = VERSION_OK) -> None:
@@ -164,15 +167,43 @@ def test_run_build_failure_aborts_before_restart(box: tuple[Env, Stubber]) -> No
     assert "xdg-open" not in env.calls
 
 
-def test_a_queued_page_build_does_not_hold_the_server_back(box: tuple[Env, Stubber]) -> None:
-    """The build queue's 75: the server restarts on the new code, and 75 tells the caller to run it again."""
+def test_a_queued_page_build_goes_on_in_its_own_unit(box: tuple[Env, Stubber]) -> None:
+    """The build queue's 75: the server goes live, a unit keeps the page's place, and the deploy is done."""
     env, stub = box
-    _stubs(stub, flutter="exit 75")
-    done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), **FAST_WAIT)
-    assert done.returncode == 75, done.stderr
+    _stubs(stub, flutter='echo "cap=$TODOIMPL_BUILD_CAP"; exit 75')
+    stub("systemd-run")
+    done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), TODOIMPL_BUILD_CAP="40", **FAST_WAIT)
+    assert done.returncode == 0, done.stderr
+    assert "cap=5" in done.stdout  # a free slot is taken at once, a full queue costs 5 s
     assert "systemctl --user restart todoimplementer.service" in env.calls
     assert f"serving build {HEAD}" in done.stdout
-    assert "the page still waits for a build slot" in done.stdout
+    (unit,) = [line for line in env.calls.splitlines() if line.startswith("systemd-run")]
+    assert "--unit=todoimpl-page" in unit
+    assert "--slice=todoimpl-side.slice" in unit  # capped like every side job
+    assert "--setenv=PATH" in unit  # the shims: it stands in the same queue
+    assert "BUILD_CAP" not in unit  # nobody runs it again, so it waits as long as it takes
+
+
+def test_a_page_unit_already_in_the_queue_builds_this_page_too(box: tuple[Env, Stubber]) -> None:
+    """It reads the checkout when its turn comes; a second build beside it would write the same folder."""
+    env, stub = box
+    _stubs(stub)
+    stub("systemd-run")
+    done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), PAGE_RC="0", **FAST_WAIT)
+    assert done.returncode == 0, done.stderr
+    assert "flutter build" not in env.calls
+    assert "systemd-run" not in env.calls
+    assert f"serving build {HEAD}" in done.stdout
+
+
+def test_a_page_unit_that_cannot_start_leaves_the_page_to_the_caller(box: tuple[Env, Stubber]) -> None:
+    """Without the unit nothing builds the page, so the caller hears 75 and runs the deploy again."""
+    env, stub = box
+    _stubs(stub, flutter="exit 75")
+    stub("systemd-run", "exit 1")
+    done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), **FAST_WAIT)
+    assert done.returncode == 75, done.stderr
+    assert f"serving build {HEAD}" in done.stdout
 
 
 def test_run_never_ready_prints_journal_and_does_not_open(box: tuple[Env, Stubber]) -> None:

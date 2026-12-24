@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "build_page.sh"
-FLUTTER = "#!/bin/bash\necho BUILT\nmkdir -p build/web\necho x >build/web/main.dart.js\n"
+FLUTTER = '#!/bin/bash\necho BUILT\nmkdir -p build/web\necho x >build/web/main.dart.js\neval "$DURING"\n'
 
 
 def test_an_unchanged_app_is_not_built_again(tmp_path: Path) -> None:
@@ -27,11 +27,20 @@ def test_an_unchanged_app_is_not_built_again(tmp_path: Path) -> None:
     (tmp_path / "scripts").mkdir()
     shutil.copy(SCRIPT, tmp_path / "scripts")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PAGE_STORE": str(tmp_path / "store")}
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
+        "PAGE_STORE": str(tmp_path / "store"),
+    }
 
     def built() -> bool:
         done = subprocess.run(
-            ["bash", "scripts/build_page.sh"], cwd=tmp_path, env=env, capture_output=True, text=True, check=True
+            ["bash", "scripts/build_page.sh"],
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         return "BUILT" in done.stdout
 
@@ -46,3 +55,12 @@ def test_an_unchanged_app_is_not_built_again(tmp_path: Path) -> None:
     (tmp_path / "app/lib/a.dart").write_text("b", encoding="utf-8")
     assert built()
     assert not built()
+    # A pull while the build stands in the queue: which files the page is of is unknown, so it is rebuilt.
+    (tmp_path / "app/lib/a.dart").write_text("c", encoding="utf-8")
+    env["DURING"] = "echo d >lib/a.dart"
+    assert built()
+    env["DURING"] = ""
+    assert built()
+    assert not built()
+    (tmp_path / "app/lib/a.dart").write_text("c", encoding="utf-8")
+    assert built()  # nor was it kept as the old version's page
