@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:todo_implementer/model/backlog_order.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/done_now.dart';
@@ -187,11 +186,11 @@ class _BoardPageState extends State<BoardPage> {
           ),
         )
       : BoardGrid(
-          key: ValueKey('grid-${v.column.id}'),
-          groups: columnGroups(v.column.id, v.cards, _state.sort),
+          // the sort is in the key: a new order starts on its first page
+          key: ValueKey('grid-${v.column.id}-${_state.sort.name}'),
+          tiles: v.tiles,
           onOpen: _open,
           relay: widget.relay,
-          sessions: v.sessions,
           onSession: widget.onSession,
           columns: columns,
         );

@@ -1,5 +1,5 @@
 // His own Claude Code sessions on the phone board (DOCS-term.md, "His own
-// sessions"): each sits in its column before the cards, and a tap opens it
+// sessions"): each sits in its column in the picked sort, and a tap opens it
 // on the Sessions page, where Send, New session, Move to board and Delete
 // live.
 import 'package:design_system/design_system.dart';

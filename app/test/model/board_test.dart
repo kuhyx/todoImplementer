@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:todo_implementer/model/backlog_order.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
@@ -127,11 +126,58 @@ void main() {
       for (final s in BoardSort.values) {
         final col = buildView(mixed, ViewState(sort: s)).first;
         expect(col.cards.map((c) => c.id), ['h', 'o', 'k', 'a', 'l']);
-        final groups = columnGroups('backlog', col.cards, s);
-        expect((groups.single.flat, groups.single.cards), (true, col.cards));
       }
-      expect(columnGroups('backlog', const [], BoardSort.title), isEmpty);
-      expect(columnGroups('done', col0(mixed), BoardSort.title), isNotEmpty);
+    });
+
+    test('[4789e9db-0] every sort orders cards and sessions as one list', () {
+      Json done(String id, String repo, String priority, double cost, int at) =>
+          card(
+            id,
+            column: 'done',
+            status: 'done',
+            repo: repo,
+            priority: priority,
+            cost: cost,
+            updated: at,
+            title: id,
+          );
+      Json session(String id, String title, int at) => {
+        'id': id,
+        'column': 'done',
+        'kind': 'done',
+        'title': title,
+        'updated': at + 0.7,
+      };
+      final board = Board.fromJson(
+        boardJson(
+          [
+            done('beta', 'kuhyx/a', 'low', 1, 40),
+            done('Alpha', 'kuhyx/z', 'high', 2, 10),
+            done('gamma', 'kuhyx/m', 'medium', 9, 20),
+          ],
+          extra: {
+            'sessions': [
+              session('s1', 'delta', 50),
+              session('s2', 'aardvark', 15),
+            ],
+          },
+        ),
+      );
+      List<String> tiles(BoardSort s) => [
+        for (final t in buildView(
+          board,
+          ViewState(sort: s),
+        ).firstWhere((v) => v.column.id == 'done').tiles)
+          t.card?.id ?? t.session!.id,
+      ];
+      expect(tiles(BoardSort.updated), ['s1', 'beta', 'gamma', 's2', 'Alpha']);
+      expect(tiles(BoardSort.cost), ['gamma', 'Alpha', 'beta', 's1', 's2']);
+      // letter case does not count
+      expect(tiles(BoardSort.title), ['s2', 'Alpha', 'beta', 's1', 'gamma']);
+      // a session counts as medium; nothing in Done needs effort
+      final byPriority = ['Alpha', 's1', 'gamma', 's2', 'beta'];
+      expect(tiles(BoardSort.priority), byPriority);
+      expect(tiles(BoardSort.effort), byPriority);
     });
 
     test('repo filter and fuzzy search', () {
@@ -185,8 +231,6 @@ void main() {
     });
   });
 }
-
-List<TaskCard> col0(Board b) => b.tasks;
 
 Json _needs(String category, int effort) => {
   'kind': 'claude_action',

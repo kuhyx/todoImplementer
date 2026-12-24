@@ -129,30 +129,7 @@ void main() {
       ])
         TaskCard.fromJson({...card(id, repo: repo), 'updated': at}),
     ];
-    final group = groupCards(cards, BoardSort.updated).single;
-    expect(group.flat, isTrue);
-    expect(group.cards.map((c) => c.id), ['z', 'y', 'a']);
-  });
-
-  test('groups: effort is flat; other sorts by repo, Yours last', () {
-    final cards = [
-      for (final c in [
-        card('y', repo: null),
-        card('b', repo: 'kuhyx/b'),
-        card('a', repo: 'kuhyx/a'),
-        card('a2', repo: 'kuhyx/a'),
-      ])
-        TaskCard.fromJson(c),
-    ];
-    expect(groupCards(const [], BoardSort.title), isEmpty);
-    final flat = groupCards(cards, BoardSort.effort);
-    expect((flat.single.flat, flat.single.cards.length), (true, 4));
-    final byRepo = groupCards(cards, BoardSort.title);
-    expect(byRepo.map((g) => g.repo), ['kuhyx/a', 'kuhyx/b', null]);
-    expect(byRepo.first.cards.length, 2);
-    expect(
-      groupCards(cards.reversed.toList(), BoardSort.title).last.repo,
-      isNull,
-    );
+    final order = sortCards(cards, BoardSort.updated);
+    expect(order.map((c) => c.id), ['z', 'y', 'a']);
   });
 }

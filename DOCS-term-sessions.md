@@ -29,7 +29,8 @@ Split out of `DOCS-term.md` (cards as terminal sessions).
 - New session (the terminal icon in the top bar, next to the + of New task) starts one: one repo, a model,
   a first prompt (`POST /api/sessions/new`, DOCS-sessions-talk.md). Its drawer opens once the board lists it.
 - The `/sessions` page and its top-bar link are gone. `/api/sessions*` stays for the phone app.
-- The phone app's board shows them too, in the same columns before the cards (`ui/board/session_card_tile.dart`).
+- The phone app's board shows them too, in the same columns, in the picked sort like
+  a card (`ui/board/session_card_tile.dart`; `DOCS-priority.md`, "The picked sort").
   A tap turns to its Sessions page and opens the session's sheet there: Send, Move to board, Delete;
   that page's + is New session.
 - The app's Sessions sheet talks to a session in a board pane, a card's too: its Send is typed into the pane

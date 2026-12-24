@@ -17,6 +17,13 @@ than at least one task still in backlog pops a modal asking if they are sure".
   ("Start anyway?", that card's priority glyph and title; Back, Start anyway); the app opens a dialog with the same
   card and glyph buttons. Nothing is sent until kuhy confirms; the server itself never refuses such a Start.
 
+## The picked sort (kuhy, 2026-12-24, 4789e9db-0)
+
+`app/lib/model/board_view.dart`, `sortTiles`. In every column but Backlog the picked sort orders cards and kuhy's own
+sessions as one list; none groups by repo (the repo filter does that). A session counts as medium priority and as
+free. Letter case does not count in A-Z. A new sort starts on page 1. In Done and Running nothing needs effort, so
+Least effort gives the Priority order there.
+
 ## The note check on Start (kuhy, 2026-11-28)
 
 `board/precheck.py`, no LLM, run inside `board/actions.py` so the card's Start and the POST refusal share one reason.

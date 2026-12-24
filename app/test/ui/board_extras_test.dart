@@ -45,34 +45,71 @@ void main() {
     expect(newTaskValid('  '), isFalse);
   });
 
-  testWidgets('repo groups show for every sort but least effort', (
+  testWidgets('[4789e9db-0] each sort changes the first page of Done', (
     tester,
   ) async {
     final relay = await _pump(tester);
-    expect(find.byKey(const ValueKey('group-kuhyx/demo')), findsNothing);
-    await tester.tap(find.byKey(const Key('sort')));
-    await _settle(tester);
-    await tester.tap(find.byIcon(Icons.sort_by_alpha).last);
-    await _settle(tester);
-    // Backlog is one priority-ordered list whatever the sort (T2583)
-    expect(find.byKey(const ValueKey('group-kuhyx/demo')), findsNothing);
+    // More sessions than a page holds, and one card per repo: sessions used
+    // to come first in every sort, and repo heads hid the order after them.
     relay.push(
-      boardJson([
-        for (final (id, repo) in [('a1', 'kuhyx/demo'), ('y1', null)])
-          card(id, repo: repo, column: 'running', status: 'working'),
-      ]),
+      boardJson(
+        [
+          for (var i = 0; i < 30; i++)
+            card(
+              'c$i',
+              column: 'done',
+              status: 'done',
+              repo: 'kuhyx/r${i.toString().padLeft(2, '0')}',
+              priority: i == 11 ? 'high' : 'low',
+              cost: i == 22 ? 9 : 1,
+              updated: 100 + i,
+              title: i == 17 ? 'aaa' : 'card $i',
+            ),
+        ],
+        extra: {
+          'sessions': [
+            for (var i = 0; i < 20; i++)
+              {
+                'id': 'session-$i',
+                'column': 'done',
+                'kind': 'done',
+                'title': 'zz $i',
+                'updated': 200 - i,
+              },
+          ],
+        },
+      ),
     );
     await _settle(tester);
-    await tester.tap(find.byKey(const Key('sort')));
+    await tester.tap(find.byKey(const ValueKey('col-done')));
     await _settle(tester);
-    await tester.tap(find.byIcon(Icons.low_priority).last);
+    Future<void> pick(IconData icon) async {
+      await tester.tap(find.byKey(const Key('sort')));
+      await _settle(tester);
+      await tester.tap(find.byIcon(icon).last);
+      await _settle(tester);
+    }
+
+    // the tile drawn at the top left of the shown page
+    void first(String key) {
+      final at = tester.getTopLeft(find.byKey(ValueKey(key)));
+      final page = tester.getTopLeft(find.byType(PageView));
+      expect(at.dx - page.dx, inInclusiveRange(0, 40), reason: key);
+      expect(at.dy - page.dy, inInclusiveRange(0, 40), reason: key);
+    }
+
+    await pick(Icons.schedule);
+    first('session-card-session-0');
+    // a new order starts on its first page
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await _settle(tester);
-    await tester.tap(find.byKey(const Key('sort')));
-    await _settle(tester);
-    await tester.tap(find.byIcon(Icons.sort_by_alpha).last);
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('group-kuhyx/demo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('group-__yours__')), findsOneWidget);
+    expect(find.byKey(const ValueKey('session-card-session-0')), findsNothing);
+    await pick(Icons.attach_money);
+    first('card-c22');
+    await pick(Icons.sort_by_alpha);
+    first('card-c17');
+    await pick(Icons.flag_outlined);
+    first('card-c11');
   });
 
   testWidgets('a tile counts its open notes, not its parts', (tester) async {

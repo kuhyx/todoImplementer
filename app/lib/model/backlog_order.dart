@@ -3,7 +3,6 @@
 library;
 
 import 'package:todo_implementer/model/board.dart';
-import 'package:todo_implementer/model/board_view.dart';
 
 const _priorityRank = {
   'urgent': 0,
@@ -32,13 +31,3 @@ List<TaskCard> backlogOrder(List<TaskCard> sorted) {
 
   return [...sorted]..sort(cmp);
 }
-
-/// The groups a column draws: Backlog (already in [backlogOrder], see
-/// `buildView`) is one flat list, the rest group as the picked sort says.
-List<CardGroup> columnGroups(
-  String column,
-  List<TaskCard> cards,
-  BoardSort sort,
-) => column == 'backlog'
-    ? [if (cards.isNotEmpty) CardGroup(null, cards, flat: true)]
-    : groupCards(cards, sort);

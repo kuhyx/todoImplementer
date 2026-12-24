@@ -1,4 +1,4 @@
-/// Filtering, sorting and grouping of the board.
+/// Filtering and sorting of the board.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -108,60 +108,111 @@ bool _matches(TaskCard c, ViewState s) {
       .every((w) => fuzzyMatch(w, text));
 }
 
-int _byPriority(TaskCard a, TaskCard b) =>
-    (_priorityRank[a.priority] ?? 4) - (_priorityRank[b.priority] ?? 4);
+/// One tile of a column: a task card or one of his own sessions.
+typedef BoardTile = ({TaskCard? card, BoardSession? session});
 
-int _byUpdated(TaskCard a, TaskCard b) => (b.updated ?? 0) - (a.updated ?? 0);
+/// What a tile sorts by.
+typedef _Key = ({
+  int question,
+  int effort,
+  int priority,
+  double cost,
+  int updated,
+  String title,
+  String id,
+});
 
-int _primary(BoardSort sort, TaskCard a, TaskCard b) => switch (sort) {
-  BoardSort.cost => b.costUsd.compareTo(a.costUsd),
-  BoardSort.effort =>
-    _effortKey(a, b) != 0 ? _effortKey(a, b) : _byPriority(a, b),
-  BoardSort.priority => _byPriority(a, b),
-  BoardSort.title => a.title.compareTo(b.title),
-  BoardSort.updated => _byUpdated(a, b),
-};
+_Key _cardKey(TaskCard c) => (
+  question: c.needs?.category == 'questions' ? 0 : 1,
+  effort: c.needs?.effort ?? 0,
+  priority: _priorityRank[c.priority] ?? 4,
+  cost: c.costUsd,
+  updated: c.updated ?? 0,
+  title: c.title.toLowerCase(),
+  id: c.id,
+);
 
-int _notQuestions(TaskCard c) => c.needs?.category == 'questions' ? 0 : 1;
+/// A session has no priority and no known cost: it counts as medium, the
+/// board's default, and as free.
+_Key _sessionKey(BoardSession x) => (
+  question: 1,
+  effort: 0,
+  priority: _priorityRank['medium']!,
+  cost: 0,
+  updated: x.updated ?? 0,
+  title: x.title.toLowerCase(),
+  id: x.id,
+);
 
-int _effortKey(TaskCard a, TaskCard b) {
-  final q = _notQuestions(a) - _notQuestions(b);
-  return q != 0 ? q : (a.needs?.effort ?? 0) - (b.needs?.effort ?? 0);
+int _compare(BoardSort sort, _Key a, _Key b) {
+  final priority = a.priority - b.priority;
+  final updated = b.updated - a.updated;
+  final title = a.title.compareTo(b.title);
+  for (final r in [
+    ...switch (sort) {
+      BoardSort.effort => [
+        a.question - b.question,
+        a.effort - b.effort,
+        priority,
+      ],
+      BoardSort.priority => [priority],
+      BoardSort.updated => const <int>[],
+      BoardSort.cost => [b.cost.compareTo(a.cost)],
+      BoardSort.title => [title],
+    },
+    updated,
+    title,
+  ]) {
+    if (r != 0) return r;
+  }
+  return a.id.compareTo(b.id);
+}
+
+List<T> _sorted<T>(Iterable<T> items, _Key Function(T) key, BoardSort sort) {
+  final keyed = [for (final x in items) (key(x), x)]
+    ..sort((a, b) => _compare(sort, a.$1, b.$1));
+  return [for (final (_, x) in keyed) x];
 }
 
 /// [cards] in [sort] order, ties broken by update time, title and id.
-List<TaskCard> sortCards(List<TaskCard> cards, BoardSort sort) {
-  int cmp(TaskCard a, TaskCard b) {
-    for (final r in [
-      _primary(sort, a, b),
-      _byUpdated(a, b),
-      a.title.compareTo(b.title),
-    ]) {
-      if (r != 0) return r;
-    }
-    return a.id.compareTo(b.id);
-  }
+List<TaskCard> sortCards(List<TaskCard> cards, BoardSort sort) =>
+    _sorted(cards, _cardKey, sort);
 
-  return [...cards]..sort(cmp);
-}
+/// [cards] and [sessions] as one list in [sort] order: a session obeys the
+/// picked sort like a card, and no sort groups by repo (4789e9db-0).
+List<BoardTile> sortTiles(
+  Iterable<TaskCard> cards,
+  Iterable<BoardSession> sessions,
+  BoardSort sort,
+) => _sorted<BoardTile>(
+  [
+    for (final c in cards) (card: c, session: null),
+    for (final x in sessions) (card: null, session: x),
+  ],
+  (t) => t.card == null ? _sessionKey(t.session!) : _cardKey(t.card!),
+  sort,
+);
 
-/// One column after filters: its cards in order, and how many show.
+/// One column after filters: its tiles in order, and how many show.
 @immutable
 class ColumnView {
   /// Creates the view.
-  const new(this.column, this.cards, [this.sessions = const []]);
+  const new(this.column, this.tiles);
 
   /// The column header.
   final BoardColumn column;
 
-  /// Visible cards, sorted.
-  final List<TaskCard> cards;
+  /// Visible cards and his own sessions, in the order the column draws them.
+  final List<BoardTile> tiles;
 
-  /// His own sessions in this column, shown before the cards.
-  final List<BoardSession> sessions;
+  /// The task cards among [tiles].
+  List<TaskCard> get cards => [for (final t in tiles) ?t.card];
+
+  /// His own sessions among [tiles].
+  List<BoardSession> get sessions => [for (final t in tiles) ?t.session];
 
   /// Cards and sessions together (the tab's badge).
-  int get total => cards.length + sessions.length;
+  int get total => tiles.length;
 }
 
 /// A session shows only with no repo filter (it has no note), and matches
@@ -175,26 +226,26 @@ bool _sessionMatches(BoardSession x, ViewState s) {
       .every((w) => fuzzyMatch(w, text));
 }
 
-/// Every column with its filtered, sorted cards.
+/// Every column with its filtered tiles in order: the picked sort, but
+/// Backlog keeps its own ([backlogOrder]; the server puts no session there).
 List<ColumnView> buildView(Board board, ViewState s) {
   final visible = board.tasks.where((c) => _matches(c, s)).toList();
-  final sessions = board.sessions.where((x) => _sessionMatches(x, s));
+  final sessions = board.sessions.where((x) => _sessionMatches(x, s)).toList();
   return [
     for (final col in board.columns)
-      ColumnView(
-        col,
-        switch (sortCards(
-          visible.where((c) => c.column == col.id).toList(),
-          s.sort,
-        )) {
-          final sorted when col.id == 'backlog' => backlogOrder(sorted),
-          final sorted => sorted,
-        },
-        [
-          for (final x in sessions)
-            if (x.column == col.id) x,
+      ColumnView(col, switch (sortTiles(
+        visible.where((c) => c.column == col.id),
+        sessions.where((x) => x.column == col.id),
+        s.sort,
+      )) {
+        final tiles when col.id == 'backlog' => [
+          for (final t in tiles)
+            if (t.session != null) t,
+          for (final c in backlogOrder([for (final t in tiles) ?t.card]))
+            (card: c, session: null),
         ],
-      ),
+        final tiles => tiles,
+      }),
   ];
 }
 
@@ -220,42 +271,4 @@ List<(String, int)> repoOptions(Board board) {
     if (mine > 0) (yours, mine),
     for (final r in board.repos) (r, count(r)),
   ];
-}
-
-/// One repo group of a column; [repo] null is Yours, [flat] is an
-/// unlabelled list across repos.
-@immutable
-class CardGroup {
-  /// Creates the group.
-  const new(this.repo, this.cards, {this.flat = false});
-
-  /// `owner/name`, or null for notes without a repo.
-  final String? repo;
-
-  /// Its cards, sorted.
-  final List<TaskCard> cards;
-
-  /// No heading: the order mixes repos.
-  final bool flat;
-}
-
-/// Least effort and Recently updated are one flat list, for there the order
-/// matters more than the repo (T2461); every other sort groups by repo, repos
-/// alphabetical, Yours last.
-List<CardGroup> groupCards(List<TaskCard> cards, BoardSort sort) {
-  if (cards.isEmpty) return const [];
-  if (sort == BoardSort.effort || sort == BoardSort.updated) {
-    return [CardGroup(null, sortCards(cards, sort), flat: true)];
-  }
-  final byRepo = <String?, List<TaskCard>>{};
-  for (final c in cards) {
-    (byRepo[c.repo] ??= []).add(c);
-  }
-  final keys = byRepo.keys.toList()
-    ..sort((a, b) {
-      if (a == null) return 1;
-      if (b == null) return -1;
-      return a.compareTo(b);
-    });
-  return [for (final k in keys) CardGroup(k, sortCards(byRepo[k]!, sort))];
 }
