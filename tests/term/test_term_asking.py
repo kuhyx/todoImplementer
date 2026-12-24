@@ -98,7 +98,7 @@ def asks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
     (tmp_path / "screen.txt").write_text(pane(width=70))
     out = tmp_path / "key.txt"
     (tmp_path / "ask.sh").write_text(
-        f"clear; cat {tmp_path}/screen.txt; read -rsn1 k; clear; echo \"$k\" > {out}; sleep 60\n"
+        f"clear; cat {tmp_path}/screen.txt; read -rsn1 k; echo \"$k\" > {out}; clear; sleep 60\n"
     )
     host.start("c-0", tmp_path, tmp_path, f"bash {tmp_path}/ask.sh")
     deadline = time.monotonic() + 15
