@@ -27,7 +27,7 @@ def test_an_unchanged_app_is_not_built_again(tmp_path: Path) -> None:
     (tmp_path / "scripts").mkdir()
     shutil.copy(SCRIPT, tmp_path / "scripts")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PAGE_STORE": str(tmp_path / "store")}
 
     def built() -> bool:
         done = subprocess.run(
@@ -35,8 +35,12 @@ def test_an_unchanged_app_is_not_built_again(tmp_path: Path) -> None:
         )
         return "BUILT" in done.stdout
 
+    page = tmp_path / "app/build/web/main.dart.js"
     assert built()
     assert not built()
+    shutil.rmtree(tmp_path / "app/build")  # another checkout of the same files, as the deploy after a gate
+    assert not built()
+    assert page.read_text(encoding="utf-8") == "x\n"
     (tmp_path / "app/test/t.dart").write_text("t2", encoding="utf-8")
     assert not built()  # a test is no part of the page
     (tmp_path / "app/lib/a.dart").write_text("b", encoding="utf-8")

@@ -33,6 +33,30 @@ if [[ -z "${FORCE:-}" && -f build/web/main.dart.js && "$(cat "$stamp" 2>/dev/nul
 	pack
 	exit 0
 fi
+# A page any checkout here built from these files is taken as it is: a card's gate builds it in the worktree, and
+# the deploy after the landing stood behind 42 builds to build it again (556f758b-0, 2026-12-24).
+store="${PAGE_STORE:-${XDG_CACHE_HOME:-$HOME/.cache}/todoImplementer/pages}"
+kept="$store/${key%% *}"
+if [[ -z "${FORCE:-}" && -f "$kept/main.dart.js" ]]; then
+	rm -rf build/web.new
+	mkdir -p build
+	cp -a --reflink=auto "$kept" build/web.new
+	rm -rf build/web
+	mv -T build/web.new build/web
+	touch "$kept"
+	echo "build_page.sh: took the page another checkout built from these files"
+	exit 0
+fi
+
+# keep: store this page for the other checkouts, whole or not at all; the newest five stay.
+keep() {
+	local new="$store/.new.$$"
+	if ! { mkdir -p "$store" && cp -a --reflink=auto build/web "$new" && touch "$new" && rm -rf "$kept" && mv -T "$new" "$kept"; }; then
+		rm -rf "$new"
+		return 1
+	fi
+	find "$store" -mindepth 1 -maxdepth 1 -printf '%T@ %p\0' | sort -zrn | tail -zn +6 | cut -zd' ' -f2- | xargs -0r rm -rf --
+}
 rm -f "$stamp"
 start=$EPOCHSECONDS
 
@@ -44,4 +68,5 @@ read -ra cap <<<"${PAGE_CAP:-env}"
 if (($(stat -c %Y build/web/main.dart.js 2>/dev/null || echo 0) >= start)); then
 	printf '%s\n' "$key" >"$stamp"
 	pack
+	keep || echo "build_page.sh: not kept for the other checkouts"
 fi
