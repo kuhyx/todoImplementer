@@ -13,7 +13,6 @@ LAYOUT: Final = Layout(
     root=E2E.prefix,
     clear=("meta", "rev", "requests/*/claim"),
     units={
-        "snap/*": frozenset(),
         "pack/*": frozenset(),
         "delta/*/*": frozenset(),
         "presence/workers/*": frozenset({"beat"}),

@@ -4,9 +4,9 @@ The worker reads each node from the Router on its own interval and writes it onl
 (`http/pack.py`): an answer that stayed the same is not even decoded. The interval is short while a phone is
 looking (`touch`: it sent a request, as the app does when it starts); with none looking only the board, which the
 notifications come from, is read often, for the app asks for all of them when it starts (`refresh_all`). A
-client streams the clear `rev` counters and reads what a move changed (`packs.py`); `snap/<name>`, the whole
-value uncompressed, is for apps from before 2026-12-24. After a board write the `on_board` seam sees the old
-and the new board (the FCM pinger hooks in there, DOCS-native-app-relay-fcm.md "Notifications").
+client streams the clear `rev` counters and reads what a move changed (`packs.py`). After a board write the
+`on_board` seam sees the old and the new board (the FCM pinger hooks in there, DOCS-native-app-relay-fcm.md
+"Notifications").
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ TICK: Final = 0.25  # no node is written more often than this
 
 
 class Publisher:
-    """Keeps the snap nodes equal to what the Router answers."""
+    """Keeps the nodes equal to what the Router answers."""
 
     def __init__(
         self,
@@ -97,7 +97,7 @@ class Publisher:
             if step is not None:
                 writes, after = step
                 # One PATCH: a phone never sees a rev whose nodes are not there yet.
-                await self._rtdb.patch("", {f"snap/{name}": value, **writes, f"rev/{name}": rev})
+                await self._rtdb.patch("", {**writes, f"rev/{name}": rev})
                 self.rev[name], self._packs[name] = rev, after
             self._tags[name] = tag
         # After a restart the pinger gets its first board, changed or not.

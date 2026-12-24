@@ -85,7 +85,7 @@ def test_relay_result_ok_and_error() -> None:
             validate("relay-result", bad)
 
 
-def test_relay_tree_snapshot_nodes_reuse_the_http_shapes() -> None:
+def test_relay_tree_shape() -> None:
     worker = {
         "host": "pc",
         "pid": 7,
@@ -102,7 +102,6 @@ def test_relay_tree_snapshot_nodes_reuse_the_http_shapes() -> None:
         "rev": {"board": 2, "usage": 0, "sessions": 0, "merges": 0, "from": {"board": 2}},
         "pack": {"board": {"rev": 1, "id": "a1", "z": "eJyrBQAAdQBB"}},
         "delta": {"board": {"r000000002": {"id": "b2", "was": "a1", "z": "eJyLBgAAXABc"}}},
-        "snap": {"board": fixture("board"), "usage": fixture("usage"), "sessions": fixture("sessions")},
         "presence": {"workers": {DEV: worker}, "clients": {DEV: client}},
     }
     validate("relay-nodes", tree)

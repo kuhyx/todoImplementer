@@ -7,16 +7,6 @@
   "properties": {
     "meta": {"$ref": "#/$defs/meta"},
     "rev": {"$ref": "#/$defs/rev"},
-    "snap": {
-      "type": "object",
-      "properties": {
-        "board": {"$ref": "https://todoimplementer.local/contracts/board.schema.json"},
-        "usage": {"$ref": "https://todoimplementer.local/contracts/usage.schema.json"},
-        "sessions": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json"},
-        "merges": {"$ref": "https://todoimplementer.local/contracts/merge.schema.json"}
-      },
-      "additionalProperties": false
-    },
     "pack": {
       "type": "object",
       "description": "Each node's whole value at a rev.",

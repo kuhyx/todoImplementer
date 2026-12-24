@@ -11,9 +11,11 @@ from todoimpl.http.routes import Router
 from todoimpl.relay import worker
 from todoimpl.relay.fcm import BadKeyError
 from todoimpl.relay.layout import LAYOUT
+from todoimpl.relay.packs import key, unpacked
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.publisher import Publisher
 from todoimpl.relay.server import RelayServer
+from todoimpl.relay.treediff import apply
 from todoimpl.sessions.commands import CommandResult
 
 ROOT = LAYOUT.root
@@ -25,6 +27,20 @@ RIDS = [f"01J{n:023d}" for n in range(64)]  # valid ULIDs, in order
 def req(kind: str, body: dict[str, Any], **over: Any) -> dict[str, Any]:
     """Build a request as the app writes it (sent now)."""
     return {"kind": kind, "dev": DEV, "created": 1, "sent_at": int(time.time() * 1000), "body": body, **over}
+
+
+def phone(fake: FakeRtdb, name: str = "sessions", start: tuple[int, str, Any] | None = None) -> Any:
+    """Read as the app does: from `start` (rev, id, value) by deltas, or from the pack; the value it shows."""
+    rev = fake.get(f"{ROOT}/rev")
+    pack = fake.get(f"{ROOT}/pack/{name}")
+    if start is None or start[0] + 1 < rev["from"][name]:
+        start = (pack["rev"], pack["id"], unpacked(pack["z"]))
+    at, now, value = start
+    for step in range(at + 1, rev[name] + 1):
+        delta = fake.get(f"{ROOT}/delta/{name}/{key(step)}")
+        assert delta["was"] == now
+        value, now = apply(value, unpacked(delta["z"])), delta["id"]
+    return value
 
 
 def answer(

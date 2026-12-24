@@ -1,4 +1,4 @@
-"""Snap nodes are written only on change, rev only moves forward, the board seam sees each change."""
+"""Nodes are written only on change, rev only moves forward, the board seam sees each change."""
 
 import asyncio
 import json
@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from httpfakes import FakeBackend
-from relayfakes import ROOT
+from relayfakes import ROOT, phone
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.http.reply import Reply, json_reply
 from todoimpl.http.routes import Router
@@ -63,7 +63,7 @@ def test_publish_only_on_change_and_the_board_seam(fake: FakeRtdb, caplog: pytes
 
     with caplog.at_level(logging.WARNING, logger="todoimpl.relay"):
         assert run(go()) == [True, False, True, False]
-    assert fake.get(f"{ROOT}/snap/board") == {"tasks": [2]}
+    assert phone(fake, "board") == {"tasks": [2]}
     assert fake.get(f"{ROOT}/rev/board") == 2
     assert seen[:2] == [(None, {"tasks": [1]}), ({"tasks": [1]}, {"tasks": [2]})]
     assert "cannot read usage" in caplog.text

@@ -6,32 +6,17 @@ import random
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from relayfakes import ROOT
+from relayfakes import ROOT, phone
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.http.reply import json_reply
-from todoimpl.relay.packs import SHARE, key, unpacked
+from todoimpl.relay.packs import SHARE, key
 from todoimpl.relay.publisher import Publisher
-from todoimpl.relay.treediff import apply
 
 RNG = random.Random(3)  # noqa: S311 - test data
 
 
 def rows(count: int = 60) -> list[dict[str, Any]]:
     return [{"id": f"s{i}", "text": f"{RNG.random()}", "n": 0, "none": None} for i in range(count)]
-
-
-def phone(fake: FakeRtdb, name: str = "sessions", start: tuple[int, str, Any] | None = None) -> Any:
-    """Read as the app does: from `start` (rev, id, value) by deltas, or from the pack; the value it shows."""
-    rev = fake.get(f"{ROOT}/rev")
-    pack = fake.get(f"{ROOT}/pack/{name}")
-    if start is None or start[0] + 1 < rev["from"][name]:
-        start = (pack["rev"], pack["id"], unpacked(pack["z"]))
-    at, now, value = start
-    for step in range(at + 1, rev[name] + 1):
-        delta = fake.get(f"{ROOT}/delta/{name}/{key(step)}")
-        assert delta["was"] == now
-        value, now = apply(value, unpacked(delta["z"])), delta["id"]
-    return value
 
 
 def play(fake: FakeRtdb, body: dict[str, Any], steps: Callable[[Publisher], Awaitable[None]]) -> None:
@@ -56,7 +41,7 @@ def test_a_change_of_one_row_is_a_small_delta_and_no_new_pack(fake: FakeRtdb) ->
     play(fake, body, steps)
     assert fake.get(f"{ROOT}/pack/sessions")["rev"] == 1
     assert len(fake.get(f"{ROOT}/delta/sessions/{key(2)}")["z"]) < 100
-    assert phone(fake) == body == fake.get(f"{ROOT}/snap/sessions")
+    assert phone(fake) == body
     raw = fake.raw_get(f"{ROOT}")
     assert set(raw["pack"]["sessions"]) == set(raw["delta"]["sessions"][key(2)]) == {"_e2e"}
 
