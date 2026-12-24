@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from typing import TYPE_CHECKING
 
 import pytest
@@ -88,7 +89,23 @@ def test_the_repo_tested_longest_ago_is_first_and_the_budget_ends_the_night(worl
     kuhy_repo(world, "beta", test="true")
     assert _night(world, "alpha") == {"alpha": nightly.GREEN}
     ticks = iter([NOW, NOW, NOW, NOW + nightly.BUDGET + 1, NOW + nightly.BUDGET + 1])
-    assert nightly.run(world.root, (), lambda: next(ticks)) == {"beta": nightly.GREEN}
+    assert nightly.run(world.root, (), lambda: next(ticks), 1) == {"beta": nightly.GREEN}
+
+
+def test_repos_are_tested_side_by_side_and_none_is_lost(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    kuhy_repo(world, "alpha", test="true")
+    kuhy_repo(world, "beta", test="true")
+    both = threading.Barrier(2, timeout=20)  # passes only while both repos are being visited
+
+    def meets(repo: nightly.repos.Repo, now: float, _tree: worktree.Tree) -> str:
+        both.wait()
+        nightly.tickets.red(repo, steps.failed("nightly", "make test", "boom"), now)
+        return nightly.RED
+
+    monkeypatch.setattr(nightly, "visit", meets)
+    assert _night(world) == {"alpha": nightly.RED, "beta": nightly.RED}
+    assert set(json.loads((world.root / nightly.FILE).read_text(encoding="utf-8"))) == {"alpha", "beta"}
+    assert len(_open()) == 2
 
 
 def test_one_broken_repo_does_not_end_the_night(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

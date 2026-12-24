@@ -55,10 +55,13 @@ def home() -> Path:
 
 
 @contextlib.contextmanager
-def exclusive() -> Iterator[None]:
-    """Hold the runner's worktrees (waiting for them): a tick and the night run visit the same ones."""
+def exclusive(repo: str = "") -> Iterator[None]:
+    """Hold `repo`'s worktree (waiting for it): a tick and the night run visit the same ones.
+
+    Without a name: the files all repos share (tickets, the night's results), for one read and write.
+    """
     home().mkdir(parents=True, exist_ok=True)
-    with (home() / LOCK).open("a", encoding="utf-8") as handle:
+    with (home() / (f"{LOCK}.{repo}" if repo else LOCK)).open("a", encoding="utf-8") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
 

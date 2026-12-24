@@ -61,7 +61,7 @@ def visit(
     root: Path, repo: repos.Repo, clock: Callable[[], float], still: Callable[[], bool], *, push: bool
 ) -> str:
     """Visit `repo` and record its result."""
-    with exclusive():  # the night run visits the same worktrees (nightly.py)
+    with exclusive(repo.name):  # the night run visits the same worktrees (nightly.py)
         result = run.visit(repo, clock(), still, push=push)
     status.finish(root, repo.name, result, clock())
     log.info("no-limit %s: %s", repo.name, result)

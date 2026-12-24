@@ -8,6 +8,9 @@ A failure becomes a ticket through the errors loop, a green run closes the repo'
 
 A commit that was green is not tested again for `FRESH` seconds, the repo tested longest ago comes first, and
 no visit starts after `BUDGET` seconds, so a short night goes on where the last one stopped.
+`SIDE_BY_SIDE` repos are visited at once: one after another, each joined the build queue only when the one
+before it had ended, and 22 repos stood there about ten minutes each (2026-12-24). The queue's slots, not this
+number, say how many heavy steps run.
 
 CLI: `python -m todoimpl.nolimit.nightly [repo ...]`; a named repo is tested now, also when it is fresh.
 """
@@ -18,6 +21,7 @@ import json
 import logging
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -37,6 +41,7 @@ FILE = "nolimit-nightly.json"
 LIMIT = 45 * 60.0  # one command; a whole app suite waits for the build lock outside of it
 BUDGET = 6 * 3600.0  # 23:30 to 05:30: kuhy sleeps from 22:55 to 05:55 (night.py)
 FRESH = 7 * 86400.0
+SIDE_BY_SIDE = 3
 CAPS = {"CAP_CPU_PCT": "50"}  # memory stays at STEP_ENV's 4G: capped.sh refuses to start anything above it
 KEEP = 80
 CONTRACT = "scripts/check_repo_contract.sh"
@@ -81,9 +86,8 @@ def due(found: list[repos.Repo], seen: dict[str, Any]) -> list[repos.Repo]:
 
 def _one(root: Path, repo: repos.Repo, now: float, *, force: bool) -> str | None:
     """Test one repo and record it; None when its newest commit is known to be green."""
-    seen = _load(root)
-    last = seen.get(repo.name, {})
-    with worktree.exclusive():
+    last = _load(root).get(repo.name, {})
+    with worktree.exclusive(repo.name):
         try:
             tree = worktree.prepare(repo, now)
             sha = git(tree.path, "rev-parse", "HEAD").stdout.strip()
@@ -95,8 +99,9 @@ def _one(root: Path, repo: repos.Repo, now: float, *, force: bool) -> str | None
         except GitError as exc:
             tickets.red(repo, steps.failed("git", "git fetch/worktree", str(exc)), now)
             sha, result = "", RED
-    seen[repo.name] = {"sha": sha, "result": result, "at": now}
-    atomic.write_text(root / FILE, json.dumps(seen, indent=2, sort_keys=True) + "\n")
+    with worktree.exclusive():
+        seen = {**_load(root), repo.name: {"sha": sha, "result": result, "at": now}}
+        atomic.write_text(root / FILE, json.dumps(seen, indent=2, sort_keys=True) + "\n")
     return result
 
 
@@ -105,25 +110,34 @@ def _load(root: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def run(root: Path, names: Sequence[str] = (), clock: Callable[[], float] = time.time) -> dict[str, str]:
+def run(
+    root: Path,
+    names: Sequence[str] = (),
+    clock: Callable[[], float] = time.time,
+    side_by_side: int = SIDE_BY_SIDE,
+) -> dict[str, str]:
     """Test the named repos, else every one that is due within the budget; return what each gave."""
-    began, results = clock(), {}
+    began, results = clock(), dict[str, str]()
     found = repos.discover(src_root())
     if names:
         found = [repo for repo in found if repo.name in names]
     root.mkdir(parents=True, exist_ok=True)
-    for repo in due(found, _load(root)):
+
+    def test(repo: repos.Repo) -> None:
         if clock() - began > BUDGET:
-            log.info("night run: out of time, the rest is first tomorrow")
-            break
+            log.info("night run %s: out of time, it is first tomorrow", repo.name)
+            return
         try:
             result = _one(root, repo, clock(), force=bool(names))
         except Exception:
             log.exception("night run %s failed", repo.name)  # one broken repo must not end the night
-            continue
+            return
         if result is not None:
             results[repo.name] = result
             log.info("night run %s: %s", repo.name, result)
+
+    with ThreadPoolExecutor(side_by_side) as pool:
+        list(pool.map(test, due(found, _load(root))))
     return results
 
 

@@ -20,6 +20,8 @@ from todoimpl.runner import heavybuild
 from todoimpl.runner.files import read_json
 from todoimpl.stall import slowstep
 
+from .worktree import exclusive
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -89,15 +91,17 @@ def _count(errors: list[dict[str, Any]], repo: Repo, sig: str, said: tuple[str, 
 
 def red(repo: Repo, step: Step, now: float) -> list[str]:
     """Count one sighting of each failure of a red step; return the signatures it filed."""
-    errors, filed = _load(), []
+    filed: list[str] = []
     found: list[str | None] = [*failures(step)] or [None]
-    for failure in found:
-        sig = signature(step, failure)
-        text = MESSAGE.format(what=failure or f"`{step.command}`", step=step.name)
-        detail = f"exit {step.exit_code} after {step.seconds:g} s: {step.command}\n{step.tail[-DETAIL:]}"
-        _count(errors, repo, sig, (text, detail), now)
-        filed.append(sig)
-    _save(errors)
+    with exclusive():
+        errors = _load()
+        for failure in found:
+            sig = signature(step, failure)
+            text = MESSAGE.format(what=failure or f"`{step.command}`", step=step.name)
+            detail = f"exit {step.exit_code} after {step.seconds:g} s: {step.command}\n{step.tail[-DETAIL:]}"
+            _count(errors, repo, sig, (text, detail), now)
+            filed.append(sig)
+        _save(errors)
     return filed
 
 
@@ -107,20 +111,22 @@ def gap(repo: Repo, found: dict[str, Any], now: float) -> str:
     sig = f"{PREFIX}coverage-{hashlib.sha1(file.encode(), usedforsecurity=False).hexdigest()[:8]}"
     lines = found.get("missed_lines") or "-"
     text = GAP.format(file=file, lines=lines, branches=found.get("missed_branch_count", 0))
-    errors = _load()
-    _count(errors, repo, sig, (text, json.dumps(found)[:DETAIL]), now)
-    _save(errors)
+    with exclusive():
+        errors = _load()
+        _count(errors, repo, sig, (text, json.dumps(found)[:DETAIL]), now)
+        _save(errors)
     return sig
 
 
 def resolve(repo: Repo) -> int:
     """Mark the repo's open records resolved (its gate is green); return how many were open."""
-    errors = _load()
-    mine = [e for e in errors if e.get("app") == _app(repo) and e.get("open") is not False]
-    for record in mine:
-        record["open"] = False
-    if mine:
-        _save(errors)
+    with exclusive():
+        errors = _load()
+        mine = [e for e in errors if e.get("app") == _app(repo) and e.get("open") is not False]
+        for record in mine:
+            record["open"] = False
+        if mine:
+            _save(errors)
     return len(mine)
 
 
