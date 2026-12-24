@@ -62,6 +62,7 @@ class _SessionsPageState extends State<SessionsPage> {
   /// The newest list; the open sheet follows its row through it.
   final _list = ValueNotifier<SessionList?>(null);
   StreamSubscription<SessionList>? _sub;
+  bool _shown = true;
   SessionQuery _query = const SessionQuery();
   Set<String> _selected = {};
   bool _busy = false;
@@ -79,6 +80,17 @@ class _SessionsPageState extends State<SessionsPage> {
     widget.jump?.addListener(_follow);
     _list.addListener(_follow);
     _follow();
+  }
+
+  /// Behind another tab the page takes no new list: each one is a read of
+  /// the whole node over mobile data.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = Visibility.of(context);
+    if (shown == _shown) return;
+    _shown = shown;
+    shown ? _sub?.resume() : _sub?.pause();
   }
 
   /// Opens the session the board asked for, once the list has it (after

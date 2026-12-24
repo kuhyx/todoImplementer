@@ -35,6 +35,7 @@ Then it waits 15 seconds. After that it waits one minute each time.
 The app sends `snapshot_refresh` when it starts.
 This makes `publisher.py` read all four nodes at once.
 It writes a node only when the node is new.
+The app reads `snap/sessions` just while the `Sessions` tab shows.
 `pinger.py` gets each new board from `Publisher(on_board=...)`.
 The app tests a message with `notify_test`.
 

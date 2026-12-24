@@ -24,46 +24,65 @@ typedef SessionsFeed = Stream<SessionList> Function();
 /// the feed re-listens it).
 /// If [local] is provided, the kept snapshot is emitted first (offline start),
 /// and every successful fetch is saved (swallowing storage errors).
+///
+/// A paused listener (the page is behind another tab) reads nothing: the node
+/// is 2.6 MB and moved seven times a minute, 17.7 MB/min of mobile data for a
+/// page nobody saw (kuhy, 2026-12-24: "optimize those apps battery usage 10x
+/// times"). Resumed, it reads once if the node moved; moves during a read are
+/// one more read, not a queue of them.
 SessionsFeed rtdbSessionsFeed({
   required RtdbClient client,
   required Stream<int> moves,
   LocalCopy? local,
-}) => () async* {
-  Future<Json?> fetchNode() async {
-    final node = await client.get(fullPath('snap/sessions'));
-    return node is Json ? node : null;
-  }
+}) => () {
+  StreamSubscription<int>? sub;
+  late final StreamController<SessionList> out;
+  var stale = true; // the node moved since it was last read
+  var reading = false;
+  var over = false; // no move can come any more
 
-  final kept = local?.snapshot('sessions');
-  if (kept != null) {
-    yield SessionList.fromJson(kept);
-  }
-
-  var last = kept;
-  try {
-    final node = await fetchNode();
-    if (node != null && node != last) {
-      yield SessionList.fromJson(node);
-      last = node;
-      await local?.saveSnapshot('sessions', node).catchError((_) {});
-    }
-  } on Object {
-    // Swallow fetch error; kept page (if any) stays and stream re-reads
-    // on next moves event.
-  }
-  await for (final _ in moves) {
-    try {
-      final node = await fetchNode();
-      if (node != null && node != last) {
-        yield SessionList.fromJson(node);
-        last = node;
-        await local?.saveSnapshot('sessions', node).catchError((_) {});
+  Future<void> read() async {
+    if (reading) return;
+    reading = true;
+    while (stale && out.hasListener && !out.isPaused) {
+      stale = false;
+      try {
+        final node = await client.get(fullPath('snap/sessions'));
+        if (node is Json && out.hasListener) {
+          out.add(SessionList.fromJson(node));
+          await local?.saveSnapshot('sessions', node).catchError((_) {});
+        }
+      } on Object {
+        // The kept page (if any) stays; the next move or resume reads again.
+        stale = true;
+        break;
       }
-    } on Object {
-      // Swallow fetch error; kept page (if any) stays and stream re-reads
-      // on next moves event.
     }
+    reading = false;
+    if (over && !out.isPaused && !out.isClosed) unawaited(out.close());
   }
+
+  out = StreamController<SessionList>(
+    onListen: () {
+      if (local?.snapshot('sessions') case final kept?) {
+        out.add(SessionList.fromJson(kept));
+      }
+      sub = moves.listen(
+        (_) {
+          stale = true;
+          unawaited(read());
+        },
+        onDone: () {
+          over = true;
+          unawaited(read());
+        },
+      );
+      unawaited(read());
+    },
+    onResume: () => unawaited(read()),
+    onCancel: () => sub?.cancel(),
+  );
+  return out.stream;
 };
 
 /// A session request kind (`session_<verb>`).

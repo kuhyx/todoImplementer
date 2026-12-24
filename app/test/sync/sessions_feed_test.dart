@@ -97,6 +97,53 @@ void main() {
     },
   );
 
+  test('a paused feed reads nothing, then once for all it missed', () async {
+    final moves = StreamController<int>.broadcast();
+    var reads = 0;
+    Completer<void>? held;
+    final client = RtdbClient(
+      layout: kTodoImplLayout,
+      databaseUrl: 'https://db.example',
+      idToken: () async => 'tok',
+      httpClient: MockClient((_) async {
+        reads++;
+        await held?.future;
+        return http.Response(
+          jsonEncode(listJson([sessionJson(title: '$reads')])),
+          200,
+        );
+      }),
+    );
+    final got = <String>[];
+    final sub = rtdbSessionsFeed(
+      client: client,
+      moves: moves.stream,
+    )().listen((l) => got.add(l.sessions.single.title));
+    await pumpEventQueue();
+    sub.pause();
+    for (var i = 1; i < 6; i++) {
+      moves.add(i);
+      await pumpEventQueue();
+    }
+    expect(reads, 1);
+    sub.resume();
+    await pumpEventQueue();
+    expect(got, ['1', '2']);
+
+    sub.pause();
+    sub.resume(); // nothing moved meanwhile
+    await pumpEventQueue();
+    expect(reads, 2);
+
+    held = Completer(); // moves during a slow read are one more read
+    [6, 7, 8, 9].forEach(moves.add);
+    await pumpEventQueue();
+    held.complete();
+    await pumpEventQueue();
+    expect(reads, 4);
+    unawaited(sub.cancel());
+  });
+
   test('bodies: one id or many, mark done or null, kinds', () {
     expect(sessionBody(SessionVerb.resume, ['a']), {
       'args': {'id': 'a'},
@@ -243,7 +290,10 @@ void _transcriptTests() {
     expect(feed.entries.map((e) => e.text), ['p1', 'p2', 'ls']);
     expect(feed.more, isFalse);
     await feed.older(); // nothing more: no read
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    for (var i = 0; feed.running && i < 400; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     final reads = [for (final s in relay.sent) s.$2];
     expect(reads, [
       {'id': id},
