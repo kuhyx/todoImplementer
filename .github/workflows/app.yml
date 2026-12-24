@@ -16,15 +16,16 @@ jobs:
   app:
     name: app (Flutter)
     runs-on: ubuntu-latest
+    timeout-minutes: 13
     defaults:
       run:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: kuhyx/utils/flutter-setup@flutter-setup-v1
         with:
           flutter-version: 3.50.3
-          channel: stable
+          working-directory: app
       - run: flutter pub get
       # lib/config/firebase_local.dart is gitignored; empty values are enough to test.
       - run: dart run tool/write_firebase_config.dart --placeholder
@@ -47,6 +48,7 @@ jobs:
     # Publishes on a push to main, or on a manual rebuild. Never on a PR.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     defaults:
