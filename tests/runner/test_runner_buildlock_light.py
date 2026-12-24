@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import os
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,7 +14,11 @@ from todoimpl.runner import buildlock, lanes
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
+
+# Inside a git hook the wrapper never waits (buildlock.sh in_gate), so there is nothing to see there.
+WAITS = pytest.mark.skipif(
+    "/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="a git hook never waits for a slot"
+)
 
 
 @pytest.fixture
@@ -23,7 +28,7 @@ def busy(tmp_path: Path) -> Iterator[dict[str, str]]:
     buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    for tool in ("uv", "flutter", "dart"):
+    for tool in ("uv", "flutter", "dart", "java"):
         executable(fakebin / tool, f'#!/bin/bash\necho "{tool} $* held=${{TODOIMPL_BUILD_LOCK_HELD:-0}}"\n')
     (base / buildlock.HOLDER).write_text("card-x (godot --import) since 12:00")
     with (base / buildlock.LOCK).open("a") as lock:
@@ -65,6 +70,7 @@ def test_t2415_uv_run_of_a_linter_skips_a_busy_build_lock(busy: dict[str, str], 
     assert "waiting" not in done.stderr
 
 
+@WAITS
 @pytest.mark.parametrize(
     "argv",
     [
@@ -112,6 +118,37 @@ def test_8c36dae9_a_dart_format_holds_no_slot(busy: dict[str, str]) -> None:
     assert done.stdout == f"{' '.join(argv)} held=0\n"
 
 
+@pytest.mark.parametrize(
+    "main", ["sdklib.tool.sdkmanager.SdkManagerCli", "tools.apk.analyzer.ApkAnalyzerCli"]
+)
+def test_d17fae27_an_android_sdk_download_holds_no_slot(busy: dict[str, str], main: str) -> None:
+    argv = [
+        "java",
+        "-Dcom.android.sdklib.toolsdir=/sdk",
+        "-classpath",
+        "/sdk/a.jar",
+        f"com.android.{main}",
+        "x",
+    ]
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
+@WAITS
+def test_d17fae27_gradle_still_waits(busy: dict[str, str]) -> None:
+    argv = [
+        "java",
+        "-classpath",
+        "gradle-wrapper.jar",
+        "org.gradle.wrapper.GradleWrapperMain",
+        ":app:logicTest",
+    ]
+    with pytest.raises(subprocess.TimeoutExpired):
+        _wrap(argv, busy, 1.5)
+
+
+@WAITS
 @pytest.mark.parametrize("argv", [["dart", "pub", "global", "run", "x"], ["flutter", "pub", "run", "x"]])
 def test_8c36dae9_other_pub_commands_still_wait(busy: dict[str, str], argv: list[str]) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
