@@ -39,6 +39,24 @@ void main() {
     expect(callOf('ask_nothing', const {'card': 'a'}), isNull);
   });
 
+  test('a paused listener reads nothing until it is back', () async {
+    var reads = 0;
+    final relay = _relay((_) async {
+      reads++;
+      return http.Response('{"sessions":[]}', 200, headers: _json);
+    });
+    final sub = relay.sessions().listen((_) {});
+    await pumpEventQueue();
+    sub.pause();
+    relay.refresh();
+    await pumpEventQueue();
+    expect(reads, 1);
+    sub.resume();
+    await pumpEventQueue();
+    expect(reads, 2);
+    await sub.cancel();
+  });
+
   test(
     'a write carries the token, drops ok and reads the board again',
     () async {

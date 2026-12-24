@@ -2,12 +2,15 @@
 // sessions"): each sits in its column in the picked sort, and a tap opens it
 // on the Sessions page, where Send, New session, Move to board and Delete
 // live.
+import 'dart:async';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/session_card_tile.dart';
@@ -152,5 +155,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sheet-$_id')), findsOneWidget);
     expect(jump.value, isNull);
+  });
+
+  testWidgets('behind another tab the sessions page takes no list', (
+    tester,
+  ) async {
+    final relay = FakeRelay();
+    var paused = 0;
+    var resumed = 0;
+    final out = StreamController<SessionList>(
+      onPause: () => paused++,
+      onResume: () => resumed++,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Shell(
+          initial: 'sessions',
+          board: BoardPage(relay: relay),
+          sessions: SessionsPage(
+            feed: () => out.stream,
+            relay: relay,
+            clock: () => sessionsNow,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect((paused, resumed), (0, 0));
+    await tester.tap(find.byKey(const ValueKey('nav-board')));
+    await tester.pump();
+    expect((paused, resumed), (1, 0));
+    await tester.tap(find.byKey(const ValueKey('nav-sessions')));
+    await tester.pump();
+    expect((paused, resumed), (1, 1));
   });
 }

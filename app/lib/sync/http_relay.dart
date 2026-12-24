@@ -83,7 +83,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
 
   /// Every new body of [target], the current one first; read each [every]
   /// and at once after a write. With [held] the server answers when there is
-  /// something new, or after [kHold].
+  /// something new, or after [kHold]. A paused listener reads nothing.
   Stream<Json> node(String target, Duration every, {bool held = false}) {
     Timer? timer;
     // The tag of the body shown. `"0"` is no body's: a fetch that names a tag
@@ -95,7 +95,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
     var failed = 0;
     late final StreamController<Json> out;
     Future<void> read() async {
-      if (hidden.value) return;
+      if (hidden.value || out.isPaused) return;
       if (busy) {
         again = true;
         return;
@@ -162,6 +162,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
         _readers.add(kick);
         kick();
       },
+      onResume: kick,
       onCancel: () {
         timer?.cancel();
         _readers.remove(kick);
