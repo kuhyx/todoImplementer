@@ -164,6 +164,17 @@ def test_run_build_failure_aborts_before_restart(box: tuple[Env, Stubber]) -> No
     assert "xdg-open" not in env.calls
 
 
+def test_a_queued_page_build_does_not_hold_the_server_back(box: tuple[Env, Stubber]) -> None:
+    """The build queue's 75: the server restarts on the new code, and 75 tells the caller to run it again."""
+    env, stub = box
+    _stubs(stub, flutter="exit 75")
+    done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), **FAST_WAIT)
+    assert done.returncode == 75, done.stderr
+    assert "systemctl --user restart todoimplementer.service" in env.calls
+    assert f"serving build {HEAD}" in done.stdout
+    assert "the page still waits for a build slot" in done.stdout
+
+
 def test_run_never_ready_prints_journal_and_does_not_open(box: tuple[Env, Stubber]) -> None:
     env, stub = box
     _stubs(stub, curl="exit 22")

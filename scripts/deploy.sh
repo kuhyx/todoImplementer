@@ -11,6 +11,9 @@
 # the tools, build and venvs still run and /version is still checked, but a resumed Ship that runs this again
 # no longer cuts itself off. `--restart` or DEPLOY_RESTART=1 forces the restart.
 #
+# Exit 75: the server is live, but the page build still stands in the build queue: run the same command again
+# (21b9c44a-0, 2026-12-24: a server fix stood behind 9 other builds that only the page needed to wait for).
+#
 # On the PC that does not run the board now (failover, DOCS-resilience.md "One PC runs the board"), everything is built and
 # installed and nothing is started, `--restart` included: only failover.py starts the board there.
 #
@@ -31,6 +34,7 @@ readonly PREVIEW_UNIT=todoimplementer-preview.service
 readonly SLICE=todoimpl.slice
 readonly WAIT_TRIES="${RUN_WAIT_TRIES:-240}"
 readonly WAIT_INTERVAL="${RUN_WAIT_INTERVAL:-0.5}"
+readonly QUEUED=75 # what a build ends with when it still stands in the build queue
 # The unit files install_units installs (keep in step with it), relative to deploy/ and the unit dir.
 readonly TMUX_UNIT="todoimpl-tmux.service"
 readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf"
@@ -78,6 +82,10 @@ build_toolchain() {
 	uv python install "$python_version"
 	step "uv sync"
 	(cd "$REPO_DIR" && uv sync --frozen)
+}
+
+# build_page: exit 75 = the build queue is full and this build keeps its place (buildlock_queue.sh, `park`).
+build_page() {
 	step "page build (flutter web)"
 	command -v flutter >/dev/null || die "flutter is not on PATH: the page is a Flutter web build"
 	"${REPO_DIR}/scripts/build_page.sh"
@@ -208,13 +216,18 @@ main() {
 	local expected
 	expected="$(head_build)"
 	build_toolchain
+	# A queued page does not hold the server back: it goes live now, with the page built last, and this ends with
+	# 75 so that the caller runs it again for the page. A build that fails still ends the deploy here.
+	local page=0
+	build_page || page=$?
+	((page == 0 || page == QUEUED)) || exit "$page"
 	ensure_sdk_venv
 	ensure_peer_mcp
 	ensure_linger
 	if other_pc_runs_board; then
 		install_units
 		step "ready, not started: the other PC runs the board (failover.py starts it here when that PC is off)"
-		return 0
+		return "$page"
 	fi
 	if restart_needed "$expected" "$force"; then
 		restart_server
@@ -224,6 +237,8 @@ main() {
 	fi
 	wait_for_build "$expected"
 	step "serving build ${expected}"
+	((page == 0)) || step "the page still waits for a build slot: run the same command again"
+	return "$page"
 }
 
 main "$@"
