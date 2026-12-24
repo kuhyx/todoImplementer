@@ -28,7 +28,7 @@ def busy(tmp_path: Path) -> Iterator[dict[str, str]]:
     buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    for tool in ("uv", "flutter", "dart", "java"):
+    for tool in ("uv", "flutter", "dart", "java", "fvm", "cargo"):
         executable(fakebin / tool, f'#!/bin/bash\necho "{tool} $* held=${{TODOIMPL_BUILD_LOCK_HELD:-0}}"\n')
     (base / buildlock.HOLDER).write_text("card-x (godot --import) since 12:00")
     with (base / buildlock.LOCK).open("a") as lock:
@@ -106,6 +106,21 @@ def test_931dbccf_a_uv_download_holds_no_slot(busy: dict[str, str], argv: list[s
 
 @pytest.mark.parametrize("argv", [["flutter", "pub", "get"], ["dart", "pub", "get", "--offline"]])
 def test_8c36dae9_a_pub_get_holds_no_slot(busy: dict[str, str], argv: list[str]) -> None:
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["flutter", "--version", "--machine"],
+        ["fvm", "flutter", "--version", "--machine"],
+        ["fvm", "api", "context"],
+        ["cargo", "metadata", "--locked", "--format-version", "1"],
+    ],
+)
+def test_556f758b_a_question_about_the_tools_holds_no_slot(busy: dict[str, str], argv: list[str]) -> None:
     done = _wrap(argv, busy, 5)
     assert done.returncode == 0
     assert done.stdout == f"{' '.join(argv)} held=0\n"

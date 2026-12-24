@@ -58,7 +58,13 @@ def _pin(room: int) -> None:
 
 @pytest.mark.parametrize(
     "argv",
-    [("pnpm", "install"), ("npm", "ci"), ("pnpm", "--dir", "web", "run", "lint"), ("npm", "run", "lint:css")],
+    [
+        ("pnpm", "install"),
+        ("npm", "ci"),
+        ("pnpm", "--dir", "web", "run", "lint"),
+        ("npm", "run", "lint:css"),
+        ("pnpm", "exec", "eslint", "src"),
+    ],
 )
 @pytest.mark.usefixtures("full")
 def test_a_small_job_runs_while_every_build_slot_is_taken(env: dict[str, str], argv: tuple[str, ...]) -> None:
@@ -72,9 +78,12 @@ def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, 
     with subprocess.Popen(["pnpm", "install"], env=env, stderr=subprocess.PIPE, text=True) as job:
         time.sleep(1.5)
         assert job.poll() is None
-        assert "small " in subprocess.run(
-            [base / "buildlock.sh", "--queue"], env=env, capture_output=True, text=True, check=True
-        ).stdout
+        assert (
+            "small "
+            in subprocess.run(
+                [base / "buildlock.sh", "--queue"], env=env, capture_output=True, text=True, check=True
+            ).stdout
+        )
         _pin(8000)
         assert job.wait(timeout=10) == 0
 

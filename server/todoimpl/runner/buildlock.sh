@@ -23,6 +23,7 @@ readonly SHELLS=" bash sh zsh dash ksh fish node "
 readonly SERVES=" dev serve start preview watch mcp-server "
 readonly FETCHES=" pip sync lock add remove venv python " # uv commands that only fetch packages (is_light)
 readonly SDKTOOLS=' com\.android\.(sdklib\.tool|tools\.apk\.analyzer)\.[A-Za-z.]+Cli '
+readonly ASKS='^((fvm )?(flutter|dart) --version|fvm api|cargo metadata) '
 readonly LINTERS=" @LINTERS@ " # filled in by buildlock.py from LINTERS (lanes.py shares it)
 readonly PREFIXES=" env nice nohup timeout ionice stdbuf time setsid capped.sh "
 readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the caller names none (its default is half the cores)
@@ -132,8 +133,9 @@ needs_lock() {
 # source still queues: cargo, cmake and ninja are shims of their own. `flutter|dart pub get` is the same: it
 # resolves and unpacks packages and compiles nothing (8c36dae9). `dart format` is one short process that only
 # parses: two files, a second of work, stood 40th of 49. The Android SDK's own java tools (SDKTOOLS) download
-# or read packages: one fetched system image held a slot for 67 s (d17fae27).
+# or read packages: one fetched system image held a slot for 67 s (d17fae27). ASKS only print facts (556f758b).
 is_light() {
+	[[ "${1##*/} ${*:2:3} " =~ $ASKS ]] && return 0
 	[[ "${1##*/}" == java && " $* " =~ $SDKTOOLS ]] && return 0
 	[[ "${1##*/}" == flutter || "${1##*/}" == dart ]] && [[ "${2:-}" == analyze ]] && return 0
 	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ && "${3:-}" == analyze ]] && return 0

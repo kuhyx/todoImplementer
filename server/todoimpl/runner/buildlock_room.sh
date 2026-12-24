@@ -103,7 +103,7 @@ SMALL_MB=2000  # MB a small job needs free
 SMALL_GROWS=1500 # MB a build leaves free for a young small job
 SMALL=0
 
-# is_small TOOL ARGS...: true for `pnpm|npm|yarn [run] install|i|ci|lint|lint:*`.
+# is_small TOOL ARGS...: true for `pnpm|npm|yarn [run] install|i|ci|lint|lint:*` and `... exec <linter>`.
 is_small() {
 	[[ "${1##*/}" =~ ^(pnpm|npm|yarn)$ ]] || return 1
 	shift
@@ -111,6 +111,7 @@ is_small() {
 		case "$1" in -C | --dir | --filter | -F | --prefix) shift ;; esac
 		shift || break
 	done
+	[[ "${1:-}" == exec && -n "${2:-}" && "$LINTERS" == *" $2 "* ]] && return 0
 	[[ "${1:-}" == run ]] && shift
 	[[ "${1:-}" =~ ^(install|i|ci|lint|lint:[A-Za-z0-9_:-]+)$ ]]
 }
