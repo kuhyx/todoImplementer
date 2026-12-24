@@ -21,6 +21,7 @@ UNITS = (
     "todoimpl.slice",
     "todoimpl-side.slice",
     "todoimpl-.slice.d/50-card-cap.conf",
+    "tmux-spawn-.scope.d/50-oom.conf",
     "todoimpl-tmux.service",
 )
 # The board unit is active, the preview unit is not (unless PREVIEW_RC=0 makes it active too).
@@ -84,6 +85,17 @@ def test_t2513_a_changed_unit_file_restarts(box: tuple[Env, Stubber]) -> None:
     assert "systemctl --user daemon-reload" in env.calls
     assert "systemctl --user restart todoimplementer.service" in env.calls
     assert (env.home / ".config" / "systemd" / "user" / "todoimpl.slice").read_text().startswith("#")
+
+
+def test_a_deploy_installs_the_scope_policy_of_the_card_sessions(box: tuple[Env, Stubber]) -> None:
+    """A build the memory cap kills must not end its whole session (21b9c44a-0, 2026-12-24)."""
+    env = _live_board(box)
+    dropin = env.home / ".config" / "systemd" / "user" / "tmux-spawn-.scope.d" / "50-oom.conf"
+    dropin.unlink()
+    done = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
+    assert done.returncode == 0, done.stderr
+    assert "[Scope]\nOOMPolicy=continue\n" in dropin.read_text()
+    assert "systemctl --user daemon-reload" in env.calls
 
 
 def test_t2513_an_active_preview_unit_or_a_stopped_board_restarts(box: tuple[Env, Stubber]) -> None:

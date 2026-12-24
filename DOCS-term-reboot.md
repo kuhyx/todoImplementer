@@ -25,7 +25,10 @@ The watch calls `killed` and `comeback` in `term/revive.py`.
   - With `OOMPolicy=stop`, `systemd` then shot the rest of that scope, `claude` too.
   - Four cards at work then showed `the session ended: Send resumes it`.
   - He saw that they had not (`21b9c44a-0`).
-- Now the board starts such a session again `15 s` past its death.
+- Now `tmux-spawn-.scope.d/50-oom.conf` sets `OOMPolicy=continue` for each such scope.
+  - So the cap ends just the build, and the session sees `exit 137`.
+  - `scripts/deploy.sh` puts that file in place.
+- If `claude` dies too, the board starts the session again `15 s` past its death.
   - The card stays in `Working` and its line gives the time.
   - The board waits `60 s` for the next start in that hour, then `300 s`.
   - Past three starts, the card shows him why the board gave up.

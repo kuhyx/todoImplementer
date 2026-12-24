@@ -33,7 +33,8 @@ readonly WAIT_TRIES="${RUN_WAIT_TRIES:-240}"
 readonly WAIT_INTERVAL="${RUN_WAIT_INTERVAL:-0.5}"
 # The unit files install_units installs (keep in step with it), relative to deploy/ and the unit dir.
 readonly TMUX_UNIT="todoimpl-tmux.service"
-readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf" "$TMUX_UNIT")
+readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf"
+	"tmux-spawn-.scope.d/50-oom.conf" "$TMUX_UNIT")
 
 step() {
 	echo "deploy.sh: $*"
@@ -132,6 +133,7 @@ install_units() {
 	install_unit "$UNIT"
 	install_unit "$SLICE"
 	install_unit "todoimpl-.slice.d/50-card-cap.conf" # each card's own cap (T2400)
+	install_unit "tmux-spawn-.scope.d/50-oom.conf" # a killed build does not end its session (DOCS-term-reboot.md)
 	install_unit "todoimpl-side.slice" # session side jobs with no --slice (sliceshim.sh)
 	install_unit "$TMUX_UNIT" # the card sessions' tmux server (DOCS-term.md)
 	systemctl --user daemon-reload
