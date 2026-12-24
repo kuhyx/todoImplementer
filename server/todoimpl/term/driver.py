@@ -21,7 +21,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
 from todoimpl.runner import worktree
 
-from . import appstore, capped, creditrepl, cutover, host, runon
+from . import appstore, capped, creditrepl, cutover, held, host, runon
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -119,8 +119,9 @@ class TermDriver:
                 term_parts.give(st, run_dir, self.item)
             elif not host.alive(card):
                 path, cwd = run_dir / host.PROMPT, cwd_of(st, run_dir)
-                write_text(path, "\n\n".join([prompt(self.item), *self.ctx.inbox()]))
+                write_text(path, "\n\n".join([prompt(self.item), *self.ctx.inbox(), *held.texts(run_dir)]))
                 host.start(card, cwd, run_dir, session_line(st, run_dir, prompt_file=path))
+                held.clear(run_dir)  # sent while the session before this one handed off
                 st.extra[term_parts.SEEN] = []  # a new session
                 term_parts.give(st, run_dir, self.item)
                 st.extra.pop(term_parts.MOVED, None)  # its prompt has the keys of now

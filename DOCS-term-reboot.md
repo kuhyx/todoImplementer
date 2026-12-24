@@ -48,6 +48,18 @@ Send does not paste into it or `--resume` it: the pane is ended and a fresh `cla
 `Implement <handoff>` with the message under it; revive and cutover resume the same way (`driver.resume`).
 0a14297a-0, 2026-12-22: four sends with images sat in the capped session's input box ("they never landed").
 
+The continuation can take minutes: its launcher (`cc_continue_launch.py`) first waits, up to 15 min, for the capped
+session's background agents to hand off. `capped.pending` = the handoff is younger than `SETTLE`, or its launcher
+still runs (at most `WAIT`, 20 min). Until then:
+- The card, or his own session's card, is Working: nothing waits for him.
+- A Send is held in `<run dir>/term-held.json` (`term/held.py`), so a deploy keeps it. The watch (3 s) pastes it into
+  the new session once its input box is empty, 60 s after its start at the latest. More than one go as one message.
+- If no new session comes, the held text starts it, as any Send to a capped session does.
+- Start after Cancel puts it in the new session's prompt.
+
+21b9c44a-0, 2026-12-24: the card sat in Needs you for 2.5 min ("thars funny now YOU are in needs me category"). His Send
+then ended the pane with its two agents and started a session; the launcher opened its own, so two did the same work.
+
 A pane whose keyboard a bare shell reads (`term/shellpane.py`, `term/deliver.py`) takes no typing either: Send ends it, and the claude
 beside it, then resumes the session with the message; a model or effort pick is kept for that resume. The cap's
 takeover left such panes: tmux resumes a stopped pane process at once, so the shell ate the Enter of every paste

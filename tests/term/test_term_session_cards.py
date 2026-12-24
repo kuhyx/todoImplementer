@@ -8,7 +8,7 @@ import pytest
 from todoimpl.board import sessioncards
 from todoimpl.sessions import termsession, where
 from todoimpl.sessions.parse import Session
-from todoimpl.term import host, opener
+from todoimpl.term import capped, host, opener
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -107,6 +107,16 @@ def test_kind_follows_the_terminal_card_rules(
     found = termsession.Live(state, where.Place("Terminator")) if state else None
     what, _ = sessioncards.kind(_session("/x", status=status, reply=reply), found)
     assert what == expected
+
+
+def test_21b9c44a_a_session_that_hands_off_is_working(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(capped, "HANDOFF_DIR", tmp_path)
+    found = termsession.Live("idle", where.Place("Terminator"))
+    assert sessioncards.kind(_session("/x"), found)[0] == "finished"
+    (tmp_path / f"auto-{SID}.md").write_text("# Continue\n", encoding="utf-8")
+    assert sessioncards.kind(_session("/x"), found)[0] == "working"
 
 
 def test_a_card_carries_where_it_runs_and_the_attach_line(

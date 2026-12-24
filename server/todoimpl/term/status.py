@@ -10,9 +10,10 @@ Kinds, the first that fits wins:
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
-- `permission`: a `permission_prompt` notification came after the last transcript write.
   So does a turn that ended while its background agents or tasks run: the pane says "Waiting for 8
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
+  And a session the context cap ended, until the one that continues it starts (`capped.pending`).
+- `permission`: a `permission_prompt` notification came after the last transcript write.
 - `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`).
 - `finished`: the turn ended with nothing for him.
 """
@@ -27,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import paths
 
-from . import needs
+from . import capped, needs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -220,7 +221,7 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("limit", reply[:TEXT], sid, path)
     if state == "working" or now - mtime < FRESH or (screen is not None and background(screen())):
         return View("working", "", sid, path)
-    return settled(reply, sid, path)
+    return View("working", "", sid, path) if capped.pending(sid, now=now) else settled(reply, sid, path)
 
 
 def background(screen: str) -> bool:

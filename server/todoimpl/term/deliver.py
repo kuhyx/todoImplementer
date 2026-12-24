@@ -1,10 +1,14 @@
-"""How a message kuhy sends reaches a card's session: typed into its pane, or as the prompt that resumes it."""
+"""How a message kuhy sends reaches a card's session: typed into its pane, or as the prompt that resumes it.
+
+A session the context cap ended takes neither while its continuation is on the way: the message is held and
+the watch gives it to the new session (`held.py`).
+"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import capped, driver, host, keys, runon, shellpane, status
+from . import capped, driver, held, host, keys, runon, shellpane, status
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -15,16 +19,34 @@ if TYPE_CHECKING:
 def deliver(st: RunState, run_dir: Path, card: str, text: str) -> None:
     """Paste `text` into the live session, or resume with it one that takes no typing.
 
-    A live session first follows kuhy's temporary default (`runon`); a resumed one starts on it.
     Raises RuntimeError when tmux refuses or no session exists.
     """
+    with held.LOCK:
+        if capped.pending(status.read_term(run_dir).get("session_id")) or held.texts(run_dir):
+            held.add(run_dir, text)  # after one that waits already, so they arrive in his order
+            return
+    _now(st, run_dir, card, text)
+
+
+def flush(st: RunState, run_dir: Path, card: str, now: float) -> bool:
+    """Give the held messages to the session that continues the card once it takes them; True when given."""
+    if not held.texts(run_dir) or not held.due(run_dir, card, now):
+        return False
+    with held.LOCK:
+        _now(st, run_dir, card, "\n\n".join(held.texts(run_dir)))
+        held.clear(run_dir)  # after the send: a crash between repeats a message, never loses one
+    return True
+
+
+def _now(st: RunState, run_dir: Path, card: str, text: str) -> None:
+    """Send `text`; a live session first follows his temporary default (`runon`), a resumed one starts so."""
     sid = status.read_term(run_dir).get("session_id")
     if sid:  # its claude ended, or runs beside a shell that eats the keys: resume, never type (21b9c44a-0)
         shellpane.clear(card)
     if host.alive(card) and (not sid or capped.handoff(str(sid)) is None):
         runon.follow(st, run_dir, card)
         keys.send(card, text)
-    elif sid:  # ended, or capped: its pane takes no prompt and a fresh session continues it
+    elif sid:  # ended, or capped and never continued: a fresh session does, from the handoff
         if host.alive(card):
             host.kill(card)
         driver.resume(st, run_dir, str(sid), text)

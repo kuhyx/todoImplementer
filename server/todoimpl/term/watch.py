@@ -1,7 +1,8 @@
 """Keep each terminal card's status in its run state (`extra["term"]`), every `EVERY` seconds (DOCS-term.md).
 
 `board/status.compute` maps it to the card's one status. A change is published on the card's bus, so the page
-and the phone refresh. The watcher never starts, stops or types into a session.
+and the phone refresh. The watcher itself never starts, stops or types into a session; it only hands over what
+kuhy sent during a handoff (`deliver.flush`).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.board import state as store
 
-from . import host, status
+from . import deliver, held, host, status
 from .driver import STAGE
 
 if TYPE_CHECKING:
@@ -56,6 +57,14 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
     return True
 
 
+def hand_over(root: Path, card: str, now: float) -> bool:
+    """Send the messages kuhy wrote during the card's handoff to its new session; True when they went."""
+    if not (root / card / held.FILE).is_file():
+        return False
+    st = store.load(root / card)
+    return st is not None and st.stage == STAGE and deliver.flush(st, root / card, card, now)
+
+
 def start(root: Path, clock: Callable[[], float], publish: Callable[[str, dict[str, Any]], None],
           closed: Callable[[], bool], lock: threading.Condition) -> threading.Thread:  # fmt: skip
     """Start the watch thread; it ends once `closed()` says the engine is closing."""
@@ -65,6 +74,7 @@ def start(root: Path, clock: Callable[[], float], publish: Callable[[str, dict[s
             for card in cards(root):
                 try:
                     refresh(root, card, clock(), publish, lock)
+                    hand_over(root, card, clock())
                 except Exception:
                     log.exception("term watch of %s failed", card)
             with lock:

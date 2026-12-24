@@ -1,7 +1,8 @@
 """kuhy's own Claude Code sessions as board cards (DOCS-term.md, "His own sessions"; plan Step 2: one view).
 
 Each session the sessions list shows open (`sessions/api.board_sessions`) becomes a small card in the same
-columns, by the terminal-card rules (`term/status.py`): its claude busy is Working (Running); a turn that
+columns, by the terminal-card rules (`term/status.py`): its claude busy, or its handoff on the way
+(`term/capped.py`), is Working (Running); a turn that
 ended and hands him work (`term/needs.py`) or carries an `A:`/`Q:` tag is Needs you; one that ended with
 nothing for him says it is done (kind `finished`), and that too is Needs you: kuhy reads its last turns,
 then clicks Done or types "yes we are done" (term/doneword.py; kuhy, 2026-12-15: "I think 'Finished' column
@@ -17,7 +18,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.sessions import api, termsession
-from todoimpl.term import host, needs
+from todoimpl.term import capped, host, needs
 
 if TYPE_CHECKING:
     from todoimpl.sessions.chain import Chains
@@ -48,7 +49,7 @@ def _last_line(text: str) -> str:
 def kind(session: Session, found: Live | None) -> tuple[str, str]:
     """Return (kind, card line): working, needs or finished, as a terminal card reads."""
     busy = found.state == "busy" if found is not None else session.status == "running"
-    if busy:
+    if busy or capped.pending(session.id):
         return "working", _last_line(session.last_user)
     asks = needs.lines(session.last_assistant)
     if asks or session.status in ASKING:
