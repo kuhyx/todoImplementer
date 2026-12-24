@@ -123,8 +123,28 @@ small_uv() {
 	((files))
 }
 
-# is_small TOOL ARGS...: true for `pnpm|npm|yarn [run] install|i|ci|lint|lint:*`, `... exec <linter>` and small_uv.
+# small_tool TOOL ARGS...: true for short tools that compile nothing, in any repo: `flutter gen-l10n`, `dart run
+# coverage:format_coverage` and site_app's smoke.py (one page in one headless browser). A repo's coverage run
+# asked for a slot three times, for gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
+small_tool() {
+	[[ "${1##*/}" == fvm ]] && shift
+	local tool="${1##*/}"
+	case "$tool ${2:-}" in
+	"flutter gen-l10n") return 0 ;;
+	"dart run") [[ "${3:-}" == coverage:format_coverage ]] ;;
+	"uv run")
+		shift 2
+		while [[ "${1:-}" =~ ^(-q|--quiet|-s|--script|--no-project|--offline)$ ]]; do shift; done
+		[[ "${1:-}" == */site_app/smoke.py ]]
+		;;
+	*) return 1 ;;
+	esac
+}
+
+# is_small TOOL ARGS...: true for small_tool, small_uv, `pnpm|npm|yarn [run] install|i|ci|lint|lint:*` and
+# `... exec <linter>`.
 is_small() {
+	small_tool "$@" && return 0
 	[[ "${1##*/}" == uv ]] && { small_uv "${@:2}" && return 0 || return 1; }
 	[[ "${1##*/}" =~ ^(pnpm|npm|yarn)$ ]] || return 1
 	shift

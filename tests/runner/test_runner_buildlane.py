@@ -32,7 +32,7 @@ def env(base: Path, tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    for tool in ("pnpm", "npm", "uv"):
+    for tool in ("pnpm", "npm", "flutter", "dart", "fvm", "uv"):
         executable(fakebin / tool, "#!/bin/bash\nexit 0\n")
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, buildlock.CARD_VAR: "card-b", buildlock.CAP_VAR: "0"}
@@ -64,6 +64,10 @@ def _pin(room: int) -> None:
         ("pnpm", "--dir", "web", "run", "lint"),
         ("npm", "run", "lint:css"),
         ("pnpm", "exec", "eslint", "src"),
+        ("flutter", "gen-l10n"),
+        ("fvm", "flutter", "gen-l10n"),
+        ("dart", "run", "coverage:format_coverage", "--lcov", "--in=coverage"),
+        ("uv", "run", "-q", "--script", "/src/utils/site_app/smoke.py", "http://127.0.0.1:1/"),
     ],
 )
 @pytest.mark.usefixtures("full")
@@ -88,11 +92,21 @@ def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, 
         assert job.wait(timeout=10) == 0
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("pnpm", "test"),
+        ("flutter", "test"),
+        ("dart", "run", "tool/coverage.dart"),
+        ("uv", "run", "--script", "tool/shots.py"),
+        ("uv", "run", "python", "smoke.py"),
+    ],
+)
 @pytest.mark.usefixtures("full")
-def test_any_other_script_still_waits_for_a_build_slot(env: dict[str, str]) -> None:
+def test_any_other_script_still_waits_for_a_build_slot(env: dict[str, str], argv: tuple[str, ...]) -> None:
     _pin(8000)
     with pytest.raises(subprocess.TimeoutExpired):
-        subprocess.run(["pnpm", "test"], env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+        subprocess.run(argv, env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
 
 
 @pytest.fixture

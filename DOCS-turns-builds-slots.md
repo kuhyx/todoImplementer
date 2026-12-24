@@ -83,6 +83,9 @@ So these jobs now have their own line and two slots.
   The line then takes `uv run python -m coach.ideas`.
 - For the name `pytest`, the line takes a run on named test files.
   A run of all tests takes a build slot.
+- The line takes `flutter gen-l10n` too.
+- It takes `dart run coverage:format_coverage`.
+- It takes `smoke.py` of `site_app`.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.
 - `buildlock.sh --queue` marks these jobs with `small`.
