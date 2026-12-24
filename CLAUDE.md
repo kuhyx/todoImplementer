@@ -31,18 +31,19 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page; with the board on the other PC it starts nothing and opens the public page: `DOCS-resilience.md`, "One PC runs the board")
 - deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (the live unit runs from `~/src/todoImplementer`; `DOCS-landing.md`)
 - test: `make test`
+- nightly: `make -k test web` (every pytest, the app's tests and the page build; the night run calls it: `DOCS-nolimit.md`, "The night run tests the code of each repo")
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27, token spend); `make lint` still runs ruff on demand
 - coverage: n/a: dropped (kuhy, 2026-11-27, token spend)
 - coverage-gaps: n/a: dropped with coverage (kuhy, 2026-11-27)
-- apk: `make apk` (release APK, one ABI: arm64 for the Pixel, x64 with `ADB_SERIAL=emulator-5554`; CI builds every ABI)
+- apk: `make apk` (release APK, one ABI: arm64 for the Pixel, x64 with `ADB_SERIAL=emulator-5554`; the app store builds the published one)
 - gate: `make fast` (private scan, markdown names, web build, existing tests)
 - gate-steps: `scripts/gate_steps.sh` (the same gate as one command per line, each under 60 s: the no-limit runner runs them as separate steps, T2676); `scripts/gate_steps.sh --run` runs them, three side by side
 
 ## Rules
 
-- **Done means build + existing tests pass** (the hook tests the change in 10 s at most; CI runs every pytest and web
-  test, `make fast` does the same here on demand). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
+- **Done means build + existing tests pass** (the hook tests the change in 10 s at most; the night run
+  runs every pytest and web test, `make fast` does the same on demand). No GitHub Actions (kuhy, 2026-12-24). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
 - **Restarting or deploying the server (`scripts/deploy.sh`) is always safe while sessions run**: turns are their
   own systemd units and the new server adopts them on start (DOCS-spec-selfheal.md, "Turns outlive the server").
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
@@ -57,8 +58,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 
 ## Boundaries
 
-- Always: commit through the hook (`scripts/commit_gate.sh`: the change's checks and tests, 10 s at most) and look at CI
-  (`Tests`: every test) after the push; keep the server on 127.0.0.1 with Origin and CSRF checks on every POST.
+- Always: commit through the hook (`scripts/commit_gate.sh`: the change's checks and tests, 10 s at most); a test the night
+  run finds red comes back as a ticket; keep the server on 127.0.0.1 with Origin and CSRF checks on every POST.
 - Ask first: new dependencies, new endpoints or schema changes, anything that touches `~/src/todo`, the Caddy
   or systemd setup, or a real repo; creating the GitHub repo.
 - Never: force-push, write outside a task's worktree and run dir (defaults of a board session, see below), commit

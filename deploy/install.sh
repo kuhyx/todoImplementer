@@ -56,8 +56,11 @@ if ((!SKIP_BUILD)); then
 fi
 
 install_unit "$UNIT"
+install_unit nolimit-nightly.service
+install_unit nolimit-nightly.timer
 systemctl --user daemon-reload
 systemctl --user enable "$UNIT"
+systemctl --user enable --now nolimit-nightly.timer
 # restart (not start): an already-active unit must pick up the new code.
 systemctl --user restart "$UNIT"
 

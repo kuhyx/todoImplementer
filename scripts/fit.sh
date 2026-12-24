@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================================
 # fit.sh [-t SECONDS] -- COMMAND...: the tests of a commit or push, for the few
-# seconds a gate may take. CI runs them all.
+# seconds a gate may take. The night run has them all.
 #
 # Thin delegate to kuhyx/utils gate_cap/fit.sh, which says how the time box
 # works. Where utils is missing (a bare clone) the command has no time limit.

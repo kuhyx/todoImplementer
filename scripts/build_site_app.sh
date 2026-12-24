@@ -4,7 +4,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../app"
-# Gitignored and needed to compile; the demo never reads it (CI does the same).
+# Gitignored and needed to compile; the demo never reads it (the night run does the same).
 if [ ! -f lib/config/firebase_local.dart ]; then
     flutter pub get
     dart run tool/write_firebase_config.dart --placeholder

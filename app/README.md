@@ -19,5 +19,6 @@ sign-in, unlock and the relay plug in next.
   (`--check` verifies)
 - icon: shared family, key `todo_implementer` in `~/src/testsAndMisc/python_pkg/app_icons`
 
-CI (`../.github/workflows/app.yml`) analyses, tests and publishes a release-signed APK on every push to main
-that touches `app/`. versionCode is the commit count, as in kuhy's app store, so each can update the other's build.
+`~/src/app-store/scripts/store.sh` builds the app, signs it, and ships it.
+It takes the commit count as the `versionCode`.
+The night run tests the app and builds the page (`../DOCS-nolimit.md`).

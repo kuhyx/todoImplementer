@@ -7,6 +7,8 @@ last tick discarded, or a stale branch of another day, never leaks into this one
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -15,11 +17,13 @@ from todoimpl.board.state import run_root
 from todoimpl.runner.worktree import GitError, git
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from .repos import Repo
 
 DIR = "nolimit"
+LOCK = ".lock"
 GIT_LIMIT = 60.0
 # A fetch that fails on the network (a DNS miss, a dropped connection) is tried again after these waits:
 # 0.75 s in all, so a blip costs under a second. Any other failure, or a timeout, is red at once.
@@ -48,6 +52,15 @@ class Tree:
 def home() -> Path:
     """Return `<run root>/nolimit`, where every board worktree of the runner lives."""
     return run_root() / DIR
+
+
+@contextlib.contextmanager
+def exclusive() -> Iterator[None]:
+    """Hold the runner's worktrees (waiting for them): a tick and the night run visit the same ones."""
+    home().mkdir(parents=True, exist_ok=True)
+    with (home() / LOCK).open("a", encoding="utf-8") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
 
 
 def branch_of(now: float) -> str:

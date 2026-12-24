@@ -18,7 +18,7 @@ repos:
         files: \.(md|markdown|mdx|rst)$
 
       - id: make-fast
-        name: the change's checks and tests, 10 s at most (CI runs every test)
+        name: the change's checks and tests, 10 s at most (the night run has every test)
         entry: scripts/commit_gate.sh
         language: system
         pass_filenames: false
@@ -46,7 +46,7 @@ repos:
       # Runs WITHOUT --strict on purpose. Offline it degrades to the cached
       # answer and passes with a loud banner; `--no-verify` is banned here, so
       # a hook that hard-failed on a flaky connection would leave no way to
-      # commit at all. CI, always online, is the strict authority.
+      # commit at all.
       - id: dependency-freshness
         name: dependencies on newest stable
         entry: scripts/check_dependency_freshness.sh
@@ -57,5 +57,4 @@ repos:
           |package\.json|package-lock\.json|pnpm-lock\.yaml
           |Cargo\.(toml|lock)|go\.(mod|sum)
           |\.fvmrc|\.nvmrc|\.python-version
-          |\.versions\.toml|gradle-wrapper\.properties
-          |\.github/workflows/.*\.ya?ml)$
+          |\.versions\.toml|gradle-wrapper\.properties)$

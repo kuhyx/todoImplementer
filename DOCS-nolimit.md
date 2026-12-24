@@ -140,6 +140,35 @@ now, whatever the trigger.
 The strip (`app/lib/ui/board/free_chips.dart`) shows a wrench, the repo name and the result glyph, dimmed
 while the runner rests; a resting runner with no visit yet shows nothing. Words live only in `title` and `aria-label`.
 
+## The night run tests the code of each repo
+
+kuhy wants no checks on GitHub (2026-12-24).
+So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
+`nolimit-nightly.timer` starts the run at 23:30.
+
+- The run takes one repo at a time.
+- It shares its folders with the free runs.
+- One lock (`worktree.exclusive`) keeps the two runs out of the same folder.
+- The run makes no commit, and it sends no code to GitHub.
+- It reads `CLAUDE.md` and takes the `nightly` line, else `gate`, else `test`.
+- It runs just the first code part of that line.
+- Each run gets a fresh copy of the repo.
+- It also runs `scripts/check_repo_contract.sh` when the repo has one.
+- It runs `scripts/check_agent_ready.sh --strict --install` in the same way.
+- Each step gets `45 min`, `8 GB`, and half the `CPU`.
+- A step that fails makes a `ticket`, and a green run ends it.
+- A green commit gets a rest of 7 days.
+- The run first tests the repo with the most days since its last test.
+- It starts no new repo when 6 hours have passed.
+
+`<run root>/nolimit-nightly.json` shows how each repo did.
+`journalctl --user -u nolimit-nightly` shows the log.
+This line tests one repo now:
+
+```sh
+PYTHONPATH=server .venv/bin/python -m todoimpl.nolimit.nightly <repo>
+```
+
 ## Running it
 
 - Server: `service.build_backend` starts `nolimit.tick.Loop`, one tick every 5 min on its own thread.

@@ -14,6 +14,12 @@
       "scope": "user",
       "kind": "timer",
       "why_it_matters": "feeds the usage page; stopped = /usage/ goes stale"
+    },
+    {
+      "name": "nolimit-nightly.timer",
+      "scope": "user",
+      "kind": "timer",
+      "why_it_matters": "tests every repo each night; stopped = a broken repo is noticed only when someone works in it"
     }
   ],
   "containers": [

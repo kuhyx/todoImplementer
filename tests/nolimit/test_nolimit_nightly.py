@@ -1,0 +1,100 @@
+"""The night run: every repo's full tests on this PC, tickets for red ones, no change to any repo."""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING
+
+import pytest
+from nolimitfakes import kuhy_repo, remote_log
+from runnerfakes import sh
+from todoimpl.errors.sources import state_base
+from todoimpl.nolimit import nightly, worktree
+
+if TYPE_CHECKING:
+    from runnerfakes import Env
+
+NOW = 1_800_000_000.0
+
+
+@pytest.fixture(autouse=True)
+def _no_setup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(nightly.fixes, "setup", lambda _wt: [])
+
+
+def _open() -> list[object]:
+    path = state_base() / "app-errors" / "nolimit.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["errors"] if path.exists() else []
+    return [r["signature"] for r in rows if r.get("open", True)]
+
+
+def _night(world: Env, *names: str, at: float = NOW) -> dict[str, str]:
+    return nightly.run(world.root, names, lambda: at)
+
+
+def test_nightly_bullet_wins_over_gate_and_test(world: Env) -> None:
+    kuhy_repo(world, nightly="true", gate="false", test="false")
+    assert _night(world) == {"demo": nightly.GREEN}
+    assert _open() == []
+
+
+def test_a_red_repo_is_a_ticket_until_it_is_green(world: Env) -> None:
+    repo = kuhy_repo(world, test="echo 'FAILED tests/test_a.py::test_b'; exit 1")
+    assert _night(world) == {"demo": nightly.RED}
+    assert len(_open()) == 1
+    (repo / "CLAUDE.md").write_text("- test: `true`\n", encoding="utf-8")
+    sh(repo, "git", "commit", "-qam", "fixed")
+    sh(repo, "git", "push", "-q", "origin", "main")
+    assert _night(world, at=NOW + 86400) == {"demo": nightly.GREEN}
+    assert _open() == []
+
+
+def test_a_green_commit_rests_for_a_week_unless_named(world: Env) -> None:
+    kuhy_repo(world, test="true")
+    assert _night(world) == {"demo": nightly.GREEN}
+    assert _night(world, at=NOW + 86400) == {}
+    assert _night(world, "demo", at=NOW + 86400) == {"demo": nightly.GREEN}
+    assert _night(world, at=NOW + 9 * 86400) == {"demo": nightly.GREEN}
+
+
+def test_what_the_tests_write_is_thrown_away(world: Env) -> None:
+    kuhy_repo(world, test="echo x > new.txt; echo y >> CLAUDE.md")
+    before = remote_log(world)
+    assert _night(world) == {"demo": nightly.GREEN}
+    assert not (worktree.home() / "demo" / "new.txt").exists()
+    assert remote_log(world) == before
+
+
+def test_a_website_also_gets_the_strict_agent_ready_check(world: Env) -> None:
+    script = '#!/bin/bash\n[[ "$*" == "--strict --install" ]] && exit 1\n'
+    kuhy_repo(world, files={nightly.AGENT_READY: script}, test="true")
+    assert _night(world) == {"demo": nightly.RED}
+    assert _open() == ["nolimit-agent-ready"]
+
+
+def test_a_repo_with_the_contract_script_gets_the_repo_contract(world: Env) -> None:
+    kuhy_repo(world, files={nightly.CONTRACT: "#!/bin/bash\nexit 1\n"}, test="true")
+    assert _night(world) == {"demo": nightly.RED}
+    assert _open() == ["nolimit-contract"]
+
+
+def test_the_repo_tested_longest_ago_is_first_and_the_budget_ends_the_night(world: Env) -> None:
+    kuhy_repo(world, "alpha", test="true")
+    kuhy_repo(world, "beta", test="true")
+    assert _night(world, "alpha") == {"alpha": nightly.GREEN}
+    ticks = iter([NOW, NOW, NOW, NOW + nightly.BUDGET + 1, NOW + nightly.BUDGET + 1])
+    assert nightly.run(world.root, (), lambda: next(ticks)) == {"beta": nightly.GREEN}
+
+
+def test_one_broken_repo_does_not_end_the_night(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    kuhy_repo(world, "alpha", test="true")
+    kuhy_repo(world, "beta", test="true")
+    real = nightly.visit
+
+    def broken(repo: nightly.repos.Repo, now: float, tree: worktree.Tree) -> str:
+        if repo.name == "alpha":
+            raise RuntimeError(repo.name)
+        return real(repo, now, tree)
+
+    monkeypatch.setattr(nightly, "visit", broken)
+    assert _night(world) == {"beta": nightly.GREEN}

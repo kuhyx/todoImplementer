@@ -46,9 +46,8 @@ def test_t2687_make_apk_builds_one_abi_for_its_device() -> None:
     assert "," not in make_apk_dry().split("--target-platform", 1)[1]
 
 
-def test_t2483_claude_md_names_make_apk_and_ci_keeps_every_abi() -> None:
+def test_t2483_claude_md_names_make_apk() -> None:
     assert "- apk: `make apk`" in (ROOT / "CLAUDE.md").read_text()
-    assert "--target-platform" not in (ROOT / ".github" / "workflows" / "app.yml").read_text()
 
 
 def test_t2506_gradle_lint_disabled_for_live_check() -> None:

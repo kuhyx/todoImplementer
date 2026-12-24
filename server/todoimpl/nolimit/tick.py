@@ -23,7 +23,7 @@ from todoimpl.board.state import run_root
 from todoimpl.runner import freeok
 
 from . import chores, repos, run, status, trigger
-from .worktree import home
+from .worktree import exclusive, home
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -61,8 +61,8 @@ def visit(
     root: Path, repo: repos.Repo, clock: Callable[[], float], still: Callable[[], bool], *, push: bool
 ) -> str:
     """Visit `repo` and record its result."""
-    now = clock()
-    result = run.visit(repo, now, still, push=push)
+    with exclusive():  # the night run visits the same worktrees (nightly.py)
+        result = run.visit(repo, clock(), still, push=push)
     status.finish(root, repo.name, result, clock())
     log.info("no-limit %s: %s", repo.name, result)
     return result

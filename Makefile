@@ -1,5 +1,5 @@
-# Gates for todoImplementer. The commit hook (scripts/commit_gate.sh) runs the change's part for at most 10 s and CI
-# runs every test; `make fast` (private scan, markdown names, web build, the tests a change reaches) is on demand. Lint, types, coverage and the line cap are no longer gated (kuhy, 2026-11-27, token spend).
+# Gates for todoImplementer. The commit hook (scripts/commit_gate.sh) runs the change's part for at most 10 s and the
+# night run (`make -k test web`) every test; `make fast` (private scan, markdown names, web build, the tests a change reaches) is on demand. Lint, types, coverage and the line cap are no longer gated (kuhy, 2026-11-27, token spend).
 # Heavy commands go through the shared resource cap (2 GiB, 10 % CPU, nice).
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
@@ -98,7 +98,7 @@ TEST_JOBS ?= 6
 # then the tool inside starts at once under the held lock.
 TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The same for flutter where it is the board's queueing shim: web-build and web-test were cut at 60 s while they
-# still waited for a slot (2026-12-24). No shim (CI, a plain PC): no queue.
+# still waited for a slot (2026-12-24). No shim (a plain PC): no queue.
 SLOT := $(wildcard $(dir $(shell command -v flutter))../buildlock.sh)
 APPCAP := $(SLOT) env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
@@ -157,7 +157,7 @@ relay-calls:
 # Release APK for a live check (T2483/T2506/T2687): one ABI per build, the device's own, like phone_deploy (T2685):
 # arm64 for the Pixel, x64 when ADB_SERIAL names the emulator, APK_ABI=... to choose. Each ABI is a frontend
 # compile plus a gen_snapshot of its own, so the fat arm64+x64 APK doubled the CPU work and held a slot 62 s under
-# load. Lint disabled (T2506). CI still builds every ABI for the published APK.
+# load. Lint disabled (T2506). The app store builds the published APK.
 APK_ABI ?= $(if $(filter emulator-%,$(ADB_SERIAL)),android-x64,android-arm64)
 apk:
 	@cd app && flutter build apk --release --target-platform $(APK_ABI) $(APK_ARGS)

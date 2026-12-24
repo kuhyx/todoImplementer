@@ -24,8 +24,7 @@ needs him. One Flutter codebase on both screens also ends the duplicate UI.
 | Server deps | Runtime gains exact-pinned `httpx`, `crdt-sync` and `rtdb_relay` (was stdlib only) |
 | Notifications | v1. FCM data-only ping from the PC; events: a card enters Needs you, a run fails (a ready card ships itself, so it pings nothing). Icon + count, no text |
 | Icon | Shared family (skill `app-icon`): charcoal field, `#B8862E` glyph of a card with a check and a play arrow |
-| Repo | Public (kuhyx/todoImplementer); release APK built and signed by CI on every push |
-| CI Firebase secret | `TODOIMPL_FIREBASE_JSON` must carry `webClientId` (plus apiKey, databaseUrl, uid): CI has no `~/src/todo` fallback, and an empty id fails the release job |
+| Repo | Public (kuhyx/todoImplementer); release APK built and signed by kuhy's app store |
 | Retirement | kuhy, 2026-12-22 (639bd67e-0: "Make the desktop and mobnile version of todo implemetner use the same codebase ... make them both use dart/flutter"): Astro `web/` is gone; the PC page below replaced it. `agents.kuhy.duckdns.org` and the device gate stay until D8's OK |
 
 ## Done criteria
