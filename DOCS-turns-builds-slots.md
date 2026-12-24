@@ -95,6 +95,11 @@ So these jobs now have their own line and four slots.
   A script that starts a process takes a build slot.
   A script with a `package:` line takes a build slot.
 - It takes `smoke.py` of `site_app`.
+- It takes `uv run --with playwright python shot.py`.
+  The script must start one browser, one time.
+  One page took `752 MB` and `37 s` on 2026-12-24.
+  A script that starts a process takes a build slot.
+  A script with a second file takes a build slot.
 - It takes `flutter test` on one named test file, also with `fvm`.
   One file took `0.8` to `1.3 GB` on 2026-12-24.
   Three files took more than `2 GB`, so they take a build slot.

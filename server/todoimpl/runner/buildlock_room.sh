@@ -170,10 +170,49 @@ small_test() {
 	((files == 1))
 }
 
-# small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, `flutter gen-l10n`, `dart run
-# coverage:format_coverage`, site_app's smoke.py (one page in one headless browser) and todo's MCP kernel (one
-# exact `dart compile`, 0.2 GB). A repo's coverage run asked for a slot three times, for gen-l10n, the tests and
-# format_coverage, each behind ~50 jobs (2026-12-24).
+# small_browser ARGS...: true for `--with playwright python FILE.py` when FILE starts one browser, once, and
+# nothing else: no process, thread or loop around the start, and no import of a file beside it, which is not read
+# here. One page of the board peaked at 752 MB in 14 processes and took 37 s, behind 34 builds (2026-12-24).
+small_browser() {
+	[[ "${1:-}" == --with && "${2:-}" =~ ^playwright(==[0-9.]+)?$ && "${3:-}" =~ ^python3?$ ]] || return 1
+	[[ "${4:-}" == *.py && -f "$4" ]] || return 1
+	local dir=. name
+	[[ "$4" == */* ]] && dir="${4%/*}"
+	local more='subprocess|multiprocessing|threading|concurrent|asyncio|async_playwright|importlib|runpy'
+	local calls='__import__|exec|eval|system|popen|fork|spawn[a-z]*|exec[lv][a-z]*'
+	! grep -qE "\\b(($more)\\b|($calls)\\()" "$4" || return 1
+	while IFS= read -r name; do
+		[[ -n "$name" && ! -e "$dir/$name.py" && ! -d "$dir/$name" ]] || return 1
+	done < <(py_imports "$4")
+	one_launch "$4"
+}
+
+# py_imports FILE: print the top name of each module FILE imports, one a line; empty for a relative import.
+py_imports() {
+	sed -nE 's/^[[:space:]]*(import|from)[[:space:]]+(.*)$/\2/p' "$1" |
+		sed -E 's/[[:space:]]import[[:space:]].*//; s/[[:space:]]*,[[:space:]]*/\n/g' | sed -E 's/[. ].*//'
+}
+
+# one_launch FILE: true when FILE has one `.launch(`, outside every loop, function and lambda (each may run twice).
+one_launch() {
+	awk '
+		/^[[:space:]]*(#|$)/ { next }
+		{ match($0, /^[[:space:]]*/); depth = RLENGTH }
+		depth <= block { block = -1 }
+		/\.(launch|launch_persistent_context|launch_server|connect[a-z_]*)\(/ {
+			starts += gsub(/\.(launch|launch_persistent_context|launch_server|connect[a-z_]*)\(/, "&")
+			if (block >= 0 || /(^|[^A-Za-z_])(for|while|lambda|def)[^A-Za-z_]/) bad = 1
+		}
+		block < 0 && /^[[:space:]]*(async[[:space:]]+)?(for|while|def)[^A-Za-z_]/ { block = depth }
+		END { exit !(starts == 1 && !bad) }
+		BEGIN { block = -1 }
+	' "$1"
+}
+
+# small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, small_browser, `flutter
+# gen-l10n`, `dart run coverage:format_coverage`, site_app's smoke.py (one page in one headless browser) and
+# todo's MCP kernel (one exact `dart compile`, 0.2 GB). A repo's coverage run asked for a slot three times, for
+# gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
 small_tool() {
 	[[ "${1##*/}" == fvm ]] && shift
 	local tool="${1##*/}"
@@ -186,7 +225,7 @@ small_tool() {
 	"uv run")
 		shift 2
 		while [[ "${1:-}" =~ ^(-q|--quiet|-s|--script|--no-project|--offline)$ ]]; do shift; done
-		[[ "${1:-}" == */site_app/smoke.py ]]
+		[[ "${1:-}" == */site_app/smoke.py ]] || small_browser "$@"
 		;;
 	*) return 1 ;;
 	esac
