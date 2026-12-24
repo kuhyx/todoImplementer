@@ -102,6 +102,8 @@ SMALL_SLOTS=4 # was 2: ten jobs of 0.2 GB stood behind one lint of 2.5 min (2026
 SMALL_MB=2000  # MB a small job needs free
 SMALL_GROWS=1500 # MB a build leaves free for a young small job
 SMALL=0
+# shellcheck source-path=SCRIPTDIR source=buildlock_web.sh
+source "${BASH_SOURCE[0]%/*}/buildlock_web.sh"
 
 # small_uv ARGS...: true for a `uv run` of something ./pyproject.toml names in a `# buildlock: small NAME` line:
 # `python -m NAME`, or `pytest` (also `python -m pytest`) on named test files only. A whole suite is a build.
@@ -142,11 +144,12 @@ small_tool() {
 }
 
 # is_small TOOL ARGS...: true for small_tool, small_uv, `pnpm|npm|yarn [run] install|i|ci|lint|lint:*` and
-# `... exec <linter>`.
+# `... exec <linter>`, and for a web job whose every command is light (web_run).
 is_small() {
 	small_tool "$@" && return 0
 	[[ "${1##*/}" == uv ]] && { small_uv "${@:2}" && return 0 || return 1; }
 	[[ "${1##*/}" =~ ^(pnpm|npm|yarn)$ ]] || return 1
+	web_run . 0 "$@" && return 0
 	shift
 	while [[ "${1:-}" == -* ]]; do
 		case "$1" in -C | --dir | --filter | -F | --prefix) shift ;; esac

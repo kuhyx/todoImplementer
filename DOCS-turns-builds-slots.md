@@ -78,6 +78,12 @@ So these jobs now have their own line and four slots.
 
 - The line takes `pnpm`, `npm` and `yarn` jobs.
 - The jobs run `install`, `i`, `ci`, `lint` or `lint:*`.
+- It takes web jobs too: `exec astro`, `exec vitest` and `exec tsc`.
+- It takes a script of `package.json` if each command in it is light.
+  The file `buildlock_web.sh` lists them all.
+  A script that runs `cargo`, `playwright` or `node` takes a build slot.
+  A script that the line can't read takes a slot.
+- A web job gets `VITEST_MAX_WORKERS=4` if you set none.
 - A repo can name its own small `uv run` jobs.
   Its `pyproject.toml` has one line for each: `# buildlock: small coach.ideas`.
   The line then takes `uv run python -m coach.ideas`.

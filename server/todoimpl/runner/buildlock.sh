@@ -229,6 +229,7 @@ tune() {
 	local at=0 i wide=0
 	ARGS=("$@")
 	quiet "$@"
+	web_width "$@"
 	case "${words[0]##*/}" in
 	flutter) at=1 ;;
 	fvm) [[ "${words[1]:-}" == flutter ]] && at=2 ;;

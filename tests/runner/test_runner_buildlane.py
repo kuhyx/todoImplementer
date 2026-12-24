@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import subprocess
 import time
@@ -95,7 +96,7 @@ def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, 
 @pytest.mark.parametrize(
     "argv",
     [
-        ("pnpm", "test"),
+        ("pnpm", "test"),  # no package.json here
         ("flutter", "test"),
         ("dart", "run", "tool/coverage.dart"),
         ("uv", "run", "--script", "tool/shots.py"),
@@ -160,3 +161,101 @@ def test_a_uv_job_waits_when_its_repo_names_nothing(env: dict[str, str], tmp_pat
             ["uv", "run", "python", "-m", "coach.ideas"], env=env, cwd=tmp_path, timeout=1.5, check=False,
             stderr=subprocess.DEVNULL,
         )
+
+
+SCRIPTS = {
+    "test": "vitest run",
+    "build": "tsc --noEmit && NODE_ENV=production vite build",
+    "verify": "pnpm run lint && pnpm test && pnpm --dir sub run check",
+    "lint": "eslint . || echo failed; prettier --check src",
+    "rust": "cargo build",
+    "e2e": "playwright test",
+    "nested": "pnpm run rust",
+    "hooked": "tsc",
+    "prehooked": "cargo build",
+    "piped": "tsc | tee out",
+    "node": "node x.mjs",
+    "loop": "pnpm run loop",
+    "browsed": "vitest run --browser",
+}
+
+
+@pytest.fixture
+def web(tmp_path: Path) -> Path:
+    """Make a web app with light and heavy scripts, and a light one in sub/."""
+    repo = tmp_path / "webrepo"
+    (repo / "sub").mkdir(parents=True)
+    (repo / "package.json").write_text(json.dumps({"name": "x", "scripts": SCRIPTS}, indent=2))
+    (repo / "sub" / "package.json").write_text('{"scripts":{"check":"astro check && astro build"}}')
+    return repo
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "pnpm test",
+        "npm test",
+        "npm run build",
+        "pnpm run verify",
+        "pnpm verify",
+        "pnpm --dir sub run check",
+        "npm --prefix=sub run check",
+        "pnpm exec astro check",
+        "pnpm --dir sub exec vitest run --shard=1/4",
+        "npm exec tsc",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_a_light_web_job_takes_no_build_slot(env: dict[str, str], web: Path, line: str) -> None:
+    _pin(8000)
+    subprocess.run(line.split(), env=env, cwd=web, check=True, timeout=10)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "pnpm run rust",
+        "pnpm run e2e",
+        "pnpm run nested",
+        "pnpm run hooked",
+        "pnpm run piped",
+        "pnpm run node",
+        "pnpm run loop",
+        "pnpm run browsed",
+        "pnpm run missing",
+        "pnpm --filter x test",
+        "pnpm -r test",
+        "npm run test -w x",
+        "npm verify",
+        "pnpm exec playwright test",
+        "pnpm --dir nowhere test",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_any_other_web_job_still_waits_for_a_build_slot(env: dict[str, str], web: Path, line: str) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(line.split(), env=env, cwd=web, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+
+
+@pytest.mark.parametrize(
+    ("argv", "widths"),
+    [
+        (("pnpm", "test"), (None, "4")),
+        (("npm", "ci"), ("2", "2")),
+        (("pnpm", "exec", "vitest", "--maxWorkers=8"), (None, "")),
+        (("flutter", "gen-l10n"), (None, "")),
+    ],
+)
+def test_a_web_job_gets_a_vitest_width(
+    env: dict[str, str], tmp_path: Path, web: Path, argv: tuple[str, ...], widths: tuple[str | None, str]
+) -> None:
+    named, width = widths
+    _pin(8000)
+    out = tmp_path / "width"
+    executable(tmp_path / "fakebin" / argv[0], f'#!/bin/bash\necho "${{VITEST_MAX_WORKERS:-}}" >{out}\n')
+    env = {key: value for key, value in env.items() if key != "VITEST_MAX_WORKERS"}
+    if named:
+        env["VITEST_MAX_WORKERS"] = named
+    subprocess.run(argv, env=env, cwd=web, check=True, timeout=10)
+    assert out.read_text().strip() == width
