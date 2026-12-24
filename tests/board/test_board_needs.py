@@ -7,7 +7,7 @@ from board_helpers import NOW, Note, ctx, run
 from contract_lib import validate
 from todoimpl.board import board
 from todoimpl.board.card import build_card, partial_of
-from todoimpl.board.needs import DECLINED, needs
+from todoimpl.board.needs import DECLINED, UNASKED, needs
 from todoimpl.board.state import RunState, SpecQuestion
 from todoimpl.runner.stream import last_tag_line
 
@@ -28,6 +28,7 @@ def test_21b9c44a_an_open_sheet_says_that_his_no_stopped_claude() -> None:
         return needs(run(stage="term", extra={"term": {"kind": "needs", "text": text}})).to_dict()
 
     assert shown(DECLINED)["unseen"] is True  # no reply in the transcript holds it
+    assert shown(UNASKED)["unseen"] is True
     assert "unseen" not in shown("run this for me")  # the sheet already shows the reply that says it
 
 

@@ -154,6 +154,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | cut | a kill: it resumes by itself (DOCS-term-reboot.md) | Working |
 | blocked | no hook ran 30 s after a fresh start: a dialog of Claude Code's holds it; the text is the pane | Needs you |
 | blocked | the session ended (`ended_at`), its pane still runs a `claude`, and no `SessionStart` came in 30 s: the next one waits at a dialog (8c36dae9-0 read "says done" at "Trust this repository?", 2026-12-24) | Needs you |
+| needs | he has sent it no word yet | Needs you |
 | lost | no transcript of the session is left, 30 s after its start: the board cannot tell what it does and says so; the text is the pane | Needs you |
 | permission | the pane asks for permission (`DOCS-term-asking.md`) | Needs you |
 | limit | the turn hit the plan limit | Paused: plan limit |
@@ -166,7 +167,6 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 - A limit is over once the session replies after it.
   - The reset's auto-continue is a meta prompt, not a typed one, so only the reply shows it.
-  - Before, 1a0b134a-0 kept "Paused: plan limit" while it worked (2026-12-18).
 - A Stop hook that makes the turn go on keeps the card at Working.
 - So does a handoff in the same pane.
 - `term/needs.py` reads his work out of the last words.

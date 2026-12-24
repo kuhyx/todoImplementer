@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from todoimpl.board.needs import needs
+from todoimpl.board.needs import UNASKED, needs
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status, compute
 from todoimpl.term import status
@@ -137,7 +137,8 @@ def test_the_hook_waits_as_long_for_a_transcript_as_the_board_does() -> None:
 
 
 def _gone(run_dir: Path, **term: object) -> None:
-    data = {"session_id": "nested", "transcript": str(run_dir / "gone.jsonl"), "started_at": NOW - 600, **term}
+    data = {"session_id": "nested", "transcript": str(run_dir / "gone.jsonl"), "started_at": NOW - 600}
+    data |= {"prompt_at": NOW - 590, **term}
     (run_dir / status.FILE).write_text(json.dumps(data), encoding="utf-8")
 
 
@@ -163,6 +164,18 @@ def test_a_session_with_no_transcript_anywhere_is_lost_not_working(tmp_path: Pat
     }  # fmt: skip
     _gone(tmp_path, started_at=NOW - 2)  # its transcript comes with the first prompt
     assert status.read(tmp_path, alive=True, now=NOW, screen=lambda: "❯ hi").kind == "working"
+
+
+@pytest.mark.parametrize("prompt_at", [None, NOW - 900])  # never, or before the session that runs now
+def test_21b9c44a_a_session_nobody_asked_anything_lost_no_transcript(
+    tmp_path: Path, prompt_at: float | None
+) -> None:
+    _gone(tmp_path, prompt_at=prompt_at)
+    view = status.read(tmp_path, alive=True, now=NOW, screen=lambda: '❯ Try "fix lint errors"')
+    assert (view.kind, view.text) == ("needs", UNASKED)
+    dialog = "Trust this repository?\n❯ 1. Yes\n  2. No"
+    view = status.read(tmp_path, alive=True, now=NOW, screen=lambda: dialog)
+    assert (view.kind, view.text) == ("blocked", dialog.replace("  ", ""))
 
 
 def test_a_lost_card_needs_him_and_says_why() -> None:

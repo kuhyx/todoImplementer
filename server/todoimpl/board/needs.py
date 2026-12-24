@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 # term/status.py: his No at a permission prompt ended the turn. No reply says so, so an open sheet must.
 DECLINED = "You said No to a command, and Claude stopped there. Tell it what to do instead."
+# term/status.py: its claude runs and was never asked anything, so there is no transcript either.
+UNASKED = "Claude is open and has had no message yet. Tell it what to do."
 
 PHONE_TEXT = "Plug in the Pixel: the app passed on the emulator and the install is staged"
 
@@ -104,7 +106,7 @@ def _term(run: RunState) -> Needs:
             return Needs("claude_question", why, "questions", 1, unseen=True)
         why = f"Allow this command? A message, or 2 minutes with no answer, means no. {text}".strip()
         return Needs("permission", why, "permission", 1, view.get("command"), unseen=True)
-    return Needs("claude_action", text or NO_REPLY, "action", 3, unseen=text == DECLINED)
+    return Needs("claude_action", text or NO_REPLY, "action", 3, unseen=text in {DECLINED, UNASKED})
 
 
 def _red_checks(run: RunState) -> str:

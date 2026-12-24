@@ -9,7 +9,8 @@ Kinds, the first that fits wins:
   on: the next `claude` never got to its SessionStart (8c36dae9-0 read "says done" at "Trust this
   repository?", 2026-12-24).
 - `lost`: `STARTUP` s after the start its transcript is nowhere, so nothing says what it does; the text is what
-  the pane shows (c37edd04-0 read as Working for 9 h, 2026-12-23).
+  the pane shows (c37edd04-0 read as Working for 9 h, 2026-12-23). One that has had no prompt since its start
+  lost nothing, it wrote nothing yet: `needs` (21b9c44a-0, 2026-12-24), or `blocked` at a dialog.
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
@@ -32,7 +33,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.board.needs import DECLINED
+from todoimpl.board.needs import DECLINED, UNASKED
 from todoimpl.tokens_api import paths
 
 from . import asking, capped, lastturn, needs
@@ -133,10 +134,7 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("ended", str(term.get("last_message") or "")[-TEXT:], sid, path)
     transcript = Path(path) if isinstance(path, str) else None
     if transcript is None or not transcript.is_file():
-        started = float(term.get("started_at") or now) if term else _started(run_dir, now)
-        if screen is not None and now - started > STARTUP:
-            return View("lost" if term else "blocked", shown(screen()), sid, path)
-        return View("working", "", sid, path)  # just started: no SessionStart yet
+        return _unwritten(run_dir, term, now, screen)
     mtime = transcript.stat().st_mtime
     state, reply = lastturn.once(transcript, lastturn.turn)
     if (prompt := _prompt(term, mtime, screen)) is not None:
@@ -153,6 +151,20 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     if screen is not None and now - float(term.get("ended_at") or now) > STARTUP:
         return View("blocked", shown(screen()), sid, path)  # a SessionStart would have dropped `ended_at`
     return settled(reply, sid, path)
+
+
+def _unwritten(run_dir: Path, term: dict[str, Any], now: float, screen: Callable[[], str] | None) -> View:
+    """Return the view of a live session with no transcript: just started, never asked, stuck or lost."""
+    sid, path = term.get("session_id"), term.get("transcript")
+    started = float(term.get("started_at") or now) if term else _started(run_dir, now)
+    if screen is None or now - started <= STARTUP:
+        return View("working", "", sid, path)  # just started: no SessionStart yet
+    pane = screen()
+    if term and float(term.get("prompt_at") or 0) >= started:
+        return View("lost", shown(pane), sid, path)
+    if term and not asking.other(pane):
+        return View("needs", UNASKED, sid, path)
+    return View("blocked", shown(pane), sid, path)
 
 
 def background(screen: str, quiet: float = 0.0) -> bool:
