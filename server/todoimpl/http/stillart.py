@@ -103,11 +103,12 @@ text-overflow:ellipsis;flex:none}
 # Places the tiles as `FitGrid` does: as many rows as fit at `data-m` of a tile's width, stretched to fill the page.
 # Shrinks a chip's long count as its `FittedBox` does, and writes the idle times as `ageLabel` does: the picture
 # is drawn once per answer, so only the browser knows how late it is. A link to a card or session shows that one
-# first, never the list.
+# first, never the list. The engine says "first frame" also for one the app holds back, so `todoimplHeld`
+# (`page_env_web.dart`) ends when the app has really drawn.
 SCRIPT: Final = """
 (()=>{const s=document.getElementById('still'),w=innerWidth,wide=w>=1500&&!s.className;
 if(location.hash.length>1)return s.remove();
-addEventListener('flutter-first-frame',()=>s.remove(),{once:true});
+addEventListener('flutter-first-frame',async()=>{await window.todoimplHeld;s.remove()},{once:true});
 if(!wide)s.querySelectorAll('ul:not(.on)').forEach(u=>u.remove());
 for(const t of s.querySelectorAll('time')){const a=Math.max(0,(Date.now()-Date.parse(t.dateTime))/6e4|0);
 t.textContent=a<60?a+'m':a<1440?(a/60|0)+'h':(a/1440|0)+'d'}

@@ -67,6 +67,17 @@ Future<String?>? takeEarly(String target) {
 /// Loads the page again (a new server build).
 void reloadPage() => _location.reload();
 
+@JS('todoimplHeld')
+external set _held(JSPromise until);
+
+/// Keeps the page's own picture and loader until [drawn]: the engine sends
+/// `flutter-first-frame` after the first build, also when the app held that
+/// frame back and the screen is still empty. The canvas gets the drawn frame a
+/// moment later and stands over the picture, so 0.1 s too long is not seen.
+void holdPage(Future<void> drawn) => _held = drawn
+    .then((_) => Future<void>.delayed(const Duration(milliseconds: 100)))
+    .toJS;
+
 @JS('todoimplRenew')
 external JSFunction? get _renew;
 

@@ -86,7 +86,8 @@ def test_the_real_page_fits_with_the_fullest_picture_and_counts_its_steps() -> N
     )
     assert "location.pathname === '/sessions' ? ['/api/sessions'" in loader  # that page reads its own list first
     assert "read(location.pathname === '/sessions' ? '/api/sessions' : '/api/board')" in page
-    assert "flutter-first-frame" in loader
+    for script in (loader, stillart.SCRIPT):  # a frame the app holds back draws nothing: the picture stays
+        assert "await window.todoimplHeld" in script.split("flutter-first-frame", 1)[1][:120]
     assert "animation" not in stillart.STYLE  # the picture has no loader of its own beside it
     assert '<meta name="viewport"' in page  # without it a phone draws the picture at a third of its size
 

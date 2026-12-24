@@ -15,6 +15,9 @@ Future<String?>? takeEarly(String target) => null;
 /// Nothing to reload on the phone.
 void reloadPage() {}
 
+/// The phone has no picture of the page to take away.
+void holdPage(Future<void> drawn) {}
+
 /// Nothing to get ahead on the phone.
 Future<void> renewPage() async {}
 

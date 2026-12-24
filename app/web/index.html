@@ -79,7 +79,8 @@
       });
       seen.observe({type: 'resource', buffered: true});
       const tick = setInterval(draw, 250);
-      addEventListener('flutter-first-frame', () => {
+      addEventListener('flutter-first-frame', async () => {
+        await window.todoimplHeld; // the engine says so too for a frame the app holds back: `holdPage`
         seen.disconnect();
         clearInterval(tick);
         box.remove();

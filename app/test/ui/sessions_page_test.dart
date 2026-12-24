@@ -81,12 +81,16 @@ void main() {
   ) async {
     tester.binding.resetFirstFrameSent();
     firstPicture.hold(still: true);
+    var drawn = false;
+    unawaited(firstPicture.drawn.then((_) => drawn = true));
     final (_, feed) = await _pump(tester);
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.binding.sendFramesToEngine, isFalse);
+    expect(drawn, isFalse); // the page keeps its picture
     feed.push(_rows());
     await tester.pumpAndSettle();
     expect(tester.binding.sendFramesToEngine, isTrue);
+    expect(drawn, isTrue);
     expect(_tile(_a), findsOneWidget);
   });
 

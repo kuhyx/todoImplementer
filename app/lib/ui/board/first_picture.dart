@@ -8,12 +8,18 @@ import 'package:flutter/widgets.dart';
 /// may take (DOCS-page-load.md).
 class FirstPicture {
   Timer? _cap;
+  Completer<void> _drawn = Completer();
+
+  /// Ends after the first frame that [hold] let through: until then the page
+  /// keeps the server's picture (`holdPage`).
+  Future<void> get drawn => _drawn.future;
 
   /// Draws nothing until [show], for 0.4 s at the longest: a slow PC still
   /// gets its loader. With [still] the reader sees the server's picture of the
   /// page meanwhile, which a loader would only replace: then up to 3 s.
   void hold({bool still = false}) {
     if (_cap != null) return;
+    _drawn = Completer();
     WidgetsBinding.instance.deferFirstFrame();
     _cap = Timer(Duration(milliseconds: still ? 3000 : 400), show);
   }
@@ -25,6 +31,7 @@ class FirstPicture {
     cap.cancel();
     _cap = null;
     WidgetsBinding.instance.allowFirstFrame();
+    unawaited(WidgetsBinding.instance.endOfFrame.then(_drawn.complete));
   }
 }
 

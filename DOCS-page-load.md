@@ -70,6 +70,9 @@ You see your cards before the app loads.
 - The first frame of the app hides the view.
 - `main.dart` holds that frame for `3 s` at most.
   The page gets the board or the list by then.
+- Flutter sends `flutter-first-frame` for a held frame too.
+  So the page also needs `todoimplHeld` to end.
+  The page had an empty screen for `0.4 s` before this fix.
 - `/sessions` gets just its own list, not the board.
 - A link to a card or a session hides the view at once.
 

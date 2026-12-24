@@ -25,6 +25,7 @@ void main() {
   final page = pageEnv;
   if (page != null && (page.still || page.path == '/')) {
     firstPicture.hold(still: page.still);
+    holdPage(firstPicture.drawn);
   }
   final start = LoadSteps(last: const []);
   runApp(
