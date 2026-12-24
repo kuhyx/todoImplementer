@@ -59,7 +59,9 @@ void main() {
     expect(find.byKey(const ValueKey('action-priority')), findsNothing);
     expect(_chip(tester, 'medium').selected, isTrue);
     expect(find.text('Medium'), findsNothing); // a glyph; the name is a tooltip
-    expect(_chip(tester, 'medium').onSelected, isNull);
+    await tester.tap(find.byKey(const ValueKey('priority-medium')));
+    await tester.pumpAndSettle();
+    expect(relay.acts, isEmpty); // the chosen level is not sent again
     await tester.tap(find.byKey(const ValueKey('priority-high')));
     await tester.pumpAndSettle();
     expect(relay.acts.single.$1, 'task_priority');

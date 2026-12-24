@@ -83,8 +83,11 @@ class _PriorityPickerState extends State<PriorityPicker> {
                 labelPadding: EdgeInsets.zero,
                 showCheckmark: false,
                 selected: c.id == current,
-                onSelected: action.enabled && c.id != current
-                    ? (_) => _pick(c.id)
+                // The chosen chip stays enabled: a disabled one hides its own name.
+                onSelected: action.enabled
+                    ? (_) {
+                        if (c.id != current) _pick(c.id);
+                      }
                     : null,
               ),
             ),
