@@ -45,6 +45,16 @@ def unpacked(z: str) -> Any:  # noqa: ANN401 - any JSON value
     return json.loads(zlib.decompress(base64.b64decode(z)))
 
 
+def answer(result: dict[str, Any]) -> dict[str, Any]:
+    """Return a read's `result` with `z`, its data packed, in place of `data` when that is shorter."""
+    if "data" not in result:
+        return result
+    z = packed(result["data"])
+    if len(z) >= len(json.dumps(result["data"], separators=(",", ":"), ensure_ascii=False)):
+        return result
+    return {**{k: v for k, v in result.items() if k != "data"}, "z": z}
+
+
 @dataclass
 class Packs:
     """One node's last written value and the deltas in the tree."""

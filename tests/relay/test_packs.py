@@ -6,10 +6,12 @@ import random
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from relayfakes import ROOT, phone
+from contract_lib import validate
+from relayfakes import ROOT, answer, phone, req
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.http.reply import json_reply
-from todoimpl.relay.packs import SHARE, key
+from todoimpl.relay import packs
+from todoimpl.relay.packs import SHARE, key, unpacked
 from todoimpl.relay.publisher import Publisher
 
 RNG = random.Random(3)  # noqa: S311 - test data
@@ -125,3 +127,41 @@ def test_a_first_board_after_a_restart_reaches_the_pinger_unchanged(fake: FakeRt
     asyncio.run(go())
     asyncio.run(go())
     assert seen == [(None, {"tasks": [1]})] * 2
+
+
+def says(data: dict[str, Any]) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
+    async def handler(_body: dict[str, Any]) -> dict[str, Any]:
+        return {"data": data}
+
+    return handler
+
+
+def test_a_read_is_answered_packed_only_when_the_app_asks_and_it_is_shorter(fake: FakeRtdb) -> None:
+    card = {"id": "abcd1234-0", "log": "the same line\n" * 500, "none": None}
+    handlers = {"task_detail": says(card), "snapshot_refresh": says({"a": 1})}
+    asked = req("task_detail", {"card": "abcd1234-0"}, z=1)
+    big, small, old = answer(
+        fake,
+        lambda _db: handlers,
+        [asked, req("snapshot_refresh", {}, z=1), req("task_detail", asked["body"])],
+    )
+    assert "data" not in big
+    assert unpacked(big["z"]) == card  # `none` too: RTDB drops a null from `data`, not from `z`
+    assert len(json.dumps(big)) * 10 < len(json.dumps(old))
+    assert small["data"] == {"a": 1}
+    assert "z" not in small
+    assert old["data"]["log"] == card["log"]
+    assert "z" not in old
+    for result in (big, small, old):
+        validate("relay-result", result)
+
+
+def test_a_click_and_a_refusal_are_never_packed(fake: FakeRtdb) -> None:
+    said = "the same word " * 500
+    body = {"card": "abcd1234-0", "args": {}}
+    clicked, refused = answer(
+        fake, lambda _db: {"task_go": says({"said": said})}, [req("task_go", body, z=1), req("nope", {}, z=1)]
+    )
+    assert clicked["data"] == {"said": said}
+    assert refused["ok"] is False
+    assert packs.answer(refused) == refused

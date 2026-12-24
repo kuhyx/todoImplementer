@@ -36,6 +36,7 @@ GOOD_REQUESTS = [
     req("tokens", {"path": "/panel/spend", "query": "days=7"}),
     req("tokens", {"path": "", "query": ""}),
     req("snapshot_refresh", {}),
+    {**req("task_detail", {"card": CARD}), "z": 1},  # the app reads a packed answer
 ]
 
 BAD_REQUESTS = [
@@ -54,6 +55,7 @@ BAD_REQUESTS = [
     req("snapshot_refresh", {"x": 1}),
     {**req("task_go", {"card": CARD, "args": {}}), "dev": "pc"},  # device ids are per-install uuids
     {**req("task_go", {"card": CARD, "args": {}}), "extra": True},
+    {**req("task_detail", {"card": CARD}), "z": 2},
 ]
 
 

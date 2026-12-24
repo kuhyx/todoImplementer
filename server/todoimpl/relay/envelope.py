@@ -21,10 +21,12 @@ LOG: Final = re.compile(r"[^/]{1,64}")
 SESSION_ID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 IMAGE_FOLDER: Final = re.compile(r"[A-Za-z0-9_-]+")  # images.schema.json#/$defs/note_image (T2535)
 IMAGE_FILE: Final = re.compile(r"[A-Za-z0-9_-]+\.[a-z0-9]{1,10}")
-TOKENS_PATH: Final = re.compile(r"(|/plan-weeks|/(panel|session|items|ab|context-file|schema)(/[^?#]{0,200})?)")
+TOKENS_PATH: Final = re.compile(
+    r"(|/plan-weeks|/(panel|session|items|ab|context-file|schema)(/[^?#]{0,200})?)"
+)
 MAX_NAME: Final = 200
 MAX_QUERY: Final = 2000
-TOP: Final = frozenset({"kind", "dev", "created", "sent_at", "body"})
+TOP: Final = frozenset({"kind", "dev", "created", "sent_at", "body", "z"})
 REQUIRED: Final = frozenset({"kind", "dev", "sent_at", "body"})
 
 
@@ -94,6 +96,8 @@ def problem(req: dict[str, Any]) -> str | None:
         return "dev must be the per-install uuid"
     if not _count(req["sent_at"]) or ("created" in req and not _count(req["created"])):
         return "sent_at and created must be counts of ms"
+    if req.get("z", 1) != 1:
+        return "z must be 1"
     return _body_problem(str(req["kind"]), req["body"])
 
 

@@ -8,6 +8,7 @@
     "kind": {"$ref": "#/$defs/kind"},
     "dev": {"$ref": "#/$defs/dev"},
     "created": {"type": "integer", "minimum": 0, "description": "Server timestamp (ms) written by RTDB from {'.sv':'timestamp'}; the only clear field of the unit."},
+    "z": {"const": 1, "description": "The client can read a packed answer (z in the result). Absent: apps from before 2026-12-25."},
     "sent_at": {"type": "integer", "minimum": 0, "description": "Client clock (ms) of the first press; retries keep it. Older than 24 h: refused as expired."},
     "body": {"type": "object"}
   },

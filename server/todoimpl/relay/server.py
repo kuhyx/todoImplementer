@@ -23,7 +23,7 @@ from rtdb_relay.server import RequestServer, failure
 
 from todoimpl.http import newtask
 
-from . import envelope, kinds
+from . import envelope, kinds, packs
 from .donelog import DoneLog
 
 if TYPE_CHECKING:
@@ -109,6 +109,8 @@ class RelayServer(RequestServer):
                         result = await super()._run(lease, kind, req)
                     finally:
                         self.reads -= 1
+                if req.get("z") == 1:  # the app can read it: a card's 321 KB is 79 KB (battery, 2026-12-24)
+                    result = await asyncio.to_thread(packs.answer, result)
         finally:
             CURRENT.reset(token)
         return self._remember(lease.rid, kind, result)

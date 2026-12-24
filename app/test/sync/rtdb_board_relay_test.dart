@@ -87,6 +87,36 @@ void main() {
     expect(ok.data, {'x': 1});
   });
 
+  test('an answer the PC packed reads as the plain one', () async {
+    final data = {
+      'log': 'the same line\n' * 5000,
+      'rows': [1, null, 'ż'],
+    };
+    for (final answer in [
+      {'z': packed(data)},
+      {'data': data},
+    ]) {
+      final out = relay().send('task_detail', const {'card': 'c'});
+      await pumpEventQueue();
+      final rid = watches.keys.last;
+      final req = tree[fullPath('requests/$rid/req')]! as Map<String, dynamic>;
+      expect(req['z'], 1);
+      watches[rid]!.add({
+        'result': <String, dynamic>{'ok': true, 'at': 1, ...answer},
+      });
+      expect((await out as RelayOk).data, data);
+    }
+  });
+
+  test('a packed answer that is damaged is a failure to retry', () async {
+    final out = relay().send('task_detail', const {'card': 'c'});
+    await pumpEventQueue();
+    watches.values.single.add({
+      'result': <String, dynamic>{'ok': true, 'at': 1, 'z': 'AAAA'},
+    });
+    expect((await out as RelayFailed).retry, isTrue);
+  });
+
   test('[T2603] the bare relay keeps no details', () {
     expect(relay().cachedDetail('c1'), isNull);
   });

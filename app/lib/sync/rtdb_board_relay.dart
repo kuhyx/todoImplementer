@@ -14,6 +14,7 @@ import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/pace.dart';
+import 'package:todo_implementer/sync/pack_codec.dart';
 import 'package:todo_implementer/sync/snap_reader.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
@@ -147,6 +148,7 @@ class RtdbBoardRelay implements BoardRelay {
       'created': {'.sv': 'timestamp'},
       'sent_at': now.millisecondsSinceEpoch,
       'body': body,
+      'z': 1, // a read's answer may come packed (`relay/packs.py`)
     });
     try {
       await (track == null ? put() : track.run(put));
@@ -154,7 +156,11 @@ class RtdbBoardRelay implements BoardRelay {
       final answer = timeout == null
           ? result.future
           : result.future.timeout(timeout);
-      final out = outcomeOf(await answer);
+      final got = await answer;
+      final out = outcomeOf(switch (got['z']) {
+        final String z => {...got, 'data': await unpacked(z)},
+        _ => got,
+      });
       // What a write changed shows with the very next move.
       if (callOf(kind, body)?.method == 'POST') _pace.hurry();
       return out;

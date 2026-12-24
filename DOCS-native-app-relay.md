@@ -157,6 +157,15 @@ A result is `{ok: true, at, kind, data}`; `data` is the JSON body the HTTP route
 reason). Relay-only codes: `unknown_kind`, `unsealed`, `expired`, `rate_limited`, `too_large`, `stale_client`,
 `gave_up`. The app draws each code as a glyph (textgate); `error` is for the log and the copy-errors action.
 
+The app sends `z: 1` with each request.
+The PC then packs what a read gives back.
+It sends `z` in place of `data` (`packs.answer`).
+A big card then takes four times less data.
+The PC never packs what a click gives back.
+An old app sends no `z` and gets `data`.
+An old PC says no to `z`.
+The PC must get this code before the app does.
+
 ## Guards (done criteria D5)
 
 The relay is a second way to start Claude sessions that push code, so it gets its own guards. Each one has a test

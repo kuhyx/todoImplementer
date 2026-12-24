@@ -10,6 +10,7 @@
         "ok": {"const": true},
         "at": {"type": "integer", "minimum": 0},
         "kind": {"$ref": "https://todoimplementer.local/contracts/relay-request.schema.json#/$defs/kind"},
+        "z": {"type": "string", "minLength": 1, "description": "In place of data, for a read whose request has z: base64 of the deflated JSON of data (relay/packs.py), when that is shorter."},
         "data": {"$ref": "#/$defs/data"}
       },
       "required": ["ok", "at", "kind"],
