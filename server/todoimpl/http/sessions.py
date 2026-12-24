@@ -192,10 +192,9 @@ def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - o
     if isinstance(images, str):
         return images
     try:
-        prompt, _ = phoneturn.prompt_of(body["text"], images, phoneturn.run_dir_of(sid))
+        return to_payload(termsession.send(sid, body["text"], images))
     except noteimages.ImageError as exc:
         return str(exc)
-    return to_payload(termsession.send(sid, prompt))
 
 
 def _board_hosted(session_id: str) -> Path | None:

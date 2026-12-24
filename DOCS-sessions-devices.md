@@ -39,7 +39,28 @@ The repo `claude-config` holds this part.
 - The board trusts `busy` for 2 hours, then it shows `idle`.
 - After 24 hours it drops the state.
 - kuhy can read and mark these sessions on the board.
-- The board blocks `Send`, `Resume`, `Move` and `Delete`, and it names the device.
+- The board blocks `Open`, `Resume`, `Move` and `Delete`, and it names the device.
+
+## kuhy can prompt a session of each device
+
+kuhy wants to send a prompt to each session on each device (2026-12-24).
+
+- `sessions/remote.py` sends the prompt and its images with `ssh`.
+- The device runs the same file from `~/src/todoImplementer`.
+- So it keeps the rules of `DOCS-sessions-talk.md`.
+- When a session has quit, the device starts it in `tmux`.
+- When `claude` waits for a prompt in `Terminator`, the device moves it to `tmux`.
+- When `claude` works in `Terminator`, the device takes no prompt.
+- Then the board shows the cause.
+- When the device sends nothing back, the board tells kuhy.
+- The board drops `laptop-` from the name to get the `ssh` host.
+- The file `~/.ssh/config` must list that host.
+- The board blocks `Send` for a phone, since it has no such host.
+- The prompt goes in on `stdin`, so no shell reads it.
+- The device keeps these sessions in its own `tmux` server.
+- `todoimpl-tmux-away` runs that server.
+- `tmux -L todoimpl-away attach` shows them there.
+- The device starts `todoimpl-tmux` just when it runs the board.
 
 ## All devices share one key
 
