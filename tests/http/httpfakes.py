@@ -73,9 +73,11 @@ class FakeBackend:
         self._maybe_fail()
         return self.board_data
 
-    def task(self, id8: str) -> dict[str, Any] | None:
+    def task(self, id8: str, *, diff: bool = True) -> dict[str, Any] | None:
         self._maybe_fail()
-        return copy.deepcopy(self.task_data) if id8 == self.task_id else None
+        if id8 != self.task_id:
+            return None
+        return copy.deepcopy(self.task_data if diff else {**self.task_data, "diff": None})
 
     def shot(self, id8: str, name: str) -> bytes | None:
         self._maybe_fail()

@@ -1,4 +1,4 @@
-/// The `snap/sessions` node: exactly the `GET /api/sessions` body
+/// The `sessions` node: exactly the `GET /api/sessions` body
 /// (`contracts/sessions.schema.json`). Status, done, group and the resume
 /// command come from the server; the app only filters, sorts and draws.
 library;
@@ -265,9 +265,11 @@ class SessionList {
 
   /// Parses the node; RTDB drops an empty list, so a missing one is empty.
   factory fromJson(Json j) => SessionList(
-    sessions: objs(j, 'sessions').map(Session.fromJson).toList(),
+    sessions: objs(j, 'sessions').map(_row).toList(),
     scanned: intOr(j, 'scanned') ?? 0,
   );
+
+  static final _row = perRow(Session.fromJson);
 
   /// Sessions in the server's order (urgency group, newest first).
   final List<Session> sessions;

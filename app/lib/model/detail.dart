@@ -219,6 +219,10 @@ class TaskDetail {
   final Json? umbrella;
 }
 
+/// The `task_detail` request for [card]. No page shows the diff, and it is
+/// nearly all of the answer (up to 300 KB), so it stays on the PC.
+Json detailBody(String card) => {'card': card, 'diff': false};
+
 /// A kept `task_detail` copy as a [TaskDetail], or null when there is none
 /// or it lacks its card (a corrupt or foreign copy never reaches the page).
 TaskDetail? keptDetail(Json? kept) {

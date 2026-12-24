@@ -191,9 +191,9 @@ def test_card_falls_back_when_the_task_vanishes_after_the_action(live: Live) -> 
             super().__init__()
             self.reads = 0
 
-        def task(self, id8: str) -> dict[str, Any] | None:
+        def task(self, id8: str, *, diff: bool = True) -> dict[str, Any] | None:
             self.reads += 1
-            return super().task(id8) if self.reads == 1 else None
+            return super().task(id8, diff=diff) if self.reads == 1 else None
 
     live.server.router.backend = Vanishing()
     r = post(live, "ship")

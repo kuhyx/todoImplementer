@@ -83,7 +83,10 @@ def _tokens(body: dict[str, Any]) -> Call:
 
 
 READS: Final[dict[str, Kind]] = {
-    "task_detail": Kind("read", lambda b: Call("GET", f"/api/task/{_seg(b['card'])}")),
+    "task_detail": Kind(
+        "read",
+        lambda b: Call("GET", f"/api/task/{_seg(b['card'])}{'' if b.get('diff', True) else '?diff=0'}"),
+    ),
     "task_issues": Kind("read", lambda b: Call("GET", f"/api/task/{_seg(b['card'])}/issues")),
     "task_shot": Kind("read", lambda b: Call("GET", f"/api/task/{_seg(b['card'])}/shot/{b['name']}")),
     "umbrella": Kind("read", lambda b: Call("GET", f"/api/umbrella/{_seg(b['card'])}")),

@@ -549,6 +549,16 @@
   "sent": null
  },
  {
+  "kind": "task_detail",
+  "body": {
+   "card": "T 1/a",
+   "diff": false
+  },
+  "method": "GET",
+  "target": "/api/task/T%201%2Fa?diff=0",
+  "sent": null
+ },
+ {
   "kind": "task_issues",
   "body": {
    "card": "T1"

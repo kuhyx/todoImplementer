@@ -1,6 +1,7 @@
-/// The real [BoardRelay]: sealed REST reads of `snap/board`, the `rev`
-/// counter as the change signal, and requests through the shared `requests`
-/// listen (DOCS-native-app-relay.md, "Publishing" and "Kinds").
+/// The real [BoardRelay]: the board and the merges through a [SnapReader],
+/// the `rev` counters as the change signal, and requests through the shared
+/// `requests` listen (DOCS-native-app-relay.md, "Kinds", and
+/// DOCS-native-app-relay-publish.md).
 library;
 
 import 'dart:async';
@@ -12,6 +13,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/pace.dart';
+import 'package:todo_implementer/sync/snap_reader.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
 typedef RequestWatch = Stream<Object?> Function(String rid);
@@ -36,9 +38,11 @@ class RtdbBoardRelay implements BoardRelay {
     required this.watch,
     required this.moves,
     RevMoves? revOf,
+    SnapReader? snaps,
     DateTime Function()? clock,
     Duration gap = kBoardGap,
-  }) : revOf = revOf ?? _still,
+  }) : snaps = snaps ?? SnapReader(client),
+       revOf = revOf ?? _still,
        _pace = Pace(gap),
        _clock = clock ?? DateTime.now;
 
@@ -62,6 +66,9 @@ class RtdbBoardRelay implements BoardRelay {
   /// REST client (seals and opens).
   final RtdbClient client;
 
+  /// The nodes' reader, shared with the other pages.
+  final SnapReader snaps;
+
   /// This install's device id.
   final String dev;
 
@@ -78,9 +85,9 @@ class RtdbBoardRelay implements BoardRelay {
 
   final Pace _pace;
 
-  Future<Board?> _fetch() async {
-    final node = await client.get(fullPath('snap/board'));
-    return node is Json ? Board.fromJson(node) : null;
+  Future<Board?> _fetch([int? rev]) async {
+    final node = await snaps.read('board', known: rev);
+    return node == null ? null : Board.fromJson(node);
   }
 
   @override
@@ -88,22 +95,22 @@ class RtdbBoardRelay implements BoardRelay {
     // First start: ask the worker to republish every node, then show what
     // is there now; later boards arrive with the `rev/board` moves.
     unawaited(send('snapshot_refresh', const {}));
-    await for (final _ in _pace.reads(moves())) {
-      final next = await _fetch();
+    await for (final rev in _pace.reads(moves())) {
+      final next = await _fetch(rev);
       if (next != null) yield next;
     }
   }
 
-  Future<List<MergeSuggestion>> _fetchMerges() async {
-    final node = await client.get(fullPath('snap/merges'));
-    return node is Json ? mergesOf(node) : const [];
+  Future<List<MergeSuggestion>> _fetchMerges([int? rev]) async {
+    final node = await snaps.read('merges', known: rev);
+    return node == null ? const [] : mergesOf(node);
   }
 
   @override
   Stream<List<MergeSuggestion>> merges() async* {
     yield await _fetchMerges();
-    await for (final _ in revOf('merges')) {
-      yield await _fetchMerges();
+    await for (final rev in revOf('merges')) {
+      yield await _fetchMerges(rev);
     }
   }
 

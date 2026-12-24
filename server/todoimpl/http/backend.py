@@ -35,8 +35,8 @@ class Backend(Protocol):
         """GET /api/board body."""
         ...
 
-    def task(self, id8: str) -> dict[str, Any] | None:
-        """GET /api/task/<id8> body, or None for an unknown task."""
+    def task(self, id8: str, *, diff: bool = True) -> dict[str, Any] | None:
+        """GET /api/task/<id8> body, None for an unknown task; its diff is null without `diff` (`?diff=0`)."""
         ...
 
     def shot(self, id8: str, name: str) -> bytes | None:

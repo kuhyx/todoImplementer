@@ -27,23 +27,42 @@ void main() {
     expect(fresh.stamp('new'), 1);
   });
 
-  test('a big value goes to the disk once a gap, and when hidden', () async {
+  test('copies go to the disk once a gap, and when hidden', () async {
     var now = DateTime(2026);
-    final copy = PrefsLocalCopy(prefs, clock: () => now);
-    int? onDisk() => PrefsLocalCopy(prefs).board()?['n'] as int?;
-    await copy.saveBoard({'n': 1});
-    await copy.saveBoard({'n': 2});
-    expect((copy.board()!['n'], onDisk()), (2, 1));
-    await copy.flush();
-    expect(onDisk(), 2);
-    now = now.add(kDiskGap);
-    await copy.saveBoard({'n': 3});
-    expect(onDisk(), 3);
+    final copy = PrefsLocalCopy(prefs, gap: kKeepGap, clock: () => now);
+    PrefsLocalCopy disk() => PrefsLocalCopy(prefs);
+    Future<void> save(int n) =>
+        copy.saveSnap('board', (rev: n, id: 'b$n', value: {'n': n}));
+    await save(1);
     await copy.saveDetail('c1', {'t': 1}, stamp: 1);
-    await copy.saveDetail('c1', {'t': 1}, stamp: 2);
-    expect((copy.stamp('c1'), PrefsLocalCopy(prefs).stamp('c1')), (2, 1));
+    expect((copy.snap('board')!.rev, copy.stamp('c1')), (1, 1));
+    expect((disk().board(), disk().stamp('c1')), (null, null));
     await copy.flush();
-    expect(PrefsLocalCopy(prefs).stamp('c1'), 2);
+    expect((disk().snap('board')!.rev, disk().stamp('c1')), (1, 1));
+    now = now.add(kKeepGap);
+    await save(2);
+    expect(disk().board(), {'n': 2});
+  });
+
+  test('two flushes at once leave the newest value', () async {
+    final copy = PrefsLocalCopy(prefs, gap: kKeepGap);
+    Future<void> save(int n) => copy.saveSnap('sessions', (
+      rev: n,
+      id: 's$n',
+      value: {'n': n, 'pad': 'x' * (n == 1 ? 900000 : 1)},
+    ));
+    await save(1);
+    final slow = copy.flush();
+    await save(2);
+    await [slow, copy.flush()].wait;
+    expect(PrefsLocalCopy(prefs).snap('sessions')!.rev, 2);
+  });
+
+  test('an index that names a lost detail has no stamp for it', () async {
+    final copy = PrefsLocalCopy(prefs);
+    await copy.saveDetail('c1', {'t': 1}, stamp: 7);
+    await prefs.remove('local.detail.c1');
+    expect(PrefsLocalCopy(prefs).stamp('c1'), isNull);
   });
 
   test('[T2603] a corrupt saved copy reads as nothing', () async {

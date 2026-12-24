@@ -189,7 +189,7 @@ class Router:
             return _guard(lambda: json_reply(self.backend.plan_weeks()))
         if path == tokens_api.PREFIX or path.startswith(tokens_api.PREFIX + "/"):
             return _guard(lambda: self.tokens.get(path, parts.query))
-        if (reply := self._task_route(path)) is not None:
+        if (reply := self._task_route(path, parts.query)) is not None:
             return reply
         if not path.startswith("/api/"):
             static = self.site.serve(path, local=local, still=self.still if path == "/" else None)
@@ -197,20 +197,20 @@ class Router:
                 return static
         return error_reply("not_found", "no such route")
 
-    def _task_route(self, path: str) -> Reply | SseReply | None:
+    def _task_route(self, path: str, query: str) -> Reply | SseReply | None:
         """Answer /api/task/<id> and its screenshots; None when path is neither."""
         if match := SHOT_PATH.fullmatch(path):
             return _guard(partial(self._shot, *match.groups()))
         if match := issues.PATH.fullmatch(path):
             return _guard(partial(issues.reply, self.backend, match.group(1)))
         if match := TASK_PATH.fullmatch(path):
-            return _guard(lambda: self._task(match.group(1)))
+            return _guard(lambda: self._task(match.group(1), diff=query != "diff=0"))
         return None
 
-    def _task(self, id8: str) -> Reply:
+    def _task(self, id8: str, *, diff: bool) -> Reply:
         if not CARD_ID.fullmatch(id8):
             return error_reply("bad_request", "task id must look like abcd1234-0")
-        detail = self.backend.task(id8)
+        detail = self.backend.task(id8, diff=diff)
         if detail is None:
             return error_reply("not_found", "unknown task")
         return json_reply(detail)
@@ -298,13 +298,13 @@ class Router:
         if isinstance(request, Reply):
             return request
         id8, action, body = request
-        detail = self.backend.task(id8)
+        detail = self.backend.task(id8, diff=False)
         if detail is None:
             return error_reply("not_found", "unknown task")
         if (gate := _gate(action, detail["card"], body)) is not None:
             return gate
         self._invoke(action, id8, body)
-        fresh = self.backend.task(id8) or detail
+        fresh = self.backend.task(id8, diff=False) or detail
         return json_reply({"ok": True, "task": fresh["card"]})
 
     def _invoke(self, action: str, id8: str, body: dict[str, Any]) -> None:

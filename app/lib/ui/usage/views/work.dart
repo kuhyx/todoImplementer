@@ -185,7 +185,7 @@ const _autonomy = <(String, String, IconData)>[
   ('criteria_failed', 'Criteria failed', Icons.rule),
 ];
 
-/// How much of the work ran without kuhy, from `snap/usage`.
+/// How much of the work ran without kuhy, from the `usage` node.
 Future<List<UsageBlock>> autonomyView(ViewContext c, String _) async {
   final a = switch (await c.relay.freshUsage()) {
     RelayOk(:final data) => objOr(data, 'autonomy') ?? const {},

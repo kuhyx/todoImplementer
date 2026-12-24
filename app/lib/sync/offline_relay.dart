@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
@@ -105,7 +106,6 @@ class OfflineRelay implements BoardRelay {
         (board) {
           _live = true;
           wait = retryAfter;
-          unawaited(_keep(() => local.saveBoard(board.raw)));
           _prefetch(board);
           out.add(_withQueued(board.raw) ?? board);
           // The bare relay: an offline resend must not queue itself again.
@@ -182,7 +182,7 @@ class OfflineRelay implements BoardRelay {
     _fetching = true;
     Future<void> lane() async {
       while (cards.isNotEmpty) {
-        final body = {'card': cards.removeFirst()};
+        final body = detailBody(cards.removeFirst());
         await send('task_detail', body, timeout: kPrefetchPatience);
       }
     }

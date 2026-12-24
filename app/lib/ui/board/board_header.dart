@@ -36,7 +36,7 @@ class StatusStrip extends StatelessWidget {
   /// The board.
   final Board board;
 
-  /// The newest `snap/usage` (plan windows), if read.
+  /// The newest `usage` node (plan windows), if read.
   final Json? usage;
 
   /// Reads the plan weeks before this one.

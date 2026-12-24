@@ -12,7 +12,7 @@ Json _metric(num? v, {String dir = 'up', num target = 80}) => {
   ],
 };
 
-/// `snap/usage` with an autonomy block.
+/// The `usage` node with an autonomy block.
 Json usageSnap() => {
   'autonomy': {
     'done_unassisted': _metric(90),

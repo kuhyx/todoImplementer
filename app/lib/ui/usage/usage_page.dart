@@ -1,6 +1,7 @@
 /// The usage page: a glyph tab per view, a
 /// filter sheet, a back glyph for detail routes, and the view's blocks in a
-/// sideways pager. Every request goes over the relay (`tokens`, `snap/usage`).
+/// sideways pager. Every request goes over the relay (`tokens`, the `usage`
+/// node).
 library;
 
 import 'dart:async';

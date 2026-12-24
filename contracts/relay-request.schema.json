@@ -27,7 +27,8 @@
     {"if": {"properties": {"kind": {"const": "session_new"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/args_only_new"}}}},
     {"if": {"properties": {"kind": {"const": "session_stop"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/args_only_stop"}}}},
     {"if": {"properties": {"kind": {"const": "session_transcript"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/transcript_body"}}}},
-    {"if": {"properties": {"kind": {"enum": ["task_detail", "task_issues", "umbrella"]}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_only"}}}},
+    {"if": {"properties": {"kind": {"enum": ["task_issues", "umbrella"]}}}, "then": {"properties": {"body": {"$ref": "#/$defs/card_only"}}}},
+    {"if": {"properties": {"kind": {"const": "task_detail"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/detail_body"}}}},
     {"if": {"properties": {"kind": {"const": "task_shot"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/shot_body"}}}},
     {"if": {"properties": {"kind": {"const": "image_get"}}}, "then": {"properties": {"body": {"$ref": "https://todoimplementer.local/contracts/images.schema.json#/$defs/note_image"}}}},
     {"if": {"properties": {"kind": {"const": "umbrella_log"}}}, "then": {"properties": {"body": {"$ref": "#/$defs/umbrella_log_body"}}}},
@@ -100,6 +101,13 @@
     "card_only": {
       "type": "object",
       "properties": {"card": {"$ref": "#/$defs/item_id"}},
+      "required": ["card"],
+      "additionalProperties": false
+    },
+    "detail_body": {
+      "type": "object",
+      "description": "GET /api/task/<card>; `diff: false` (since 2026-12-24) asks for the answer with a null diff.",
+      "properties": {"card": {"$ref": "#/$defs/item_id"}, "diff": {"const": false}},
       "required": ["card"],
       "additionalProperties": false
     },

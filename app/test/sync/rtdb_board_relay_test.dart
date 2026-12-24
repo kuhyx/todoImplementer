@@ -11,6 +11,7 @@ import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 
 import '../support/fakes.dart';
+import '../support/relay_db.dart';
 
 const _db = 'https://db.example';
 
@@ -118,31 +119,30 @@ void main() {
   });
 
   test('boards: refresh request, first snapshot, then each move', () async {
-    tree[fullPath('snap/board')] = boardJson([card('a')]);
+    putPack(tree, 'board', boardJson([card('a')]), 1);
     final r = relay();
     final seen = <String>[];
     final sub = r.boards().listen((b) => seen.add(b.tasks.single.id));
     await pumpEventQueue();
     expect(calls.where((c) => c.$1 == 'PUT').single.$2, contains('requests'));
     expect(seen, ['a']);
-    tree[fullPath('snap/board')] = boardJson([card('b')]);
-    moves.add(1);
-    await pumpEventQueue();
-    tree.remove(fullPath('snap/board'));
+    putPack(tree, 'board', boardJson([card('b')]), 2);
     moves.add(2);
+    await pumpEventQueue();
+    putPack(tree, 'board', null, 3);
+    moves.add(3);
     await pumpEventQueue();
     expect(seen, ['a', 'b']);
     unawaited(sub.cancel());
   });
 
   test('a write shows its board before the gap is over', () async {
-    final path = fullPath('snap/board');
-    tree[path] = boardJson([card('a')]);
+    putPack(tree, 'board', boardJson([card('a')]), 1);
     final r = relay(gap: const Duration(minutes: 1));
     final seen = <String>[];
     final sub = r.boards().listen((b) => seen.add(b.tasks.single.id));
     await pumpEventQueue();
-    tree[path] = boardJson([card('b')]);
+    putPack(tree, 'board', boardJson([card('b')]), 2);
     Future<void> answer(String kind) async {
       final out = r.send(kind, const {'card': 'c'});
       await pumpEventQueue();
@@ -153,7 +153,7 @@ void main() {
       await pumpEventQueue();
     }
 
-    moves.add(1);
+    moves.add(2);
     await answer('task_detail');
     expect(seen, ['a']);
     await answer('task_ship');

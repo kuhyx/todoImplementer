@@ -14,6 +14,7 @@ import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 
 import '../support/fakes.dart';
+import '../support/relay_db.dart';
 
 void main() {
   late SharedPreferences prefs;
@@ -36,13 +37,8 @@ void main() {
   test(
     '[T2603] a restarted app shows the last board with no network',
     () async {
-      final first = FakeRelay();
-      final seen = <Board>[];
-      final sub = restart(first).boards().listen(seen.add);
-      await pumpEventQueue();
-      first.push(board);
-      await pumpEventQueue();
-      await sub.cancel();
+      await PrefsLocalCopy(prefs)
+          .saveSnap('board', (rev: 1, id: 'a', value: board));
       final offline = FakeRelay();
       final shown = await restart(offline).boards().first;
       expect(shown.tasks.map((t) => t.id), ['c1', 'c2']);
@@ -76,6 +72,7 @@ void main() {
         if (s.$1 == 'task_detail') s.$2['card'],
     ];
     expect(asked, ['c1', 'c2', 'c2']);
+    expect(inner.sent.last.$2, {'card': 'c2', 'diff': false});
     final cold = restart(FakeRelay()..outcomes['task_detail'] = _offline);
     expect(cold.cachedDetail('c1'), {
       'card': {'id': 'x'},
@@ -199,7 +196,7 @@ void main() {
 
   test('[T2603] a full disk never fails a live answer', () async {
     final inner = FakeRelay()..outcomes['task_detail'] = const RelayOk({});
-    final relay = OfflineRelay(inner, _FullDisk());
+    final relay = OfflineRelay(inner, MemoryCopy(full: true));
     expect(await relay.send('task_detail', {'card': 'c1'}), isA<RelayOk>());
     inner.outcomes['new_task'] = _offline;
     expect(await relay.send('new_task', const {}), isA<RelayFailed>());
@@ -242,39 +239,4 @@ class _Slow extends FakeRelay {
       await tester.pump();
     }
   }
-}
-
-/// A store whose writes fail (the web build's localStorage quota).
-class _FullDisk implements LocalCopy {
-  @override
-  Json? board() => null;
-
-  @override
-  Future<void> saveBoard(Json node) async => throw StateError('quota');
-
-  @override
-  Json? detail(String card) => null;
-
-  @override
-  int? stamp(String card) => null;
-
-  @override
-  Future<void> saveDetail(String card, Json data, {int? stamp}) async =>
-      throw StateError('quota');
-
-  @override
-  List<Json> outbox() => const [];
-
-  @override
-  Future<void> saveOutbox(List<Json> items) async => throw StateError('quota');
-
-  @override
-  Json? snapshot(String name) => null;
-
-  @override
-  Future<void> saveSnapshot(String name, Json node) async =>
-      throw StateError('quota');
-
-  @override
-  Future<void> flush() async {}
 }

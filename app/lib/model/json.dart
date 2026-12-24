@@ -56,3 +56,11 @@ List<String> strs(Json j, String key) {
   final v = j[key];
   return v is List ? v.whereType<String>().toList() : const [];
 }
+
+/// [make], run once per row: a delta shares the rows it did not change with
+/// the list before it (`sync/treediff.dart`), and the sessions list has over
+/// 2000. A row must not change after it is read.
+T Function(Json) perRow<T extends Object>(T Function(Json) make) {
+  final made = Expando<T>();
+  return (row) => made[row] ??= make(row);
+}

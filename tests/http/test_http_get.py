@@ -49,6 +49,16 @@ def test_board_task_usage_match_contracts(live: Live) -> None:
     validate("plan-weeks", call(live.port, "GET", "/api/tokens/plan-weeks").json())
 
 
+def test_a_task_without_its_diff(live: Live) -> None:
+    live.backend.task_data["diff"] = {"files": [], "patch": "diff --git", "truncated": False}
+    path = f"/api/task/{live.backend.task_id}"
+    whole = call(live.port, "GET", path).json()
+    bare = call(live.port, "GET", f"{path}?diff=0").json()
+    validate("task", bare)
+    assert whole["diff"]["patch"] == "diff --git"
+    assert bare == {**whole, "diff": None}
+
+
 def test_unknown_task_and_bad_id(live: Live) -> None:
     assert call(live.port, "GET", "/api/task/zzzzzzzz-0").status == 404
     bad = call(live.port, "GET", "/api/task/short")

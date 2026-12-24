@@ -15,7 +15,8 @@ final RelayLayout kTodoImplLayout = RelayLayout(
   clear: const [...kRelayClear, 'meta', 'e2e', 'rev'],
   units: const {
     ...kRelayUnits,
-    'snap/*': {},
+    'pack/*': {},
+    'delta/*/*': {},
     'presence/clients/*': {'seen'},
   },
 );

@@ -1,6 +1,6 @@
 /// The usage page's link to the PC: `tokens` read requests for the panels
-/// and the sealed `snap/usage` node for the autonomy view
-/// (DOCS-native-app-relay.md, "Kinds" and "Publishing").
+/// and the sealed usage node for the autonomy view
+/// (DOCS-native-app-relay.md, "Kinds", and DOCS-native-app-relay-publish.md).
 library;
 
 import 'dart:async';
@@ -13,7 +13,7 @@ import 'package:todo_implementer/sync/pace.dart';
 
 /// What the usage page needs from the relay.
 abstract interface class UsageRelay {
-  /// The newest `snap/usage` (the `GET /api/usage` body), then every
+  /// The newest usage node (the `GET /api/usage` body), then every
   /// later one.
   Stream<Json> usage();
 
@@ -23,10 +23,10 @@ abstract interface class UsageRelay {
   /// The last kept answer to the same [tokens] request, or null.
   Json? kept(String path, String query);
 
-  /// The kept `snap/usage`, or null.
+  /// The kept usage node, or null.
   Json? keptUsage();
 
-  /// `snap/usage` read now.
+  /// The usage node read now.
   Future<RelayOutcome> freshUsage();
 }
 
@@ -67,19 +67,21 @@ const kUsageGap = Duration(seconds: 3);
 /// Sends one request (production: `BoardRelay.send`).
 typedef Send = Future<RelayOutcome> Function(String kind, Json body);
 
-/// Reads one sealed node (production: `RtdbClient.get` of `snap/usage`).
-typedef ReadNode = Future<Object?> Function();
+/// Reads the usage node, at counter `rev` when the watcher reported one
+/// (production: `SnapReader.read`, which keeps it on the device).
+typedef ReadNode = Future<Json?> Function([int? rev]);
 
 /// [UsageRelay] over the board relay's request path and the `rev/usage`
 /// change signal.
 class RtdbUsageRelay implements UsageRelay {
   /// Creates the relay.
-  /// If [local] is provided, the kept snapshot is emitted first (offline
-  /// start), and every successful fetch is saved (storage errors swallowed).
+  /// The node [last] had comes first (offline start); every answer of a tab
+  /// is saved to [local] (storage errors swallowed).
   const new({
     required this.send,
     required this.read,
     required this.moves,
+    this.last,
     this.local,
     this.gap = kUsageGap,
   });
@@ -87,8 +89,11 @@ class RtdbUsageRelay implements UsageRelay {
   /// Request sender.
   final Send send;
 
-  /// `snap/usage` reader.
+  /// The usage node's reader.
   final ReadNode read;
+
+  /// The usage node this device last had (production: `SnapReader.kept`).
+  final Json? Function()? last;
 
   /// Emits when `rev/usage` moves.
   final Stream<int> Function() moves;
@@ -96,36 +101,25 @@ class RtdbUsageRelay implements UsageRelay {
   /// The least time between two reads.
   final Duration gap;
 
-  /// Optional local copy for offline snapshots.
+  /// Optional local copy for the tabs' answers.
   final LocalCopy? local;
-
-  Future<Json?> _fetch() async {
-    final node = await read();
-    return node is Json ? node : null;
-  }
-
-  Future<void> _save(Json node) async {
-    final store = local;
-    if (store == null) return;
-    try {
-      await store.saveSnapshot('usage', node);
-    } on Object {
-      // A full disk must not break the live answer.
-    }
-  }
 
   @override
   Stream<Json> usage() async* {
-    final kept = local?.snapshot('usage');
-    if (kept != null) {
-      yield kept;
+    var shown = keptUsage();
+    if (shown != null) yield shown;
+
+    // A failed read leaves the page as it is until the next move.
+    Future<Json?> next([int? rev]) async {
+      try {
+        final node = await read(rev);
+        return node == null || identical(node, shown) ? null : shown = node;
+      } on Object {
+        return null; // `on Object`: transport Errors and Exceptions alike
+      }
     }
 
-    yield* Pace(gap).each(moves(), (_) async {
-      final next = await _fetch();
-      if (next != null) await _save(next);
-      return next;
-    });
+    yield* Pace(gap).each(moves(), next);
   }
 
   static String _name(String path, String query) => 'tokens:$path?$query';
@@ -151,16 +145,13 @@ class RtdbUsageRelay implements UsageRelay {
   Json? kept(String path, String query) => local?.snapshot(_name(path, query));
 
   @override
-  Json? keptUsage() => local?.snapshot('usage');
+  Json? keptUsage() => last?.call();
 
   @override
   Future<RelayOutcome> freshUsage() async {
     try {
-      final node = await _fetch();
-      if (node != null) {
-        await _save(node);
-        return RelayOk(node);
-      }
+      final node = await read();
+      if (node != null) return RelayOk(node);
     } on Object catch (e) {
       return RelayFailed(code: 'offline', error: '$e', retry: true);
     }

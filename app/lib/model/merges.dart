@@ -1,4 +1,4 @@
-/// The `snap/merges` node: exactly the `GET /api/merges` body
+/// The `merges` node: exactly the `GET /api/merges` body
 /// (`contracts/merge.schema.json`). Each suggestion carries its own
 /// server-computed merge and dismiss actions.
 library;

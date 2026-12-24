@@ -1,146 +1,110 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/model/json.dart';
-import 'package:todo_implementer/sync/layout.dart';
-import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 
 import '../support/fakes.dart';
+import '../support/relay_db.dart';
 import '../support/session_fakes.dart';
 
 void main() {
   _transcriptTests();
-  test('the feed reads snap/sessions now and on every rev move', () async {
-    final tree = <String, Object?>{};
+  test('the feed reads the sessions now and on every rev move', () async {
+    final db = RelayDb();
     final moves = StreamController<int>.broadcast();
-    final client = RtdbClient(
-      layout: kTodoImplLayout,
-      databaseUrl: 'https://db.example',
-      idToken: () async => 'tok',
-      httpClient: MockClient(
-        (req) async => http.Response(
-          jsonEncode(tree[req.url.path.replaceAll('.json', '').substring(1)]),
-          200,
-        ),
-      ),
-    );
-    final path = fullPath('snap/sessions');
-    tree[path] = listJson([sessionJson(title: 'one')]);
+    db.pack('sessions', listJson([sessionJson(title: 'one')]));
     final got = <String>[];
     final sub = rtdbSessionsFeed(
-      client: client,
+      snaps: db.reader(),
       moves: moves.stream,
     )().listen((l) => got.add(l.sessions.map((s) => s.title).join()));
     await pumpEventQueue();
-    tree[path] = null; // a gap: nothing published yet reads as no list
-    moves.add(1);
+    // A gap: nothing published yet reads as no list.
+    moves.add(db.pack('sessions', null));
     await pumpEventQueue();
-    tree[path] = listJson([sessionJson(title: 'two')]);
-    moves.add(2);
+    final rev = db.pack('sessions', listJson([sessionJson(title: 'two')]));
+    moves.add(rev);
+    await pumpEventQueue();
+    moves.add(rev); // the same list again is not drawn again
     await pumpEventQueue();
     expect(got, ['one', 'two']);
     unawaited(sub.cancel());
 
-    tree[path] = null;
     final empty = await rtdbSessionsFeed(
-      client: client,
+      snaps: RelayDb().reader(),
       moves: const Stream<int>.empty(),
     )().toList();
     expect(empty, isEmpty);
   });
 
-  test(
-    'a kept snapshot comes first and a failed read keeps the stream',
-    () async {
-      final moves = StreamController<int>.broadcast();
-      final local = _FakeLocalCopy()
-        ..store['sessions'] = listJson([sessionJson(title: 'kept')]);
-      var answer = 500;
-      final client = RtdbClient(
-        layout: kTodoImplLayout,
-        databaseUrl: 'https://db.example',
-        idToken: () async => 'tok',
-        httpClient: MockClient(
-          (_) async => answer == 500
-              ? http.Response('boom', 500)
-              : http.Response(
-                  jsonEncode(listJson([sessionJson(title: 'fresh')])),
-                  200,
-                ),
-        ),
-      );
-      final got = <String>[];
-      final sub = rtdbSessionsFeed(
-        client: client,
-        moves: moves.stream,
-        local: local,
-      )().listen((l) => got.add(l.sessions.map((s) => s.title).join()));
-      await pumpEventQueue();
-      expect(got, ['kept']);
-      answer = 200;
-      moves.add(1);
-      await pumpEventQueue();
-      expect(got, ['kept', 'fresh']);
-      expect(
-        (local.store['sessions']!['sessions'] as List)
-            .cast<Json>()
-            .single['title'],
-        'fresh',
-      );
-      unawaited(sub.cancel());
-    },
-  );
+  test('a kept list comes first, a failed read keeps the stream', () async {
+    final moves = StreamController<int>.broadcast();
+    final local = MemoryCopy();
+    local.snaps['sessions'] = (
+      rev: 0,
+      id: '',
+      value: listJson([sessionJson(title: 'kept')]),
+    );
+    final db = RelayDb()..up = false;
+    final got = <String>[];
+    final sub = rtdbSessionsFeed(
+      snaps: db.reader(local),
+      moves: moves.stream,
+    )().listen((l) => got.add(l.sessions.map((s) => s.title).join()));
+    await pumpEventQueue();
+    expect(got, ['kept']);
+    db.up = true;
+    moves.add(db.pack('sessions', listJson([sessionJson(title: 'fresh')])));
+    await pumpEventQueue();
+    expect(got, ['kept', 'fresh']);
+    final kept = objs(local.snapshot('sessions')!, 'sessions').single;
+    expect(kept['title'], 'fresh');
+    unawaited(sub.cancel());
+  });
 
   test('a paused feed reads nothing, then once for all it missed', () async {
     final moves = StreamController<int>.broadcast();
-    var reads = 0;
-    Completer<void>? held;
-    final client = RtdbClient(
-      layout: kTodoImplLayout,
-      databaseUrl: 'https://db.example',
-      idToken: () async => 'tok',
-      httpClient: MockClient((_) async {
-        reads++;
-        await held?.future;
-        return http.Response(
-          jsonEncode(listJson([sessionJson(title: '$reads')])),
-          200,
-        );
-      }),
+    final db = RelayDb()..pack('sessions', listJson([sessionJson(title: '1')]));
+    void move(String title) => moves.add(
+      db.delta('sessions', [
+        0,
+        listJson([sessionJson(title: title)]),
+      ]),
     );
     final got = <String>[];
     final sub = rtdbSessionsFeed(
-      client: client,
+      snaps: db.reader(),
       moves: moves.stream,
     )().listen((l) => got.add(l.sessions.single.title));
     await pumpEventQueue();
+    db.asked.clear();
     sub.pause();
-    for (var i = 1; i < 6; i++) {
-      moves.add(i);
+    for (var i = 2; i < 7; i++) {
+      move('$i');
       await pumpEventQueue();
     }
-    expect(reads, 1);
+    expect(db.asked, isEmpty);
     sub.resume();
     await pumpEventQueue();
-    expect(got, ['1', '2']);
+    expect(got, ['1', '6']);
+    expect(db.asked, ['rev', 'delta/sessions']);
 
+    db.asked.clear();
     sub.pause();
     sub.resume(); // nothing moved meanwhile
     await pumpEventQueue();
-    expect(reads, 2);
+    expect(db.asked, isEmpty);
 
-    held = Completer(); // moves during a slow read are one more read
-    [6, 7, 8, 9].forEach(moves.add);
+    db.held = Completer(); // moves during a slow read are one more read
+    ['7', '8', '9'].forEach(move);
     await pumpEventQueue();
-    held.complete();
+    expect(db.asked, hasLength(1));
+    db.held!.complete();
     await pumpEventQueue();
-    expect(reads, 4);
+    expect(got.last, '9');
+    expect(db.asked, hasLength(lessThanOrEqualTo(3)));
     unawaited(sub.cancel());
   });
 
@@ -345,38 +309,4 @@ void _transcriptTests() {
     expect(feed.failure?.code, 'offline');
     feed.dispose();
   });
-}
-
-class _FakeLocalCopy implements LocalCopy {
-  final Map<String, Json> store = {};
-
-  @override
-  Json? snapshot(String name) => store[name];
-
-  @override
-  Future<void> saveSnapshot(String name, Json node) async => store[name] = node;
-
-  @override
-  Json? board() => null;
-
-  @override
-  Future<void> saveBoard(Json node) async {}
-
-  @override
-  Json? detail(String card) => null;
-
-  @override
-  int? stamp(String card) => null;
-
-  @override
-  Future<void> saveDetail(String card, Json data, {int? stamp}) async {}
-
-  @override
-  List<Json> outbox() => const [];
-
-  @override
-  Future<void> saveOutbox(List<Json> items) async {}
-
-  @override
-  Future<void> flush() async {}
 }

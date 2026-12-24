@@ -12,7 +12,7 @@ from typing import Any
 from todoimpl.relay import kinds
 
 READS: dict[str, list[dict[str, Any]]] = {
-    "task_detail": [{"card": "T 1/a"}],
+    "task_detail": [{"card": "T 1/a"}, {"card": "T 1/a", "diff": False}],
     "task_issues": [{"card": "T1"}],
     "task_shot": [{"card": "T1", "name": "r1/live-1.png"}],
     "umbrella": [{"card": "T1"}],

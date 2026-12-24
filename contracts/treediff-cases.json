@@ -1,0 +1,45 @@
+[
+  {"name": "nothing changed", "old": {"a": 1}, "new": {"a": 1}, "patch": null},
+  {"name": "another type", "old": {"a": 1}, "new": [1], "patch": [0, [1]]},
+  {"name": "a first value", "old": null, "new": {"a": 1}, "patch": [0, {"a": 1}]},
+  {
+    "name": "a field changed, one added, one gone",
+    "old": {"a": 1, "b": "x", "c": [1]},
+    "new": {"a": 2, "c": [1], "d": null},
+    "patch": [1, {"a": [0, 2], "d": [0, null]}, ["b"]]
+  },
+  {"name": "keys in another order", "old": {"a": 1, "b": 2}, "new": {"b": 2, "a": 1}, "patch": [0, {"b": 2, "a": 1}]},
+  {"name": "true is not 1", "old": {"a": 1}, "new": {"a": true}, "patch": [1, {"a": [0, true]}, []]},
+  {
+    "name": "one row changed, the rest stays",
+    "old": {"rows": [{"id": "a", "n": 1}, {"id": "b", "n": 2}, {"id": "c", "n": 3}]},
+    "new": {"rows": [{"id": "a", "n": 1}, {"id": "b", "n": 5}, {"id": "c", "n": 3}]},
+    "patch": [1, {"rows": [2, [[0, 1], [1, [1, {"n": [0, 5]}, []]], [2, 1]]]}, []]
+  },
+  {
+    "name": "a changed row moved to the top, a new one came, one went",
+    "old": [{"id": "a", "n": 1}, {"id": "b", "n": 2}, {"id": "c", "n": 3}, {"id": "d", "n": 4}],
+    "new": [{"id": "c", "n": 9}, {"id": "a", "n": 1}, {"id": "b", "n": 2}, {"id": "e", "n": 5}],
+    "patch": [2, [[2, [1, {"n": [0, 9]}, []]], [0, 2], [{"id": "e", "n": 5}]]]
+  },
+  {"name": "plain values", "old": ["a", "b", "c"], "new": ["b", "c", "x"], "patch": [2, [[1, 2], ["x"]]]},
+  {"name": "a list emptied", "old": ["a"], "new": [], "patch": [0, []]},
+  {
+    "name": "rows without a name, by place",
+    "old": [{"t": 1, "u": 1}, {"t": 2, "u": 1}],
+    "new": [{"t": 1, "u": 1}, {"t": 3, "u": 1}, {"t": 4, "u": 1}],
+    "patch": [2, [[0, 1], [1, [1, {"t": [0, 3]}, []]], [{"t": 4, "u": 1}]]]
+  },
+  {
+    "name": "two rows of one name",
+    "old": [{"id": "a", "n": 1}, {"id": "a", "n": 2}],
+    "new": [{"id": "a", "n": 1}, {"id": "a", "n": 2}],
+    "patch": null
+  },
+  {
+    "name": "letters of every kind",
+    "old": {"żółć": "ż"},
+    "new": {"żółć": "漢字 🙂 \"\\\n"},
+    "patch": [1, {"żółć": [0, "漢字 🙂 \"\\\n"]}, []]
+  }
+]

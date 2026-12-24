@@ -1,12 +1,12 @@
-"""Sealed snapshot nodes: snap/{board,usage,sessions,merges}, each exactly its GET body, then rev bumped.
+"""Sealed nodes of {board,usage,sessions,merges}, each exactly its GET body, and their rev, in one write.
 
 The worker reads each node from the Router on its own interval and writes it only when its content tag changed
 (`http/pack.py`): an answer that stayed the same is not even decoded. The interval is short while a phone is
 looking (`touch`: it sent a request, as the app does when it starts); with none looking only the board, which the
 notifications come from, is read often, for the app asks for all of them when it starts (`refresh_all`). A
-client streams the clear `rev` counters and GETs a snap node when its counter moves. After a board write the
-`on_board` seam sees the old and the new board (the FCM pinger hooks in there,
-DOCS-native-app-relay-fcm.md "Notifications").
+client streams the clear `rev` counters and reads what a move changed (`packs.py`); `snap/<name>`, the whole
+value uncompressed, is for apps from before 2026-12-24. After a board write the `on_board` seam sees the old
+and the new board (the FCM pinger hooks in there, DOCS-native-app-relay-fcm.md "Notifications").
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from todoimpl.http.pack import content_tag, tag_of
 
 from . import bridge
 from .layout import META, NODES
+from .packs import Packs
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -57,6 +58,7 @@ class Publisher:
         self._tags: dict[str, str] = {}
         self._board: dict[str, Any] | None = None
         self.rev = dict.fromkeys(NODES, 0)
+        self._packs = {name: Packs(name) for name in NODES}
         self._lock = asyncio.Lock()
         self._touched: float | None = None
 
@@ -72,10 +74,12 @@ class Publisher:
                 value = current.get(name)
                 if isinstance(value, int) and not isinstance(value, bool) and value > 0:
                     self.rev[name] = value
+        for name in self._sources:
+            await self._packs[name].load(self._rtdb, self.rev[name])
         await self._rtdb.put("meta", META)
 
     async def publish(self, name: str) -> bool:
-        """Write snap/<name> when it changed; True when it was written."""
+        """Write node `name` when it changed; True when it was written."""
         try:
             reply = await asyncio.to_thread(self._sources[name])
             tag = tag_of(reply) or content_tag(reply.body)
@@ -88,15 +92,20 @@ class Publisher:
         async with self._lock:
             if self._tags.get(name) == tag:  # a refresh that came in meanwhile wrote it
                 return False
-            await self._rtdb.put(f"snap/{name}", value)
-            self.rev[name] += 1
-            await self._rtdb.patch("rev", {name: self.rev[name]})
+            rev = self.rev[name] + 1
+            step = await asyncio.to_thread(self._packs[name].step, value, rev)
+            if step is not None:
+                writes, after = step
+                # One PATCH: a phone never sees a rev whose nodes are not there yet.
+                await self._rtdb.patch("", {f"snap/{name}": value, **writes, f"rev/{name}": rev})
+                self.rev[name], self._packs[name] = rev, after
             self._tags[name] = tag
-        if name == "board":
+        # After a restart the pinger gets its first board, changed or not.
+        if name == "board" and (step is not None or self._board is None):
             previous, self._board = self._board, value
             if self._on_board is not None:
                 await self._on_board(previous, value)
-        return True
+        return step is not None
 
     async def refresh_all(self) -> None:
         """Read every node now and write the changed ones (the `snapshot_refresh` kind: pull to refresh, app start)."""

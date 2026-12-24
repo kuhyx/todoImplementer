@@ -12,7 +12,7 @@ class FakeUsageRelay implements UsageRelay {
   /// Requests sent: (path, query).
   final List<(String, String)> asked = [];
 
-  /// The `snap/usage` stream.
+  /// The `usage` stream.
   final usageOut = StreamController<Json>.broadcast();
 
   /// The newest usage snapshot, replayed on listen.

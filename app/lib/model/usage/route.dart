@@ -19,7 +19,7 @@ enum UsageView {
   /// Spend per finished session, commit, estimate, note.
   efficiency,
 
-  /// Work that ran without kuhy (`snap/usage`).
+  /// Work that ran without kuhy (the `usage` node).
   autonomy,
 
   /// Optimisation levers and their metrics.
