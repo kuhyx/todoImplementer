@@ -185,6 +185,7 @@ class ServiceBackend:
 
     issues = tracking.issues  # GET /api/task/<id8>/issues; these four need only the cache, run dirs, gateway
     usage = tracking.usage  # GET /api/usage
+    plan_weeks = tracking.plan_weeks  # GET /api/tokens/plan-weeks
     umbrella = tracking.umbrella  # GET /api/umbrella/<id8>
     worker_log = tracking.worker_log  # the tail of a child's newest worker log
     wont = dropping.wont  # Won't do click (T2045)

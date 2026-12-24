@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
 
 from todoimpl.runner.limitprobe import LimitProbe
 from todoimpl.usage import history, oauth
 from todoimpl.usage.summary import usage_summary
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 END = 1_798_189_200.0  # Fri 25 Dec 2026, 10:00
 TUESDAY = END - 3 * 86400
@@ -31,12 +31,12 @@ def test_the_probe_keeps_each_change_and_the_reset_is_a_drop(tmp_path: Path, usa
     assert rows[2]["at"] == TUESDAY + 1200
 
 
-def test_last_week_is_not_shown_and_goes_after_two(tmp_path: Path) -> None:
+def test_older_weeks_are_kept_but_not_in_this_week(tmp_path: Path) -> None:
     old = {"at": END - 20 * 86400, "used": 0.5}
     last = {"at": END - 8 * 86400, "used": 1.0, "estimated": True}
     (tmp_path / history.FILE).write_text(json.dumps([old, last]), encoding="utf-8")
     history.record(tmp_path, oauth.Window(0.1, END), TUESDAY)
-    assert history.load(tmp_path) == [last, {"at": TUESDAY, "used": 0.1}]
+    assert history.load(tmp_path) == [old, last, {"at": TUESDAY, "used": 0.1}]
     assert history.this_week(tmp_path, {"resets_at": END}) == [{"at": TUESDAY, "used": 0.1}]
 
 
@@ -45,3 +45,12 @@ def test_no_window_or_a_broken_file_is_no_history(tmp_path: Path) -> None:
     for text in ("{", "{}"):
         (tmp_path / history.FILE).write_text(text, encoding="utf-8")
         assert history.load(tmp_path) == []
+
+
+def test_every_week_comes_in_columns(tmp_path: Path) -> None:
+    rows = [{"at": 600.0, "used": 0.0, "estimated": True}, {"at": 900.0, "used": 0.07}, {"at": 1500.0, "used": 0.075}]
+    (tmp_path / history.FILE).write_text(json.dumps(rows), encoding="utf-8")
+    found = history.every_week(tmp_path)
+    assert found == {"minutes": [10, 5, 10], "percent": [0, 7, 7.5], "estimated": [1, 0, 0]}
+    contract = Path(__file__).parents[2] / "contracts" / "plan-weeks.schema.json"
+    Draft202012Validator(json.loads(contract.read_text(encoding="utf-8"))).validate(found)

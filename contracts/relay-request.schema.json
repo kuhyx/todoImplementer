@@ -120,7 +120,7 @@
       "type": "object",
       "description": "GET /api/tokens[/<path>]?<query>: path is the part after /api/tokens; its first segment must be one the tokens router knows.",
       "properties": {
-        "path": {"type": "string", "pattern": "^(|/(panel|session|items|ab|context-file|schema)(/[^?#]{0,200})?)$"},
+        "path": {"type": "string", "pattern": "^(|/plan-weeks|/(panel|session|items|ab|context-file|schema)(/[^?#]{0,200})?)$"},
         "query": {"type": "string", "maxLength": 2000}
       },
       "required": ["path", "query"],

@@ -69,6 +69,12 @@ written by the limit probe; an early reset is a drop; fainter = worked out from 
 routes, all = one repo-less note triage routes as all_repos, some = one per picked repo) that folds once picked, one text box whose first
 line is the title, and the image buttons, images and send in one row (T2349-T2352).
 
+The week graph also shows what comes next (`usage/forecast.py`; kuhy, 2026-12-24).
+It learns how much each hour of the day takes.
+It then adds the pace of the last hours and the sessions at work.
+A red line hits the limit, and the graph shows that time.
+The last button shows all weeks (`GET /api/tokens/plan-weeks`).
+
 The shell builds a page the first time its tab is picked and keeps it from then on (`shell/shell.dart`, todo 460be3e7).
 Before, each tab switch built the board again. The new board listened a second time to the usage stream the gate makes once.
 That throw showed as a grey screen.

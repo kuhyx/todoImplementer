@@ -35,6 +35,7 @@ log = logging.getLogger("todoimpl.http")
 CARD_ID = re.compile(r"[A-Za-z0-9]{8}-[0-9]+")  # <note id8>-<section index>, contracts item_id
 SHOT_NAME = re.compile(r"(?:(?!\.{1,2}/)[\w.-]+/)*[\w.-]+\.png", re.ASCII)  # a/b.png, no dot segments
 TASK_PATH = re.compile(r"/api/task/([^/]+)")
+PLAN_WEEKS = tokens_api.PREFIX + "/plan-weeks"  # under the prefix: the relay's `tokens` kind brings it to the phone
 SHOT_PATH = re.compile(r"/api/task/([^/]+)/shot/(.+)")
 ACTION_PATH = re.compile(r"/api/task/([^/]+)/([a-z-]+)")
 MAX_BODY = 256 * 1024
@@ -173,6 +174,8 @@ class Router:
         )
         if handler is not None:
             return _guard(handler)
+        if path == PLAN_WEEKS:
+            return _guard(lambda: json_reply(self.backend.plan_weeks()))
         if path == tokens_api.PREFIX or path.startswith(tokens_api.PREFIX + "/"):
             return _guard(lambda: self.tokens.get(path, parts.query))
         if (reply := self._task_route(path)) is not None:

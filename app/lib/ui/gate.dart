@@ -238,6 +238,7 @@ class _AppGateState extends State<AppGate> {
       board: BoardPage(
         relay: s.relay,
         usage: usage?.usage(),
+        planWeeks: usage == null ? null : () => usage.tokens('/plan-weeks', ''),
         openCard: _card,
         onGateway: page == null ? null : () => _push(_gateway(), '/gateway'),
         onSession: sessions == null ? null : (id) => _jump.value = id,

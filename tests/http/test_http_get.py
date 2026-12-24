@@ -44,6 +44,7 @@ def test_board_task_usage_match_contracts(live: Live) -> None:
     assert board.headers["cache-control"] == "no-store"
     validate("task", call(live.port, "GET", f"/api/task/{live.backend.task_id}").json())
     validate("usage", call(live.port, "GET", "/api/usage").json())
+    validate("plan-weeks", call(live.port, "GET", "/api/tokens/plan-weeks").json())
 
 
 def test_unknown_task_and_bad_id(live: Live) -> None:

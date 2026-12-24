@@ -22,6 +22,7 @@ import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
+import 'package:todo_implementer/ui/board/usage_week.dart';
 
 /// The width from which every column shows at once, its tab as its head.
 const kAllColumns = 1500.0;
@@ -35,6 +36,7 @@ class BoardPage extends StatefulWidget {
   const new({
     required this.relay,
     this.usage,
+    this.planWeeks,
     this.backup,
     this.onSession,
     this.openCard,
@@ -63,6 +65,9 @@ class BoardPage extends StatefulWidget {
 
   /// `snap/usage` as it changes (the plan ring), if the relay has it.
   final Stream<Json>? usage;
+
+  /// Reads the plan weeks before this one.
+  final ReadPlanWeeks? planWeeks;
 
   /// The uninstall backup behind the banner ([sdcardBackup] when null).
   final SdcardBackup? backup;
@@ -231,6 +236,7 @@ class _BoardPageState extends State<BoardPage> {
                 StatusStrip(
                   board: board,
                   usage: _usage,
+                  planWeeks: widget.planWeeks,
                   onGateway: widget.onGateway,
                   errors: _errors.length,
                   onCredits: (on) => _global('credits_fallback', {

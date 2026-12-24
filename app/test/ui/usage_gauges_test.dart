@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
+import 'package:todo_implementer/ui/board/usage_week.dart';
 
 import '../support/fakes.dart';
 
@@ -49,7 +51,12 @@ const Json _usage = {
   },
 };
 
-Future<void> _pump(WidgetTester tester, Board board, {Json? usage}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Board board, {
+  Json? usage,
+  ReadPlanWeeks? planWeeks,
+}) async {
   pixel6a(tester);
   await tester.pumpWidget(
     MaterialApp(
@@ -58,6 +65,7 @@ Future<void> _pump(WidgetTester tester, Board board, {Json? usage}) async {
         body: StatusStrip(
           board: board,
           usage: usage,
+          planWeeks: planWeeks,
           errors: 0,
           onCredits: (_) {},
           onOverride: (_, _, _) {},
@@ -133,6 +141,132 @@ void main() {
       paints..path(
         includes: [at(2, 0.9), at(3.9, 0.9), at(5.5, 0.4)],
         excludes: [at(0.5, 0.1), at(4.1, 0.1), at(5.5, 0.6), at(6.5, 0.1)],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the forecast is a dashed line up to the limit, in its range', (
+    tester,
+  ) async {
+    const end = 1798189200.0;
+    const day = 86400.0;
+    Json point(double days, double used, double low, double high) => {
+      'at': end - 7 * day + days * day,
+      'used': used,
+      'low': low,
+      'high': high,
+    };
+    await _pump(
+      tester,
+      _board(),
+      usage: {
+        'generated_at': end - 3 * day,
+        'five_hour': null,
+        'seven_day': {
+          'utilization': 0.5,
+          'resets_at': end,
+          'status': 'allowed',
+        },
+        'week_history': [
+          {'at': end - 7 * day, 'used': 0.0},
+          {'at': end - 4 * day, 'used': 0.5},
+        ],
+        'week_forecast': {
+          'points': [
+            point(4, 0.5, 0.5, 0.5),
+            point(6, 1, 0.8, 1),
+            point(7, 1, 0.9, 1),
+          ],
+          'busy': 2,
+          'hits_at': end - day,
+          'hits_early': end - 1.5 * day,
+          'hits_late': null,
+        },
+      },
+    );
+    await tester.tap(find.byKey(const Key('gauge-plan')));
+    await tester.pumpAndSettle();
+    final graph = find.byKey(const Key('usage-week'));
+    final size = tester.getSize(graph);
+    Offset at(double days, double used) => Offset(
+      36 + days / 7 * (size.width - 36),
+      size.height - 16 - used * (size.height - 22),
+    );
+    expect(
+      graph,
+      paints
+        ..path(includes: [at(5.9, 0.9)], excludes: [at(5.9, 0.5), at(3, 0.4)])
+        ..circle(x: at(6, 1).dx, y: at(6, 1).dy, color: AppPalette.danger),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('older weeks: a step back, all at once, and a retry', (
+    tester,
+  ) async {
+    const end = 1798189200.0;
+    const day = 86400;
+    const minute = end ~/ 60;
+    var asked = 0;
+    await _pump(
+      tester,
+      _board(),
+      usage: {
+        'generated_at': end - day,
+        'five_hour': null,
+        'seven_day': {
+          'utilization': 0.2,
+          'resets_at': end,
+          'status': 'allowed',
+        },
+        'week_history': [
+          {'at': end - 7 * day, 'used': 0.2},
+        ],
+      },
+      planWeeks: () async => ++asked == 1
+          ? const RelayFailed(code: 'offline', error: 'PC off', retry: true)
+          : const RelayOk({
+              // Three weeks: 40 % (worked out), 100 %, then this one.
+              'minutes': [minute - 21 * 1440, 7 * 1440, 7 * 1440],
+              'percent': [40, 100, 20],
+              'estimated': [1, 0, 0],
+            }),
+    );
+    await tester.tap(find.byKey(const Key('gauge-plan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('usage-week-retry')));
+    await tester.pumpAndSettle();
+    final graph = find.byKey(const Key('usage-week'));
+    final size = tester.getSize(graph);
+    Offset at(double part, double used) => Offset(
+      36 + part * (size.width - 36),
+      size.height - 16 - used * (size.height - 22),
+    );
+    expect(
+      graph,
+      paints..path(includes: [at(0.5, 0.1)], excludes: [at(0.5, 0.3)]),
+    );
+    IconButton button(String name) =>
+        tester.widget(find.byKey(Key('usage-week-$name')));
+    expect(button('after').onPressed, isNull);
+    await tester.tap(find.byKey(const Key('usage-week-before')));
+    await tester.pump();
+    expect(graph, paints..path(includes: [at(0.5, 0.9)]));
+    await tester.tap(find.byKey(const Key('usage-week-before')));
+    await tester.pump();
+    expect(
+      graph,
+      paints..path(includes: [at(0.5, 0.3)], excludes: [at(0.5, 0.5)]),
+    );
+    expect(button('before').onPressed, isNull);
+    await tester.tap(find.byKey(const Key('usage-week-whole')));
+    await tester.pump();
+    expect(
+      graph,
+      paints..path(
+        includes: [at(0.2, 0.3), at(0.5, 0.9), at(0.8, 0.1)],
+        excludes: [at(0.2, 0.5), at(0.8, 0.3)],
       ),
     );
     expect(tester.takeException(), isNull);

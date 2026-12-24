@@ -15,7 +15,7 @@ from todoimpl.umbrella import issues as issue_log
 from todoimpl.umbrella import track
 from todoimpl.umbrella.store import RECORD, children_root
 from todoimpl.umbrella.view import rows as child_rows
-from todoimpl.usage import usage_summary
+from todoimpl.usage import history, usage_summary
 
 from .runtitles import card_titles
 
@@ -39,6 +39,11 @@ def usage(backend: ServiceBackend) -> dict[str, Any]:
         found["free"] = backend.gateway.view()
     found["nolimit"] = nolimit.view(backend.root)
     return found
+
+
+def plan_weeks(backend: ServiceBackend) -> dict[str, Any]:
+    """Return GET /api/tokens/plan-weeks: the weekly plan limit since it is known, for the graph's older weeks."""
+    return history.every_week(backend.root)
 
 
 def umbrella(backend: ServiceBackend, id8: str) -> dict[str, Any] | None:

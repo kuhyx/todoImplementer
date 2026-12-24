@@ -65,6 +65,73 @@
         "additionalProperties": false
       }
     },
+    "week_forecast": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Where the weekly window most likely goes from now to its reset (usage/forecast.py): the usual use of each hour of the day, the pace of the last hours and the sessions at work. used holds the line, low and high its likely range; hits_* say when each reaches the limit, null when the reset comes first. null with under a day of history or a full window.",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "used": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "at",
+              "used",
+              "low",
+              "high"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "busy": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sessions at work now."
+        },
+        "hits_at": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hits_early": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hits_late": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "points",
+        "busy",
+        "hits_at",
+        "hits_early",
+        "hits_late"
+      ],
+      "additionalProperties": false
+    },
     "overage": {
       "type": "object",
       "properties": {

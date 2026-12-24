@@ -14,6 +14,7 @@ import 'package:todo_implementer/ui/board/free_chips.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/override_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_gauges.dart';
+import 'package:todo_implementer/ui/board/usage_week.dart';
 
 /// Status glyphs and global switches.
 class StatusStrip extends StatelessWidget {
@@ -26,6 +27,7 @@ class StatusStrip extends StatelessWidget {
     required this.onRefresh,
     required this.onCopyErrors,
     this.usage,
+    this.planWeeks,
     this.onGateway,
     super.key,
   });
@@ -35,6 +37,9 @@ class StatusStrip extends StatelessWidget {
 
   /// The newest `snap/usage` (plan windows), if read.
   final Json? usage;
+
+  /// Reads the plan weeks before this one.
+  final ReadPlanWeeks? planWeeks;
 
   /// Opens the gateway panel; null shows no button.
   final VoidCallback? onGateway;
@@ -88,7 +93,7 @@ class StatusStrip extends StatelessWidget {
           ),
         if (onGateway case final open?)
           GatewayButton(usage: usage, onTap: open),
-        UsageGauges(board: b, usage: usage),
+        UsageGauges(board: b, usage: usage, planWeeks: planWeeks),
         if (b.runOverride case final now?)
           OverrideButton(value: now, onPick: onOverride),
         Switch(

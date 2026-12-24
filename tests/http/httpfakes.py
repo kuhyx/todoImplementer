@@ -91,6 +91,10 @@ class FakeBackend:
         self._maybe_fail()
         return self.usage_data
 
+    def plan_weeks(self) -> dict[str, Any]:
+        self._maybe_fail()
+        return {"minutes": [29_800_000, 5], "percent": [0, 7], "estimated": [1, 0]}
+
     def umbrella(self, id8: str) -> dict[str, Any] | None:
         self._maybe_fail()
         self.calls.append(("umbrella", id8))

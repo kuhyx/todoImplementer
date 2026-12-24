@@ -51,6 +51,10 @@ class Backend(Protocol):
         """GET /api/usage body."""
         ...
 
+    def plan_weeks(self) -> dict[str, Any]:
+        """GET /api/tokens/plan-weeks body: every recorded change of the weekly plan limit."""
+        ...
+
     def umbrella(self, id8: str) -> dict[str, Any] | None:
         """GET /api/umbrella/<id8> body (the tracking view), None when the card has no umbrella run."""
         ...

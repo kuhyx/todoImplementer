@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.credits import route
 from todoimpl.runner.oneshot import spend as oneshot_spend
-from todoimpl.usage import history, hold, oauth
+from todoimpl.sessions import live
+from todoimpl.usage import forecast, history, hold, oauth
 from todoimpl.usage.autonomy import autonomy_summary
 from todoimpl.usage.cost import session_costs
 from todoimpl.usage.events import iter_events, keep, per_file, restore, stream_files
@@ -89,6 +90,14 @@ def _live_windows(root: Path, folded: dict[str, Any], now: float) -> dict[str, A
     return {key: w if w is not None and w["resets_at"] > now else None for key, w in folded.items()}
 
 
+def _forecast(root: Path, week: dict[str, Any] | None, now: float) -> dict[str, Any] | None:
+    """Return where the weekly window goes until its reset (`usage/forecast.py`)."""
+    if week is None:
+        return None
+    busy = sum(state == "busy" for state in live.running().values())
+    return forecast.forecast(history.load(root), week["resets_at"], now, busy, history.typical_busy(root))
+
+
 def usage_summary(
     root: Path, now: float | None = None, titles: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
@@ -131,6 +140,7 @@ def usage_summary(
         "generated_at": now,
         **windows,
         "week_history": history.this_week(root, windows["seven_day"]),
+        "week_forecast": _forecast(root, windows["seven_day"], now),
         "autonomy": autonomy_summary(root),
         "overage": overage,
         "limit": {

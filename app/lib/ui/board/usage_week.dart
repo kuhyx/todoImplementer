@@ -1,29 +1,52 @@
-/// How the weekly plan limit moved in this plan week, under its row in the
-/// plan gauge's sheet (21b9c44a, kuhy 2026-12-24). The data is `week_history`
-/// of `snap/usage`: a row holds until the next one, so an early reset is a
-/// straight drop to zero. A fainter line is worked out from the token spend,
-/// not read from the plan.
+/// How the weekly plan limit moved, under its row in the plan gauge's sheet
+/// (21b9c44a, kuhy 2026-12-24): this plan week with its forecast, each week
+/// before it, or all of them at once ("ALL DATA historical ones"). A row holds
+/// until the next one, so an early reset is a straight drop to zero. A fainter
+/// line is worked out from the tokens spent, not read from the plan.
 library;
+
+import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/board/usage_week_painter.dart';
 
 const double _week = 7 * 86400.0;
-const _gutter = 36.0;
-const _head = 6.0;
+
+/// Reads `GET /api/tokens/plan-weeks` from the PC.
+typedef ReadPlanWeeks = Future<RelayOutcome> Function();
+
+/// The rows (`at`, `used`, `estimated`) of a `plan-weeks` answer, which comes
+/// in columns (contracts/plan-weeks.schema.json).
+List<Json> planWeeks(Json data) {
+  final percent = data['percent'] as List<Object?>;
+  final estimated = data['estimated'] as List<Object?>;
+  var at = 0;
+  return [
+    for (final (i, step) in (data['minutes'] as List<Object?>).indexed)
+      {
+        'at': (at += step! as int) * 60,
+        'used': (percent[i]! as num) / 100,
+        'estimated': estimated[i] == 1,
+      },
+  ];
+}
 
 /// The step line of one plan week; nothing when no change was recorded.
-class UsageWeek extends StatelessWidget {
+class UsageWeek extends StatefulWidget {
   /// Creates the graph.
   const new({
     required this.rows,
     required this.end,
     required this.now,
+    this.forecast,
+    this.older,
     super.key,
   });
 
-  /// The changes, oldest first: `at`, `used` (0..1) and maybe `estimated`.
+  /// This week's changes, oldest first: `at`, `used` (0..1), `estimated`.
   final List<Json> rows;
 
   /// When the plan week ends, in epoch seconds.
@@ -32,121 +55,167 @@ class UsageWeek extends StatelessWidget {
   /// When the usage was read: the line stops there.
   final double now;
 
+  /// Where it goes from [now] (`week_forecast`), if the server can tell.
+  final Json? forecast;
+
+  /// Reads the weeks before this one; null shows this week alone.
+  final ReadPlanWeeks? older;
+
   @override
-  Widget build(BuildContext context) => rows.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Semantics(
-            label: 'Weekly limit over this week',
-            child: CustomPaint(
-              key: const Key('usage-week'),
-              size: const Size(double.infinity, 140),
-              painter: _WeekPainter(rows, end, now),
-            ),
-          ),
-        );
+  State<UsageWeek> createState() => _UsageWeekState();
 }
 
-class _WeekPainter extends CustomPainter {
-  const new(this.rows, this.end, this.now);
+class _UsageWeekState extends State<UsageWeek> {
+  List<Json>? _all;
+  String? _error;
 
-  final List<Json> rows;
-  final double end;
-  final double now;
-
-  double get _start => end - _week;
-
-  TextPainter _text(String text) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: const TextStyle(color: AppPalette.mutedOnDark, fontSize: 10),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-
-  static double _epoch(DateTime t) => t.millisecondsSinceEpoch / 1000;
+  /// Weeks before this one.
+  int _back = 0;
+  bool _whole = false;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final foot = size.height - AppSpacing.md;
-    double x(double at) =>
-        _gutter + (at - _start) / _week * (size.width - _gutter);
-    double y(double used) => foot - used.clamp(0, 1) * (foot - _head);
-    _grid(canvas, size, x, y);
-
-    final read = Path();
-    final guess = Path();
-    final area = Path();
-    var tip = Offset.zero;
-    for (final (i, row) in rows.indexed) {
-      final next = i + 1 < rows.length ? rows[i + 1] : null;
-      final from = numOf(row, 'at');
-      final to = next == null ? now.clamp(from, end) : numOf(next, 'at');
-      final level = y(numOf(row, 'used'));
-      tip = Offset(x(to), level);
-      area.addRect(Rect.fromLTRB(x(from), level, tip.dx, foot));
-      final line = flag(row, 'estimated') ? guess : read
-        ..moveTo(x(from), level)
-        ..lineTo(tip.dx, tip.dy);
-      if (next != null) line.lineTo(tip.dx, y(numOf(next, 'used')));
-    }
-    final pen = Paint()
-      ..color = AppPalette.accent
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    canvas
-      ..drawPath(
-        area,
-        Paint()..color = AppPalette.accent.withValues(alpha: 0.12),
-      )
-      ..drawPath(read, pen)
-      ..drawPath(
-        guess,
-        Paint.from(pen)..color = AppPalette.accent.withValues(alpha: 0.5),
-      )
-      ..drawCircle(tip, 3, Paint()..color = AppPalette.accent);
+  void initState() {
+    super.initState();
+    unawaited(_read());
   }
 
-  /// Lines at 0, 50 and 100 % and at each midnight, with the day's date.
-  void _grid(
-    Canvas canvas,
-    Size size,
-    double Function(double) x,
-    double Function(double) y,
-  ) {
-    final thin = Paint()
-      ..color = AppPalette.lineDark
-      ..strokeWidth = 1;
-    for (final part in const [0.0, 0.5, 1.0]) {
-      final at = y(part);
-      canvas.drawLine(Offset(_gutter, at), Offset(size.width, at), thin);
-      final label = _text('${(part * 100).round()}%');
-      label.paint(
-        canvas,
-        Offset(_gutter - 4 - label.width, at - label.height / 2),
-      );
-    }
-    var from = _start;
-    while (from < end) {
-      final day = DateTime.fromMillisecondsSinceEpoch((from * 1000).round());
-      final midnight = _epoch(DateTime(day.year, day.month, day.day + 1));
-      final to = midnight < end ? midnight : end;
-      final label = _text('${day.day}.${day.month}');
-      if (x(to) - x(from) > label.width) {
-        label.paint(
-          canvas,
-          Offset((x(from) + x(to) - label.width) / 2, y(0) + 3),
-        );
+  Future<void> _read() async {
+    final read = widget.older;
+    if (read == null) return;
+    final out = await read();
+    if (!mounted) return;
+    setState(() {
+      switch (out) {
+        case RelayOk(:final data):
+          _all = planWeeks(data);
+        case RelayFailed(:final error):
+          _error = error;
       }
-      if (midnight < end) {
-        canvas.drawLine(Offset(x(to), y(1)), Offset(x(to), y(0)), thin);
-      }
-      from = to;
-    }
+    });
+  }
+
+  double get _first => numOf(_all!.first, 'at');
+
+  /// How many weeks back the history reaches.
+  int get _most => (_all?.isEmpty ?? true)
+      ? 0
+      : ((widget.end - _first) / _week).ceil().clamp(1, 9999) - 1;
+
+  void _step(int by) => setState(() {
+    _whole = false;
+    _back = (_back + by).clamp(0, _most);
+  });
+
+  (double, double, List<Json>) get _shown {
+    if (_whole) return (_first, widget.end, _all!);
+    final end = widget.end - _back * _week;
+    if (_back == 0) return (end - _week, end, widget.rows);
+    return (
+      end - _week,
+      end,
+      [
+        for (final r in _all!)
+          if (numOf(r, 'at') >= end - _week && numOf(r, 'at') < end) r,
+      ],
+    );
+  }
+
+  static String _day(double at) {
+    final t = DateTime.fromMillisecondsSinceEpoch((at * 1000).round());
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.day)}.${two(t.month)}.${t.year}';
   }
 
   @override
-  bool shouldRepaint(_WeekPainter old) =>
-      old.rows != rows || old.end != end || old.now != now;
+  Widget build(BuildContext context) {
+    if (widget.rows.isEmpty && widget.older == null) {
+      return const SizedBox.shrink();
+    }
+    final (start, end, rows) = _shown;
+    final live = _back == 0 || _whole;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onHorizontalDragEnd: _most == 0
+                ? null
+                : (d) => _step((d.primaryVelocity ?? 0) > 0 ? 1 : -1),
+            child: Semantics(
+              label: 'Weekly limit from ${_day(start)} to ${_day(end)}',
+              child: CustomPaint(
+                key: const Key('usage-week'),
+                size: const Size(double.infinity, 140),
+                painter: UsageWeekPainter(
+                  rows: rows,
+                  start: start,
+                  end: end,
+                  now: widget.now,
+                  forecast: live ? widget.forecast : null,
+                ),
+              ),
+            ),
+          ),
+          if (widget.older != null) _controls(start, end),
+        ],
+      ),
+    );
+  }
+
+  Widget _controls(double start, double end) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      if (_error case final error?)
+        IconButton(
+          key: const Key('usage-week-retry'),
+          tooltip: error,
+          onPressed: () {
+            setState(() => _error = null);
+            unawaited(_read());
+          },
+          icon: const Icon(Icons.refresh, color: AppPalette.danger),
+        )
+      else if (_all == null)
+        Semantics(
+          label: 'Reading the older weeks from the PC',
+          child: const SizedBox.square(
+            key: Key('usage-week-loading'),
+            dimension: AppSpacing.md,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        )
+      else ...[
+        IconButton(
+          key: const Key('usage-week-before'),
+          tooltip: 'Week before',
+          onPressed: !_whole && _back < _most ? () => _step(1) : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${_day(start)} – ${_day(end)}',
+              style: const TextStyle(color: AppPalette.mutedOnDark),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const Key('usage-week-after'),
+          tooltip: 'Week after',
+          onPressed: !_whole && _back > 0 ? () => _step(-1) : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+        IconButton(
+          key: const Key('usage-week-whole'),
+          tooltip: 'All weeks',
+          isSelected: _whole,
+          onPressed: _most == 0 ? null : () => setState(() => _whole = !_whole),
+          icon: const Icon(Icons.zoom_out_map),
+          selectedIcon: const Icon(Icons.zoom_in_map),
+        ),
+      ],
+    ],
+  );
 }

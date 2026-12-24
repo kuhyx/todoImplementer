@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://todoimplementer.local/contracts/plan-weeks.schema.json",
+  "title": "GET /api/tokens/plan-weeks",
+  "description": "Every recorded change of the weekly plan limit (usage/history.py), in columns of one length.",
+  "type": "object",
+  "properties": {
+    "minutes": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "The first row's time in epoch minutes, then the minutes since the row before."
+    },
+    "percent": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "Share of the weekly limit used from that time on."
+    },
+    "estimated": {
+      "type": "array",
+      "items": {
+        "enum": [
+          0,
+          1
+        ]
+      },
+      "description": "1 = worked out from tokens or messages, not read from the plan."
+    }
+  },
+  "required": [
+    "minutes",
+    "percent",
+    "estimated"
+  ],
+  "additionalProperties": false
+}

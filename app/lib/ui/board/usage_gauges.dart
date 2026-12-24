@@ -55,13 +55,16 @@ String _usd(double v) => '\$${v.toStringAsFixed(2)}';
 /// The plan and credits rings.
 class UsageGauges extends StatelessWidget {
   /// Creates the rings.
-  const new({required this.board, this.usage, super.key});
+  const new({required this.board, this.usage, this.planWeeks, super.key});
 
   /// The board (credits and plan limit).
   final Board board;
 
   /// The newest `snap/usage`, if read.
   final Json? usage;
+
+  /// Reads the plan weeks before this one.
+  final ReadPlanWeeks? planWeeks;
 
   Widget _ring(
     BuildContext context,
@@ -115,6 +118,8 @@ class UsageGauges extends StatelessWidget {
                   rows: objs(usage!, 'week_history'),
                   end: numOf(w, 'resets_at'),
                   now: numOf(usage!, 'generated_at'),
+                  forecast: objOr(usage!, 'week_forecast'),
+                  older: planWeeks,
                 ),
             ],
           _row(
