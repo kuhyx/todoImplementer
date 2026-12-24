@@ -55,6 +55,20 @@
 - `flutter_parts.py` adds them up into the one you asked for.
 - `--branch-coverage` and `--merge-coverage` keep a run whole.
 
+## `flutter_warm.py` keeps the built packages
+
+- Each part builds `flutter` and all its packages first.
+- That took `20 s` in `kartka`.
+- So `flutter_warm.py` keeps the program of a green run.
+- The next run starts from it and needs `6 s`.
+- A new worktree gets it too.
+- Each run builds the files of the repo again.
+- A new version of a package needs a full build.
+- `~/.cache/todoImplementer/flutter-seeds` holds the files.
+- It keeps the last eight.
+- A failed build drops its file.
+- You can clear that folder at any time.
+
 ## `flutter_worker.gradle` speeds up a phone build
 
 - `gradle` runs one task of an app at a time.

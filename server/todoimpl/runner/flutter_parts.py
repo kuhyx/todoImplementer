@@ -12,7 +12,7 @@ package that asks for it, one generated file calls the main() of every test file
 A big suite gets one such file and one lcov file per part, and the parts' counts are added up: tutor's 257 files
 took 277 s as they were (f30d34f9).
 
-Standard library only: buildlock.py copies this file (and `LCOV`) next to the wrapper; the system python runs it.
+Standard library only: buildlock.py copies this file, `LCOV` and `WARM` next to the wrapper for the system python.
 """
 
 from __future__ import annotations
@@ -29,10 +29,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
+WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
@@ -227,6 +229,11 @@ def room(cgroup: str | None = None) -> int:
     return free
 
 
+def _beside(name: str) -> dict[str, Any]:
+    """Return what the script `name` beside this one defines: `python3 -I` cannot import it."""
+    return runpy.run_path(str(Path(__file__).with_name(name)))
+
+
 def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program each for coverage, else as it is."""
     at = command.index("test") + 1
@@ -260,7 +267,10 @@ def main(command: list[str]) -> int:
         signal.signal(number, stop)
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         outs = [Path(tmp) / str(part) for part in range(parts)]
-        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts), strict=True):
+        builds = _claim(parts)
+        dirs = [Path(f"build/part{n}" if n else "build") for n in builds]
+        seeds = _beside(WARM)["Seeds"](dirs, rest, coverage=coverage)
+        for out, build, dealt in zip(outs, builds, _share(files, parts), strict=True):
             share = [str(f) for f in dealt]
             if coverage:  # (the last path wins)
                 share = [f"--coverage-path={out}.info", str(_bundle(dealt) or dealt[0])]
@@ -276,11 +286,14 @@ def main(command: list[str]) -> int:
                         env=_settings(build),
                     )
                 )
+        seeds.start()
         codes = [run.wait() for run in runs]
         if written := [info for out in outs if (info := out.with_suffix(".info")).exists()]:
-            lcov = runpy.run_path(str(Path(__file__).with_name(LCOV)))  # `python3 -I` finds no file beside this one
+            lcov = _beside(LCOV)
             lcov["add_up"](written, lcov["asked"](rest))
-        return _report([out.read_text(encoding="utf-8", errors="replace") for out in outs], codes)
+        texts = [out.read_text(encoding="utf-8", errors="replace") for out in outs]
+        seeds.finish(codes, texts)
+        return _report(texts, codes)
 
 
 if __name__ == "__main__":

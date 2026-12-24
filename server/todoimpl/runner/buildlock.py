@@ -39,8 +39,8 @@ SLOTS_MARK = "@SLOTS@"
 WRAPPER = "buildlock.sh"
 ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written before that one
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
-# The wrapper runs a big one-compile test suite through the last one, which reads the first.
-PARTS = ("flutter_lcov.py", "flutter_parts.py")
+# The wrapper runs a big one-compile test suite through the last one, which reads the others.
+PARTS = ("flutter_lcov.py", "flutter_warm.py", "flutter_parts.py")
 SHIM_DIR = "shims"
 ENV_DIR = "shims-env"
 # Real build tools only (`fvm` runs its pinned flutter by path: unshimmed it dodged the lock, T2488).
