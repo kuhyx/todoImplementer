@@ -10,6 +10,11 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
 
+/// How long a pick may stay unanswered: then its chip goes back to what the
+/// PC last said and the sheet draws the refusal. With no limit, a pick to a
+/// PC that is off kept the chip selected with no sign (4789e9db-0).
+const kPickPatience = Duration(seconds: 15);
+
 /// One sheet's picks. The sheet keeps it for as long as it is open.
 class CardPicks {
   /// Creates the picks of one sheet.
@@ -21,7 +26,12 @@ class CardPicks {
   });
 
   /// Sends a relay call of the card.
-  final Future<RelayOutcome> Function(String kind, Json args) send;
+  final Future<RelayOutcome> Function(
+    String kind,
+    Json args, {
+    Duration? timeout,
+  })
+  send;
 
   /// Told of every refusal.
   final ValueChanged<RelayFailed> onError;
@@ -43,7 +53,7 @@ class CardPicks {
   Future<bool> _pick(String kind, Json args) async {
     draw(null);
     final pick = ++_newest;
-    final out = await send(kind, args);
+    final out = await send(kind, args, timeout: kPickPatience);
     if (out is! RelayFailed) return true;
     onError(out);
     if (pick == _newest) draw(out);

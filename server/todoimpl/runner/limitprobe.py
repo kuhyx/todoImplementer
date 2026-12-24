@@ -14,7 +14,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from todoimpl.credits import marks
-from todoimpl.usage import hold, oauth
+from todoimpl.usage import history, hold, oauth
 
 from . import limits
 
@@ -65,6 +65,7 @@ class LimitProbe:
             oauth.save(self.root, probe)
             if (week := probe.seven_day) is not None:  # the weekly reserve (T2533)
                 hold.apply_probe(self.root, week.utilization, week.resets_at, now)
+                history.record(self.root, week, now)
             if limits.active_until(self.root, now) is not None:
                 blocked = probe.blocked_until(now)
                 if blocked is None:

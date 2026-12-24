@@ -41,6 +41,30 @@
     "seven_day": {
       "$ref": "#/$defs/window"
     },
+    "week_history": {
+      "type": "array",
+      "description": "How the weekly window moved in this plan week, oldest first: a row holds until the next one, so an early reset is a drop. Only changes are kept. estimated: worked out from the token spend between two readings, not read from the plan.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "used": {
+            "type": "number",
+            "minimum": 0
+          },
+          "estimated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "used"
+        ],
+        "additionalProperties": false
+      }
+    },
     "overage": {
       "type": "object",
       "properties": {

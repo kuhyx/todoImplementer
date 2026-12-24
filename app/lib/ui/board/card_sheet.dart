@@ -172,8 +172,11 @@ class _CardSheetState extends State<CardSheet> {
     unawaited(feed.open().whenComplete(firstPicture.show));
   }
 
-  Future<RelayOutcome> _send(String kind, Json args) =>
-      widget.relay.send(kind, {'card': widget.card.id, 'args': args});
+  Future<RelayOutcome> _send(String kind, Json args, {Duration? timeout}) =>
+      widget.relay.send(kind, {
+        'card': widget.card.id,
+        'args': args,
+      }, timeout: timeout);
 
   Future<void> _settle(RelayOutcome out) async {
     if (out is RelayFailed) {
@@ -346,10 +349,10 @@ class _CardSheetState extends State<CardSheet> {
               if (failure != null) failureWords(failure),
               if (offers['send'] case final send?) ...[
                 if (panel)
-                  for (final (i, pick) in _picks.chips(
-                    offers['model'],
-                    offers['effort'],
-                  ).indexed)
+                  for (final (i, pick)
+                      in _picks
+                          .chips(offers['model'], offers['effort'])
+                          .indexed)
                     SingleChildScrollView(
                       key: ValueKey('sheet-pickers-$i'),
                       scrollDirection: Axis.horizontal,

@@ -156,7 +156,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | limit | the turn hit the plan limit | Paused: plan limit |
 | working | no `turn_duration` came since the last prompt | Working |
 | working | the transcript grew in the last 10 s | Working |
-| working | the turn is over but the pane says background agents or tasks still run ("Waiting for 8 background agents to finish", `status.background`; 1a0b134a-0 read "Says done" with 9 agents at work, 2026-12-22). Not the footer's `← N agents`: that is the switcher to the other sessions, on idle panes too (21b9c44a-0 sat in Working when done) | Working |
+| working | the turn is over but the pane says background agents or tasks still run ("Waiting for 8 background agents to finish", `status.background`; 1a0b134a-0, 2026-12-22), or "5 shells", up to 1 h after its last word (2ed6252f-0, 2026-12-24). Not the footer's `← N agents`: that is the switcher to the other sessions, on idle panes too (21b9c44a-0 sat in Working when done) | Working |
 | working | the context cap ended the session and the one that continues it is still on its way (`capped.pending`, DOCS-term-reboot.md) | Working |
 | needs | the turn is over, and its last words give him work | Needs you |
 | finished | the turn is over, with no work for him | Says done (Needs you) |

@@ -102,6 +102,49 @@ void main() {
     expect(find.byKey(const Key('gauge-limit-until')), findsOneWidget);
   });
 
+  testWidgets('21b9c44a the week is a graph with the reset as a drop', (
+    tester,
+  ) async {
+    const end = 1798189200.0; // Fri 25 Dec 2026, 10:00
+    const day = 86400.0;
+    const week = {
+      'generated_at': end - day,
+      'five_hour': null,
+      'seven_day': {'utilization': 0.5, 'resets_at': end, 'status': 'allowed'},
+      'week_history': [
+        {'at': end - 7 * day, 'used': 0.0},
+        {'at': end - 6 * day, 'used': 0.96, 'estimated': true},
+        {'at': end - 3 * day, 'used': 0.0},
+        {'at': end - 2 * day, 'used': 0.5},
+      ],
+    };
+    await _pump(tester, _board(), usage: week);
+    await tester.tap(find.byKey(const Key('gauge-plan')));
+    await tester.pumpAndSettle();
+    final graph = find.byKey(const Key('usage-week'));
+    final size = tester.getSize(graph);
+    // A point of the plot: days into the week, and the share of the limit.
+    Offset at(double days, double used) => Offset(
+      36 + days / 7 * (size.width - 36),
+      size.height - 16 - used * (size.height - 22),
+    );
+    expect(
+      graph,
+      paints..path(
+        includes: [at(2, 0.9), at(3.9, 0.9), at(5.5, 0.4)],
+        excludes: [at(0.5, 0.1), at(4.1, 0.1), at(5.5, 0.6), at(6.5, 0.1)],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no history is no graph', (tester) async {
+    await _pump(tester, _board(), usage: _usage);
+    await tester.tap(find.byKey(const Key('gauge-plan')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('usage-week')), findsNothing);
+  });
+
   testWidgets('credits at the cap are red; switched off they dim', (
     tester,
   ) async {

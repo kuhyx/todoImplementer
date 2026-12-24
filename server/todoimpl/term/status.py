@@ -12,6 +12,7 @@ Kinds, the first that fits wins:
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
   So does a turn that ended while its background agents or tasks run: the pane says "Waiting for 8
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
+  With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`.
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
 - `permission`: a `permission_prompt` notification came after the last transcript write.
 - `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`).
@@ -44,6 +45,11 @@ STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hoo
 BACKGROUND = re.compile(
     r"waiting for \d+ background (?:agents?|tasks?)|\b\d+ background tasks?\b", re.IGNORECASE
 )
+# The same footer when all of them are shells (or monitors): "bypass permissions on · 5 shells · ← 4 agents".
+SHELLS = re.compile(r"·\s*\d+ (?:shells?|monitors?)\s*(?:·|$)")
+# How long after its last write a session with only shells still counts as at work: a build that ends wakes
+# the session, a server it left on never does, and that card must reach him.
+SHELLS_WAIT = 3600.0
 FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
 UNSAFE = re.compile(r"[^A-Za-z0-9]")  # Claude Code names a project's dir by its cwd, every other char a dash
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
@@ -219,15 +225,16 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
-    if state == "working" or now - mtime < FRESH or (screen is not None and background(screen())):
+    quiet = now - mtime
+    if state == "working" or quiet < FRESH or (screen is not None and background(screen(), quiet)):
         return View("working", "", sid, path)
     return View("working", "", sid, path) if capped.pending(sid, now=now) else settled(reply, sid, path)
 
 
-def background(screen: str) -> bool:
-    """Say whether the pane's footer shows background agents or tasks still at work."""
+def background(screen: str, quiet: float = 0.0) -> bool:
+    """Say whether the pane's footer shows background work; `quiet` = seconds since the session last wrote."""
     tail = [ln for ln in screen.splitlines() if ln.strip()][-FOOTER:]
-    return any(BACKGROUND.search(ln) for ln in tail)
+    return any(BACKGROUND.search(ln) or (quiet < SHELLS_WAIT and SHELLS.search(ln)) for ln in tail)
 
 
 def _started(run_dir: Path, now: float) -> float:

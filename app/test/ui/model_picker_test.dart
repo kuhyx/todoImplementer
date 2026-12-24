@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/board/card_picks.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 
 import '../support/fakes.dart';
@@ -153,6 +154,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(chosen(tester, 'claude-sonnet-5-5'), isTrue);
     expect(find.byKey(const Key('sheet-failure')), findsNothing);
+  });
+
+  testWidgets('4789e9db a pick the PC never answers goes back, with a glyph', (
+    tester,
+  ) async {
+    final relay = await _open(tester, _picker());
+    relay.gate = Completer<void>(); // never completed: the PC is off
+    await tester.tap(find.byKey(const ValueKey('model-claude-fable-5-2')));
+    await tester.pump(kPickPatience - const Duration(seconds: 1));
+    expect(chosen(tester, 'claude-fable-5-2'), isTrue);
+    expect(find.byKey(const Key('sheet-failure')), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(chosen(tester, 'claude-opus-5-5'), isTrue);
+    expect(find.byKey(const Key('sheet-failure')), findsOneWidget);
   });
 
   testWidgets('4789e9db a pick survives closing the panel it sits in', (

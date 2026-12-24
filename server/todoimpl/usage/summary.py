@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.credits import route
 from todoimpl.runner.oneshot import spend as oneshot_spend
-from todoimpl.usage import hold, oauth
+from todoimpl.usage import history, hold, oauth
 from todoimpl.usage.autonomy import autonomy_summary
 from todoimpl.usage.cost import session_costs
 from todoimpl.usage.events import iter_events, keep, per_file, restore, stream_files
@@ -130,6 +130,7 @@ def usage_summary(
     return {
         "generated_at": now,
         **windows,
+        "week_history": history.this_week(root, windows["seven_day"]),
         "autonomy": autonomy_summary(root),
         "overage": overage,
         "limit": {

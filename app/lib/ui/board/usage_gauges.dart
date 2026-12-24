@@ -8,6 +8,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/ui/board/usage_week.dart';
 
 /// Plan use from 80 % on is a warning; a full window is red.
 const kPlanWarn = 0.8;
@@ -103,12 +104,19 @@ class UsageGauges extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (key, icon) in _windows)
-            if (_window(key) case final w?)
+            if (_window(key) case final w?) ...[
               _row(
                 icon,
                 '${(numOf(w, 'utilization') * 100).round()}%',
                 _when(numOf(w, 'resets_at')),
               ),
+              if (key == 'seven_day')
+                UsageWeek(
+                  rows: objs(usage!, 'week_history'),
+                  end: numOf(w, 'resets_at'),
+                  now: numOf(usage!, 'generated_at'),
+                ),
+            ],
           _row(
             Icons.toll_outlined,
             '${_usd(numOf(board.credits, 'spent_period_usd'))} / '
