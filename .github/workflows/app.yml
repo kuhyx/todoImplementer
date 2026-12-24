@@ -22,9 +22,9 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
-      - uses: kuhyx/utils/flutter-setup@flutter-setup-v1
+      - uses: kuhyx/utils/flutter-setup@flutter-setup-v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           working-directory: app
       - run: flutter pub get
       # lib/config/firebase_local.dart is gitignored; empty values are enough to test.
@@ -71,7 +71,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
 
