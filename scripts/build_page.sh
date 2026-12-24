@@ -12,5 +12,21 @@ if [[ ! -f lib/config/firebase_local.dart ]]; then
 	dart run tool/write_firebase_config.dart "${args[@]}"
 fi
 
+# A page already built from these very files stays: a deploy that changes only the server takes no build slot
+# (21b9c44a-0, 2026-12-24: such a deploy stood behind 17 other builds). FORCE=1 builds anyway.
+stamp=build/web/.built-from
+inputs() {
+	dart --version 2>&1
+	git ls-files -z --cached --others --exclude-standard -- . ':!test' ':!android' ':!integration_test' |
+		xargs -0 sha256sum lib/config/firebase_local.dart 2>/dev/null || true # a deleted file has no sum
+}
+key="$(inputs | sha256sum)"
+if [[ -z "${FORCE:-}" && -f build/web/main.dart.js && "$(cat "$stamp" 2>/dev/null)" == "$key" ]]; then
+	echo "build_page.sh: app/ is as the last page build had it: nothing to build"
+	exit 0
+fi
+rm -f "$stamp"
+
 # canvaskit comes from this server, not from Google's CDN: the page also opens with no internet.
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+printf '%s\n' "$key" >"$stamp"
