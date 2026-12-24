@@ -52,6 +52,8 @@ kuhy wants to send a prompt to each session on each device (2026-12-24).
 - When `claude` waits for a prompt in `Terminator`, the device moves it to `tmux`.
 - When `claude` works in `Terminator`, the device takes no prompt.
 - Then the board shows the cause.
+- A slow link can take 45 seconds to send one back.
+- So the board waits 25 seconds to get in, then 120 more.
 - When the device sends nothing back, the board tells kuhy.
 - The board drops `laptop-` from the name to get the `ssh` host.
 - The file `~/.ssh/config` must list that host.

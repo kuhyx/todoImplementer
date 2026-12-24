@@ -33,8 +33,9 @@ from .result import MutationResult, to_payload
 if TYPE_CHECKING:
     from .parse import Session
 
-CONNECT_S: Final = 8  # a closed lid answers nothing: say so soon
-ANSWER_S: Final = 60.0  # the device's scan, a claude that takes 15 s to stop, tmux
+# Measured to the laptop on mobile data (2026-12-24): the key exchange took 8.4 s, a whole refusal 7 to 45 s.
+CONNECT_S: Final = 25  # ssh counts the key exchange too; a closed lid is named after this long
+ANSWER_S: Final = 120.0  # the login, the device's scan, a claude that takes 15 s to stop, tmux
 BYTES_PER_S: Final = 500_000  # attachments go up at least this fast
 COMMAND: Final = "cd ~/src/todoImplementer/server && exec ../.venv/bin/python -m todoimpl.sessions.remote"
 LOCK = threading.Lock()  # two sends into one session, one after the other: the second is a paste
