@@ -177,3 +177,12 @@ The board had run those low cards on its own.
   The end of that build frees the card.
 - We keep the old rules for `dead` lines, `board` spots and `parked` lines.
   We keep the hold cap and the `--queue` list as well.
+
+## Why the lock has three slots
+
+We timed 108 builds on 2026-12-24.
+The PC held one, two or three builds at a time.
+Each build kept 81 to 84 % of its full speed.
+The count of builds did not change that.
+So three slots do the most work.
+Two slots would do a third less.
