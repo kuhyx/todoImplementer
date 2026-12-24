@@ -116,6 +116,8 @@ Then it counts all of that time as the build's own.
 - The `Detail` line shows the `CPU` time, the wait, and the `load`.
 - Else the board adds one count to its own `pc-overloaded` bug.
 - All repos share this bug, and it asks for less work on the PC.
+- An app window that froze while the PC stood still adds a count, too.
+- `errors/overload.py` adds up the counts of all apps.
 - The board adds one line to `$TODOIMPL_HOME/heavy-builds.jsonl` for each build past `60 s`.
 - The line gives the build a `verdict`, `slow` or `overload`.
 

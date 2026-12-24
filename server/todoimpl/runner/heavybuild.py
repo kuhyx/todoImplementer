@@ -7,8 +7,8 @@ one of the card that ran it (its run dir's state.json). The errors loop turns ea
 (DOCS-errors-stalls.md): make this build finish under 60 s.
 
 Only a build that would take over `LIMIT` s with the PC to itself is its repo's problem (kuhy, 2026-12-24;
-`contention.py`). One that was only slow because other work took the CPU counts in the board's own record
-`OVERLOADED`, one for all repos. Every build over `LIMIT` s, of both sorts, is a line in `<run root>/LOG`.
+`contention.py`). One that was only slow because other work took the CPU counts in the board's own record,
+one for all repos (`errors/overload.py`). Every build over `LIMIT` s, of both sorts, is a line in `<run root>/LOG`.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
+from todoimpl.errors import overload as full
 from todoimpl.errors.sources import state_base
 from todoimpl.runner.files import read_json
 from todoimpl.sessions import origin
@@ -38,10 +39,6 @@ MESSAGE = "a build held a build slot for over 60 s ({what}); make it finish unde
 STEPS = frozenset({"run", "exec"})  # `uv run pytest`, `pnpm exec vitest`: the step is the next word
 CHILDREN = "children"
 LOG = "heavy-builds.jsonl"  # under the run root: one line per build that held a slot for over LIMIT s
-BOARD = "kuhyx/todoImplementer"
-OVERLOADED = "pc-overloaded"  # the one record of builds that were slow only because the PC was full
-OVERLOAD_KIND = "pc.overload"
-OVERLOAD = "builds held a build slot for over 60 s only because other work on the PC took the CPU"
 NOT_APP = re.compile(r"[^a-z0-9_-]+")
 
 
@@ -125,9 +122,8 @@ def file(ticket: Ticket, repo: str, now: float, meter: Meter | None = None) -> N
 def overload(ticket: Ticket, repo: str, now: float, meter: Meter) -> None:
     """Count a build that was slow only because the PC was full: one record of the board for all repos."""
     detail = f"last: {repo}, card {ticket.card}, {meter.wall:.0f} s ({meter.text()}): {ticket.command}"
-    _count(
-        _app(BOARD), BOARD, OVERLOADED, now, {"kind": OVERLOAD_KIND, "message": OVERLOAD, "detail": detail}
-    )
+    new = {"kind": full.KIND, "message": full.MESSAGE, "detail": detail}
+    _count(full.APP, full.BOARD, full.SIGNATURE, now, new)
 
 
 def note(root: Path, ticket: Ticket, repo: str | None, meter: Meter) -> None:

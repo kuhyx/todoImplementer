@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.credits import setting
 
-from . import adapters
+from . import adapters, overload
 from .adapters import SourceError
 
 if TYPE_CHECKING:
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.errors")
 KEY = "error_sources"
+UNKNOWN = "app-errors: unknown error"  # what `app-errors resolve` says of an error the ingest never had
 HOOK_TIMEOUT = 120.0
 ADAPTERS = ("kartka", "contract")
 
@@ -133,14 +134,17 @@ def read(source: Source) -> list[AppError]:
 
 
 def records(found: Iterable[Source]) -> list[tuple[Source, AppError]]:
-    """Return (source, record) for every readable source; a broken one is logged and skipped."""
+    """Return (source, record) for every readable source; a broken one is logged and skipped.
+
+    What was slow only because the PC was full is one record of the board (`overload.py`).
+    """
     out: list[tuple[Source, AppError]] = []
     for source in found:
         try:
             out += [(source, record) for record in read(source)]
         except SourceError as exc:
             log.warning("error source %s skipped: %s", source.app, exc)
-    return out
+    return overload.fold(out)
 
 
 def _run(template: Sequence[str], **fields: str) -> subprocess.CompletedProcess[str] | None:
@@ -156,11 +160,15 @@ def _run(template: Sequence[str], **fields: str) -> subprocess.CompletedProcess[
 
 
 def resolve(source: Source, signature: str) -> bool:
-    """Close the error at its origin; True when there is nothing to call or the hook exits 0."""
+    """Close the error at its origin; True when there is nothing to call or to close, or the hook exits 0.
+
+    The board's own reports (heavy builds, slow steps) name the app too, and the ingest does not know their
+    signatures. That was a failure: 16 fixed tickets stayed `shipped` and could never open again (2026-12-24).
+    """
     if not source.resolve:
         return True
     done = _run(source.resolve, signature=signature)
-    return done is not None and done.returncode == 0
+    return done is not None and (done.returncode == 0 or UNKNOWN in done.stderr)
 
 
 def build_of(source: Source, repo_dir: Path, commit: str) -> int:
