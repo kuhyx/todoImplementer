@@ -8,11 +8,14 @@ import mimetypes
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from urllib.parse import unquote
 
 from .pack import coding
 from .reply import Reply
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # The app's own pages: each path is index.html, and the app opens the page its URL names (app/lib/shell).
 PAGES = frozenset({"sessions", "usage", "issues", "gateway"})
@@ -75,10 +78,13 @@ class StaticSite:
             return page.replace("</head>", f"{missing}</head>", 1)
         return missing + page
 
-    def serve(self, url_path: str, *, local: bool = False) -> Reply | None:
+    def serve(
+        self, url_path: str, *, local: bool = False, still: Callable[[], str] | None = None
+    ) -> Reply | None:
         """Return the file for url_path, or None when it is missing or outside the root.
 
         `local` says the request came from the PC (loopback Host); only then does a page carry the local flag.
+        `still` draws what the page shows until the app runs (`still.py`).
         """
         rel = unquote(url_path).lstrip("/") or "index.html"
         if "\x00" in rel:
@@ -92,8 +98,10 @@ class StaticSite:
         if ctype.startswith("text/"):
             ctype += "; charset=utf-8"
         if target.suffix == ".html":
-            body = self._index(target.read_text(encoding="utf-8"), local=local).encode()
-            return Reply(200, body, ctype, (("Cache-Control", "no-store"),))
+            page = self._index(target.read_text(encoding="utf-8"), local=local)
+            if still is not None:
+                page = page.replace("<body>", "<body>" + still(), 1)
+            return Reply(200, page.encode(), ctype, (("Cache-Control", "no-store"),))
         # No name in a Flutter build carries a hash, so nothing may be used across a deploy unasked: the
         # browser asks each time and gets a 304 for a file it already has (9 MB of script and wasm a load).
         headers = (("Cache-Control", "no-cache"), ("ETag", self._tag(target)))

@@ -10,6 +10,7 @@ class PageEnv {
     required this.build,
     this.path = '/',
     this.hash = '',
+    this.still = false,
   });
 
   /// `X-Todoimpl-Token` of every POST.
@@ -23,6 +24,10 @@ class PageEnv {
 
   /// The URL hash without `#` (`task=T12`).
   final String hash;
+
+  /// Whether the server drew the board into the page (`http/still.py`): it is
+  /// what the reader sees until the app's first frame.
+  final bool still;
 
   /// The same page at [address] (`/usage#t=1`).
   PageEnv at(String address) {

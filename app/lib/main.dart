@@ -22,7 +22,7 @@ void main() {
     return;
   }
   final page = pageEnv;
-  if (page?.path == '/') firstPicture.hold();
+  if (page?.path == '/') firstPicture.hold(still: page!.still);
   runApp(
     TodoImplementerApp(
       address: bar == null ? null : PageAddress(bar),

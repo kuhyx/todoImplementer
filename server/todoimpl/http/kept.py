@@ -102,6 +102,13 @@ class Kept:
             assert self._reply is not None  # noqa: S101 - fresh() is only true after a build
             return self._reply
 
+    def glance(self) -> Reply | None:
+        """Return the answer at hand without a wait and have a new one built; None while there is none."""
+        with self._cond:
+            if self._reply is None or time.monotonic() - self._ended >= self._share:
+                self._start()
+            return self._reply
+
     def held(self, tag: str, wait: float) -> Reply:
         """Return the first answer whose ETag is not `tag`, or after `wait` s the one there is."""
         end = time.monotonic() + wait

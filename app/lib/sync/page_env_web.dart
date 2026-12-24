@@ -47,6 +47,7 @@ PageEnv? get pageEnv {
     build: _meta('todoimpl-build') ?? '',
     path: _location.pathname,
     hash: hash.startsWith('#') ? hash.substring(1) : hash,
+    still: _query('#still') != null,
   );
 }
 

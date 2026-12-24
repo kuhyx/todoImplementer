@@ -9,12 +9,13 @@ import 'package:flutter/widgets.dart';
 class FirstPicture {
   Timer? _cap;
 
-  /// Draws nothing until [show], for [most] at the longest: a slow PC still
-  /// gets its loader.
-  void hold({Duration most = const Duration(milliseconds: 400)}) {
+  /// Draws nothing until [show], for 0.4 s at the longest: a slow PC still
+  /// gets its loader. With [still] the reader sees the server's picture of the
+  /// board meanwhile, which a loader would only replace: then up to 3 s.
+  void hold({bool still = false}) {
     if (_cap != null) return;
     WidgetsBinding.instance.deferFirstFrame();
-    _cap = Timer(most, show);
+    _cap = Timer(Duration(milliseconds: still ? 3000 : 400), show);
   }
 
   /// Draws from now on.

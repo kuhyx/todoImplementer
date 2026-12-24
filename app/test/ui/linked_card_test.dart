@@ -111,4 +111,20 @@ void main() {
     expect(tester.binding.sendFramesToEngine, isTrue);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+
+  testWidgets("the server's still board stays longer than a loader's wait", (
+    tester,
+  ) async {
+    tester.binding.resetFirstFrameSent();
+    firstPicture.hold(still: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BoardPage(relay: FakeRelay())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(tester.binding.sendFramesToEngine, isFalse);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.sendFramesToEngine, isTrue);
+  });
 }

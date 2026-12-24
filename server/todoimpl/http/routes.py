@@ -22,6 +22,7 @@ from .backend import ERROR_CODES, BackendError
 from .kept import Kept
 from .late import Late
 from .reply import Reply, error_reply, json_reply
+from .still import Still
 from .tokens_kept import TokensKept
 
 if TYPE_CHECKING:
@@ -140,6 +141,7 @@ class Router:
             ),
             sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self)), share=share),
         }
+        self.still = Still(self.kept["/api/board"].glance)
         self.tokens = TokensKept(lambda p, q: tokens_api.handle(p, q), store and store / "tokens")  # noqa: PLW0108 - read late
         self._simple: dict[str, Callable[[], Reply]] = {
             "/version": self._version,
@@ -189,8 +191,10 @@ class Router:
             return _guard(lambda: self.tokens.get(path, parts.query))
         if (reply := self._task_route(path)) is not None:
             return reply
-        if not path.startswith("/api/") and (static := self.site.serve(path, local=local)) is not None:
-            return static
+        if not path.startswith("/api/"):
+            static = self.site.serve(path, local=local, still=self.still if path == "/" else None)
+            if static is not None:
+                return static
         return error_reply("not_found", "no such route")
 
     def _task_route(self, path: str) -> Reply | SseReply | None:

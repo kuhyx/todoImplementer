@@ -23,6 +23,38 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
 - **Nothing is drawn twice.** The first picture is the board, or the card a link names with its session read, not a loader,
   the board and an empty card before it (`app/lib/ui/board/first_picture.dart`). After 0.4 s without it the loader shows.
 
+## The page holds a first view of the board
+
+The server sends the first `14 KB` at once.
+The browser gets the rest in a next step.
+The app needs `2.6 MB`.
+So `http/still.py` draws the board in the page.
+You see your cards before the app loads.
+
+- The page and the view need less than `14 KB`.
+- The view drops cards until it fits `BUDGET`.
+- The view must match the app.
+  A change to `card_tile.dart`, `board_view.dart` or `fit_grid.dart` needs a change to `still.py`.
+- `Kept.glance()` gives the last board and starts a new build.
+- The first frame of the app hides the view.
+- `main.dart` holds that frame for `3 s` at most.
+- A link to a card hides the view at once.
+
+## The server sends less and holds less
+
+| What | Before | Now |
+| --- | --- | --- |
+| The same board, read again | `225 KB` | `0` |
+| The session list with one new line | `489 KB` | `0.6 KB` |
+| RAM of the server | `590 MB` | `170 MB` |
+
+- Each board the server sends has a tag (`http/pack.py`).
+- If your page has that tag, the server sends `304`.
+- The server holds a board read until the board has news.
+- Chrome keeps the last board, so the server sends just the new parts.
+- The scan skips a folder with no new file (`sessions/scan.py`).
+- The server gives RAM back (`memory.py`).
+
 ## How a message survives
 
 - The boxes of a card, a session and a new session save each change (`DraftKeeper.message` in

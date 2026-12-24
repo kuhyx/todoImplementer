@@ -1,4 +1,4 @@
-"""Small answers: one tag per content, zstd or gzip on the wire (DOCS-page-load.md, "The board itself is light").
+"""Small answers: one tag per content, zstd or gzip on the wire (DOCS-page-load.md, "The server sends less").
 
 A page that asks with `Prefer: delta` also gets each answer as the dictionary of the next one (RFC 9842, Chromium
 130 and newer): the next one then goes out as its difference to the one the browser holds, 0.6 KB instead of
