@@ -96,6 +96,11 @@ def _tree(pid: int) -> list[int]:
     return [pid] + [p for kid in kids for p in _tree(kid)]
 
 
+def _signal(pid: int, number: signal.Signals) -> None:
+    with contextlib.suppress(ProcessLookupError):  # a wrapper's short-lived child ended and was reaped meanwhile
+        os.kill(pid, number)
+
+
 def test_t2164_a_later_arrival_never_overtakes_a_waiter_slow_to_wake(
     world: dict[str, str], tmp_path: Path
 ) -> None:
@@ -106,13 +111,13 @@ def test_t2164_a_later_arrival_never_overtakes_a_waiter_slow_to_wake(
     (slow,) = _queue_up(world, tmp_path, ["SLOW"])
     stopped = _tree(slow.pid)
     for pid in stopped:
-        os.kill(pid, signal.SIGSTOP)
+        _signal(pid, signal.SIGSTOP)
     go.touch()
     assert holder.wait(timeout=30) == 0
     late = _start(world, "LATE", tmp_path)
     time.sleep(0.5)  # the newcomer has every chance to jump the queue now
     for pid in reversed(stopped):  # children first: a running parent reaps an ended one
-        os.kill(pid, signal.SIGCONT)
+        _signal(pid, signal.SIGCONT)
     assert (slow.wait(timeout=30), late.wait(timeout=30)) == (0, 0)
     assert [line for line in _log(world) if line.startswith("start")] == [
         "start H",
