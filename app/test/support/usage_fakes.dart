@@ -24,9 +24,35 @@ class FakeUsageRelay implements UsageRelay {
     yield* usageOut.stream;
   }
 
+  /// Kept answers by `path?query`, or by path for any query.
+  final Map<String, Json> keptAnswers = {};
+
+  /// The kept usage snapshot.
+  Json? keptSnap;
+
+  /// While set, no `tokens` answer arrives before it completes.
+  Completer<void>? hold;
+
+  @override
+  Json? kept(String path, String query) =>
+      keptAnswers['$path?$query'] ?? keptAnswers[path];
+
+  @override
+  Json? keptUsage() => keptSnap;
+
+  @override
+  Future<RelayOutcome> freshUsage() async {
+    await hold?.future;
+    // As a relay that reads `usage().first` does once the link is gone.
+    if (usageOut.isClosed) throw StateError('no usage');
+    if (lastUsage case final u?) return RelayOk(u);
+    return const RelayFailed(code: 'offline', error: 'no usage', retry: true);
+  }
+
   @override
   Future<RelayOutcome> tokens(String path, String query) async {
     asked.add((path, query));
+    await hold?.future;
     return answers[path] ??
         const RelayFailed(code: 'offline', error: 'no answer', retry: true);
   }

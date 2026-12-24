@@ -22,6 +22,7 @@ from .backend import ERROR_CODES, BackendError
 from .kept import Kept
 from .late import Late
 from .reply import Reply, error_reply, json_reply
+from .tokens_kept import TokensKept
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -134,6 +135,7 @@ class Router:
             ),
             sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self))),
         }
+        self.tokens = TokensKept(lambda p, q: tokens_api.handle(p, q), store and store / "tokens")  # noqa: PLW0108 - read late
         self._simple: dict[str, Callable[[], Reply]] = {
             "/version": self._version,
             **{path: kept.get for path, kept in self.kept.items()},
@@ -172,7 +174,7 @@ class Router:
         if handler is not None:
             return _guard(handler)
         if path == tokens_api.PREFIX or path.startswith(tokens_api.PREFIX + "/"):
-            return _guard(lambda: self._tokens(path, parts.query))
+            return _guard(lambda: self.tokens.get(path, parts.query))
         if (reply := self._task_route(path)) is not None:
             return reply
         if not path.startswith("/api/") and (static := self.site.serve(path, local=local)) is not None:
@@ -188,12 +190,6 @@ class Router:
         if match := TASK_PATH.fullmatch(path):
             return _guard(lambda: self._task(match.group(1)))
         return None
-
-    @staticmethod
-    def _tokens(path: str, query: str) -> Reply:
-        """Serve the token-spend API; it owns its own status codes and body shapes."""
-        status, body = tokens_api.handle(path, query)
-        return json_reply(body, int(status))
 
     def _task(self, id8: str) -> Reply:
         if not CARD_ID.fullmatch(id8):

@@ -6,6 +6,7 @@
     "index": {
       "type": "object", "description": "GET /api/tokens: panel list, filter options, data coverage, A/B banner.",
       "properties": {
+        "as_of": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/as_of"}, "stale": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/stale"},
         "panels": {
           "type": "array",
           "items": {

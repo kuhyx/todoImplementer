@@ -152,6 +152,16 @@ class HttpRelay implements BoardRelay, UsageRelay {
   Future<RelayOutcome> tokens(String path, String query) =>
       send('tokens', {'path': path, 'query': query});
 
+  // The page is served by the PC it asks: nothing is kept for it.
+  @override
+  Json? kept(String path, String query) => null;
+
+  @override
+  Json? keptUsage() => null;
+
+  @override
+  Future<RelayOutcome> freshUsage() async => RelayOk(await usage().first);
+
   @override
   Future<RelayOutcome> send(
     String kind,

@@ -7,15 +7,18 @@ this joins that to the store's per-session cost over the request's window.
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.board.state import run_root
 from todoimpl.tokens.items import SessionItem, session_items
+from todoimpl.tokens.stream_cache import StreamCache
 from todoimpl.tokens_api import ships
 
 if TYPE_CHECKING:
     import sqlite3
     from collections.abc import Callable
+    from pathlib import Path
 
     from todoimpl.tokens_api.db import Filters
 
@@ -25,9 +28,18 @@ _SQL = (
 )
 
 
+@cache
+def _streams(root: Path) -> StreamCache:
+    return StreamCache(root / "kept" / "streams.json")
+
+
 def lookup(conn: sqlite3.Connection) -> dict[str, SessionItem]:
     """Return ``session_id -> SessionItem`` for the runs under the run root."""
-    return {row.session_id: row for row in session_items(conn, run_root())}
+    root = run_root()
+    streams = _streams(root)
+    found = {row.session_id: row for row in session_items(conn, root, streams.sessions)}
+    streams.save()
+    return found
 
 
 def _group(rows: dict[tuple[str, ...], list[float]], names: tuple[str, ...]) -> list[dict[str, Any]]:

@@ -81,6 +81,7 @@
       "allOf": [{"$ref": "#/$defs/base"}], "type": "object",
       "description": "GET /api/tokens/items: cost per todoImplementer item, repo and stage.",
       "properties": {
+        "as_of": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/as_of"}, "stale": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/stale"},
         "items": {"type": "array", "items": {"$ref": "#/$defs/item_row"}},
         "repos": {"type": "array", "items": {"$ref": "#/$defs/repo_row"}},
         "stages": {"type": "array", "items": {"$ref": "#/$defs/stage_row"}}, "total_usd": {"type": "number"},
@@ -141,7 +142,9 @@
       "allOf": [
         {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/experiment"},
         {
-          "properties": {"_tables": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/tables_meta"}},
+          "properties": {
+        "as_of": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/as_of"}, "stale": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/stale"},
+        "_tables": {"$ref": "https://todoimplementer.local/contracts/tokens-common.schema.json#/$defs/tables_meta"}},
           "required": ["_tables"]
         }
       ],

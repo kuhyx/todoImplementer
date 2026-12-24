@@ -139,11 +139,14 @@ def test_main_ctrl_c_exits_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
     assert http_main.main([]) == 0
 
 
+_ROUTER = types.SimpleNamespace(tokens=types.SimpleNamespace(warm=lambda: None))
+
+
 def test_serve_without_on_ready_closes_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[str] = []
 
     class Stub:
-        router = None  # serve() hands it to the relay, which stays off in tests
+        router = _ROUTER  # serve() warms its tokens answers and hands it to the relay (off in tests)
 
         def serve_forever(self) -> None:
             events.append("served")
@@ -160,7 +163,7 @@ def test_serve_defaults_the_build_to_git(monkeypatch: pytest.MonkeyPatch) -> Non
     seen: dict[str, Any] = {}
 
     class Stub:
-        router = None  # serve() hands it to the relay, which stays off in tests
+        router = _ROUTER  # serve() warms its tokens answers and hands it to the relay (off in tests)
 
         def serve_forever(self) -> None:
             return None

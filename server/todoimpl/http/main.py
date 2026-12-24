@@ -83,6 +83,7 @@ def serve(
     )
     if isinstance(backend, Late):
         backend.start_loading(server.shutdown)
+    threading.Thread(target=server.router.tokens.warm, name="tokens-warm", daemon=True).start()
     relay.start(server.router, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
     try:
         server.serve_forever()

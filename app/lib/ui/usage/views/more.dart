@@ -104,7 +104,10 @@ Future<List<UsageBlock>> genericView(ViewContext c, String name) async {
   final d = await panel(c, name);
   final scalars = [
     for (final MapEntry(:key, :value) in d.entries)
-      if (key != 'filters' && (value is num || value is String)) (key, value),
+      if (key != 'filters' &&
+          key != 'as_of' &&
+          (value is num || value is String))
+        (key, value),
   ];
   return [
     if (scalars.isNotEmpty)

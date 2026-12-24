@@ -36,3 +36,18 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
   open page with "bad token" after every deploy.
 
 The text of a part edit (`part_edit.dart`) is not kept: it stays in the open sheet only.
+
+## Statistics (kuhy, 2026-12-24: "it should take no longer than 1 second")
+
+Before: `/api/tokens/items` parsed 5.5 GB of streams on every request (over 100 s), nothing was kept on the PC or
+the phone, and each tap showed a spinner for a full build plus the relay round trip.
+
+- **Streams are read once** (`tokens/stream_cache.py`, `kept/streams.json`): only appended bytes are parsed.
+- **Answers are kept on the PC** (`http/tokens_kept.py`) for the index, items, A/B and panels, unfiltered ones also
+  in `kept/tokens/`. An answer is served while the store has not moved and it is under 60 s old; else it is
+  rebuilt, and after 0.2 s the old one goes out. Bodies carry `as_of` and `stale`. Nothing is rebuilt unasked;
+  a start builds only the tabs' answers that were never saved (`warm`).
+- **The phone keeps each tab's answer** (`app/lib/sync/usage_relay.dart`, unfiltered only; over 300,000 characters,
+  50 rows a table) and draws it first (`ui/usage/phases.dart`). With nothing kept, sessions and anomalies ask for
+  50 rows first. `ui/usage/freshness.dart` shows a bar while reading, the age of an old copy and a failed refresh;
+  a `stale` answer is asked for once more after 8 s.

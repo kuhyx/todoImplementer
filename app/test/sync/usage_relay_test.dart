@@ -143,4 +143,60 @@ void main() {
       unawaited(sub.cancel());
     });
   });
+
+  group('kept tokens answers', () {
+    late _FakeLocalCopy local;
+    late Json answer;
+
+    RtdbUsageRelay relay({ReadNode? read}) => RtdbUsageRelay(
+      send: (kind, body) async => RelayOk(answer),
+      read: read ?? () async => null,
+      moves: () => const Stream.empty(),
+      local: local,
+    );
+
+    setUp(() {
+      local = _FakeLocalCopy();
+      answer = {'as_of': 1.0};
+    });
+
+    test("a tab's unfiltered answer is kept, others are not", () async {
+      final r = relay();
+      await r.tokens('/panel/overview', 't.daily.limit=0');
+      await r.tokens('/items', 'cwd=a');
+      await r.tokens('/session/k', '');
+      await r.tokens('/panel/sessions', 't.sessions.limit=50');
+      expect(r.kept('/panel/overview', 't.daily.limit=0'), answer);
+      expect(r.kept('/items', 'cwd=a'), isNull);
+      expect(r.kept('/session/k', ''), isNull);
+      expect(r.kept('/panel/sessions', 't.sessions.limit=50'), isNull);
+    });
+
+    test('a huge answer is kept cut, and says so', () async {
+      answer = {
+        'rows': [
+          for (var i = 0; i < 400; i++) {'t': 'x' * 1000},
+        ],
+        '_tables': {
+          'rows': {'matched': 400, 'shown': 400},
+        },
+      };
+      final r = relay();
+      await r.tokens('/panel/levers', 't.rows.limit=0');
+      final kept = r.kept('/panel/levers', 't.rows.limit=0')!;
+      expect(kept['rows'], hasLength(kKeptRows));
+      expect(kept['_tables'], {
+        'rows': {'matched': 400, 'shown': kKeptRows},
+      });
+    });
+
+    test('freshUsage reads and keeps; a failed read is refused', () async {
+      final r = relay(read: () async => {'n': 1});
+      expect((await r.freshUsage() as RelayOk).data, {'n': 1});
+      expect(r.keptUsage(), {'n': 1});
+      final off = relay(read: () => throw StateError('offline'));
+      expect(await off.freshUsage(), isA<RelayFailed>());
+      expect(await relay().freshUsage(), isA<RelayFailed>());
+    });
+  });
 }

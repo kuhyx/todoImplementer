@@ -32,7 +32,10 @@ def test_tokens_status_and_body_pass_through(live: Live, monkeypatch: pytest.Mon
     monkeypatch.setattr(router, "handle", fake)
     for path in ("/api/tokens", "/api/tokens/session/abc"):
         r = call(live.port, "GET", f"{path}?cwd=x")
-        assert (r.status, r.json()) == (200, {"panels": []})
+        body = r.json()
+        if path == "/api/tokens":  # a kept answer says its age; a drill-down passes untouched
+            assert (body.pop("stale"), body.pop("as_of") > 0) == (False, True)
+        assert (r.status, body) == (200, {"panels": []})
     assert seen == [("/api/tokens", "cwd=x"), ("/api/tokens/session/abc", "cwd=x")]
 
 

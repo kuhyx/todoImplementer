@@ -118,17 +118,23 @@ String _models(Json row) {
 
 /// Every session.
 Future<List<UsageBlock>> sessionsView(ViewContext c, String _) async {
-  final rows = objs(await panel(c, 'sessions', ['sessions']), 'sessions');
-  double sum(String k) => rows.fold(0, (s, r) => s + numOf(r, k));
+  final d = await panel(c, 'sessions', ['sessions']);
+  final rows = objs(d, 'sessions');
+  // A first page (or a cut kept copy) has the count but not the sums.
+  final meta = objOr(objOr(d, '_tables') ?? const {}, 'sessions') ?? const {};
+  final matched = numOf(meta, 'matched').toInt();
+  final partial = matched > rows.length;
+  String sum(String k) =>
+      partial ? dash : usd(rows.fold<double>(0, (s, r) => s + numOf(r, k)));
   return [
     TilesBlock([
-      UsageTile(Icons.terminal, 'Sessions', '${rows.length}'),
-      UsageTile(Icons.attach_money, 'Spend', usd(sum('usd'))),
       UsageTile(
-        Icons.smart_toy_outlined,
-        'Subagent spend',
-        usd(sum('usd_sub')),
+        Icons.terminal,
+        'Sessions',
+        '${partial ? matched : rows.length}',
       ),
+      UsageTile(Icons.attach_money, 'Spend', sum('usd')),
+      UsageTile(Icons.smart_toy_outlined, 'Subagent spend', sum('usd_sub')),
     ]),
     TableBlock(
       id: 'sessions',

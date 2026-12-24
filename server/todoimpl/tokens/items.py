@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import sqlite3
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
 STREAM_SUFFIX = ".stream.jsonl"
@@ -75,11 +75,11 @@ def stage_of(stream: Path) -> str:
     return stream.name.removesuffix(STREAM_SUFFIX).rsplit("-", 1)[0]
 
 
-def _run_sessions(run_root: Path) -> Iterator[tuple[str, str, str, str]]:
+def _run_sessions(run_root: Path, read: Callable[[Path], list[str]]) -> Iterator[tuple[str, str, str, str]]:
     for run_dir in sorted(p for p in run_root.glob("*") if p.is_dir()):
         repo = _repo_of(run_dir)
         for stream in sorted(run_dir.glob(f"*{STREAM_SUFFIX}")):
-            for sid in stream_sessions(stream):
+            for sid in read(stream):
                 yield sid, run_dir.name, repo, stage_of(stream)
 
 
@@ -92,10 +92,12 @@ def costs(conn: sqlite3.Connection, ids: list[str]) -> dict[str, tuple[float, in
     return {key: (usd, calls) for key, usd, calls in rows}
 
 
-def session_items(db: sqlite3.Connection, run_root: Path) -> list[SessionItem]:
+def session_items(
+    db: sqlite3.Connection, run_root: Path, read: Callable[[Path], list[str]] = stream_sessions
+) -> list[SessionItem]:
     """Map each session under ``run_root`` to item, repo, stage and store cost (first stream wins)."""
     seen: dict[str, tuple[str, str, str]] = {}
-    for sid, item, repo, stage in _run_sessions(run_root):
+    for sid, item, repo, stage in _run_sessions(run_root, read):
         seen.setdefault(sid, (item, repo, stage))
     priced = costs(db, list(seen))
     return [

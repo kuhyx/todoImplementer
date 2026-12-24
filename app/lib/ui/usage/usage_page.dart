@@ -14,8 +14,10 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/filter_sheet.dart';
+import 'package:todo_implementer/ui/usage/freshness.dart';
 import 'package:todo_implementer/ui/usage/glyphs.dart';
 import 'package:todo_implementer/ui/usage/pager.dart';
+import 'package:todo_implementer/ui/usage/phases.dart';
 import 'package:todo_implementer/ui/usage/views/load.dart';
 
 /// One-word tooltip for each tab icon.
@@ -51,16 +53,117 @@ class _UsagePageState extends State<UsagePage> {
   final List<UsageRoute> _stack = [const UsageRoute(UsageView.overview)];
   UsageFilters _filters = const UsageFilters();
   final Map<String, TableState> _tables = {};
-  late Future<List<UsageBlock>> _blocks = _load()..ignore();
+
+  /// What is on screen; null while there is nothing to show yet.
+  List<UsageBlock>? _blocks;
+  Object? _error;
+  bool _busy = true;
+
+  /// The build time (epoch seconds) of what is shown, when the PC said it.
+  double? _asOf;
+
+  /// Whether what is shown is the kept copy.
+  bool _kept = false;
+
+  int _load = 0;
+  Timer? _again;
+  DateTime _loaded = DateTime.now();
+  bool _visible = true;
 
   UsageRoute get _route => _stack.last;
 
-  Future<List<UsageBlock>> _load() =>
-      loaderFor(_route.view)(ViewContext(widget.relay, _filters), _route.arg);
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
 
-  void _reload() => setState(() {
-    _blocks = _load()..ignore();
-  });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Back on the statistics tab: keep the content and read it again.
+    final visible = Visibility.of(context);
+    final due = DateTime.now().difference(_loaded) > kShownFresh;
+    if (visible && !_visible && !_busy && due) _reload(keep: true);
+    _visible = visible;
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  /// Draws the kept copy (or a first page) at once, then the live answer.
+  /// With [keep] the content stays and only the live answer is read.
+  void _reload({bool keep = false, bool reask = true}) {
+    _again?.cancel();
+    setState(() {
+      _busy = true;
+      _error = null;
+      if (!keep) {
+        _blocks = null;
+        _asOf = null;
+        _kept = false;
+      }
+    });
+    unawaited(_fill(++_load, keep: keep, reask: reask));
+  }
+
+  Future<void> _fill(
+    int load, {
+    required bool keep,
+    required bool reask,
+  }) async {
+    final view = _route.view;
+    final arg = _route.arg;
+    final filters = _filters;
+    bool late() => !mounted || load != _load;
+    Future<(List<UsageBlock>, PhaseRelay)> pass(Phase phase) async {
+      final relay = PhaseRelay(widget.relay, phase);
+      return (await loaderFor(view)(ViewContext(relay, filters), arg), relay);
+    }
+
+    void show(List<UsageBlock> blocks, PhaseRelay relay) => setState(() {
+      _blocks = blocks;
+      _asOf = relay.asOf;
+      _kept = relay.phase == Phase.kept;
+    });
+
+    if (!keep) {
+      for (final phase in [
+        Phase.kept,
+        if (view == UsageView.sessions || view == UsageView.anomalies)
+          Phase.firstPage,
+      ]) {
+        try {
+          final (blocks, relay) = await pass(phase);
+          if (late()) return;
+          show(blocks, relay);
+          break;
+        } on Object {
+          // Nothing kept, or no first page: the full read says why.
+          if (late()) return;
+        }
+      }
+    }
+    try {
+      final (blocks, relay) = await pass(Phase.live);
+      if (late()) return;
+      show(blocks, relay);
+      // The PC answered with the last build and is making a new one.
+      if (relay.stale && reask) {
+        _again = Timer(kAskAgain, () => _reload(keep: true, reask: false));
+      }
+    } on Object catch (e) {
+      if (late()) return;
+      _error = e;
+    }
+    setState(() {
+      _busy = false;
+      _loaded = DateTime.now();
+    });
+  }
 
   void _go(UsageRoute r, {bool push = true}) {
     if (push) {
@@ -81,7 +184,10 @@ class _UsagePageState extends State<UsagePage> {
   String _tableKey(String id) => '${_route.view.name}/${_route.arg}/$id';
 
   Future<void> _openFilters() async {
-    final index = await widget.relay.tokens('', '');
+    final kept = widget.relay.kept('', '');
+    final index = kept != null
+        ? RelayOk(kept)
+        : await widget.relay.tokens('', '');
     if (!mounted) return;
     final next = await showModalBottomSheet<UsageFilters>(
       context: context,
@@ -154,35 +260,39 @@ class _UsagePageState extends State<UsagePage> {
       children: [
         _bar(),
         Expanded(
-          child: FutureBuilder<List<UsageBlock>>(
-            future: _blocks,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel:
-                        'Waiting for ${viewGlyphs[_route.view]!.$2}',
-                  ),
-                );
-              }
-              if (snap.error case final e?) {
-                return UsageError(error: e, retry: _reload);
-              }
-              return BlockPager(
-                key: ValueKey('${_tableKey('')}?${_filters.panelQuery()}'),
-                blocks: snap.data!,
-                tableState: (id) =>
-                    _tables[_tableKey(id)] ?? const TableState(),
-                onTableState: (id, s) =>
-                    setState(() => _tables[_tableKey(id)] = s),
-                open: _go,
-              );
-            },
+          child: Freshness(
+            busy: _busy && _blocks != null,
+            kept: _kept,
+            asOf: _asOf,
+            error: _blocks == null ? null : _error,
+            retry: () => _reload(keep: true),
+            child: _content(),
           ),
         ),
       ],
     ),
   );
+
+  Widget _content() {
+    final blocks = _blocks;
+    if (blocks == null) {
+      if (_error case final e? when !_busy) {
+        return UsageError(error: e, retry: _reload);
+      }
+      return Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Waiting for ${viewGlyphs[_route.view]!.$2}',
+        ),
+      );
+    }
+    return BlockPager(
+      key: ValueKey('${_tableKey('')}?${_filters.panelQuery()}'),
+      blocks: blocks,
+      tableState: (id) => _tables[_tableKey(id)] ?? const TableState(),
+      onTableState: (id, s) => setState(() => _tables[_tableKey(id)] = s),
+      open: _go,
+    );
+  }
 }
 
 /// A failed load: the code as a glyph on a red tint, retry and copy.

@@ -3,6 +3,11 @@
   "$id": "https://todoimplementer.local/contracts/tokens-common.schema.json", "title": "/api/tokens shared definitions",
   "description": "Defs shared by the tokens-* contracts: filters echo, _tables metadata, the panel envelope, error body, banner, session row, A/B experiment.",
   "$defs": {
+    "as_of": {
+      "type": "number",
+      "description": "Epoch seconds the answer was built. Added by the server's kept copy (GET /api/tokens, /items, /ab, /panel/*)."
+    },
+    "stale": {"type": "boolean", "description": "The store moved since as_of and a rebuild runs: ask again."},
     "filters": {
       "type": "object", "description": "The filters as parsed: since/until are epoch seconds.",
       "properties": {
@@ -33,7 +38,10 @@
     },
     "panel": {
       "type": "object", "description": "What every /api/tokens/panel/<name> body carries; each panel adds its own keys.",
-      "properties": {"filters": {"$ref": "#/$defs/filters"}, "_tables": {"$ref": "#/$defs/tables_meta"}},
+      "properties": {
+        "filters": {"$ref": "#/$defs/filters"}, "_tables": {"$ref": "#/$defs/tables_meta"},
+        "as_of": {"$ref": "#/$defs/as_of"}, "stale": {"$ref": "#/$defs/stale"}
+      },
       "required": ["filters", "_tables"]
     },
     "error": {

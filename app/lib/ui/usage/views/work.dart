@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/format.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/views/load.dart';
 
@@ -186,7 +187,10 @@ const _autonomy = <(String, String, IconData)>[
 
 /// How much of the work ran without kuhy, from `snap/usage`.
 Future<List<UsageBlock>> autonomyView(ViewContext c, String _) async {
-  final a = objOr(await c.relay.usage().first, 'autonomy') ?? const {};
+  final a = switch (await c.relay.freshUsage()) {
+    RelayOk(:final data) => objOr(data, 'autonomy') ?? const {},
+    final RelayFailed f => throw UsageFailure(f),
+  };
   String Function(num) fmtOf(String k) => k == 'done_unassisted' ? _pct : plain;
   final done = objOr(a, 'done_unassisted') ?? const {};
   return [
