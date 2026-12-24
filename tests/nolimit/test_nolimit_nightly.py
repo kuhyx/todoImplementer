@@ -44,6 +44,13 @@ def test_a_night_step_asks_for_no_more_memory_than_a_gate_step() -> None:
     assert steps.step_env(nightly.CAPS)["CAP_MEM"] == STEP_ENV["CAP_MEM"]
 
 
+def test_each_repo_has_a_memory_pool_of_its_own(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    # live 2026-12-24: the repos side by side shared the 4 GiB of capped-nosession.slice, and cs2-coach was OOM-killed
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    kuhy_repo(world, test='[[ "$CLAUDE_CODE_SESSION_ID" == todoimpldemo ]]')
+    assert _night(world) == {"demo": nightly.GREEN}
+
+
 def test_a_red_repo_is_a_ticket_until_it_is_green(world: Env) -> None:
     repo = kuhy_repo(world, test="echo 'FAILED tests/test_a.py::test_b'; exit 1")
     assert _night(world) == {"demo": nightly.RED}

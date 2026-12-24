@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl import atomic
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
+from todoimpl.runner.checks import pool_env
 from todoimpl.runner.files import read_json
 from todoimpl.runner.worktree import GitError, git
 
@@ -63,7 +64,7 @@ def commands(repo: repos.Repo, tree: Path) -> list[tuple[str, str]]:
 
 def visit(repo: repos.Repo, now: float, tree: worktree.Tree) -> str:
     """Run every night step of `repo`, also after a red one; file what failed and return the result."""
-    env, red = {**CAPS}, False
+    env, red = {**CAPS, **pool_env(tree.path)}, False  # its own 4 GiB: side by side they OOM-killed each other
     for name, command in fixes.setup(tree.path):
         done = steps.run(name, command, tree.path, env, LIMIT, KEEP)
         if not done.passed:
