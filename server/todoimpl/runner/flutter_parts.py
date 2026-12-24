@@ -9,8 +9,9 @@ dir no other such run uses. A `# buildlock: files-per-part=N` line in dart_test.
 A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
 disk, so personal-finance's 26 files took 14 s, and 49-111 s from cold while the disk was busy (2637d18d). In a
 package that asks for it, one generated file calls the main() of every test file, and flutter compiles that one.
-A big suite gets one such file and one lcov file per part, and the parts' counts are added up: tutor's 257 files
-took 277 s as they were (f30d34f9).
+A big suite gets one such file and one lcov file per part, and the parts' counts are summed: tutor's 257 files
+took 277 s as they were (f30d34f9). Tests that share state break in one program, so `# buildlock:
+coverage-parts` keeps a program per file and only cuts the suite (539d47e3).
 
 Standard library only: buildlock.py copies this file, `LCOV` and `WARM` next to the wrapper for the system python.
 """
@@ -32,10 +33,11 @@ from pathlib import Path
 from typing import Any
 
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
-SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
+SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # (ee631500)
+UNBUNDLED = re.compile(r"^# buildlock: coverage-parts$", re.MULTILINE)
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
-MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
+MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file; the wrapper reads it too
@@ -46,7 +48,7 @@ VALUED = frozenset(
     "--name --plain-name --tags -t --exclude-tags -x --timeout --reporter -r --concurrency -j --dart-define -D"
     " --dart-define-from-file --flavor --test-randomize-ordering-seed --coverage-path --coverage-package".split()
 )
-# One run only: what it writes, or how it picks tests, cannot be put together from parts.
+# One run only: what these write or pick cannot be put together from parts.
 WHOLE = tuple(
     "--file-reporter --total-shards --shard-index --machine --update-goldens --help -h"
     " --platform -d --device-id --start-paused --enable-vmservice".split()
@@ -64,7 +66,7 @@ END = re.compile(
 
 
 def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
-    """Return `args` without the paths and the test files they mean; None when the run must stay whole."""
+    """Return `args` without the paths, and the test files they mean; None: the run must stay whole."""
     rest: list[str] = []
     paths: list[Path] = []
     for before, word in zip(["", *args], args, strict=False):
@@ -83,22 +85,20 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
 
 
-def _slow_files() -> int:
-    """Return from how many files on a part pays in a package that says its files are slow (ee631500), else 0."""
+def _asked() -> str:
+    """Return dart_test.yaml, where a package's own lines for this script are."""
     try:
-        asked = SLOW_FILES.search(Path("dart_test.yaml").read_text(encoding="utf-8"))
+        return Path("dart_test.yaml").read_text(encoding="utf-8")
     except OSError:
-        return 0
-    return int(asked[1]) if asked else 0
+        return ""
 
 
 def _share(files: list[Path], parts: int) -> list[list[Path]]:
     """Deal the files into parts that take about as long as each other, each part in path order.
 
     A part runs one file at a time. A long file has more to compute, and a widget test can only wait in real time
-    inside `runAsync`: one such call takes as long as `WAIT_BYTES` of test code. In the measured runs of kartka,
-    todo-app, diet-guard and tutor (2026-12-24) the longest part then took 1.14 times its fair share on average
-    and 1.25 at worst; by the size alone 1.22 and 1.51, by those calls alone 1.33 and 1.82.
+    inside `runAsync`: one such call takes as long as `WAIT_BYTES` of test code. In four measured suites
+    (2026-12-24) the longest part then took 1.14 times its fair share on average; by the size alone 1.22.
     """
     texts = {f: f.read_text(encoding="utf-8") for f in files}
     weights = {f: len(text) + WAIT_BYTES * text.count("runAsync(") for f, text in texts.items()}
@@ -139,8 +139,8 @@ def _bundle(files: list[Path]) -> Path | None:
 def _claim(count: int) -> list[int]:
     """Return the numbers of `count` build dirs that no run of this package uses, held while this process lives.
 
-    Two one-compile runs that shared a build dir wrote their compiled tests to the same file: kartka's shards,
-    three at a time, failed or hung.
+    Two one-compile runs that shared a build dir wrote their compiled tests to the same file: kartka's shards
+    failed or hung.
     """
     Path("build").mkdir(exist_ok=True)
     mine: list[int] = []
@@ -183,7 +183,7 @@ def _stale() -> bool:
 
 
 def _report(texts: list[str], codes: list[int]) -> int:
-    """Print each part's output and one closing line for all; return the exit code of the whole run."""
+    """Print each part's output and one closing line for all; return the exit code for all."""
     passed = skipped = failed = 0
     for text in texts:
         kept = []
@@ -238,14 +238,15 @@ def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program each for coverage, else as it is."""
     at = command.index("test") + 1
     split = _split(command[at:])
-    slow = _slow_files()
+    slow = SLOW_FILES.search(_asked())
     coverage = any(word.startswith("--coverage") for word in command[at:])
-    parts = min(MAX_PARTS, len(split[1]) // (slow or FILES_PER_PART)) if split else 0
+    bundled = coverage and not UNBUNDLED.search(_asked())
+    parts = min(MAX_PARTS, len(split[1]) // (int(slow[1]) if slow else FILES_PER_PART)) if split else 0
     if any(word.startswith(("--branch-coverage", "--merge-coverage")) for word in command[at:]):
         parts = 0  # flutter_lcov.py knows line counts only
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
         parts = min(parts, max(2, room() // PART_MB))
-    if coverage:
+    if bundled:
         one = _bundle(split[1]) if split else None
         if split is None or one is None or parts < 2:
             os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
@@ -272,8 +273,10 @@ def main(command: list[str]) -> int:
         seeds = _beside(WARM)["Seeds"](dirs, rest, coverage=coverage)
         for out, build, dealt in zip(outs, builds, _share(files, parts), strict=True):
             share = [str(f) for f in dealt]
+            if bundled:
+                share = [str(_bundle(dealt) or dealt[0])]
             if coverage:  # (the last path wins)
-                share = [f"--coverage-path={out}.info", str(_bundle(dealt) or dealt[0])]
+                share.insert(0, f"--coverage-path={out}.info")
             with out.open("wb") as sink:
                 runs.append(
                     subprocess.Popen(

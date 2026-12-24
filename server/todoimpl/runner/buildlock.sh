@@ -241,7 +241,7 @@ tune() {
 	if one_compile "${words[@]:at+1}"; then
 		extra+=(--experimental-faster-testing)
 		PARTS=("${parts[@]}")
-	elif [[ " ${words[*]:at+1} " == *" --coverage"* ]] && grep -qsx '# buildlock: one-bundle-coverage' dart_test.yaml; then
+	elif [[ " ${words[*]:at+1} " == *" --coverage"* ]] && grep -qsxE '# buildlock: (one-bundle-coverage|coverage-parts)' dart_test.yaml; then
 		PARTS=("${parts[@]}") # the faster mode cannot measure coverage: one generated test file does (2637d18d)
 	fi
 	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")

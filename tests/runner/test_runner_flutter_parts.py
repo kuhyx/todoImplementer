@@ -264,3 +264,16 @@ def test_a_branch_coverage_run_stays_one_program(package: Path) -> None:
     _, runs = _run(package, "flutter", "test", "--coverage", "--branch-coverage")
     assert len(runs) == 1
     assert len(runs[0]["files"]) == 1
+
+
+def test_coverage_parts_keep_each_file_its_own_program(package: Path) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: coverage-parts\n")
+    _files(package, 2 * flutter_parts.FILES_PER_PART)
+    done, runs = _run(package, "flutter", "test", "--coverage")
+    assert done.returncode == 0
+    assert "--experimental-faster-testing" not in runs[0]["argv"]
+    assert sorted(f for r in runs for f in r["files"]) == [f"test/ui/a{n:03}_test.dart" for n in range(80)]
+    assert len(runs) == 2
+    assert "SF:lib/all.dart\nDA:3,4\n" in (package / "coverage/lcov.info").read_text()
+    _, runs = _run(package, "flutter", "test", "--coverage", "test/ui/a000_test.dart")
+    assert [r["files"] for r in runs] == [["test/ui/a000_test.dart"]]

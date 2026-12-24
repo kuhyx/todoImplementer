@@ -54,6 +54,11 @@
 - Each part writes its own coverage file.
 - `flutter_parts.py` adds them up into the one you asked for.
 - `--branch-coverage` and `--merge-coverage` keep a run whole.
+- Shared state breaks some tests.
+- For them the line reads `# buildlock: coverage-parts`.
+- Then each test file has its own program.
+- `flutter_parts.py` still cuts the set into parts.
+- `screen-locker` has that line.
 
 ## `flutter_warm.py` keeps the built packages
 
