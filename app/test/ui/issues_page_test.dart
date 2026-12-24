@@ -45,6 +45,8 @@ void main() {
     expect(lines(all.flip()), [4, 1, 3, 5]);
     expect(lines(all.withState(IssueState.open)), [5, 3]);
     expect(lines(all.find('AGAIN qwen')), [1]);
+    expect(lines(all.find('agian qwen')), [1]);
+    expect(lines(all.find('xqzwxqzw')), isNotEmpty);
     final picked = all.pick(IssueKey.repo, 'two').pick(IssueKey.phase, 'code');
     expect(lines(picked), [5, 3]);
     expect(lines(picked.pick(IssueKey.repo, 'one')), isEmpty);

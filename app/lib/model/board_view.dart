@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:fuzzy_search/fuzzy_search.dart';
 import 'package:todo_implementer/model/backlog_order.dart';
 import 'package:todo_implementer/model/board.dart';
 
@@ -71,42 +72,29 @@ const _priorityRank = {
   'low': 3,
 };
 
-/// True when every character of [needle] appears in [hay] in order
-/// (case-insensitive).
-bool fuzzyMatch(String needle, String hay) {
-  final n = needle.toLowerCase();
-  final h = hay.toLowerCase();
-  var at = 0;
-  for (final ch in n.split('')) {
-    at = h.indexOf(ch, at);
-    if (at < 0) return false;
-    at++;
-  }
-  return true;
-}
+/// The texts of a tile a search looks in: a card's title, repo, id, last words
+/// and question; a session's title, project and last words.
+List<String?> searchTexts(BoardTile t) => switch (t) {
+  (:final card?, session: _) => [
+    card.title,
+    card.repo ?? 'yours',
+    card.id,
+    card.current,
+    card.needs?.text,
+  ],
+  (card: _, :final session?) => [
+    session.title,
+    session.project,
+    session.current,
+  ],
+  _ => const [],
+};
 
-/// The text a search runs over.
-String searchText(TaskCard c) => [
-  c.title,
-  c.repo ?? 'yours',
-  c.id,
-  c.current,
-  c.needs?.text ?? '',
-].join(' ');
-
-bool _matches(TaskCard c, ViewState s) {
-  final repoOk = switch (s.repo) {
-    '' => true,
-    yours => c.repo == null,
-    final r => c.repo == r,
-  };
-  if (!repoOk) return false;
-  final text = searchText(c);
-  return s.query
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .every((w) => fuzzyMatch(w, text));
-}
+bool _inRepo(TaskCard c, ViewState s) => switch (s.repo) {
+  '' => true,
+  yours => c.repo == null,
+  final r => c.repo == r,
+};
 
 /// One tile of a column: a task card or one of his own sessions.
 typedef BoardTile = ({TaskCard? card, BoardSession? session});
@@ -215,22 +203,19 @@ class ColumnView {
   int get total => tiles.length;
 }
 
-/// A session shows only with no repo filter (it has no note), and matches
-/// the search over its title, project and last words .
-bool _sessionMatches(BoardSession x, ViewState s) {
-  if (s.repo.isNotEmpty) return false;
-  final text = '${x.title} ${x.project} ${x.current}';
-  return s.query
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .every((w) => fuzzyMatch(w, text));
-}
-
 /// Every column with its filtered tiles in order: the picked sort, but
 /// Backlog keeps its own ([backlogOrder]; the server puts no session there).
+/// A session shows only with no repo filter (it has no note). The search runs
+/// over all columns at once and always keeps at least the closest tile.
 List<ColumnView> buildView(Board board, ViewState s) {
-  final visible = board.tasks.where((c) => _matches(c, s)).toList();
-  final sessions = board.sessions.where((x) => _sessionMatches(x, s)).toList();
+  final found = fuzzyFilter(s.query, <BoardTile>[
+    for (final c in board.tasks)
+      if (_inRepo(c, s)) (card: c, session: null),
+    if (s.repo.isEmpty)
+      for (final x in board.sessions) (card: null, session: x),
+  ], searchTexts);
+  final visible = [for (final t in found) ?t.card];
+  final sessions = [for (final t in found) ?t.session];
   return [
     for (final col in board.columns)
       ColumnView(col, switch (sortTiles(
@@ -249,10 +234,16 @@ List<ColumnView> buildView(Board board, ViewState s) {
   ];
 }
 
-/// The column to show: the chosen one, else Needs you when it has cards,
-/// else the first non-empty one, else backlog.
+/// The column to show: the chosen one (unless a search found cards in other
+/// columns only), else Needs you when it has cards, else the first non-empty
+/// one, else backlog.
 String activeColumn(List<ColumnView> view, ViewState s) {
-  if (s.column != null) return s.column!;
+  final chosen = s.column;
+  final elsewhere =
+      s.query.trim().isNotEmpty &&
+      view.any((v) => v.total > 0) &&
+      !view.any((v) => v.column.id == chosen && v.total > 0);
+  if (chosen != null && !elsewhere) return chosen;
   for (final v in view) {
     if (v.column.id == 'needs_you' && v.total > 0) return v.column.id;
   }

@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:fuzzy_search/fuzzy_search.dart';
 import 'package:todo_implementer/model/json.dart';
 
 /// `raw` is a line that is not an issue record.
@@ -130,7 +131,7 @@ class IssueQuery {
   /// The value picked per filter.
   final Map<IssueKey, String> picks;
 
-  /// Words every shown row holds.
+  /// Words the shown rows hold; the closest rows show if none holds them.
   final String search;
 
   /// Oldest first.
@@ -162,26 +163,22 @@ class IssueQuery {
 
   bool _has(Issue i) {
     if (state != null && i.state != state) return false;
-    if (picks.entries.any((p) => i.field(p.key) != p.value)) return false;
-    final text = [
-      i.child,
-      i.phase,
-      i.model,
-      i.symptom,
-      i.action,
-    ].join(' ').toLowerCase();
-    return search.toLowerCase().split(' ').every(text.contains);
+    return picks.entries.every((p) => i.field(p.key) == p.value);
   }
 
   /// The rows to show. A raw row has no time and goes by its line.
   List<Issue> apply(List<Issue> issues) {
-    final kept = issues.where(_has).toList()
-      ..sort((a, b) {
-        final byTime = (b.ts ?? double.negativeInfinity).compareTo(
-          a.ts ?? double.negativeInfinity,
-        );
-        return byTime != 0 ? byTime : b.line - a.line;
-      });
+    final kept =
+        fuzzyFilter(
+          search,
+          issues.where(_has),
+          (i) => [i.child, i.phase, i.model, i.symptom, i.action],
+        )..sort((a, b) {
+          final byTime = (b.ts ?? double.negativeInfinity).compareTo(
+            a.ts ?? double.negativeInfinity,
+          );
+          return byTime != 0 ? byTime : b.line - a.line;
+        });
     return oldest ? kept.reversed.toList() : kept;
   }
 }

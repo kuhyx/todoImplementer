@@ -7,6 +7,7 @@
 library;
 
 import 'package:design_system/design_system.dart';
+import 'package:fuzzy_search/fuzzy_search.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The kind of choice.
@@ -70,17 +71,18 @@ class RepoChooser extends StatefulWidget {
 
 final RegExp _ownerName = RegExp(r'^[\w.-]+/[\w.-]+$');
 
-/// The repos that match [query] (case-insensitive, any part of the name),
-/// picked ones always kept, plus a typed `owner/name` not listed yet.
+/// The repos that match [query], the best first and never none, picked ones
+/// always kept, plus a typed `owner/name` not listed yet.
 List<String> matchingRepos(
   List<String> repos,
   Set<String> picked,
   String query,
 ) {
-  final q = query.trim().toLowerCase();
   final shown = [
-    for (final r in {...repos, ...picked})
-      if (q.isEmpty || r.toLowerCase().contains(q) || picked.contains(r)) r,
+    ...{
+      ...fuzzySearch(query, {...repos, ...picked}, (r) => [r]),
+      ...picked,
+    },
   ];
   final typed = query.trim();
   if (_ownerName.hasMatch(typed) && !shown.contains(typed)) shown.add(typed);

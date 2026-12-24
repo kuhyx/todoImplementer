@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:fuzzy_search/fuzzy_search.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/model/usage/route.dart';
@@ -163,7 +164,7 @@ class TableState {
   /// Largest first.
   final bool descending;
 
-  /// Rows must contain this text in some cell (case-insensitive).
+  /// The rows with this text in some cell show; the closest ones if none has it.
   final String filter;
 
   /// Sort by [key]; a second tap on the same key flips the direction.
@@ -179,16 +180,7 @@ class TableState {
 
   /// [rows] filtered and sorted for [columns]; nulls sort last.
   List<Json> apply(List<UsageColumn> columns, List<Json> rows) {
-    final needle = filter.trim().toLowerCase();
-    final out = needle.isEmpty
-        ? [...rows]
-        : rows
-              .where(
-                (r) => columns.any(
-                  (c) => c.show(r).toLowerCase().contains(needle),
-                ),
-              )
-              .toList();
+    final out = fuzzyFilter(filter, rows, (r) => columns.map((c) => c.show(r)));
     final key = sortKey;
     if (key == null) return out;
     int cmp(Json a, Json b) {

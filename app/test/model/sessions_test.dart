@@ -68,9 +68,10 @@ void main() {
     ];
     expect(titles(const SessionQuery(project: 'two')), ['beta', 'gamma']);
     expect(titles(const SessionQuery(older: 2)), ['beta']);
-    expect(titles(const SessionQuery(q: 'bt  two')), ['beta']);
+    expect(titles(const SessionQuery(q: 'bet  two')), ['beta']);
     expect(titles(const SessionQuery(q: 'needs action')), hasLength(3));
-    expect(titles(const SessionQuery(q: 'zzz')), isEmpty);
+    expect(titles(const SessionQuery(q: 'gmama')), ['gamma']);
+    expect(titles(const SessionQuery(q: 'xqzwxqzw')), isNotEmpty);
   });
 
   test('sort cycles ascending, descending, off; ties keep server order', () {

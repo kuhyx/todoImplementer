@@ -103,6 +103,7 @@ void main() {
     expect(up.apply(cols, rows).map((r) => r['t']), ['b', 'c', 'A']);
     expect(s.sortBy('t').apply(cols, rows).map((r) => r['t']), ['c', 'b', 'A']);
     expect(byV.filtered('B').apply(cols, rows).map((r) => r['t']), ['b']);
+    expect(byV.filtered('xqzwxqzw').apply(cols, rows), isNotEmpty);
   });
 
   test('filters build the API query; routes know their tab', () {

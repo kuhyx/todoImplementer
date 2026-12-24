@@ -184,8 +184,14 @@ void main() {
       expect(ids('backlog', const ViewState(repo: yours)), ['b3']);
       expect(ids('running', const ViewState(repo: 'kuhyx/other')), ['r1']);
       expect(ids('backlog', const ViewState(query: 'zta  ')), ['b1']);
-      expect(ids('backlog', const ViewState(query: 'qqq')), isEmpty);
-      expect(fuzzyMatch('ZT', 'zeta'), isTrue);
+    });
+
+    test('a search always finds a card and shows its column', () {
+      final view = buildView(b, const ViewState(query: 'xqzwxqzw'));
+      expect(view.any((v) => v.total > 0), isTrue);
+      const zeta = ViewState(query: 'zeat', column: 'done');
+      expect(activeColumn(buildView(b, zeta), zeta), 'backlog');
+      expect(ids('backlog', zeta), ['b1']);
     });
 
     test('active column: chosen, else needs you, else first filled', () {
@@ -194,7 +200,7 @@ void main() {
       expect(activeColumn(view, const ViewState()), 'needs_you');
       final noNeeds = buildView(b, const ViewState(repo: 'kuhyx/other'));
       expect(activeColumn(noNeeds, const ViewState()), 'running');
-      final none = buildView(b, const ViewState(query: 'nothing'));
+      final none = buildView(b, const ViewState(repo: 'kuhyx/none'));
       expect(activeColumn(none, const ViewState()), 'backlog');
     });
 

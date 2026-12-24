@@ -80,7 +80,9 @@ void main() {
     expect(needs(const ViewState()).map((x) => x.id), [_id]);
     expect(needs(const ViewState(repo: 'kuhyx/other')), isEmpty);
     expect(needs(const ViewState(query: 'pushed')), hasLength(1));
-    expect(needs(const ViewState(query: 'zzz')), isEmpty);
+    expect(needs(const ViewState(query: 'pusehd')), hasLength(1));
+    // Never empty: with no such words, the closest one stays.
+    expect(needs(const ViewState(query: 'zzz')), hasLength(1));
     expect(
       activeColumn(buildView(board, const ViewState()), const ViewState()),
       'needs_you',

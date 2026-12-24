@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:todo_implementer/model/board_view.dart' show fuzzyMatch;
+import 'package:fuzzy_search/fuzzy_search.dart';
 import 'package:todo_implementer/model/sessions.dart';
 
 /// The mark filter: everything, or one [SessionMark].
@@ -143,14 +143,14 @@ bool _shown(Session s, SessionQuery q, DateTime now) {
       (q.older == null || (idle != null && idle > Duration(days: q.older!)));
 }
 
-String _searchText(Session s) => [
+List<String?> _searchTexts(Session s) => [
   s.project,
   s.title,
   s.name,
   s.cwd,
   s.id,
   s.status.wire.replaceAll('_', ' '),
-].join(' ');
+];
 
 int _compare(Session a, Session b, SessionSort key) => switch (key) {
   SessionSort.group => a.group.compareTo(b.group),
@@ -163,13 +163,13 @@ int _compare(Session a, Session b, SessionSort key) => switch (key) {
   SessionSort.mark => a.mark.rank.compareTo(b.mark.rank),
 };
 
-/// The rows to show: filters, then search, then the sort (stable).
+/// The rows to show: filters, then search (never empty while the filters keep
+/// a row), then the sort (stable).
 List<Session> visibleSessions(List<Session> all, SessionQuery q, DateTime now) {
-  final words = q.q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-  final kept = all
-      .where((s) => _shown(s, q, now))
-      .where((s) => words.every((w) => fuzzyMatch(w, _searchText(s))))
-      .toList();
+  final kept = fuzzyFilter(q.q, [
+    for (final s in all)
+      if (_shown(s, q, now)) s,
+  ], _searchTexts);
   final key = q.sort;
   if (key == null) return kept;
   final order = {for (final (i, s) in kept.indexed) s.id: i};
