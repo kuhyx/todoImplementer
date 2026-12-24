@@ -7,13 +7,14 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 from runnerfakes import executable
 from todoimpl.runner import buildlock, flutter_parts
 
-# A fake flutter: logs its argv and its settings, says how many files it got, fails on one named bad_test.dart.
+# A fake flutter: logs argv and settings, prints its file count, fails on a bad_test.dart.
 FLUTTER = f"""#!{sys.executable}
 import json, os, sys
 files = [a for a in sys.argv if a.endswith("_test.dart")]
@@ -103,7 +104,7 @@ def test_a_package_with_slow_files_asks_for_a_part_from_fewer_of_them(package: P
 
 
 @pytest.mark.parametrize(("room", "parts"), [(100_000, 4), (8_000, 3), (6_000, 2), (0, 2)])
-def test_a_big_suite_starts_only_as_many_runs_as_memory_holds(package: Path, room: int, parts: int) -> None:
+def test_a_big_suite_starts_as_many_runs_as_memory_holds(package: Path, room: int, parts: int) -> None:
     Path(os.environ[flutter_parts.ROOM_VAR]).write_text(f"{room}\n")
     (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=5\n")
     _files(package, 20)
@@ -111,6 +112,20 @@ def test_a_big_suite_starts_only_as_many_runs_as_memory_holds(package: Path, roo
     assert done.returncode == 0
     assert len(runs) == parts
     assert sum(len(r["files"]) for r in runs) == 20
+
+
+def test_a_suite_leaves_others_memory(package: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if "/gatecap.slice/" in Path("/proc/self/cgroup").read_text():
+        pytest.skip("no queue")
+    monkeypatch.setenv(buildlock.SLOTS_VAR, "3")
+    Path(os.environ[flutter_parts.ROOM_VAR]).write_text("10600\n")
+    (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=5\n")
+    _files(package, 20)
+    (queue := buildlock.root() / "build.queue").mkdir(parents=True)
+    with (queue / "01").open("w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        print(f"{2**23} held c (cmake) since {time.strftime('%F %T')}", file=other, flush=True)
+        assert len(_run(package, "flutter", "test")[1]) == 3
 
 
 def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_path: Path) -> None:
@@ -124,12 +139,12 @@ def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_pat
 
 
 def test_ee631500_long_files_are_spread_even_when_one_file_waits(tmp_path: Path) -> None:
-    # By the `runAsync` calls alone, todo-app's three parts took 6, 28 and 32 s: few of its files wait, all compute.
+    # By the `runAsync` calls alone, todo-app's three parts took 6, 28 and 32 s.
     files = [tmp_path / f"a{n}_test.dart" for n in range(9)]
     for n, file in enumerate(files):
         file.write_text("await tester.runAsync(f);" if n == 0 else "expect(1, 1);\n" * (200 if n < 3 else 50))
     dealt = [sorted(int(f.name[1]) for f in part) for part in flutter_parts._share(files, 2)]
-    # The one wait weighs as much as 145 of these lines, so its part gets two short files less.
+    # The one wait weighs as much as 145 lines.
     assert [sum({0: 145, 1: 200, 2: 200}.get(n, 50) for n in part) for part in dealt] == [445, 400]
 
 

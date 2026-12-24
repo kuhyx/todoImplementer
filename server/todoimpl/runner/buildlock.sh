@@ -272,7 +272,7 @@ run_locked() {
 	printf '%s (%s) since %s\n' "$OWNER" "${WHAT:0:120}" "$now" >"$SLOT_HOLDER.$$"
 	mv -f "$SLOT_HOLDER.$$" "$SLOT_HOLDER"
 	write_ticket "$TICKET" held
-	export TODOIMPL_BUILD_LOCK_HELD=1
+	export TODOIMPL_BUILD_LOCK_HELD=1 TODOIMPL_BUILD_SHARE="$SHARE" # flutter_parts.py reads the share
 	trap cut USR1
 	trap '[[ -n "$CHILD" ]] && kill -TERM "$CHILD" 2>/dev/null' TERM INT
 	trap '[[ -n "$CHILD" ]] && kill -HUP "$CHILD" 2>/dev/null' HUP

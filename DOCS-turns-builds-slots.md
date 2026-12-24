@@ -23,10 +23,21 @@ So a build now needs a free slot and free RAM.
   This way each card gets its turn.
 - A build next to a live build checks the free RAM first.
   It needs `3 GB`. A `flutter test` needs `5 GB`.
-- A young build takes more RAM for `25 s`.
-  The next build leaves `3 GB` free for it.
-  It leaves `8 GB` free for a young `flutter test`.
-  It leaves the same for each build in line in front of it.
+  A `flutter test` that names its test files needs `3 GB`.
+- A live build can still take more RAM.
+  The next build leaves that RAM free for it.
+  It does this until the live build ends.
+- The line knows the top RAM of each kind of build.
+  A build may take `3 GB`. A `flutter test` may take `8 GB`.
+  The line then takes off the RAM that the build holds now.
+- The line counts the runs of a test after `25 s`.
+  Each run may take `2.5 GB`.
+- The old rule left this RAM free for `25 s` only.
+  A test takes its top RAM after a minute or more.
+  Four tests filled the RAM on 2026-12-24.
+  The cards took `17 GB` and Linux killed a program.
+- The next build also leaves RAM free for each build in front of it.
+- A check of the board leaves its RAM free for `120 s`.
   A check on 2026-12-24 saw 23 test runs.
   19 of 20 runs use less than `6.6 GB`.
   The top run takes `8.6 GB`.
@@ -36,8 +47,9 @@ So a build now needs a free slot and free RAM.
   Its message shows the free RAM and the RAM it needs.
 - `flutter_parts.py` starts one run for each `2.5 GB` of free RAM.
   It starts two to four runs for a big set of tests.
-- Cards read the rule in `buildlock_queue.sh` (`wait_turn`).
-  The board reads the same rule in `buildqueue.py` (`_short`).
+  Next to a live build it counts only the RAM that build leaves.
+- Cards read the rule in `buildlock_room.sh` (`held_grows`).
+  The board reads the same rule in `buildroom.py` (`grows`).
 
 ## A place in line keeps a free slot for a short time
 

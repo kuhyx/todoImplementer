@@ -9,6 +9,7 @@ from __future__ import annotations
 import fcntl
 import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -16,12 +17,13 @@ from typing import IO, TYPE_CHECKING, Any
 
 import pytest
 from runnerfakes import executable
-from todoimpl.runner import buildlock, buildqueue, flutter_parts
+from todoimpl.runner import buildlock, buildqueue, buildroom, flutter_parts
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 LONG_AGO = "2026-01-01 10:00:00"
+GONE = 2**22 + 1  # above the kernel's highest pid: a build whose processes hold nothing
 QUEUE_SH = Path(buildqueue.__file__).with_name("buildlock_queue.sh")
 
 
@@ -45,10 +47,10 @@ def base(monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-def _ticket(base: Path, seq: int, state: str, command: str, since: str = "") -> IO[Any]:
+def _ticket(base: Path, seq: int, state: str, command: str, since: str = "", pid: int = GONE) -> IO[Any]:  # noqa: PLR0913, PLR0917 - a ticket's fields
     """Write another build's live ticket: the lock on the returned file keeps it alive."""
     path = base / buildqueue.QUEUE / f"{seq:012d}"
-    path.write_text(f"1 {state} card-{seq} ({command}) since {since or time.strftime(buildqueue.SINCE)}\n")
+    path.write_text(f"{pid} {state} card-{seq} ({command}) since {since or time.strftime(buildqueue.SINCE)}\n")
     fh = path.open("a")
     fcntl.flock(fh, fcntl.LOCK_EX)
     return fh
@@ -84,14 +86,59 @@ def test_a_card_build_waits_for_memory_beside_another_build_then_goes(base: Path
     assert "a slot is free but memory is short: 4000 MB left, 6000 MB needed" in said
 
 
-def test_a_build_that_is_grown_counts_only_through_the_memory_it_took(base: Path, env: dict[str, str]) -> None:
-    _pin(4000)
-    with _ticket(base, 1, "held", "flutter test", LONG_AGO):
-        assert _build(env, "cmake", "B").wait(timeout=15) == 0
-        tests = _build(env, "flutter", "test", "--name", "x")  # needs 5000 itself
-        time.sleep(0.6)
-        assert tests.poll() is None
-    assert tests.wait(timeout=15) == 0  # the only build now: it goes whatever is left
+@pytest.fixture
+def in_parts(tmp_path: Path) -> Iterator[int]:
+    """Return the pid of a test in three parts whose processes hold 300 MB."""
+    part = "x = bytearray(100 << 20); print(flush=True); input()"
+    code = f"""import subprocess, sys
+for run in [subprocess.Popen([sys.executable, "-c", {part!r}], stdin=0) for _ in range(3)]:
+    run.wait()
+"""
+    script = tmp_path / flutter_parts.__name__.rpartition(".")[2]
+    script = script.with_suffix(".py")
+    script.write_text(code)
+    argv = [sys.executable, "-IS", str(script)]
+    with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as build:
+        assert build.stdout is not None
+        for _ in range(3):
+            build.stdout.readline()
+        yield build.pid
+        build.kill()  # its parts end with their stdin
+
+
+def test_a_test_in_parts_counts_with_its_most_for_as_long_as_it_runs(
+    base: Path, env: dict[str, str], in_parts: int
+) -> None:
+    """Four suites started side by side: each let the next one in 25 s after its start, before it had grown."""
+    used, runs = buildroom.took(in_parts)
+    assert runs == 3
+    assert 300 <= used < 500
+    ask = ["bash", "-c", f'source "{QUEUE_SH}"; took {in_parts}; echo "$TOOK $RUNS"']
+    shell = subprocess.run(ask, capture_output=True, text=True, check=True).stdout.split()
+    assert abs(int(shell[0]) - used) < 20
+    assert shell[1] == "3"
+    with _ticket(base, 1, "held", "flutter test", LONG_AGO, in_parts) as other, _ticket(base, 2, "wait", "make") as own:
+        _pin(3000 + 7500 - used - 50)
+        assert buildqueue._short(Path(own.name), [Path(other.name)])
+        _pin(3000 + 7500 - used + 50)
+        assert not buildqueue._short(Path(own.name), [Path(other.name)])
+    with _ticket(base, 1, "held", "flutter test", LONG_AGO, in_parts):
+        _pin(3000 + 7500 - used - 50)
+        build = _build(env, "cmake", "B")
+        time.sleep(0.8)
+        assert build.poll() is None
+        _pin(3000 + 7500 - used + 50)
+        assert build.wait(timeout=15) == 0
+
+
+def test_a_suite_beside_another_build_gets_only_its_share(base: Path, env: dict[str, str], tmp_path: Path) -> None:
+    executable(tmp_path / "fakebin/flutter", f'#!/bin/bash\necho "$TODOIMPL_BUILD_SHARE" >{tmp_path}/share\n')
+    _pin(9000)
+    with _ticket(base, 1, "held", "cmake"):  # it may still take 3000
+        assert _build(env, "flutter", "test").wait(timeout=15) == 0
+    assert (tmp_path / "share").read_text() == "6000\n"
+    assert _build({**env, flutter_parts.SHARE_VAR: "1"}, "flutter", "test").wait(timeout=15) == 0
+    assert (tmp_path / "share").read_text() == "\n"  # alone: all there is
 
 
 def test_the_only_build_goes_with_no_memory_left(base: Path, env: dict[str, str]) -> None:
@@ -120,11 +167,13 @@ def test_a_board_check_waits_for_memory_beside_another_build_then_goes(base: Pat
 @pytest.mark.parametrize(
     ("mine", "state", "command", "since", "need"),
     [
-        ("make", "held", "make", LONG_AGO, 3000),
+        ("make", "held", "make", LONG_AGO, 6000),
+        ("make", "held", "flutter test", LONG_AGO, 6000),
+        ("flutter test test/a_test.dart", "held", "fvm flutter test test/b_test.dart", "", 6000),
         ("make", "held", "make", "", 6000),
         ("make", "wait", "make", LONG_AGO, 6000),
         ("make", "held", "/opt/flutter/bin/flutter --no-color test", "", 11000),
-        ("cd app && flutter test", "held", "flutter build apk", LONG_AGO, 5000),
+        ("cd app && flutter test", "held", "flutter build apk", LONG_AGO, 8000),
         ("flutter build apk --dart-define=test", "held", "flutter tester", "", 6000),
     ],
 )
@@ -136,6 +185,19 @@ def test_what_a_build_needs(base: Path, mine: str, state: str, command: str, sin
         _pin(need - 1)
         assert buildqueue._short(Path(own.name), ahead)
         assert not buildqueue._short(Path(own.name), [])
+
+
+def test_a_board_check_counts_as_growing_for_two_minutes(base: Path) -> None:
+    """Its ticket names the server, whose processes are not the build's."""
+    for age, need in ((60, 6000), (130, 3000)):
+        since = time.strftime(buildqueue.SINCE, time.localtime(time.time() - age))
+        with _ticket(base, 1, "held", "make", f"{since} board", os.getpid()) as other:
+            found = buildqueue._parse(Path(other.name))
+            assert buildroom.needs("make") + buildroom.grows(found) == need
+            line = Path(other.name).read_text().strip()
+            ask = ["bash", "-c", f'source "{QUEUE_SH}"; young=9; held_grows "{line}"']
+            shell = subprocess.run(ask, capture_output=True, text=True, check=True).stdout
+            assert int(shell) + 3000 == need
 
 
 def test_room_is_the_least_left_under_any_cap_above(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

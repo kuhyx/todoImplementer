@@ -29,7 +29,7 @@ from typing import IO, TYPE_CHECKING, Any
 
 from todoimpl import atomic
 
-from . import flutter_parts
+from . import buildroom, flutter_parts
 from .buildticket import BOARD, QUEUE, SINCE, WIDE, Ticket, tickets
 from .buildticket import line as _line
 from .buildticket import parse as _parse
@@ -45,8 +45,6 @@ HOLD = 20.0  # s of them it also counts as ahead (the wrapper's HOLD)
 RESERVE = 300.0  # s a dead board check's place is kept for its restarted server (T2168)
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
-GROWS = 25.0  # s after its start in which a build may still grow to its full memory (the wrapper's GROWS)
-TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")  # runs as 2 to 4 flutter runs of 2.5 GB each
 AGED = 600.0  # s a waiter waits, then ranks as high whatever its priority (T2683; the wrapper's AGED)
 CARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 LEVEL_FILE = "priority"  # a run dir's one-word priority for the queue (T2683); unknown or missing: medium
@@ -218,17 +216,13 @@ def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
 def _short(mine: Path, ahead: list[Path]) -> bool:
     """Say whether memory is too short to start beside the live builds `ahead` (`wait_turn` in the wrapper).
 
-    A waiter ahead and a build younger than `GROWS` have not grown yet, so what they may take is kept free.
+    What the waiters ahead and the running builds may still take (`buildroom.grows`) is kept free.
     With no live build ahead it is never short: the only build always goes, so nothing starves.
     """
     live = [found for found in map(_parse, ahead) if found.state in {"held", "wait"}]
     if not live:
         return False
-    young = time.strftime(SINCE, time.localtime(time.time() - GROWS))
-    need = 5000 if TESTS.search(_parse(mine).command) else 3000
-    for found in live:
-        if found.state == "wait" or found.since > young:
-            need += 8000 if TESTS.search(found.command) else 3000
+    need = buildroom.needs(_parse(mine).command) + sum(map(buildroom.grows, live))
     own = Path("/proc/self/cgroup").read_text(encoding="utf-8").partition("0::")[2]
     manager = own.partition(".service/")[0]  # the user's systemd: a check runs in the slice below it
     return flutter_parts.room(f"{manager}.service/{PARENT}") < need

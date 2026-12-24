@@ -34,15 +34,65 @@ room() {
 	return 0
 }
 
-# is_tests WORDS: true for a `flutter test`: flutter_parts.py runs it as 2 to 4 flutter runs of 2.5 GB each.
+# is_tests WORDS: true for a `flutter test` of a suite: flutter_parts.py runs it as 2 to 4 flutter runs of 2.5 GB
+# each. One that names its test files is one run and takes up to 2 GB (measured 2026-12-24), like other builds.
 is_tests() {
 	local words='(^|[ (/])flutter ([^)]* )?test([ )]|$)'
-	[[ "$1" =~ $words ]]
+	[[ "$1" =~ $words && "$1" != *_test.dart* ]]
 }
 
-# grown LINE: print the MB a ticket's build may still take.
+# grown LINE: print the MB a ticket's build takes at its most, before we can see what it runs.
 grown() {
 	if is_tests "$1"; then echo 8000; else echo 3000; fi
+}
+
+RUN_MB=2500       # MB one flutter run of a test in parts takes (flutter_parts.PART_MB)
+BOARD_GROWS=120   # s a board check counts as growing: its ticket names the server, whose tree is not the build's
+TOOK=0 RUNS=0     # took sets both
+
+# took PID: set TOOK to the private MB (resident less shared) of PID and all below it, and RUNS to the flutter
+# runs a flutter_parts.py among them has going.
+took() {
+	local todo=("$1") pid f res shared pages=0 kids words below
+	RUNS=0
+	while ((${#todo[@]})); do
+		pid="${todo[-1]}" below=0
+		unset 'todo[-1]'
+		{ read -r _ res shared _ <"/proc/$pid/statm"; } 2>/dev/null || continue
+		pages=$((pages + res - shared))
+		for f in "/proc/$pid/task"/*/children; do
+			kids=()
+			{ read -ra kids <"$f"; } 2>/dev/null || true # the file has no newline
+			todo+=("${kids[@]}") below=$((below + ${#kids[@]}))
+		done
+		((below)) || continue
+		words=()
+		{ mapfile -d '' -t words <"/proc/$pid/cmdline"; } 2>/dev/null || true
+		[[ " ${words[*]:0:4} " == *"/flutter_parts.py "* ]] && RUNS="$below"
+	done
+	TOOK=$((pages * 4 / 1024))
+}
+
+# held_grows LINE: print the MB a running build may still take: its most, less what its processes hold now. This
+# counts for as long as it runs: a test in parts takes its most a minute or more after its start, and a rule of
+# 25 s let four of them start side by side (17 GB of the board's 18, 2026-12-24). From GROWS s on its flutter runs
+# are up, so they say what it takes at its most. Needs `young` of wait_turn.
+held_grows() {
+	local most since="${1##* since }" old
+	most="$(grown "$1")"
+	if [[ "$1" == *" board" ]]; then
+		printf -v old '%(%s)T' -1
+		printf -v old '%(%F %T)T' "$((old - BOARD_GROWS))"
+		[[ "${since% board}" > "$old" ]] || most=0
+		echo "$most"
+		return 0
+	fi
+	took "${1%% *}"
+	if [[ ! "$since" > "$young" ]]; then
+		most=3000
+		((RUNS > 1)) && most=$((RUNS * RUN_MB))
+	fi
+	echo $((most > TOOK ? most - TOOK : 0))
 }
 
 # The small lane: a package install or a lint needs little memory (install and `npm ci` measured under 0.3 GB,
@@ -72,13 +122,20 @@ small_lane() {
 	LOCK="$HERE/small.lock" HOLDER="$HERE/small.lock.holder" SLOT_HOLDER="$HERE/small.lock.holder"
 }
 
-# ahead_grows LINE: MB a build or waiter of our own lane may still take.
+# ahead_grows LINE: MB a build or waiter of our own lane may still take; a small job is grown after GROWS s.
 ahead_grows() {
-	if ((SMALL)); then echo "$SMALL_GROWS"; else grown "$1"; fi
+	if [[ "${1#* }" != held\ * ]]; then
+		if ((SMALL)); then echo "$SMALL_GROWS"; else grown "$1"; fi
+	elif ((SMALL)); then
+		if [[ "${1##* since }" > "$young" ]]; then echo "$SMALL_GROWS"; else echo 0; fi
+	else
+		held_grows "$1"
+	fi
 }
 
-# other_lane: add to wait_turn's `need` what the other lane's running jobs may still take; a small job also
-# sets `busy` when a build runs, so it checks the memory then. It reads lines only and takes no flock: the
+# other_lane: add to wait_turn's `need` what the other lane's young jobs may still take (an older build too would
+# keep a job of 0.3 GB waiting for minutes); a small job also sets `busy` when a build runs, so it checks the
+# memory then. It reads lines only and takes no flock: the
 # owner's /proc entry says it is alive.
 other_lane() {
 	local f line dir="$HERE/small.queue"

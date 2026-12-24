@@ -12,8 +12,9 @@ SCOPE_RUN=20        # s of a time-capped scope kept for the build itself
 WHY="one call waits at most that long" # why park gave up
 AGED=600            # s a waiter waits, then ranks as high whatever its priority (buildqueue.AGED)
 LEVEL_FILE=priority # a run dir's one-word priority (buildqueue.LEVEL_FILE)
-GROWS=25            # s after its start in which a build may still grow to its full memory (buildqueue.GROWS)
+GROWS=25            # s after its start until a build's processes say what it takes at its most (buildroom.GROWS)
 ROOM=0              # MB a new build may use; room sets it
+SHARE=""            # MB a build that starts beside others may take; wait_turn sets it
 SHORT=""            # why a waiter with a free slot still waits; wait_turn sets it
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
 # shellcheck source-path=SCRIPTDIR source=buildlock_room.sh
@@ -192,10 +193,10 @@ went_before() {
 # wait_turn: wait until fewer than SLOTS tickets go before ours: every live held one, and every live waiter or
 # fresh parked place with a lower (rank, number). It blocks on a held ticket, else on the last waiter ahead for
 # RECHECK s, and counts again (T2420). With another live build before it, it also waits until ROOM holds its
-# need plus what the builds ahead may still take (waiters, and builds younger than GROWS s); the only live build
-# always goes, so nothing starves.
+# need plus what the builds ahead may still take (ahead_grows); the only live build always goes, so nothing starves.
+# What is left then is its SHARE: a test in parts starts no more parts than that holds.
 wait_turn() {
-	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young
+	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own
 	while :; do
 		printf -v now '%(%s)T' -1
 		printf -v CUTOFF '%(%F %T)T' "$((now - AGED))"
@@ -205,6 +206,7 @@ wait_turn() {
 		busy=0 need=3000 SHORT=""
 		is_tests "$WHAT" && need=5000
 		((SMALL)) && need=$SMALL_MB
+		own="$need" SHARE=""
 		card_rank "$line"
 		me="$RANK"
 		prev="" held="" ahead=0
@@ -231,7 +233,7 @@ wait_turn() {
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
 				held="$f" ahead=$((ahead + 1)) busy=1
-				[[ "${line##* since }" > "$young" ]] && need=$((need + $(ahead_grows "$line")))
+				need=$((need + $(ahead_grows "$line")))
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
@@ -245,6 +247,7 @@ wait_turn() {
 		if ((ahead < SLOTS)); then
 			((busy)) || break
 			room
+			SHARE=$((ROOM - need + own))
 			((ROOM < need)) || break
 			SHORT="; a slot is free but memory is short: $ROOM MB left, $need MB needed"
 		fi

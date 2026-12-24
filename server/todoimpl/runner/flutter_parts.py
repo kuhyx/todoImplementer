@@ -1,16 +1,15 @@
 """Run a big `flutter test --experimental-faster-testing` as several flutter runs side by side.
 
 `flutter_parts.py FLUTTER ARGS...`, called by buildlock.sh for a package that asks for one compile. In that mode
-one flutter_tester runs every test file on a single thread, so kartka's 516 files took 80 s however wide the run,
-and a test that waits a fixed real time starved (1b05a45d). From `FILES_PER_PART` files on, each part gets its
-own share of the files, its own flutter and its own build dir; below that the plain command runs, in a build
-dir no other such run uses. A `# buildlock: files-per-part=N` line in dart_test.yaml sets another number.
+one flutter_tester runs every test file on one thread: kartka's 516 files took 80 s however wide the run, and a
+test that waits a fixed real time starved (1b05a45d). From `FILES_PER_PART` files on, each part gets its
+own share of the files, flutter and build dir; below that the plain command runs, in a build dir of its own. A `# buildlock: files-per-part=N` line in dart_test.yaml sets another number.
 
 A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
-disk, so personal-finance's 26 files took 14 s, and 49-111 s from cold while the disk was busy (2637d18d). In a
-package that asks for it, one generated file calls the main() of every test file, and flutter compiles that one.
-A big suite gets one such file and one lcov file per part, and the parts' counts are summed: tutor's 257 files
-took 277 s as they were (f30d34f9). Tests that share state break in one program, so `# buildlock:
+disk: 26 files took 14 s, and 49-111 s on a busy disk (2637d18d). In a package that asks for it, one generated
+file calls the main() of every test file.
+A big suite gets one such file and one lcov file per part, and the counts are summed: tutor's 257 files took
+277 s as they were (f30d34f9). Tests that share state break in one program, so `# buildlock:
 coverage-parts` keeps a program per file and only cuts the suite (539d47e3).
 
 Standard library only: buildlock.py copies this file, `LCOV` and `WARM` next to the wrapper for the system python.
@@ -39,8 +38,9 @@ LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
-PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
-ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file; the wrapper reads it too
+PART_MB = 2500  # one flutter run's compilers and tester (2026-12-24: four parts took 10 GB)
+ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file, for the wrapper too
+SHARE_VAR = "TODOIMPL_BUILD_SHARE"  # MB left for it beside others; empty: alone
 CGROUPS = Path("/sys/fs/cgroup")
 NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
@@ -245,7 +245,7 @@ def main(command: list[str]) -> int:
     if any(word.startswith(("--branch-coverage", "--merge-coverage")) for word in command[at:]):
         parts = 0  # flutter_lcov.py knows line counts only
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
-        parts = min(parts, max(2, room() // PART_MB))
+        parts = min(parts, max(2, min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20)) // PART_MB))
     if bundled:
         one = _bundle(split[1]) if split else None
         if split is None or one is None or parts < 2:
