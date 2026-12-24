@@ -65,7 +65,7 @@ void main() {
 
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () => throw StateError('offline'),
+        read: (_) => throw StateError('offline'),
         moves: () => movesCtrl.stream,
         gap: Duration.zero,
         local: local,
@@ -88,7 +88,7 @@ void main() {
     test('successful read is saved to local copy', () async {
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () async => {
+        read: (_) async => {
           'agent': {'ok': 5, 'busy': 1, 'failed': 0},
         },
         moves: () => movesCtrl.stream,
@@ -115,7 +115,7 @@ void main() {
       var readFails = true;
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () async {
+        read: (_) async {
           if (readFails) throw StateError('offline');
           return {
             'agent': {'ok': 1, 'busy': 0, 'failed': 0},
@@ -197,10 +197,10 @@ void main() {
     });
 
     test('freshUsage reads and keeps; a failed read is refused', () async {
-      final r = relay(read: () async => {'n': 1});
+      final r = relay(read: (_) async => {'n': 1});
       expect((await r.freshUsage() as RelayOk).data, {'n': 1});
       expect(r.keptUsage(), {'n': 1});
-      final off = relay(read: () => throw StateError('offline'));
+      final off = relay(read: (_) => throw StateError('offline'));
       expect(await off.freshUsage(), isA<RelayFailed>());
       expect(await relay().freshUsage(), isA<RelayFailed>());
     });

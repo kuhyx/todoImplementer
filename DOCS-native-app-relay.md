@@ -57,6 +57,8 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 | `snap/usage` | worker | exactly the `GET /api/usage` body |
 | `snap/sessions` | worker | exactly the `GET /api/sessions` body |
 | `snap/merges` | worker | exactly the `GET /api/merges` body |
+| `log/{board,usage,sessions}/full` | worker | the whole node at some version, zipped: `{rev, n, z}` |
+| `log/{board,usage,sessions}/d/r{rev}` | worker | what that version changed: `{rev, n, j or z}`, or `f: 1` for "read `full`" |
 | `presence/workers/{dev}` | worker | heartbeat every 30 s, with `version` and `build` (replaces `GET /version`) |
 | `presence/clients/{dev}` | app | platform, app version, build number, `seen`, FCM token or null |
 | `requests/{rid}/req` | app | a request (`relay-request.schema.json`) |

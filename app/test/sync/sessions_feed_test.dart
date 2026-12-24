@@ -10,6 +10,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/snap_log.dart';
 
 import '../support/fakes.dart';
 import '../support/session_fakes.dart';
@@ -97,6 +98,53 @@ void main() {
     },
   );
 
+  test('a kept list goes on from its version, whole reads none', () async {
+    final moves = StreamController<int>.broadcast();
+    Json entry(int rev, Json op) => {
+      'rev': rev,
+      'n': 'a$rev',
+      'j': jsonEncode(op),
+    };
+    final log = <String, Json>{'r000000000001': entry(1, {})};
+    final reads = <String>[];
+    final client = RtdbClient(
+      layout: kTodoImplLayout,
+      databaseUrl: 'https://db.example',
+      idToken: () async => 'tok',
+      httpClient: MockClient((req) async {
+        reads.add(req.url.path.split('/v1-e2e/').last);
+        return http.Response(jsonEncode(log), 200);
+      }),
+    );
+    final local = _FakeLocalCopy()
+      ..store['sessions'] = {
+        ...listJson([sessionJson(title: 'one')]),
+        kHeldRev: 1,
+        kHeldNonce: 'a1',
+      };
+    final got = <String>[];
+    final sub = rtdbSessionsFeed(
+      client: client,
+      moves: moves.stream,
+      local: local,
+    )().listen((l) => got.add(l.sessions.single.title));
+    await pumpEventQueue();
+    expect(got, ['one']);
+    log['r000000000002'] = entry(2, {
+      'o': {
+        's': {
+          'sessions': [sessionJson(title: 'two')],
+        },
+      },
+    });
+    moves.add(2);
+    await pumpEventQueue();
+    expect(got, ['one', 'two']);
+    expect(local.store['sessions']![kHeldRev], 2);
+    expect(reads.toSet(), {'log/sessions/d.json'});
+    unawaited(sub.cancel());
+  });
+
   test('a paused feed reads nothing, then once for all it missed', () async {
     final moves = StreamController<int>.broadcast();
     var reads = 0;
@@ -105,7 +153,8 @@ void main() {
       layout: kTodoImplLayout,
       databaseUrl: 'https://db.example',
       idToken: () async => 'tok',
-      httpClient: MockClient((_) async {
+      httpClient: MockClient((req) async {
+        if (!req.url.path.contains('/snap/')) return http.Response('null', 200);
         reads++;
         await held?.future;
         return http.Response(

@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from contract_lib import validate
 from jsonschema import ValidationError
+from todoimpl.relay.snaplog import SnapLog
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DEV = "2e7ce595-0a13-48e0-9bf2-cf7282a66964"
@@ -106,6 +107,22 @@ def test_relay_tree_snapshot_nodes_reuse_the_http_shapes() -> None:
     validate("relay-nodes", tree)
     with pytest.raises(ValidationError):
         validate("relay-nodes", {**tree, "shell": {}})
+
+
+def test_the_log_of_a_node() -> None:
+    log = SnapLog()
+    d: dict[str, object] = {}
+    full: object = None
+    board = {"tasks": [{"id": str(n), "title": "a title " * 9} for n in range(9)]}
+    for rev in (1, 2):
+        body = log.write(rev, {**board, "n": rev})
+        full = body.get("full", full)
+        d |= {key[2:]: entry for key, entry in body.items() if key.startswith("d/")}
+    assert [sorted(set(entry) - {"rev", "n"}) for entry in d.values()] == [["f"], ["j"]]
+    validate("relay-nodes", {"log": {"board": {"full": full, "d": d}}})
+    for bad in ({"full": full, "d": {"2": {}}}, {"full": {"rev": 1, "n": "00000000", "f": 1}, "d": {}}):
+        with pytest.raises(ValidationError):
+            validate("relay-nodes", {"log": {"board": bad}})
 
 
 def test_ping_is_counts_only_strings() -> None:

@@ -14,6 +14,8 @@ LAYOUT: Final = Layout(
     clear=("meta", "rev", "requests/*/claim"),
     units={
         "snap/*": frozenset(),
+        "log/*/full": frozenset(),
+        "log/*/d/*": frozenset(),
         "presence/workers/*": frozenset({"beat"}),
         "presence/clients/*": frozenset({"seen"}),
         "requests/*/req": frozenset({"created"}),

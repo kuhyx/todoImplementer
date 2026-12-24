@@ -22,6 +22,30 @@ Each one needs a `ULID`, since the server takes no other kind.
 So the app gives a new `ULID` to each one that lacks it.
 One with no `ULID` once held up all the rest (`c519e970-2`).
 
+## The app reads just what is new
+
+`relay/snaplog.py` keeps a log of each big node.
+Each `rev` of a node has one entry in the log.
+The entry tells what is new in that `rev`.
+The app reads each entry that came since its own `rev`.
+It then puts them in its copy.
+`app/lib/sync/snap_log.dart` does this part.
+One entry of the board takes `184 bytes`, and the whole board takes `225 KB`.
+One entry of the sessions takes `1.6 KB`, and the whole node takes `2.65 MB`.
+
+The log holds the whole node too, at `full`.
+The app reads `full` when the log has no entry for its own `rev`.
+A new `n` in that entry means a new log.
+The app reads `full` in that case too.
+The server adds up the size of the new entries.
+At half the size of `full`, it writes `full` once more.
+It then drops the entries that came first.
+
+`relay/difflog.py` lists what an entry can say.
+The tests hold the server and the app to `contracts/relay-diffs.json`.
+The web page and old apps still read `snap/`.
+The app reads `snap/` too when the server keeps no log.
+
 ## The app saves the phone's charge
 
 On 2026-12-24 the app read `2.7 GB` in one day.

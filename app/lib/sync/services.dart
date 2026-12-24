@@ -20,6 +20,7 @@ import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/snap_log.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
@@ -103,15 +104,6 @@ class AppServices {
     final stream = RtdbStream(client);
     final hub = RequestHub(stream, fullPath('requests'));
     final rev = RevWatcher(stream, fullPath('rev'), yieldTo: hub.inFlight);
-    final live = RtdbBoardRelay(
-      client: client,
-      dev: dev,
-      watch: hub.watch,
-      moves: () => rev.changesOf('board'),
-      // Without it the relay falls back to a never-emitting seam: merges
-      // never refreshed (T2310).
-      revOf: rev.changesOf,
-    );
     // Offline-first (T2603): the last board, sessions, usage and card
     // details stay on disk.
     // The outbox and the add-task draft also live in the uninstall backup
@@ -128,6 +120,16 @@ class AppServices {
       final RawDrafts raw => raw,
       _ => null,
     });
+    final live = RtdbBoardRelay(
+      client: client,
+      dev: dev,
+      watch: hub.watch,
+      moves: () => rev.changesOf('board'),
+      // Without it the relay falls back to a never-emitting seam: merges
+      // never refreshed (T2310).
+      revOf: rev.changesOf,
+      kept: local.board,
+    );
     final relay = OfflineRelay(live, local, restored: backup.restored);
     return AppServices(
       config: config,
@@ -141,7 +143,7 @@ class AppServices {
       ),
       usage: RtdbUsageRelay(
         send: relay.send,
-        read: () => client.get(fullPath('snap/usage')),
+        read: (held) => readNode(client, 'usage', held),
         moves: () => rev.changesOf('usage'),
         local: local,
       ),

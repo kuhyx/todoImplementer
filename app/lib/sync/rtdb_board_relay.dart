@@ -12,6 +12,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/pace.dart';
+import 'package:todo_implementer/sync/snap_log.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
 typedef RequestWatch = Stream<Object?> Function(String rid);
@@ -36,6 +37,7 @@ class RtdbBoardRelay implements BoardRelay {
     required this.watch,
     required this.moves,
     RevMoves? revOf,
+    this.kept,
     DateTime Function()? clock,
     Duration gap = kBoardGap,
   }) : revOf = revOf ?? _still,
@@ -74,13 +76,25 @@ class RtdbBoardRelay implements BoardRelay {
   /// Change signal of any `rev/<key>` (merges).
   final RevMoves revOf;
 
+  /// The board kept on the device, which the first read goes on from.
+  final Json? Function()? kept;
+
+  /// The last board read.
+  Json? _held;
+
   final DateTime Function() _clock;
 
   final Pace _pace;
 
-  Future<Board?> _fetch() async {
-    final node = await client.get(fullPath('snap/board'));
-    return node is Json ? Board.fromJson(node) : null;
+  Future<Board?> _fetch(int? rev) async {
+    final node = await readNode(
+      client,
+      'board',
+      _held ??= kept?.call(),
+      rev: rev,
+    );
+    if (node == null) return null;
+    return Board.fromJson(_held = node);
   }
 
   @override
@@ -88,8 +102,8 @@ class RtdbBoardRelay implements BoardRelay {
     // First start: ask the worker to republish every node, then show what
     // is there now; later boards arrive with the `rev/board` moves.
     unawaited(send('snapshot_refresh', const {}));
-    await for (final _ in _pace.reads(moves())) {
-      final next = await _fetch();
+    await for (final rev in _pace.reads(moves())) {
+      final next = await _fetch(rev);
       if (next != null) yield next;
     }
   }

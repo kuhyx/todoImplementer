@@ -1,0 +1,15 @@
+[
+  {"name": "another value", "old": 1, "op": {"v": 2}, "new": 2},
+  {"name": "another type", "old": {"a": 1}, "op": {"v": [1]}, "new": [1]},
+  {"name": "null instead", "old": {"a": {"b": 1}, "c": 2}, "op": {"o": {"s": {"a": null}}}, "new": {"a": null, "c": 2}},
+  {"name": "a member set, one removed, one changed inside", "old": {"a": 1, "gone": true, "in": {"x": 1, "y": [1, 2]}}, "op": {"o": {"s": {"new": "ż", "a": 2}, "r": ["gone"], "d": {"in": {"o": {"d": {"y": {"x": [2, 0, [3]]}}}}}}}, "new": {"a": 2, "in": {"x": 1, "y": [1, 2, 3]}, "new": "ż"}},
+  {"name": "an object's members in another order", "old": {"a": 1, "b": 2}, "op": {"v": {"b": 3, "a": 1}}, "new": {"b": 3, "a": 1}},
+  {"name": "a list of items with ids: one changed", "old": [{"id": "a", "n": 1}, {"id": "b", "n": 1}, {"id": "c"}], "op": {"l": {"d": {"1": {"o": {"s": {"n": 2}}}}}}, "new": [{"id": "a", "n": 1}, {"id": "b", "n": 2}, {"id": "c"}]},
+  {"name": "a list of items with ids: moved, new, gone and changed", "old": [{"id": "a"}, {"id": "b", "t": {"s": "todo"}}, {"id": "c"}, {"id": "d"}], "op": {"l": {"k": [[2, 2], {"+": {"id": "new", "n": 1}}, [1, 1]], "d": {"3": {"o": {"d": {"t": {"o": {"s": {"s": "done"}}}}}}}}}, "new": [{"id": "c"}, {"id": "d"}, {"id": "new", "n": 1}, {"id": "b", "t": {"s": "done"}}]},
+  {"name": "a list without ids: items replaced in the middle", "old": [1, 2, 3, 4, 5], "op": {"x": [2, 2, [9]]}, "new": [1, 2, 9, 5]},
+  {"name": "a list without ids: items at the end", "old": ["a", "b"], "op": {"x": [2, 0, ["c"]]}, "new": ["a", "b", "c"]},
+  {"name": "a list emptied", "old": {"l": [1, 2], "k": 0}, "op": {"o": {"s": {"l": []}}}, "new": {"l": [], "k": 0}},
+  {"name": "a list of items that share an id", "old": [{"id": "a", "n": 1}, {"id": "a", "n": 2}], "op": {"x": [1, 1, [{"id": "a", "n": 3}]]}, "new": [{"id": "a", "n": 1}, {"id": "a", "n": 3}]},
+  {"name": "numbers keep their form", "old": {"n": 1, "f": 0.5}, "op": {"o": {"s": {"f": 1.25}}}, "new": {"n": 1, "f": 1.25}},
+  {"name": "nested lists and objects", "old": {"tasks": [{"id": "a", "asks": [{"id": "q", "done": false}]}], "at": 1}, "op": {"o": {"s": {"at": 2}, "d": {"tasks": {"l": {"d": {"0": {"o": {"d": {"asks": {"l": {"k": [[0, 1], {"+": {"id": "r", "done": false}}], "d": {"0": {"o": {"s": {"done": true}}}}}}}}}}}}}}}, "new": {"tasks": [{"id": "a", "asks": [{"id": "q", "done": true}, {"id": "r", "done": false}]}], "at": 2}}
+]

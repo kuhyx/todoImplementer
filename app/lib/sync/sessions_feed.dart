@@ -13,15 +13,15 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
-import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
+import 'package:todo_implementer/sync/snap_log.dart';
 
 /// Every new `snap/sessions`, the current one first on listen.
 typedef SessionsFeed = Stream<SessionList> Function();
 
-/// The feed over RTDB: [client] reads the sealed node, [moves] is
-/// `RevWatcher.changesOf('sessions')` (a broadcast stream: each listen of
-/// the feed re-listens it).
+/// The feed over RTDB: [client] reads what changed since the held list,
+/// [moves] is `RevWatcher.changesOf('sessions')` (a broadcast stream: each
+/// listen of the feed re-listens it).
 /// If [local] is provided, the kept snapshot is emitted first (offline start),
 /// and every successful fetch is saved (swallowing storage errors).
 ///
@@ -37,6 +37,8 @@ SessionsFeed rtdbSessionsFeed({
 }) => () {
   StreamSubscription<int>? sub;
   late final StreamController<SessionList> out;
+  var held = local?.snapshot('sessions');
+  int? rev; // the newest move
   var stale = true; // the node moved since it was last read
   var reading = false;
   var over = false; // no move can come any more
@@ -47,8 +49,10 @@ SessionsFeed rtdbSessionsFeed({
     while (stale && out.hasListener && !out.isPaused) {
       stale = false;
       try {
-        final node = await client.get(fullPath('snap/sessions'));
-        if (node is Json && out.hasListener) {
+        final node = await readNode(client, 'sessions', held, rev: rev);
+        // The held list itself comes back when nothing changed.
+        if (node != null && !identical(node, held) && out.hasListener) {
+          held = node;
           out.add(SessionList.fromJson(node));
           await local?.saveSnapshot('sessions', node).catchError((_) {});
         }
@@ -64,11 +68,12 @@ SessionsFeed rtdbSessionsFeed({
 
   out = StreamController<SessionList>(
     onListen: () {
-      if (local?.snapshot('sessions') case final kept?) {
+      if (held case final kept?) {
         out.add(SessionList.fromJson(kept));
       }
       sub = moves.listen(
-        (_) {
+        (moved) {
+          rev = moved;
           stale = true;
           unawaited(read());
         },

@@ -67,8 +67,8 @@ const kUsageGap = Duration(seconds: 3);
 /// Sends one request (production: `BoardRelay.send`).
 typedef Send = Future<RelayOutcome> Function(String kind, Json body);
 
-/// Reads one sealed node (production: `RtdbClient.get` of `snap/usage`).
-typedef ReadNode = Future<Object?> Function();
+/// Reads the node anew from the one held (production: `readNode` of `usage`).
+typedef ReadNode = Future<Object?> Function(Json? held);
 
 /// [UsageRelay] over the board relay's request path and the `rev/usage`
 /// change signal.
@@ -100,7 +100,7 @@ class RtdbUsageRelay implements UsageRelay {
   final LocalCopy? local;
 
   Future<Json?> _fetch() async {
-    final node = await read();
+    final node = await read(keptUsage());
     return node is Json ? node : null;
   }
 

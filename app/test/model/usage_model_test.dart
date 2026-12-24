@@ -145,7 +145,7 @@ void main() {
         sent.add((kind, body));
         return const RelayOk({});
       },
-      read: () async => reads.removeAt(0),
+      read: (_) async => reads.removeAt(0),
       moves: () => moves.stream,
       gap: Duration.zero,
     );

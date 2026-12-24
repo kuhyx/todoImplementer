@@ -17,6 +17,15 @@
       },
       "additionalProperties": false
     },
+    "log": {
+      "type": "object",
+      "properties": {
+        "board": {"$ref": "#/$defs/log"},
+        "usage": {"$ref": "#/$defs/log"},
+        "sessions": {"$ref": "#/$defs/log"}
+      },
+      "additionalProperties": false
+    },
     "presence": {
       "type": "object",
       "properties": {
@@ -45,6 +54,34 @@
         "merges": {"type": "integer", "minimum": 0}
       },
       "required": ["board", "usage", "sessions", "merges"],
+      "additionalProperties": false
+    },
+    "log": {
+      "type": "object",
+      "description": "What each version of a snap node changed (relay/snaplog.py). d is keyed r<rev, 12 digits>; an entry's packed value is the operation (relay-diffs.json) that makes rev from the version before it, f: 1 stands for none: read full.",
+      "properties": {
+        "full": {"$ref": "#/$defs/packed", "not": {"required": ["f"]}},
+        "d": {
+          "type": "object",
+          "patternProperties": {"^r[0-9]{12}$": {"$ref": "#/$defs/packed"}},
+          "additionalProperties": false
+        }
+      },
+      "required": ["full", "d"],
+      "additionalProperties": false
+    },
+    "packed": {
+      "type": "object",
+      "description": "n: the version's nonce, so a log begun anew under old numbers is not taken for the one a client holds. One of j (JSON text), z (the same, gzip, base64), f.",
+      "properties": {
+        "rev": {"type": "integer", "minimum": 1},
+        "n": {"type": "string", "pattern": "^[0-9a-f]{8}$"},
+        "j": {"type": "string"},
+        "z": {"type": "string"},
+        "f": {"const": 1}
+      },
+      "required": ["rev", "n"],
+      "oneOf": [{"required": ["j"]}, {"required": ["z"]}, {"required": ["f"]}],
       "additionalProperties": false
     },
     "worker": {

@@ -4,7 +4,8 @@ The worker reads each node from the Router on its own interval and writes it onl
 (`http/pack.py`): an answer that stayed the same is not even decoded. The interval is short while a phone is
 looking (`touch`: it sent a request, as the app does when it starts); with none looking only the board, which the
 notifications come from, is read often, for the app asks for all of them when it starts (`refresh_all`). A
-client streams the clear `rev` counters and GETs a snap node when its counter moves. After a board write the
+client streams the clear `rev` counters and, when one moves, GETs what changed since the version it holds
+(`snaplog.py`; an app older than the log GETs the snap node). After a board write the
 `on_board` seam sees the old and the new board (the FCM pinger hooks in there,
 DOCS-native-app-relay-fcm.md "Notifications").
 """
@@ -18,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from todoimpl.http.pack import content_tag, tag_of
 
-from . import bridge
+from . import bridge, snaplog
 from .layout import META, NODES
 
 if TYPE_CHECKING:
@@ -57,6 +58,7 @@ class Publisher:
         self._tags: dict[str, str] = {}
         self._board: dict[str, Any] | None = None
         self.rev = dict.fromkeys(NODES, 0)
+        self._logs = {name: snaplog.SnapLog() for name in snaplog.NAMES}
         self._lock = asyncio.Lock()
         self._touched: float | None = None
 
@@ -72,6 +74,9 @@ class Publisher:
                 value = current.get(name)
                 if isinstance(value, int) and not isinstance(value, bool) and value > 0:
                     self.rev[name] = value
+        for name in snaplog.NAMES:
+            old = await self._rtdb.get(f"log/{name}/d", {"shallow": "true"})
+            self._logs[name] = snaplog.SnapLog(list(old) if isinstance(old, dict) else None)
         await self._rtdb.put("meta", META)
 
     async def publish(self, name: str) -> bool:
@@ -90,7 +95,15 @@ class Publisher:
                 return False
             await self._rtdb.put(f"snap/{name}", value)
             self.rev[name] += 1
-            await self._rtdb.patch("rev", {name: self.rev[name]})
+            try:
+                if (changes := self._logs.get(name)) is not None:
+                    body = await asyncio.to_thread(changes.write, self.rev[name], value)
+                    await self._rtdb.patch(f"log/{name}", body)
+                await self._rtdb.patch("rev", {name: self.rev[name]})
+            except BaseException:
+                if changes is not None:
+                    changes.restart()
+                raise
             self._tags[name] = tag
         if name == "board":
             previous, self._board = self._board, value
