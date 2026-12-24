@@ -5,6 +5,10 @@ over `LIMIT` s is heavy: three slots only help while builds are short. The hold 
 once into the contract report `<error state>/app-errors/heavy-builds.json`, against the repo it ran in, else the
 one of the card that ran it (its run dir's state.json). The errors loop turns each record into a part of that repo's card
 (DOCS-errors-stalls.md): make this build finish under 60 s.
+
+Only a build that would take over `LIMIT` s with the PC to itself is its repo's problem (kuhy, 2026-12-24;
+`contention.py`). One that was only slow because other work took the CPU counts in the board's own record
+`OVERLOADED`, one for all repos. Every build over `LIMIT` s, of both sorts, is a line in `<run root>/LOG`.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from .buildqueue import Ticket
+    from .contention import Meter
 
 LIMIT = 60.0  # s a build may hold a slot before it is heavy
 FILE = "heavy-builds.json"
@@ -32,6 +37,11 @@ KIND = "perf.heavybuild"
 MESSAGE = "a build held a build slot for over 60 s ({what}); make it finish under 60 s"
 STEPS = frozenset({"run", "exec"})  # `uv run pytest`, `pnpm exec vitest`: the step is the next word
 CHILDREN = "children"
+LOG = "heavy-builds.jsonl"  # under the run root: one line per build that held a slot for over LIMIT s
+BOARD = "kuhyx/todoImplementer"
+OVERLOADED = "pc-overloaded"  # the one record of builds that were slow only because the PC was full
+OVERLOAD_KIND = "pc.overload"
+OVERLOAD = "builds held a build slot for over 60 s only because other work on the PC took the CPU"
 NOT_APP = re.compile(r"[^a-z0-9_-]+")
 
 
@@ -85,19 +95,50 @@ def _iso(at: float) -> str:
     return datetime.fromtimestamp(at, UTC).isoformat(timespec="seconds")
 
 
-def file(ticket: Ticket, repo: str, now: float) -> None:
-    """Count one more heavy run of this build in the report (a new record for a new repo and step)."""
+def _count(app: str, repo: str, sig: str, now: float, new: dict[str, str]) -> None:
+    """Count one more run in the report's record of (app, signature); `new` is its kind, message and detail."""
     path = state_base() / "app-errors" / FILE
     data = read_json(path)
     errors: list[dict[str, Any]] = data.get("errors", []) if isinstance(data, dict) else []
-    app = NOT_APP.sub("-", repo.rsplit("/", 1)[-1].lower()).strip("-") or "repo"
-    sig = signature(ticket.command)
     record = next((e for e in errors if e.get("app") == app and e.get("signature") == sig), None)
     if record is None:
-        record = {"app": app, "repo": repo, "signature": sig, "kind": KIND, "count": 0, "build": 0,
-                  "message": MESSAGE.format(what=ticket.command), "first_seen": _iso(now)}  # fmt: skip
+        record = {"app": app, "repo": repo, "signature": sig, "kind": new["kind"], "count": 0, "build": 0,
+                  "message": new["message"], "first_seen": _iso(now)}  # fmt: skip
         errors.append(record)
-    detail = f"card {ticket.card} held a slot {held_for(ticket, now):.0f} s: {ticket.command}"
-    record.update(count=int(record["count"]) + 1, last_seen=_iso(now), detail=detail, open=True)
+    record.update(count=int(record["count"]) + 1, last_seen=_iso(now), detail=new["detail"], open=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic.write_text(path, json.dumps({"version": 1, "errors": errors}, indent=2) + "\n")
+
+
+def _app(repo: str) -> str:
+    return NOT_APP.sub("-", repo.rsplit("/", 1)[-1].lower()).strip("-") or "repo"
+
+
+def file(ticket: Ticket, repo: str, now: float, meter: Meter | None = None) -> None:
+    """Count one more heavy run of this build in the report (a new record for a new repo and step)."""
+    measured = f" ({meter.text()})" if meter is not None else ""
+    detail = f"card {ticket.card} held a slot {held_for(ticket, now):.0f} s{measured}: {ticket.command}"
+    new = {"kind": KIND, "message": MESSAGE.format(what=ticket.command), "detail": detail}
+    _count(_app(repo), repo, signature(ticket.command), now, new)
+
+
+def overload(ticket: Ticket, repo: str, now: float, meter: Meter) -> None:
+    """Count a build that was slow only because the PC was full: one record of the board for all repos."""
+    detail = f"last: {repo}, card {ticket.card}, {meter.wall:.0f} s ({meter.text()}): {ticket.command}"
+    _count(
+        _app(BOARD), BOARD, OVERLOADED, now, {"kind": OVERLOAD_KIND, "message": OVERLOAD, "detail": detail}
+    )
+
+
+def note(root: Path, ticket: Ticket, repo: str | None, meter: Meter) -> None:
+    """Write the line of a build that ended after more than LIMIT s to `<run root>/LOG`."""
+    verdict = "slow" if meter.alone >= LIMIT else "overload"
+    line = {
+        "at": _iso(meter.last), "card": ticket.card, "repo": repo, "verdict": verdict,
+        "wall_s": round(meter.wall, 1), "alone_s": round(meter.alone, 1), "cpu_s": round(meter.cpu, 1),
+        "waited_s": round(meter.waited, 1), "unknown_s": round(meter.unknown, 1),
+        "throttled": None if meter.throttled is None else round(meter.throttled, 3),
+        "load": None if meter.load is None else round(meter.load, 1), "command": ticket.command,
+    }  # fmt: skip
+    with (root / LOG).open("a", encoding="utf-8") as out:
+        out.write(json.dumps(line) + "\n")

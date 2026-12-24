@@ -90,6 +90,19 @@ REQUEST_DONE = (
     "done: the change is built, tested (a test shows the new behaviour), shipped and deployed; the live "
     "check shows the app doing it."
 )
+# kuhy, 2026-12-24: a build that is slow only because the PC is full is no repo's ticket, but stays visible.
+OVERLOAD = "pc.overload"
+OVERLOAD_GOAL = (
+    "Bring down what keeps the PC this full: each build counted here would have taken under 60 s by itself. "
+    "`heavy-builds.jsonl` in the board's run root has a line for each one (time, time alone, CPU, throttling, "
+    "load). Find what used the CPU then (emulators, tests outside the build slots, too many builds at once) and "
+    "make that cheaper or run it later. Keep the CPU limit of todoimpl.slice: it protects kuhy's desktop. "
+    + ASK
+).replace("`", "'")
+OVERLOAD_DONE = (
+    "done: the biggest user of the CPU is cheaper or runs later, shipped and deployed, with the numbers before "
+    "and after."
+)
 SEEN = re.compile(r"^[ \t]*Seen:")
 
 
@@ -136,6 +149,7 @@ def body(record: AppError, *, regression: int | None = None) -> str:
     """Return the part's text: goal, done line, what is known of the error, the Seen and signature lines."""
     perf = record.kind.startswith("perf.")
     own = {STRAY: [STRAY_GOAL, STRAY_DONE], REQUEST: [REQUEST_GOAL, REQUEST_DONE]}
+    own[OVERLOAD] = [OVERLOAD_GOAL, OVERLOAD_DONE]
     goal = own.get(record.kind) or [wait_goal(record) if perf else GOAL, DONE]
     lines = [*goal, *([PERF] if perf else guide(record)), "", error_line(record)]
     for label, value in (("Top frame", record.top_frame), ("Detail", record.detail)):
@@ -150,7 +164,7 @@ def body(record: AppError, *, regression: int | None = None) -> str:
 
 def guide(record: AppError) -> list[str]:
     """Return an error ticket's proof, likely cause and scope lines: one command, one stop (T2651)."""
-    if record.kind in (STRAY, REQUEST):
+    if record.kind in (STRAY, REQUEST, OVERLOAD):
         return []
     found = GATE.search(record.message)
     proof = [PROOF.format(cmd=found.group(1))] if found else []

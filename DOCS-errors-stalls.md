@@ -97,10 +97,30 @@ The record's repo is the one the build ran in (the origin of its working directo
 the one of the card that ran it (its run dir's `state.json`); the app is that repo's name; the signature is `heavy-<tool>-<step>` (`godot --import` is `heavy-godot-import`). The errors loop makes it
 a part of that repo's card: make this build finish under 60 s. A build of no known card is not filed.
 
-A `perf.*` ticket never asks kuhy to act (2026-11-21, T2467). Its text tells the session to optimise first and
-split last, and that the live check proves it by running the step timed (`ticket.PERF`). A ticked perf part the
-live check only deferred goes back to the live check, not to Needs you (DOCS-repotask.md, "A ticked part needs
-its own passed live row").
+The full PC can slow a build down.
+Then the repo has no bug.
+We set this rule on 2026-12-24.
+The server checks each held build each `2 s`.
+It reads how long each thread ran.
+It reads how long each thread had to wait for a `CPU`, too.
+The server finds both counts in `/proc/<pid>/task/<tid>/schedstat`.
+This wait counts each stop by a `CPU` cap, too.
+`runner/contention.py` takes this wait off the build time.
+So the board knows how long the build needs with no other work.
+A build can fill each `CPU` with its own threads.
+Then the code does not blame other work.
+The board can miss some time when the server starts.
+Then it counts all of that time as the build's own.
+
+- The repo gets a bug if its build needs `60 s` with no other work.
+- The `Detail` line shows the `CPU` time, the wait, and the `load`.
+- Else the board adds one count to its own `pc-overloaded` bug.
+- All repos share this bug, and it asks for less work on the PC.
+- The board adds one line to `$TODOIMPL_HOME/heavy-builds.jsonl` for each build past `60 s`.
+- The line gives the build a `verdict`, `slow` or `overload`.
+
+The disk, the net, or `RAM` can hold a build up.
+The board counts that wait as the build's own time.
 
 ## Stray edits a deploy set aside (T2514)
 
