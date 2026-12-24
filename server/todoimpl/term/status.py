@@ -4,7 +4,9 @@ Kinds, the first that fits wins:
 - `ended`: the session's `claude` exited (the pane is dead); Send resumes it.
 - `blocked`: `STARTUP` s after the start no hook has run: Claude Code waits at a dialog of its own (trust,
   login, an API key) that nobody in the pane answers; the text is what the pane shows (7d988c9f-0 sat 5 h
-  as Working at "trust this folder?").
+  as Working at "trust this folder?"). So does a session that ended with nothing new in the pane `STARTUP` s
+  on: the next `claude` never got to its SessionStart (8c36dae9-0 read "says done" at "Trust this
+  repository?", 2026-12-24).
 - `lost`: `STARTUP` s after the start its transcript is nowhere, so nothing says what it does; the text is what
   the pane shows (c37edd04-0 read as Working for 9 h, 2026-12-23).
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
@@ -228,7 +230,11 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     quiet = now - mtime
     if state == "working" or quiet < FRESH or (screen is not None and background(screen(), quiet)):
         return View("working", "", sid, path)
-    return View("working", "", sid, path) if capped.pending(sid, now=now) else settled(reply, sid, path)
+    if capped.pending(sid, now=now):
+        return View("working", "", sid, path)
+    if screen is not None and now - float(term.get("ended_at") or now) > STARTUP:
+        return View("blocked", shown(screen()), sid, path)  # a SessionStart would have dropped `ended_at`
+    return settled(reply, sid, path)
 
 
 def background(screen: str, quiet: float = 0.0) -> bool:

@@ -140,6 +140,17 @@ def test_a_limit_the_session_went_on_from_is_working(tmp_path: Path) -> None:
     assert status.read(_session(tmp_path / "w", waiting), alive=True, now=NOW).kind == "limit"
 
 
+def test_8c36dae9_a_next_session_stuck_at_a_dialog_is_blocked(tmp_path: Path) -> None:
+    """kuhy, 2026-12-24: "another waiting with seemingly no reason": it said done, the pane asked for trust."""
+    asks = "Trust this repository?\n────\n❯ 1. No, exit\n  2. Yes, I trust it"
+    records = [_user("go"), _reply("Tests are queued."), DONE]
+    run = _session(tmp_path, records, age=600, ended_at=NOW - 60)
+    view = status.read(run, alive=True, now=NOW, screen=lambda: asks)
+    assert (view.kind, view.text) == ("blocked", "Trust this repository?\n❯ 1. No, exit\n2. Yes, I trust it")
+    assert status.read(run, alive=True, now=NOW - 40, screen=lambda: asks).kind == "finished"  # 20 s: starting
+    assert status.read(run, alive=False, now=NOW, screen=lambda: asks).kind == "ended"
+
+
 def test_a_dead_pane_is_ended(tmp_path: Path) -> None:
     run = _session(tmp_path, [_user("do it")], last_message="bye")
     assert status.read(run, alive=False, now=NOW).kind == "ended"

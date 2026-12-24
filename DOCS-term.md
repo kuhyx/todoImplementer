@@ -151,6 +151,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 |---|---|---|
 | ended | the `claude` in the pane has quit | Says done (Needs you) |
 | blocked | no hook ran 30 s after a fresh start: a dialog of Claude Code's holds it; the text is the pane | Needs you |
+| blocked | the session ended (`ended_at`), its pane still runs a `claude`, and no `SessionStart` came in 30 s: the next one waits at a dialog (8c36dae9-0 read "says done" at "Trust this repository?", 2026-12-24) | Needs you |
 | lost | no transcript of the session is left, 30 s after its start: the board cannot tell what it does and says so; the text is the pane | Needs you |
 | permission | a `permission_prompt` came after the last transcript write | Needs you |
 | limit | the turn hit the plan limit | Paused: plan limit |
