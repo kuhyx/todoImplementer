@@ -102,6 +102,13 @@ def test_t1507_attached_serials_parse_only_ready_devices(world: Env) -> None:
     assert adb_calls(base) == ["devices"]
 
 
+def test_the_pixel_counts_as_attached_over_the_phone_link(world: Env) -> None:
+    fake_adb(world, f"{SERIAL}:15555 device", "emulator-5554 device")
+    assert phone.attached_serials("adb") == {SERIAL, "emulator-5554"}
+    fake_adb(world, f"{SERIAL}:15555 offline")
+    assert not phone.pixel_here()
+
+
 def test_t1508_adb_trouble_means_no_phone(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     base = fake_adb(world, f"{SERIAL} device")
     (base / "hang").write_text("", encoding="utf-8")

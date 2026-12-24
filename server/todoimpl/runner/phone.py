@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 READY = "phone_ready.json"
 SERIAL = "23181JEGR08034"
+LINK_SUFFIX = ":15555"  # the same phone with no cable, over phone-focus-mode's phone link; `adb -s SERIAL` fits both
 TRIED = "tried_attached"
 EMULATOR_REPORT = "live_check.emulator.md"
 PHONE_STAGES = ("spec", "plan")  # turns here never stage a phone check: a leftover wait must not bind them
@@ -149,7 +150,7 @@ def after_turn(st: RunState, run_dir: Path, res: TurnResult, stage: str = "") ->
 
 
 def attached_serials(adb: str, timeout: float = ADB_TIMEOUT) -> set[str]:
-    """Return the serials `adb devices` lists as `device`; no adb or a hang means none."""
+    """Return the serials `adb devices` lists as `device`, linked or cabled alike; no adb or a hang means none."""
     try:
         out = subprocess.run(  # noqa: S603
             [adb, "devices"], capture_output=True, text=True, timeout=timeout, check=False
@@ -157,7 +158,8 @@ def attached_serials(adb: str, timeout: float = ADB_TIMEOUT) -> set[str]:
     except OSError, subprocess.TimeoutExpired:
         return set()
     rows = (line.split("\t") for line in out.splitlines()[1:])
-    return {row[0] for row in rows if len(row) == DEVICE_COLUMNS and row[1].strip() == "device"}
+    ready = (row[0] for row in rows if len(row) == DEVICE_COLUMNS and row[1].strip() == "device")
+    return {serial.removesuffix(LINK_SUFFIX) for serial in ready}
 
 
 def attach(st: RunState, run_dir: Path) -> None:
