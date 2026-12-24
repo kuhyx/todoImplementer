@@ -10,7 +10,7 @@ A commit that was green is not tested again for `FRESH` seconds, the repo tested
 no visit starts after `BUDGET` seconds, so a short night goes on where the last one stopped.
 `SIDE_BY_SIDE` repos are visited at once, so nearly all stand in the build queue together: one after another,
 each joined it only when the one before had ended, and 22 repos stood there about ten minutes each (2026-12-24).
-A waiting repo takes nothing. The queue's slots, not this number, say how many heavy steps run.
+A waiting repo takes no memory, but a place in the line. The queue's slots, not this number, say how many heavy steps run.
 
 CLI: `python -m todoimpl.nolimit.nightly [repo ...]`; a named repo is tested now, also when it is fresh.
 """
@@ -41,7 +41,7 @@ FILE = "nolimit-nightly.json"
 LIMIT = 45 * 60.0  # one command; a whole app suite waits for the build lock outside of it
 BUDGET = 6 * 3600.0  # 23:30 to 05:30: kuhy sleeps from 22:55 to 05:55 (night.py)
 FRESH = 7 * 86400.0
-SIDE_BY_SIDE = 24
+SIDE_BY_SIDE = 8  # 24 filled the line: the cards' builds stood behind twenty night checks (2026-12-24)
 CAPS = {"CAP_CPU_PCT": "50"}  # memory stays at STEP_ENV's 4G: capped.sh refuses to start anything above it
 KEEP = 80
 CONTRACT = "scripts/check_repo_contract.sh"
