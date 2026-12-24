@@ -32,7 +32,7 @@ def env(base: Path, tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    for tool in ("pnpm", "npm"):
+    for tool in ("pnpm", "npm", "uv"):
         executable(fakebin / tool, "#!/bin/bash\nexit 0\n")
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, buildlock.CARD_VAR: "card-b", buildlock.CAP_VAR: "0"}
@@ -93,3 +93,56 @@ def test_any_other_script_still_waits_for_a_build_slot(env: dict[str, str]) -> N
     _pin(8000)
     with pytest.raises(subprocess.TimeoutExpired):
         subprocess.run(["pnpm", "test"], env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Path:
+    """A repo that names two small uv jobs."""
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "pyproject.toml").write_text("[project]\n# buildlock: small coach.ideas\n# buildlock: small pytest\n")
+    return repo
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "uv run --frozen python -m coach.ideas list",
+        "uv run python -m coach.ideas next peeks",
+        "uv run pytest -q tests/test_a.py",
+        "uv run --frozen python -m pytest tests/test_a.py::test_b tests/test_c.py",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_a_uv_job_its_repo_names_small_takes_no_build_slot(env: dict[str, str], named: Path, line: str) -> None:
+    _pin(8000)
+    subprocess.run(line.split(), env=env, cwd=named, check=True, timeout=10)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "uv run --frozen python -m coach.gui",
+        "uv run python -m coachXideas list",
+        "uv run pytest -q",
+        "uv run pytest tests",
+        "uv run pytest tests tests/test_a.py",
+        "uv run --with torch pytest tests/test_a.py",
+        "uv build",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_any_other_uv_job_still_waits_for_a_build_slot(env: dict[str, str], named: Path, line: str) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(line.split(), env=env, cwd=named, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+
+
+@pytest.mark.usefixtures("full")
+def test_a_uv_job_waits_when_its_repo_names_nothing(env: dict[str, str], tmp_path: Path) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(
+            ["uv", "run", "python", "-m", "coach.ideas"], env=env, cwd=tmp_path, timeout=1.5, check=False,
+            stderr=subprocess.DEVNULL,
+        )

@@ -78,6 +78,11 @@ So these jobs now have their own line and two slots.
 
 - The line takes `pnpm`, `npm` and `yarn` jobs.
 - The jobs run `install`, `i`, `ci`, `lint` or `lint:*`.
+- A repo can name its own small `uv run` jobs.
+  Its `pyproject.toml` has one line for each: `# buildlock: small coach.ideas`.
+  The line then takes `uv run python -m coach.ideas`.
+- For the name `pytest`, the line takes a run on named test files.
+  A run of all tests takes a build slot.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.
 - `buildlock.sh --queue` marks these jobs with `small`.
