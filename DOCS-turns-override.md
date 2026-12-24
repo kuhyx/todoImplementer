@@ -16,3 +16,26 @@ dialog or behind a draft; it goes back the same way once the override ends. `<ru
 session was last given, `run-on.repl` marks a credit REPL session, whose usual model is `credits_model`; a REPL that
 hands over to the plan takes what the card runs on then. One-shot calls (the classifier, the overseer's own Opus
 call) are untouched.
+
+## The board can plan a push (`runpush.py`)
+
+- kuhy set this rule on 2026-12-24.
+  The board must use `50 %` of the week.
+  The `2x` deal sets the end date.
+  The push gives each card `opus 5.6` and `xhigh`, or more.
+  The end of the push gives each card its old model.
+- `runpush.plan` writes the push to `run_push` in the same file.
+  The push has the keys `from`, `until`, `model`, `effort` and `goal`.
+  The `goal` is a share of the week, so `0.5` means half.
+- The time in `until` ends the push.
+  The `goal` can end it first.
+  The limit probe reads the use each `5 min`, and it writes `reached`.
+  The probe skips the old week.
+- The pick on the card beats the push.
+  The pick in the sheet beats the push too.
+  A pick in the sheet ends a live push for good.
+  The push keeps `fable` or `max` if kuhy set it.
+- The push starts no card.
+  The board needs work to hit the `goal`.
+- Each PC has its own file.
+  You must plan the push on both.

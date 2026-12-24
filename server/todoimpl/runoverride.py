@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-from todoimpl import atomic, effortpick, modelpick
+from todoimpl import atomic, effortpick, modelpick, runpush
 from todoimpl.credits import setting
 
 if TYPE_CHECKING:
@@ -41,7 +41,16 @@ OFF: Final = Override()
 
 
 def read(now: float | None = None) -> Override:
-    """Return the override in force; `OFF` when there is none, it is over, or the file holds nonsense."""
+    """Return the override in force: the one he set, else a planned push (`runpush`), else `OFF`."""
+    now = time.time() if now is None else now
+    if (own := _own(now)) != OFF:
+        return own
+    push = runpush.current(now)
+    return OFF if push is None or push[:2] == (None, None) else Override(*push)
+
+
+def _own(now: float) -> Override:
+    """Return the override he set; `OFF` when there is none, it is over, or the file holds nonsense."""
     saved = setting.read().get(KEY)
     if not isinstance(saved, dict):
         return OFF
@@ -49,7 +58,7 @@ def read(now: float | None = None) -> Override:
     if until is not None:
         if isinstance(until, bool) or not isinstance(until, int | float):
             return OFF  # a broken end must not make it last forever
-        if (time.time() if now is None else now) >= until:
+        if now >= until:
             return OFF
     model = (
         modelpick.resolve(model)
@@ -76,7 +85,8 @@ def problem(body: Any) -> str | None:  # noqa: ANN401 - parsed JSON
 
 
 def save(model: str, effort: str, hours: float | None, now: float) -> None:
-    """Store a valid pick, keeping the file's other keys; `default` for both turns it off."""
+    """Store a valid pick, keeping the file's other keys; `default` for both turns it off, a running push too."""
+    runpush.drop(now)
     data = {k: v for k, v in setting.read().items() if k != KEY}
     if model != modelpick.DEFAULT or effort != effortpick.DEFAULT:
         data[KEY] = {

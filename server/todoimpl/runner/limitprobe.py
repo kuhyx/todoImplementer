@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from todoimpl import runpush
 from todoimpl.credits import marks
 from todoimpl.usage import history, hold, oauth
 
@@ -66,6 +67,7 @@ class LimitProbe:
             if (week := probe.seven_day) is not None:  # the weekly reserve (T2533)
                 hold.apply_probe(self.root, week.utilization, week.resets_at, now)
                 history.record(self.root, week, now)
+                runpush.observe(week.utilization, week.resets_at, now)  # a push ends at its goal
             if limits.active_until(self.root, now) is not None:
                 blocked = probe.blocked_until(now)
                 if blocked is None:
