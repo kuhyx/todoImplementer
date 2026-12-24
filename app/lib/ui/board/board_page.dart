@@ -72,7 +72,12 @@ class BoardPage extends StatefulWidget {
 }
 
 class _BoardPageState extends State<BoardPage> {
-  late final Stream<Board> _boards = widget.relay.boards();
+  late final Stream<Board> _boards = widget.relay.boards().map(
+    (b) => _live.value = b,
+  );
+
+  /// The board as last read, for the sheet that is open.
+  final _live = ValueNotifier<Board?>(null);
   ViewState _state = const ViewState();
   final List<RelayFailed> _errors = [];
   RelayFailed? _last;
@@ -93,6 +98,7 @@ class _BoardPageState extends State<BoardPage> {
   void dispose() {
     widget.openCard?.removeListener(_wanted);
     unawaited(_usageSub?.cancel());
+    _live.dispose();
     super.dispose();
   }
 
@@ -159,6 +165,7 @@ class _BoardPageState extends State<BoardPage> {
       relay: widget.relay,
       onError: _record,
       onDoneManually: _doneManually,
+      live: _live,
     ),
   );
 

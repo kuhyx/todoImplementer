@@ -97,6 +97,8 @@ def test_board_has_five_columns() -> None:
         ("run_override", {"model": "claude-opus-5-6", "effort": "default", "hours": 0.5}),
         ("go", {}),
         ("rerun", {}),
+        ("allow", {"ask": "p1"}),
+        ("deny", {"ask": "p1"}),
         ("lesson_approve", {"lesson_id": "l1"}),
         ("new_task", {"repo": "kuhyx/demo", "title": "x", "body": "", "images": [{"data_b64": "/9j/"}]}),
     ],

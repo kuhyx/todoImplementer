@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from . import capped, driver, held, host, keys, revive, runon, shellpane, status
+from . import asking, capped, driver, held, host, keys, revive, runon, shellpane, status
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,6 +52,7 @@ def _now(st: RunState, run_dir: Path, card: str, text: str) -> None:
     if host.alive(card) and (not sid or capped.handoff(str(sid)) is None):
         runon.follow(st, run_dir, card)
         keys.send(card, text)
+        asking.dismiss(card)  # else it waits behind the prompt, whose 2 minutes it just started again
     elif sid:  # ended, or capped and never continued: a fresh session does, from the handoff
         if host.alive(card):
             host.kill(card)

@@ -88,3 +88,24 @@ def test_t1665_run_command_captures_output_and_exit_code() -> None:
 def test_t1666_run_command_kills_a_command_that_outlives_the_timeout() -> None:
     code, tail = permission.run_command("sleep 30", timeout=0.3)
     assert (code, tail) == (124, "timed out after 0 s")
+
+
+def test_2ed6252f_the_card_shows_the_command_with_allow_and_deny(rig: Rig) -> None:
+    tid = rig.note()
+    view = {"kind": "permission", "text": "it can't rule out a removal", "command": "rm -rf build", "ask": "p1"}
+    rig.run(tid, "term", extra={"term": view})
+    validate("board", rig.backend.board())
+    card = rig.card(tid)
+    assert card["column"] == "needs_you"
+    assert (card["needs"]["kind"], card["needs"]["command"]) == ("permission", "rm -rf build")
+    assert card["needs"]["unseen"] is True
+    values = {a["id"]: a.get("value") for a in card["actions"]}
+    assert (values["allow"], values["deny"]) == ("p1", "p1")
+    assert "send" in values
+
+    rig.backend.allow(tid, ask="p1")
+    rig.backend.deny(tid, ask="p1")
+    assert rig.scheduler.calls == [("answer_prompt", tid, True), ("answer_prompt", tid, False)]
+    with pytest.raises(BackendError) as late:
+        rig.backend.allow(tid, ask="an older one")
+    assert late.value.code == "conflict"

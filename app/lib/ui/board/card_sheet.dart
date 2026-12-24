@@ -19,6 +19,7 @@ library;
 import 'dart:async';
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
@@ -28,6 +29,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
+import 'package:todo_implementer/ui/board/card_feed.dart';
 import 'package:todo_implementer/ui/board/card_head.dart';
 import 'package:todo_implementer/ui/board/card_picks.dart';
 import 'package:todo_implementer/ui/board/done_when_row.dart';
@@ -36,7 +38,7 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
-import 'package:todo_implementer/ui/board/note_images.dart';
+import 'package:todo_implementer/ui/board/prompt_buttons.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
@@ -60,6 +62,8 @@ const _placed = {
   'send',
   'spec-answers',
   'done-when',
+  'allow',
+  'deny',
 };
 
 /// The sheet body for [card].
@@ -70,6 +74,7 @@ class CardSheet extends StatefulWidget {
     required this.relay,
     required this.onError,
     this.onDoneManually,
+    this.live,
     super.key,
   });
 
@@ -85,6 +90,10 @@ class CardSheet extends StatefulWidget {
   /// Runs Done manually for the card without the sheet: the sheet closes at
   /// the tap and the board shows the card in Done (`done_now.dart`).
   final Future<void> Function(TaskCard card)? onDoneManually;
+
+  /// The board as it changes: a permission prompt that comes up, or goes,
+  /// while the sheet is open shows on it (it lasts 2 minutes).
+  final ValueListenable<Board?>? live;
 
   @override
   State<CardSheet> createState() => _CardSheetState();
@@ -127,12 +136,14 @@ class _CardSheetState extends State<CardSheet> {
   @override
   void initState() {
     super.initState();
+    widget.live?.addListener(_moved);
     unawaited(_load());
     unawaited(_draft.start((d) => _message.text = d.text));
   }
 
   @override
   void dispose() {
+    widget.live?.removeListener(_moved);
     _feed?.dispose(); // stops the poll: nothing is read after the close
     _draft.dispose(); // what was not sent stays for the next open
     _images.dispose();
@@ -140,6 +151,12 @@ class _CardSheetState extends State<CardSheet> {
     _doneWhen.dispose();
     _doneFocus.dispose();
     super.dispose();
+  }
+
+  void _moved() {
+    final tasks = widget.live?.value?.tasks ?? const <TaskCard>[];
+    final now = tasks.where((t) => t.id == widget.card.id).firstOrNull;
+    if (now != null && promptOf(now) != promptOf(_card)) unawaited(_load());
   }
 
   /// Reads the card's detail: its session (for the transcript) and note.
@@ -197,6 +214,10 @@ class _CardSheetState extends State<CardSheet> {
         await _sendMessage(a);
       case 'done-when':
         await _saveDone(a);
+      case 'allow' || 'deny':
+        final out = await _send(kindOf(a.id), {'ask': a.value ?? ''});
+        if (out is RelayFailed) await _settle(out);
+        if (mounted) await _load(); // the sheet stays: Claude goes on in it
       case 'done-manually' when widget.onDoneManually != null:
         unawaited(widget.onDoneManually!(_card));
         if (mounted) await Navigator.of(context).maybePop();
@@ -247,36 +268,6 @@ class _CardSheetState extends State<CardSheet> {
     if (!mounted) return;
     _doneWhen.clear();
     await _load();
-  }
-
-  /// The transcript, or the note (and its images) while there is no session.
-  Widget _feedView(TaskCard card, {required bool all}) {
-    final detail = _detail;
-    if (widget.relay case final SiteRelay s) {
-      return SiteStepView(relay: s, id: card.id, onChanged: _load);
-    }
-    if (_feed case final feed?) {
-      return TranscriptView(feed: feed, all: all);
-    }
-    if (detail == null) {
-      return _failure == null
-          ? const Center(
-              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
-            )
-          : const SizedBox.shrink();
-    }
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NoteImages(images: card.images, relay: widget.relay),
-          SelectableText(
-            detail.body.isEmpty ? card.current : detail.body,
-            key: const Key('sheet-note'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -346,8 +337,19 @@ class _CardSheetState extends State<CardSheet> {
                 )
               else if (CardWhy.slim(card))
                 CardWhy(card: card),
+              PromptButtons(card: card, onRun: _run),
               const SizedBox(height: AppSpacing.sm),
-              Expanded(child: _feedView(card, all: head)),
+              Expanded(
+                child: CardFeed(
+                  card: card,
+                  detail: _detail,
+                  feed: _feed,
+                  relay: widget.relay,
+                  all: head,
+                  failed: failure != null,
+                  onChanged: _load,
+                ),
+              ),
               if (failure != null) failureWords(failure),
               if (offers['send'] case final send?) ...[
                 if (panel)

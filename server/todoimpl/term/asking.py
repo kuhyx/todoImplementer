@@ -1,0 +1,95 @@
+"""Claude Code's permission prompt in a card's pane: what it asks, and kuhy's Allow or Deny from the board (DOCS-term-asking.md).
+
+Claude Code asks before a removal it cannot rule out, in bypass mode too, and refuses by itself after 2 minutes.
+2ed6252f-0, 2026-12-24: the card said "Claude needs your permission" with no way to answer, and his message only
+waited behind the prompt (kuhy: "shows no way ofacutally granitng them"). Seen on 2.1.358: a paste with Enter
+never answers it, it queues the message and starts the 2 minutes again; a choice's digit answers at once.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+from dataclasses import dataclass
+
+from . import host
+
+QUESTION = re.compile(r"^\s*Do you want\b.*\?\s*$")
+CHOICE = re.compile(r"^\s*(?:❯\s*)?(\d)\.\s+(\S.*?)\s*$")
+PICKED = re.compile(r"^\s*❯\s*\d\.\s+\S")
+QUOTED = re.compile(r"^\s*│ ?(.*?)\s*$")
+RULE = re.compile(r"^\s*─{20,}")
+AFTER = 8  # lines under the question: the choices and the key hints
+GONE = "that prompt is gone: it was answered or timed out, or Claude asks for something else now"
+GONE_WAIT = 3.0
+
+
+@dataclass(frozen=True)
+class Asking:
+    """One permission prompt: what it wants to run, why it asks, and the digits that answer it."""
+
+    command: str
+    reason: str
+    allow: str
+    deny: str
+
+    @property
+    def id(self) -> str:
+        """Name this command, however wide the pane wraps it: a late tap must never allow another one."""
+        return hashlib.sha256("".join(self.command.split()).encode()).hexdigest()[:16]
+
+
+def read(screen: str) -> Asking | None:
+    """Return the prompt the pane shows, None without one."""
+    lines = [ln for ln in screen.splitlines() if ln.strip()]
+    at = next((i for i in range(len(lines) - 1, -1, -1) if QUESTION.match(lines[i])), None)
+    if at is None or len(lines) - at - 1 > AFTER:
+        return None  # none, or words further up in the chat
+    picks = [m.groups() for ln in lines[at + 1 :] if (m := CHOICE.match(ln))]
+    allow = next((digit for digit, label in picks if label == "Yes"), None)
+    deny = next((digit for digit, label in picks if label.startswith("No")), None)
+    if allow is None or deny is None:
+        return None
+    top = next((i for i in range(at - 1, -1, -1) if RULE.match(lines[i])), -1)
+    blocks: list[list[str]] = [[]]
+    for line in lines[top + 1 : at]:
+        if found := QUOTED.match(line):
+            blocks[-1].append(found[1])
+        elif blocks[-1]:
+            blocks.append([])
+    quoted = ["\n".join(b) for b in blocks if b]
+    command = quoted[0] if quoted else "\n".join(ln.strip() for ln in lines[top + 1 : at])
+    if top < 0:
+        command = f"…\n{command}"  # taller than the pane: he must see that its start is missing
+    return Asking(command, " ".join(quoted[1].split()) if len(quoted) > 1 else "", allow, deny)
+
+
+def other(screen: str) -> bool:
+    """Say whether the pane waits at a choice `read` does not know (no plain Yes and No): only the terminal answers it."""
+    tail = [ln for ln in screen.splitlines() if ln.strip()][-AFTER:]
+    return any(PICKED.match(ln) for ln in tail)
+
+
+def answer(card: str, ask: str, *, allow: bool) -> None:
+    """Press Yes or No at the prompt `ask`; RuntimeError when the pane no longer shows that one."""
+    found = read(host.screen(card)) if host.alive(card) else None
+    if found is None or found.id != ask:
+        raise RuntimeError(GONE)
+    _press(card, found.allow if allow else found.deny)
+
+
+def dismiss(card: str) -> None:
+    """Press No at a prompt that is up: a message he just sent waits behind it."""
+    if (found := read(host.screen(card))) is not None:
+        _press(card, found.deny)
+
+
+def _press(card: str, digit: str) -> None:
+    done = host.run("send-keys", "-t", host.pane(card), digit)
+    if done.returncode != 0:
+        msg = f"tmux send-keys failed: {done.stderr.strip()[:300]}"
+        raise RuntimeError(msg)
+    deadline = time.monotonic() + GONE_WAIT  # the card's next reading must not find it again
+    while read(host.screen(card)) is not None and time.monotonic() < deadline:
+        time.sleep(0.1)

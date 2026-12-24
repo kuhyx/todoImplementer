@@ -135,6 +135,36 @@
   }
  },
  {
+  "kind": "task_allow",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/allow",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
+  "kind": "task_deny",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/task/T%201%2Fa/deny",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
   "kind": "task_wont",
   "body": {
    "card": "T 1/a",

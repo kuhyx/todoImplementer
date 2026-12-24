@@ -19,7 +19,7 @@ from .norepo import is_yours
 from .parts import kuhys
 from .precheck import NO_DONE, note_block
 from .reopened import can
-from .status import MANUAL_STAGE, REOPENED, TERM_STAGE, Status
+from .status import MANUAL_STAGE, REOPENED, TERM, TERM_STAGE, Status
 from .types import MANUAL_REASON, fmt_when
 
 if TYPE_CHECKING:
@@ -170,6 +170,9 @@ def _needs_you(run: RunState, block: str | None, repo_missing: str | None, cance
 
 def _permission(run: RunState, block: str | None, cancel: Action) -> list[Action]:
     """Go runs the one-liner and reruns; Copy and Done-rerun cover a terminal command; no command = Retry."""
+    if run.stage == TERM_STAGE:  # the prompt in its pane; `value` names the command he sees (term/asking.py)
+        ask = str((run.extra.get(TERM) or {}).get("ask") or "")
+        return [Action("allow", "Allow", value=ask), Action("deny", "Deny", value=ask), cancel]
     perm = run.extra.get("permission")
     perm = perm if isinstance(perm, dict) else {}
     command = perm.get("command")

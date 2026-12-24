@@ -39,7 +39,7 @@
     "kind": {
       "enum": [
         "task_start", "task_spec_answers", "task_spec_ok", "task_send", "task_ship", "task_cancel",
-        "task_lesson_approve", "task_go", "task_rerun", "task_wont", "task_done_manually", "task_model", "task_effort",
+        "task_lesson_approve", "task_go", "task_rerun", "task_allow", "task_deny", "task_wont", "task_done_manually", "task_model", "task_effort",
         "task_part_edit", "task_priority", "task_done_when",
         "ask_answer", "ask_take_recommended", "ask_run", "ask_undo", "ask_approve", "ask_reject",
         "new_task", "credits_fallback", "run_override", "merge_merge", "merge_dismiss",

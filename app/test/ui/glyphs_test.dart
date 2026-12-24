@@ -25,6 +25,8 @@ void main() {
       'go',
       'copy-fix',
       'rerun',
+      'allow',
+      'deny',
       'wont',
       'done-manually',
       'done-when',

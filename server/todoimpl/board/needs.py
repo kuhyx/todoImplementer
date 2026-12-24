@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from . import autorun
 from .ask import NO_REPLY, concrete_ask
 from .links import scan
-from .status import TERM_STAGE, term_kind, term_text
+from .status import TERM, TERM_STAGE, term_kind, term_text
 
 if TYPE_CHECKING:
     from .state import RunState
@@ -95,13 +95,12 @@ def _term(run: RunState) -> Needs:
         shown = " / ".join(last) if last else "see the terminal"
         return Needs("claude_action", f"{STUCK[kind]} (Open in terminal): {shown}", "action", 1, unseen=True)
     if term_kind(run) == "permission":
-        return Needs(
-            "claude_question",
-            f"Claude asks for permission: {text or 'see the terminal'}",
-            "questions",
-            1,
-            unseen=True,
-        )
+        view = run.extra.get(TERM) or {}
+        if not view.get("ask"):
+            why = f"Claude asks for permission (Open in terminal): {text or 'see there'}"
+            return Needs("claude_question", why, "questions", 1, unseen=True)
+        why = f"Allow this command? A message, or 2 minutes with no answer, means no. {text}".strip()
+        return Needs("permission", why, "permission", 1, view.get("command"), unseen=True)
     return Needs("claude_action", text or NO_REPLY, "action", 3)
 
 

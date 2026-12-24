@@ -26,6 +26,8 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "task_lesson_approve": {"card": card, "args": {"lesson_id": "L1"}},
         "task_go": card_args,
         "task_rerun": card_args,
+        "task_allow": {"card": card, "args": {"ask": "p1"}},
+        "task_deny": {"card": card, "args": {"ask": "p1"}},
         "task_wont": card_args,
         "task_done_manually": card_args,
         "task_model": {"card": card, "args": {"model": "claude-fable-5-2"}},

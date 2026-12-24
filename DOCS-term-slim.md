@@ -10,3 +10,4 @@ Part of `DOCS-term.md`. A card that takes messages opens slim, and so does a ses
 - A dot on more means that the card needs him, or that a session's turn failed or went on elsewhere.
 - Show all brings back the title, meta line, needs, parts, prompts and tool rows (`app/lib/ui/sessions/slim_bar.dart`).
 - A card with no session, or whose detail never came, keeps the full form (`app/lib/ui/board/card_sheet.dart`).
+- `DOCS-term-asking.md` shows how the card lets you say Yes or No to a command.

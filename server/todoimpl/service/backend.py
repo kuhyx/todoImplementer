@@ -267,6 +267,14 @@ class ServiceBackend:
         run = permission.go
         self._click(id8, "go", lambda: run(self.root, self.scheduler, id8, self.fix_runner, self._clock()))
 
+    def allow(self, id8: str, *, ask: str) -> None:
+        """Allow click: press Yes at the permission prompt `ask` in the card's session (term/asking.py)."""
+        self._click(id8, "allow", lambda: permission.prompt(self.scheduler, id8, ask, allow=True))
+
+    def deny(self, id8: str, *, ask: str) -> None:
+        """Deny click: press No at it."""
+        self._click(id8, "deny", lambda: permission.prompt(self.scheduler, id8, ask, allow=False))
+
     def rerun(self, id8: str) -> None:
         """Done, rerun click."""
         self._click(id8, "rerun", lambda: permission.rerun(self.root, self.scheduler, id8))

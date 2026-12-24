@@ -42,6 +42,9 @@ class SchedulerLike(Protocol):
     def set_effort(self, id8: str, level: str) -> None:  # noqa: D102
         ...
 
+    def answer_prompt(self, card: str, ask: str, *, allow: bool) -> None:  # noqa: D102
+        ...
+
     def running(self) -> set[str]:  # noqa: D102
         ...
 

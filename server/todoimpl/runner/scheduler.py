@@ -14,6 +14,7 @@ from todoimpl.board.types import MANUAL_REASON
 from todoimpl.errors import marks
 from todoimpl.repotask.files import mark_own
 from todoimpl.repotask.start import prepare
+from todoimpl.term import asking
 from todoimpl.term import deliver as term_deliver
 from todoimpl.term import driver as term_driver
 from todoimpl.term import parts as term_parts
@@ -120,6 +121,11 @@ class Scheduler(Engine):
             else:
                 st.extra[key] = value
             self.save(card, st)  # it announces the change: the page refreshes
+
+    def answer_prompt(self, card: str, ask: str, *, allow: bool) -> None:
+        """Press Allow or Deny in the card's session and read it again, so no page still offers the prompt."""
+        asking.answer(card, ask, allow=allow)
+        term_watch.refresh(self.root, card, self.clock(), self.bus.publish, self._cv)
 
     def after_recover(self) -> None:
         """Settle a Done manually click or a model pick a restart cut; start reading the terminal sessions.

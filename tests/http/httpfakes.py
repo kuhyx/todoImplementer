@@ -22,6 +22,8 @@ POST_ACTIONS = (
     "lesson-approve",
     "go",
     "rerun",
+    "allow",
+    "deny",
     "wont",
     "done-manually",
     "model",
@@ -142,6 +144,12 @@ class FakeBackend:
 
     def rerun(self, id8: str) -> None:
         self._record("rerun", id8)
+
+    def allow(self, id8: str, *, ask: str) -> None:
+        self._record("allow", id8, ask)
+
+    def deny(self, id8: str, *, ask: str) -> None:
+        self._record("deny", id8, ask)
 
     def wont(self, id8: str) -> None:
         self._record("wont", id8)

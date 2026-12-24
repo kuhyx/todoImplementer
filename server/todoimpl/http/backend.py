@@ -123,6 +123,14 @@ class Backend(Protocol):
         """Go click on a permission block: run its one-line command, rerun on exit 0."""
         ...
 
+    def allow(self, id8: str, *, ask: str) -> None:
+        """Allow click: press Yes at the permission prompt `ask` of the card's session."""
+        ...
+
+    def deny(self, id8: str, *, ask: str) -> None:
+        """Deny click: press No at it."""
+        ...
+
     def rerun(self, id8: str) -> None:
         """Done, rerun click: kuhy ran the command himself."""
         ...

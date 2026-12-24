@@ -65,6 +65,20 @@
       "description": "Go click on a permission block: runs the card's one-line command as kuhy, reruns the stage on exit 0."
     },
     "rerun": {"type": "object", "additionalProperties": false, "description": "Done, rerun: kuhy ran the command himself."},
+    "allow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Allow click: press Yes at the permission prompt `ask` (the action's `value`) in the card's session; 409 once another or none is up.",
+      "properties": {"ask": {"type": "string", "minLength": 1}},
+      "required": ["ask"]
+    },
+    "deny": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Deny click: press No at it.",
+      "properties": {"ask": {"type": "string", "minLength": 1}},
+      "required": ["ask"]
+    },
     "wont": {
       "type": "object",
       "additionalProperties": false,

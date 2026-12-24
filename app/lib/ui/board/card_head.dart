@@ -56,7 +56,7 @@ class CardWhy extends StatelessWidget {
             SelectableText(
               command,
               key: const Key('sheet-command'),
-              maxLines: 4,
+              maxLines: 8,
               style: const TextStyle(fontFamily: 'monospace'),
             ),
         ],

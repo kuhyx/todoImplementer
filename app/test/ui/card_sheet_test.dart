@@ -130,6 +130,51 @@ void main() {
     expect(find.text('chmod u+w /etc/x'), findsOne);
   });
 
+  testWidgets('[2ed6252f] a permission prompt shows its command with Allow and '
+      'Deny, and goes once answered', (tester) async {
+    Json asks(String id) => _card(
+      [action('send'), action('allow', value: id), action('deny', value: id)],
+      needs: {
+        ..._needs('permission'),
+        'command': 'rm -rf build',
+        'unseen': true,
+      },
+    );
+    final calm = _card([action('send')]);
+    final relay = await _open(
+      tester,
+      calm,
+      detail: {'session_id': 's1', 'body': '', 'card': calm},
+    );
+    expect(find.text('Allow'), findsNothing);
+
+    // it comes up while the sheet is open
+    relay.outcomes['task_detail'] = RelayOk({
+      'session_id': 's1',
+      'body': '',
+      'card': asks('p1'),
+    });
+    relay.push(boardJson([asks('p1')]));
+    await tester.pumpAndSettle();
+    expect(find.text('rm -rf build'), findsOne);
+    expect(find.byKey(const Key('prompt-deny')), findsOne);
+
+    relay.outcomes['task_detail'] = RelayOk({
+      'session_id': 's1',
+      'body': '',
+      'card': calm,
+    });
+    await tester.tap(find.byKey(const Key('prompt-allow')));
+    await tester.pumpAndSettle();
+    final sent = relay.sent.where((s) => s.$1 == 'task_allow').single;
+    expect(sent.$2, {
+      'card': 'c1',
+      'args': {'ask': 'p1'},
+    });
+    expect(find.byKey(const Key('prompt-allow')), findsNothing);
+    expect(find.byKey(const Key('send-text')), findsOne); // the sheet stays
+  });
+
   testWidgets('a card with no session yet shows its note', (tester) async {
     final relay = await _open(
       tester,

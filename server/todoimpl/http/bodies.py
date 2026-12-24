@@ -25,6 +25,8 @@ ACTIONS = (
     "lesson-approve",
     "go",
     "rerun",
+    "allow",
+    "deny",
     "wont",
     "done-manually",
     "model",
@@ -102,6 +104,12 @@ def _model(body: dict[str, Any]) -> str | None:
     return None if ok else f"model must be one of {', '.join(modelpick.ids())}"
 
 
+def _prompt(body: dict[str, Any]) -> str | None:
+    if (bad := _only(body, "ask")) is not None:
+        return bad
+    return None if isinstance(body["ask"], str) and body["ask"] else "ask must be the id of the prompt shown"
+
+
 def _effort(body: dict[str, Any]) -> str | None:
     if (bad := _only(body, "effort")) is not None:
         return bad
@@ -129,6 +137,8 @@ CHECKS: dict[str, Callable[[dict[str, Any]], str | None]] = {
     "lesson-approve": _lesson,
     "model": _model,
     "effort": _effort,
+    "allow": _prompt,
+    "deny": _prompt,
     "priority": _priority,
     "done-when": _done,
 }

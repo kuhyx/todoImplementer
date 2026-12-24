@@ -17,7 +17,8 @@ Kinds, the first that fits wins:
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
   With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`.
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
-- `permission`: a `permission_prompt` notification came after the last transcript write.
+- `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still shows
+  the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
 - `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`).
 - `finished`: the turn ended with nothing for him.
 """
@@ -32,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import paths
 
-from . import capped, needs
+from . import asking, capped, needs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,6 +42,7 @@ FILE = "term.json"
 FRESH = 10.0
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 TEXT = 1500
+COMMAND = 4000  # a permission prompt's command: he reads it before he allows it
 STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hook
 # Claude Code's footer while background agents, shells or monitors of the session still run. Not `← N agents`:
 # that is the agent switcher, on every pane while any other session runs, idle ones too (kuhy, 2026-12-22,
@@ -66,9 +68,11 @@ class View:
     text: str = ""
     session_id: str | None = None
     transcript: str | None = None
+    command: str = ""  # permission: what the prompt wants to run
+    ask: str = ""  # permission: that prompt's id, which Allow and Deny send back
 
     def as_dict(self) -> dict[str, Any]:  # noqa: D102
-        return asdict(self)
+        return {k: v for k, v in asdict(self).items() if v or k not in {"command", "ask"}}
 
 
 def read_term(run_dir: Path) -> dict[str, Any]:
@@ -225,7 +229,11 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     state, reply = _once(transcript, _turn)
     note = term.get("notification") or {}
     if note.get("type") == "permission_prompt" and float(note.get("at") or 0) >= mtime - 1:
-        return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
+        pane = screen() if screen is not None else None
+        if pane is not None and (ask := asking.read(pane)) is not None:
+            return View("permission", ask.reason[:TEXT], sid, path, ask.command if len(ask.command) <= COMMAND else f"{ask.command[:COMMAND]}…", ask.id)
+        if pane is None or asking.other(pane):
+            return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
     quiet = now - mtime

@@ -18,6 +18,8 @@ def test_every_post_action_calls_the_backend_and_returns_the_card(live: Live, ac
         "lesson-approve": {"lesson_id": "L1"},
         "model": {"model": "claude-fable-5-2"},
         "effort": {"effort": "max"},
+        "allow": {"ask": "p1"},
+        "deny": {"ask": "p1"},
     }
     r = post(live, action, bodies.get(action, {}))
     assert r.status == 200, r.body
@@ -35,6 +37,8 @@ def test_every_post_action_calls_the_backend_and_returns_the_card(live: Live, ac
         "lesson-approve": ("lesson_approve", "L1"),
         "go": ("go",),
         "rerun": ("rerun",),
+        "allow": ("allow", "p1"),
+        "deny": ("deny", "p1"),
         "wont": ("wont",),
         "done-manually": ("done_manually",),
         "model": ("model", "claude-fable-5-2"),

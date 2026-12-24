@@ -93,3 +93,11 @@ def rerun(root: Path, scheduler: SchedulerLike, id8: str) -> None:
     """Done, rerun: kuhy ran the command himself in a terminal."""
     command, run = _command(root, id8)
     _rerun(root, scheduler, run, NOTE.format(who="kuhy ran", command=command, result=" himself"))
+
+
+def prompt(scheduler: SchedulerLike, id8: str, ask: str, *, allow: bool) -> None:
+    """Answer the permission prompt in the card's terminal session; a conflict when it is no longer up."""
+    try:
+        scheduler.answer_prompt(id8, ask, allow=allow)
+    except RuntimeError as exc:
+        raise BackendError("conflict", str(exc)) from exc

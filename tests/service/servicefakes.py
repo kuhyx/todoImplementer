@@ -10,6 +10,7 @@ from fake_todo_mcp import FakeTodoMcp
 from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.service import ServiceBackend
+from todoimpl.term.asking import GONE
 from todoimpl.umbrella.note import is_umbrella
 
 
@@ -46,6 +47,11 @@ class FakeScheduler:
 
     def set_effort(self, id8: str, level: str) -> None:
         self._rec("set_effort", id8, level)
+
+    def answer_prompt(self, card: str, ask: str, *, allow: bool) -> None:
+        if ask != "p1":
+            raise RuntimeError(GONE)
+        self._rec("answer_prompt", card, allow)
 
     def ship(self, id8: str) -> None:
         self._rec("ship", id8)
