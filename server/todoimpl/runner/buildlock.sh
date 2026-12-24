@@ -263,7 +263,7 @@ cut() {
 }
 
 run_locked() {
-	((CAP)) && DEADLINE=$((SECONDS + CAP))
+	((CAP)) && DEADLINE=$((SECONDS + CAP)) && fit_scope
 	take_ticket claim
 	wait_turn
 	take_slot

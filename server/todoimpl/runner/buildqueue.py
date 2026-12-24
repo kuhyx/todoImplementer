@@ -41,6 +41,7 @@ QLOCK = "build.queue.lock"
 DIGITS = 12
 WIDE = 120  # characters of the command kept in a ticket
 PARK = 120.0  # s a card's build that waited its cap (exit 75) keeps its place for the same command (parked)
+HOLD = 20.0  # s of them it also counts as ahead (the wrapper's HOLD)
 RESERVE = 300.0  # s a dead board check's place is kept for its restarted server (T2168)
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
@@ -241,6 +242,8 @@ def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
                     continue
                 if found.state != "parked":  # a board check's place kept for its restarted server
                     passed.add(path.name)
+                    continue
+                if time.time() - path.stat().st_mtime >= HOLD:  # it may be claimed again
                     continue
             if (key := (rank(base, found, aged), path.name)) < me:
                 waiting.append((key, path))

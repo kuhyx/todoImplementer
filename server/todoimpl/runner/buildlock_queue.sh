@@ -1,22 +1,15 @@
 #!/bin/bash
-# The build lock's ticket queue and the `flock` guard, sourced by buildlock.sh (same protocol: buildqueue.py).
-# A waiter takes the next numbered ticket in build.queue under build.queue.lock and holds an flock on it while
-# it waits and while it builds; it goes once fewer than SLOTS live tickets are ahead (T2419), then takes a free
-# slot lock (take_slot). A ticket whose flock
-# we get is dead (killed, rebooted) and is removed, except a board check's (` board`), kept for its restarted
-# server (T2168). The fds here are picked by bash ({var}), so a caller's fd 7 or 8 is never clobbered.
-# Needs from the wrapper: HERE QUEUE QLOCK LOCK HOLDER SLOTS RECHECK FLOCK WHAT, and the globals TICKET TFD SAID
-# SLOT_HOLDER CARD OWNER, and from the caller CAP (s one call may wait; 0: as long as it takes) and DEADLINE.
-#
-# A card's build that waits CAP s ends with exit 75 and parks its ticket (`parked`, kept PARK s, its flock
-# released): the same command run again takes that ticket back and keeps its place; a parked ticket still
-# counts as ahead for the others for those PARK s. Only run_locked sets DEADLINE: board checks (buildqueue.py)
-# and a hand-held `flock` wait as long as it takes.
-#
-# Priority first (T2683, buildqueue.py): a waiter counts as ahead every held ticket and every waiter that goes
-# before it by (rank, number); the rank is the card's `priority` file in its run dir (high 0, medium 1, low 2,
-# unknown medium), and a waiter whose `since` is AGED s old ranks as high. A held build is never cut.
+# The build lock's ticket queue and the `flock` guard, sourced by buildlock.sh (protocol: buildqueue.py,
+# DOCS-turns-builds.md). A waiter holds an flock on its numbered ticket while it waits and builds. A ticket whose
+# flock we get is dead and removed, except a board check's (` board`, T2168) and a parked one: a card's call that
+# waited CAP s exits 75, and the same command run again in the same folder takes its number back within PARK s.
+# Waiters go by (rank, number), T2683: rank is the card's `priority` file (high 0, low 2, else 1), 0 once AGED.
+# Needs from the wrapper: HERE QUEUE QLOCK LOCK HOLDER SLOTS RECHECK FLOCK WHAT PARK CAP DEADLINE TICKET TFD SAID
+# SLOT_HOLDER CARD OWNER. Only run_locked sets DEADLINE: other callers wait as long as it takes.
 
+HOLD=20             # s a parked place counts as ahead (9 of 10 repeats came within 10 s; buildqueue.HOLD)
+SCOPE_RUN=20        # s of a time-capped scope kept for the build itself
+WHY="one call waits at most that long" # why park gave up
 AGED=600            # s a waiter waits, then ranks as high whatever its priority (buildqueue.AGED)
 LEVEL_FILE=priority # a run dir's one-word priority (buildqueue.LEVEL_FILE)
 GROWS=25            # s after its start in which a build may still grow to its full memory (buildqueue.GROWS)
@@ -24,7 +17,7 @@ ROOM=0              # MB a new build may use; room sets it
 SHORT=""            # why a waiter with a free slot still waits; wait_turn sets it
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
 
-# room: set ROOM to the MB a new build may use: the PC's available memory, or what is left under a memory cap
+# room: set ROOM to the MB a new build may use: the PC's available memory, or what is left under a cap
 # above this process (the board's slice) when that is less. Page cache and reclaimable slab count as free.
 room() {
 	local key value _ dir="" max now
@@ -69,7 +62,7 @@ limit() {
 	return 0
 }
 
-# held_by: print the holder lines of the slots that are taken.
+# held_by: the holder lines of the taken slots.
 held_by() {
 	local held="" n f
 	for ((n = 0; n < SLOTS; n++)); do
@@ -90,25 +83,70 @@ over_cap() {
 	((DEADLINE && SECONDS >= DEADLINE))
 }
 
+# fit_scope: under capped.sh the wait counts against RuntimeMaxSec, so park while SCOPE_RUN s are left for the
+# build instead of being killed in the queue. The cap itself is unchanged.
+fit_scope() {
+	local line dir="" born="" max="" word left=0 now
+	if [[ -n "${TODOIMPL_BUILD_SCOPE_FILE:-}" ]]; then # tests pin it: "<started epoch> <RuntimeMaxSec>"
+		read -r born max <"$TODOIMPL_BUILD_SCOPE_FILE" || true
+	else
+		while read -r line; do [[ "$line" == 0::* ]] && dir="${line#0::}"; done </proc/self/cgroup
+		[[ "$dir" == */capped-*.scope ]] || return 0
+		while read -r line; do
+			if [[ "$line" == RuntimeMaxSec=* ]]; then max="${line#*=}"; fi
+		done 2>/dev/null <"${XDG_RUNTIME_DIR:-/run/user/$UID}/systemd/transient/${dir##*/}" || return 0
+		born="$(stat -c %Y "/sys/fs/cgroup$dir" 2>/dev/null)" || return 0
+	fi
+	for word in $max; do
+		case "$word" in
+		*h) left=$((left + ${word%h} * 3600)) ;;
+		*min) left=$((left + ${word%min} * 60)) ;;
+		*s) left=$((left + ${word%[.s]*})) ;;
+		*) return 0 ;;
+		esac
+	done
+	((left)) || return 0
+	printf -v now '%(%s)T' -1
+	left=$((born + left - now - SCOPE_RUN))
+	((left < CAP)) || return 0
+	DEADLINE=$((SECONDS + (left > 0 ? left : 0)))
+	((DEADLINE)) || DEADLINE=-1 # 0 means no deadline
+	WHY="this job's time cap ends soon"
+}
+
 # park: this call has waited its CAP s: say the place and who holds the slots, park the ticket, exit 75.
 park() {
 	local f n=0 line=""
 	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && n=$((n + 1)); done
 	read -r line <"$TICKET" || true
+	printf '%s %s\n' "$$" "$PWD" >"$(side "$TICKET")"
 	write_ticket "$TICKET" parked "${line##* since }" # the wait start stays: aging counts on (T2683)
 	exec {TFD}>&-
 	exec 9>&-
 	echo "buildlock: queued: position $((AHEAD + 1)) of $n, held by $(held_by); run the same command again within" \
-		"$PARK s to keep your place (waited $CAP s: one call waits at most that long)$SHORT" >&2
+		"$PARK s to keep your place (waited $SECONDS s: $WHY)$SHORT" >&2
 	exit 75
 }
 
-# parked_ticket FILE LINE: true when LINE (FILE's, whose flock we hold) is a parked place still within PARK s.
+# parked_ticket FILE LINE [S]: true when LINE (FILE's, whose flock we hold) was parked less than S (PARK) s ago.
 parked_ticket() {
 	local now
 	[[ "${2#* }" == parked\ * ]] || return 1
 	printf -v now '%(%s)T' -1
-	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < PARK))
+	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < ${3:-$PARK}))
+}
+
+# side FILE: the file naming the folder a parked ticket came from ("pid folder"; a stale one has another pid).
+side() {
+	echo "$QUEUE/.dir.${1##*/}"
+}
+
+# other_folder FILE LINE: true when FILE's ticket was parked in another folder than this one: the same command
+# there is another agent's call. An old wrapper left no folder: its place stays claimable.
+other_folder() {
+	local pid="" dir=""
+	{ read -r pid dir <"$(side "$1")"; } 2>/dev/null || return 1
+	[[ "$pid" == "${2%% *}" && "$dir" != "$PWD" ]]
 }
 
 # claim_parked: take back the ticket this same command (and card) parked, if it is still there; sets TICKET, TFD.
@@ -119,7 +157,8 @@ claim_parked() {
 		{ exec {fd}<>"$f"; } 2>/dev/null || continue
 		if "$FLOCK" -n "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]]; then
 			read -r line <&"$fd" || true
-			if parked_ticket "$f" "$line" && [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]]; then
+			if parked_ticket "$f" "$line" && [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]] &&
+				! other_folder "$f" "$line"; then
 				TICKET="$f" TFD="$fd"
 				write_ticket "$f" wait "${line##* since }" # it keeps its wait start: aging counts on
 				return 0
@@ -130,7 +169,7 @@ claim_parked() {
 	return 1
 }
 
-# take_slot: take a free slot lock on fd 9 and set SLOT_HOLDER; all busy (an old wrapper, a hand-held lock):
+# take_slot: lock a free slot on fd 9, set SLOT_HOLDER; all busy (an old wrapper, a hand-held lock):
 # wait on slot 0, looking again every RECHECK s when there is more than one slot.
 take_slot() {
 	local n lock
@@ -156,10 +195,8 @@ take_slot() {
 	done
 }
 
-# whose: set CARD (the ticket's) and OWNER (the holder line's). With no TODOIMPL_BUILD_CARD (a systemd-run job,
-# a script that dropped the env) a board run dir under HERE names the card (an umbrella child its own), else
-# the git repo the command runs in (a `.claude/worktrees/*` one: its repo) names the holder line only, since the
-# hold ceiling and heavy-build report read the ticket's card as a card id (T2516); `?` when neither is known.
+# whose: set CARD (the ticket's) and OWNER (the holder line's). Without TODOIMPL_BUILD_CARD a board run dir under
+# HERE names the card, else the git repo names the holder line only: the ticket's card is read as an id (T2516).
 whose() {
 	CARD="${TODOIMPL_BUILD_CARD:-}" OWNER=""
 	local dir root rel
@@ -235,15 +272,11 @@ grown() {
 	if is_tests "$1"; then echo 10000; else echo 3000; fi
 }
 
-# wait_turn: wait until fewer than SLOTS tickets go before ours (T2683): every live held one, and every live
-# waiter or parked place whose (rank, number) is lower than ours. Each look settles the dead ones (removed; a
-# kept board place is passed over). It blocks on a held ticket when there is one (one slot: until it ends),
-# else on the last waiter ahead for RECHECK s, then it counts again: any build that ends lets it on (T2420),
-# and ranks change as waiters age or kuhy picks a priority.
-#
-# Memory too (kuhy, 2026-12-24: "so they do not eat up all ram again"): with another live build before it, a
-# build also waits until ROOM holds what it needs plus what the builds before it may still take: a waiter ahead
-# and one that started within GROWS s have not grown yet. The only live build always goes, so nothing starves.
+# wait_turn: wait until fewer than SLOTS tickets go before ours: every live held one, and every live waiter or
+# fresh parked place with a lower (rank, number). It blocks on a held ticket, else on the last waiter ahead for
+# RECHECK s, and counts again (T2420). With another live build before it, it also waits until ROOM holds its
+# need plus what the builds ahead may still take (waiters, and builds younger than GROWS s); the only live build
+# always goes, so nothing starves.
 wait_turn() {
 	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young
 	while :; do
@@ -267,8 +300,9 @@ wait_turn() {
 				if [[ "$line" == *" board" ]]; then
 					skip+="$n "
 				elif parked_ticket "$f" "$line"; then
-					card_rank "$line" # a parked place counts until its PARK s run out
-					((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; } && ahead=$((ahead + 1))
+					card_rank "$line" # a parked place counts for HOLD s: then it keeps only its number
+					parked_ticket "$f" "$line" "$HOLD" &&
+						{ ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; } && ahead=$((ahead + 1))
 				else
 					rm -f "$f"
 				fi
@@ -305,7 +339,7 @@ wait_turn() {
 }
 
 drop_ticket() {
-	rm -f "$TICKET"
+	rm -f "$TICKET" "$(side "$TICKET")"
 	exec {TFD}>&-
 }
 
@@ -331,7 +365,7 @@ show_queue() {
 		{ exec {fd}<"$f"; } 2>/dev/null || continue
 		if "$FLOCK" -n "$fd"; then
 			read -r line <&"$fd" || true
-			[[ "$line" == *" board" ]] || rm -f "$f"
+			[[ "$line" == *" board" ]] || parked_ticket "$f" "$line" || rm -f "$f"
 		else
 			read -r line <"$f" || true
 			n=$((n + 1))
@@ -342,9 +376,8 @@ show_queue() {
 	done
 }
 
-# guard_flock ARGS...: the `flock` shim (T2167). A hand-held flock on build.lock queues like any build: a
-# blocking one waits for its turn, then takes the lock (it stays on the caller's fd); `-n` fails while anyone
-# is queued. A flock on the holder file or the queue is refused. Under a held lock it runs as asked.
+# guard_flock ARGS...: the `flock` shim (T2167). A blocking flock on build.lock waits its turn like any build, a
+# `-n` one fails while anyone is queued, one on the holder or queue files is refused.
 guard_flock() {
 	[[ "${TODOIMPL_BUILD_LOCK_HELD:-}" == 1 ]] && exec "$FLOCK" "$@"
 	local word target lock=0 nonblock=0 rc=0
