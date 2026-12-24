@@ -4,12 +4,18 @@ The denylist lives outside the repo (default ~/.config/todoImplementer/private-d
 TODOIMPL_PRIVATE_DENYLIST). A line is a literal substring, or "re:<regex>"; "#" starts a comment. Matching is
 case-insensitive. A missing or empty denylist fails closed: an unchecked repo is not a clean repo.
 
+A file whose content was clean is not searched again (that took 9 s of a commit's 10 on a small laptop): the
+hashes are in the git folder; a changed denylist or script starts them over. Paths and messages are always
+searched.
+
 Usage: check_private.py [--root DIR] [--message TEXT | --message-file FILE]
 """
 
 import argparse
+import hashlib
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,14 +65,45 @@ def scan_text(where: str, text: str, patterns: list[re.Pattern[str]]) -> list[Hi
     return hits
 
 
+class CleanFiles:
+    """The hashes of file contents that held no denylisted value, kept between runs."""
+
+    def __init__(self, root: Path) -> None:
+        """Load the hashes found with this script and denylist: the file name says which, so no others mix in."""
+        git_dir = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],  # noqa: S607
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        rules = hashlib.sha256(Path(__file__).read_bytes() + b"\0" + denylist_path().read_bytes()).hexdigest()
+        self.file = Path(git_dir) / f"private-clean-{rules}.txt"
+        for old in self.file.parent.glob("private-clean-*.txt"):
+            if old != self.file:
+                old.unlink(missing_ok=True)
+        self.hashes = set(self.file.read_text(encoding="ascii").split()) if self.file.is_file() else set()
+
+    def add(self, digest: str) -> None:
+        """Store one clean content at once, so a run stopped by a time limit still gets further each time."""
+        self.hashes.add(digest)
+        with self.file.open("a", encoding="ascii") as out:
+            out.write(f"{digest}\n")
+
+
 def scan_repo(root: Path, patterns: list[re.Pattern[str]]) -> list[Hit]:
     """Scan every repo file's path and text content."""
     hits: list[Hit] = []
+    clean = CleanFiles(root)
     for rel in repo_files(root):
         hits.extend(Hit(str(rel), p.pattern) for p in patterns if p.search(str(rel)))
         data = (root / rel).read_bytes()
-        if b"\0" not in data:
-            hits.extend(scan_text(str(rel), data.decode("utf-8", errors="replace"), patterns))
+        digest = hashlib.sha256(data).hexdigest()
+        if b"\0" in data or digest in clean.hashes:
+            continue
+        found = scan_text(str(rel), data.decode("utf-8", errors="replace"), patterns)
+        hits.extend(found)
+        if not found:
+            clean.add(digest)
     return hits
 
 

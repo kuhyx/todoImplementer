@@ -76,3 +76,32 @@ def test_word_boundary_regex_ignores_embedded_words(
     assert check_private.main(["--root", str(repo)]) == 0
     (repo / "other.txt").write_text("the Secretive path\n")
     assert check_private.main(["--root", str(repo)]) == 1
+
+
+def test_clean_content_is_searched_once_and_a_hit_each_time(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    real = check_private.scan_text
+    monkeypatch.setattr(check_private, "scan_text", lambda w, t, p: seen.append(w) or real(w, t, p))
+    (repo / "a.txt").write_text("nothing here\n")
+    (repo / "b.txt").write_text("secretword\n")
+    assert check_private.main(["--root", str(repo)]) == 1
+    assert check_private.main(["--root", str(repo)]) == 1
+    assert seen == ["a.txt", "b.txt", "b.txt"]
+
+
+def test_a_changed_clean_file_is_searched_again(repo: Path) -> None:
+    (repo / "a.txt").write_text("nothing here\n")
+    assert check_private.main(["--root", str(repo)]) == 0
+    (repo / "a.txt").write_text("nothing here\nsecretword\n")
+    assert check_private.main(["--root", str(repo)]) == 1
+
+
+def test_a_new_denylist_searches_clean_files_again(repo: Path, tmp_path: Path) -> None:
+    (repo / "a.txt").write_text("nothing here\n")
+    assert check_private.main(["--root", str(repo)]) == 0
+    (tmp_path / "deny.txt").write_text("nothing\n")
+    (repo / "b.txt").write_text("fine\n")
+    assert check_private.main(["--root", str(repo)]) == 1
+    assert len(list((repo / ".git").glob("private-clean-*.txt"))) == 1
