@@ -115,6 +115,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sort')));
     await tester.pumpAndSettle();
+    for (final word in ['Effort', 'Priority', 'Updated', 'Cost', 'Title']) {
+      expect(find.text(word), findsOneWidget, reason: word);
+    }
     await tester.tap(find.byIcon(Icons.attach_money).last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('card-b1')), findsOneWidget);

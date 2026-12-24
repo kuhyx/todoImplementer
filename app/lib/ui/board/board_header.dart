@@ -15,6 +15,7 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/override_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_gauges.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/sort_row.dart';
 
 /// Status glyphs and global switches.
 class StatusStrip extends StatelessWidget {
@@ -171,7 +172,14 @@ class Toolbar extends StatelessWidget {
         onSelected: (s) => onChanged(state.copyWith(sort: s)),
         itemBuilder: (_) => [
           for (final s in BoardSort.values)
-            PopupMenuItem(value: s, child: Icon(sortIcon(s))),
+            PopupMenuItem(
+              value: s,
+              child: SortRow(
+                icon: sortIcon(s),
+                word: sortWord(s),
+                color: s == state.sort ? AppPalette.accent : null,
+              ),
+            ),
         ],
       ),
       if (onNewTask case final add?)

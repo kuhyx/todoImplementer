@@ -86,6 +86,15 @@ IconData sortIcon(BoardSort s) => switch (s) {
   BoardSort.title => Icons.sort_by_alpha,
 };
 
+/// A sort order in one word.
+String sortWord(BoardSort s) => switch (s) {
+  BoardSort.effort => 'Effort',
+  BoardSort.priority => 'Priority',
+  BoardSort.updated => 'Updated',
+  BoardSort.cost => 'Cost',
+  BoardSort.title => 'Title',
+};
+
 /// Glyph of a Needs-you category.
 IconData needsIcon(String category) => switch (category) {
   'questions' => Icons.question_mark,

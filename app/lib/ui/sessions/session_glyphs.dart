@@ -139,6 +139,15 @@ IconData sortIcon(SessionSort s) => switch (s) {
   SessionSort.mark => Icons.check,
 };
 
+/// A sort key in one word.
+String sortWord(SessionSort s) => switch (s) {
+  SessionSort.group => 'Status',
+  SessionSort.age => 'Age',
+  SessionSort.project => 'Project',
+  SessionSort.title => 'Title',
+  SessionSort.mark => 'Done',
+};
+
 /// Glyph of an answer.
 IconData outcomeIcon(OutcomeKind k) => switch (k) {
   OutcomeKind.ok => Icons.check,

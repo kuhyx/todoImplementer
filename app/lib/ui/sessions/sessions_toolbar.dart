@@ -9,6 +9,7 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/ui/sessions/session_filters.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/sort_row.dart';
 
 /// Search row and status chips.
 class SessionsToolbar extends StatelessWidget {
@@ -89,10 +90,10 @@ class SessionsToolbar extends StatelessWidget {
                     PopupMenuItem(
                       key: ValueKey('sort-${k.name}'),
                       value: k,
-                      child: Icon(
-                        sortIcon(k),
+                      child: SortRow(
+                        icon: sortIcon(k),
+                        word: sortWord(k),
                         color: query.sort == k ? AppPalette.accent : null,
-                        semanticLabel: k.name,
                       ),
                     ),
                 ],

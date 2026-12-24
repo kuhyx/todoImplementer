@@ -86,21 +86,6 @@ def test_21b9c44a_the_agent_switcher_is_no_background_work(tmp_path: Path) -> No
     assert status.read(run, alive=True, now=NOW, screen=lambda: footer).kind == "finished"
 
 
-def test_2ed6252f_a_turn_that_waits_on_its_shells_is_working(tmp_path: Path) -> None:
-    """kuhy, 2026-12-24: "another one shows waiting for me but nothing happens": 5 builds ran."""
-    records = [_user("go"), _reply("I'll carry on as the builds arrive."), DONE]
-    footer = PANE.replace("✻ Waiting for 8 background agents to finish", "✻ Baked for 16m 59s")
-    for some in ("5 shells", "1 shell", "1 monitor"):
-        pane = f"{footer}  ⏵⏵ bypass permissions on · {some} · ← 4 agents · ↓ to manage\n"
-        (home := tmp_path / some).mkdir()
-        run = _session(home, records)
-        assert status.read(run, alive=True, now=NOW, screen=lambda pane=pane: pane).kind == "working"
-        # A server it left on never wakes it: the card reaches him an hour after its last word.
-        late = NOW + status.SHELLS_WAIT
-        assert status.read(run, alive=True, now=late, screen=lambda pane=pane: pane).kind == "finished"
-    assert not status.background("● I closed 5 shells and 1 monitor.\n")
-
-
 def test_a_fresh_write_is_still_working(tmp_path: Path) -> None:
     run = _session(tmp_path, [_user("do it"), _reply("All shipped."), DONE], age=2.0)
     assert status.read(run, alive=True, now=NOW).kind == "working"

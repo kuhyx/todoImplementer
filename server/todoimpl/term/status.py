@@ -16,7 +16,9 @@ Kinds, the first that fits wins:
   Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
   So does a turn that ended while its background agents or tasks run: the pane says "Waiting for 8
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
-  With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`.
+  With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`,
+  unless its last reply hands kuhy work or he said No: then the shell waits for him too (6cf0c979-0 read as
+  Working while a shell looked for his phone once a minute, 2026-12-24).
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
 - `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still
   shows the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
@@ -55,8 +57,9 @@ BACKGROUND = re.compile(
 # The same footer when all of them are shells (or monitors): "bypass permissions on · 5 shells · ← 4 agents".
 SHELLS = re.compile(r"·\s*\d+ (?:shells?|monitors?)\s*(?:·|$)")
 # How long after its last write a session with only shells still counts as at work: a build that ends wakes
-# the session, a server it left on never does, and that card must reach him.
-SHELLS_WAIT = 3600.0
+# the session, a server it left on never does, and that card must reach him. Of 275 turns a shell woke in the
+# 8 days to 2026-12-24, 4 took longer than this.
+SHELLS_WAIT = 1200.0
 FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
 UNSAFE = re.compile(r"[^A-Za-z0-9]")  # Claude Code names a project's dir by its cwd, every other char a dash
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
@@ -142,7 +145,10 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
     quiet = now - mtime
-    if state == "working" or quiet < FRESH or (screen is not None and background(screen(), quiet)):
+    if state == "working" or quiet < FRESH:
+        return View("working", "", sid, path)
+    shells = quiet < SHELLS_WAIT and state == "settled" and not needs.lines(reply)
+    if screen is not None and background(screen(), shells=shells):
         return View("working", "", sid, path)
     if state == "declined":
         return View("needs", DECLINED, sid, path)
@@ -167,10 +173,10 @@ def _unwritten(run_dir: Path, term: dict[str, Any], now: float, screen: Callable
     return View("blocked", shown(pane), sid, path)
 
 
-def background(screen: str, quiet: float = 0.0) -> bool:
-    """Say whether the pane's footer shows background work; `quiet` = seconds since the session last wrote."""
+def background(screen: str, *, shells: bool = True) -> bool:
+    """Say whether the pane's footer shows background work; `shells` = running shells alone count as work."""
     tail = [ln for ln in screen.splitlines() if ln.strip()][-FOOTER:]
-    return any(BACKGROUND.search(ln) or (quiet < SHELLS_WAIT and SHELLS.search(ln)) for ln in tail)
+    return any(BACKGROUND.search(ln) or (shells and SHELLS.search(ln)) for ln in tail)
 
 
 def _started(run_dir: Path, now: float) -> float:

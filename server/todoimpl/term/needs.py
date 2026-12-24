@@ -1,7 +1,8 @@
 """Does a session's last reply hand kuhy work? Ported from ~/.claude/hooks/manual_steps_stop.py.
 
 That Stop hook pushes the session to automate what it can. What is left, the board shows as Needs you.
-One change: "Manual steps already minimal" ends a reply that lists his steps, so it counts here.
+Changes: "Manual steps already minimal" ends a reply that lists his steps, so it counts here. So do "your only
+step", "needs your tap" and "I can't do either from here" (6cf0c979-0, 2026-12-24); "nothing here needs you" does not.
 """
 
 from __future__ import annotations
@@ -17,7 +18,10 @@ HEADER = re.compile(
     r"\bwhat you (?:need|have) to do\b"
     r"|(?<![-\w])needs? you(?:r (?:login|password|phone|card|signature|approval|hands?|pin|2fa|code))?\b"
     r"(?! to (?:know|see|decide))"
-    r"|\b(?:for you to do|left for you|on your side|your (?:turn|part|steps|actions))\b"
+    r"|\b(?:for you to do|left for you|on your side|your (?:(?:only|one|last|next) )?(?:turn|part|steps?|actions?))\b"
+    r"|\bneeds? [^.\n]{0,60}\byour (?:tap|yes|ok|approval|login|password|pin|code|answer|decision)\b"
+    r"|\bwait(?:s|ing) (?:only )?(?:for|on) (?:you|your (?:tap|yes|ok|approval|login|password|pin|code|answer|decision))\b"
+    r"|\bi can(?:'?t|not) (?![^.\n]{0,40}\bspeed)[^.\n]{0,40}\bfrom here\b"
     r"|\byou(?:'ll| will)? (?:need|have) to (?!decide|choose|pick)"
     r"|\byou must\b"
     r"|\bonly you can (?:do|run|log|sign|approve|confirm|check|test|make|press|tap|click|enter|type)\b"
@@ -28,6 +32,8 @@ HEADER = re.compile(
     r"|\b(?:save|put|paste) it [^.\n]{0,50}\band (?:tell|send|give) me\b",
     IC,
 )
+# What stands before a heading that hands him nothing: "nothing here needs you", "that doesn't need you".
+NOTHING = re.compile(r"\b(?:nothing|none|nobody|no one)\b[^.,:;\n]{0,40}$|(?:n't|\bnot) $", IC)
 TAG = re.compile(r"^[\s*_]*(?:A|Q|NEEDS ACTION)[*_]*:[*_]*[ \t]*(?P<body>[^\n]+)", M)  # an A: or Q: line
 STEP = re.compile(
     r"^[ \t>]*(?:\d+[.)]|[-*•])[ \t]+(?:\*\*)?(?:please |then |next,? |first,? )?"
@@ -80,7 +86,8 @@ def lines(reply: str) -> list[str]:
     if not text.strip():
         return []
     rows = reply.split("\n")
-    found = [row for m in HEADER.finditer(text) for row in _under(rows, _row(text, m.start()))]
+    heads = [m.start() for m in HEADER.finditer(text) if not NOTHING.search(text, 0, m.start())]
+    found = [row for at in heads for row in _under(rows, _row(text, at))]
     found += [_row(text, m.start("body")) for m in TAG.finditer(text)]
     steps = [_row(text, m.start()) for m in STEP.finditer(text)]
     already = ALREADY.search(text)

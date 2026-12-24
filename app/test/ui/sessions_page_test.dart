@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
+import 'package:todo_implementer/ui/sort_row.dart';
 
 import '../support/fakes.dart';
 import '../support/session_fakes.dart';
@@ -103,6 +104,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('sessions-search')), '');
     await tester.tap(find.byKey(const Key('sessions-sort')));
     await tester.pumpAndSettle();
+    for (final word in ['Status', 'Age', 'Project', 'Title', 'Done']) {
+      expect(find.widgetWithText(SortRow, word), findsOneWidget, reason: word);
+    }
     await tester.tap(find.byKey(const ValueKey('sort-title')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
