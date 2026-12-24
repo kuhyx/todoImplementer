@@ -279,8 +279,10 @@ class Board {
     );
   }
 
-  static final _card = perRow(TaskCard.fromJson);
-  static final _session = perRow(BoardSession.fromJson);
+  static final TaskCard Function(Json) _card = perRow(TaskCard.fromJson);
+  static final BoardSession Function(Json) _session = perRow(
+    BoardSession.fromJson,
+  );
 
   /// The `board` node it was parsed from (kept on disk, T2603).
   final Json raw;

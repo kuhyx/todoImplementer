@@ -269,7 +269,7 @@ class SessionList {
     scanned: intOr(j, 'scanned') ?? 0,
   );
 
-  static final _row = perRow(Session.fromJson);
+  static final Session Function(Json) _row = perRow(Session.fromJson);
 
   /// Sessions in the server's order (urgency group, newest first).
   final List<Session> sessions;

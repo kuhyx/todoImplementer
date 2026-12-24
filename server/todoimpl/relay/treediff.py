@@ -84,10 +84,10 @@ def _id(item: Any) -> object:  # noqa: ANN401 - any JSON value
 
 def _ops(old: list[Any], new: list[Any]) -> list[list[Any]]:
     where: dict[object, int] = {}
-    for i, item in enumerate(old):
+    for was, item in enumerate(old):
         name = _id(item)
         if name is not None:
-            where.setdefault(name, i)
+            where.setdefault(name, was)
     ops: list[list[Any]] = []
     for at, item in enumerate(new):
         name = _id(item)
