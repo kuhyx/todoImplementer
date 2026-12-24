@@ -1,4 +1,4 @@
-/// The sessions page (web `sessions/app.ts`): the live `snap/sessions`
+/// The sessions page (web `sessions/app.ts`): the live `sessions`
 /// node as a grid that never scrolls vertically (overflow pages sideways,
 /// R7), the toolbar, and the bulk bar while sessions are selected. Every
 /// request goes through the relay's session kinds; a success asks the
@@ -49,7 +49,7 @@ class SessionsPage extends StatefulWidget {
   /// the relay keeps none.
   final List<Json> Function()? queued;
 
-  /// The `snap/sessions` stream.
+  /// The `sessions` stream.
   final SessionsFeed feed;
 
   /// Sends the session kinds.
@@ -92,8 +92,8 @@ class _SessionsPageState extends State<SessionsPage> {
     _follow();
   }
 
-  /// Behind another tab the page takes no new list: each one is a read of
-  /// the whole node over mobile data.
+  /// Behind another tab the page takes no new list: each one is a read over
+  /// mobile data.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();

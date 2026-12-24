@@ -1,4 +1,4 @@
-/// The `snap/board` node: exactly the `GET /api/board` body
+/// The `board` node: exactly the `GET /api/board` body
 /// (`contracts/board.schema.json`). Status, columns and the offered actions
 /// are computed on the server; the app never recomputes them.
 library;
@@ -247,7 +247,7 @@ class Board {
     this.raw = const {},
   });
 
-  /// Parses the `snap/board` unit.
+  /// Parses the `board` unit.
   factory fromJson(Json j) {
     final limit = objOr(j, 'limit') ?? const <String, dynamic>{};
     final credits = objOr(limit, 'credits') ?? const <String, dynamic>{};
@@ -259,8 +259,8 @@ class Board {
           BoardColumn(str(c, 'id'), str(c, 'label'), intOr(c, 'count') ?? 0),
       ],
       repos: strs(j, 'repos'),
-      tasks: objs(j, 'tasks').map(TaskCard.fromJson).toList(),
-      sessions: objs(j, 'sessions').map(BoardSession.fromJson).toList(),
+      tasks: objs(j, 'tasks').map(_card).toList(),
+      sessions: objs(j, 'sessions').map(_session).toList(),
       slotsUsed: intOr(objOr(j, 'slots') ?? const {}, 'used') ?? 0,
       limitActive: flag(limit, 'active'),
       creditsEnabled: flag(credits, 'enabled'),
@@ -279,7 +279,10 @@ class Board {
     );
   }
 
-  /// The `snap/board` node it was parsed from (kept on disk, T2603).
+  static final _card = perRow(TaskCard.fromJson);
+  static final _session = perRow(BoardSession.fromJson);
+
+  /// The `board` node it was parsed from (kept on disk, T2603).
   final Json raw;
 
   /// Server build id.

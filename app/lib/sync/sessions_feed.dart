@@ -1,6 +1,7 @@
-/// The sessions page's link to the PC: the `snap/sessions` node, re-read
-/// each time `rev/sessions` moves, the session request kinds
-/// (DOCS-native-app-relay.md, "Publishing" and "Kinds"), and a session's
+/// The sessions page's link to the PC: the sessions node, brought up to
+/// date each time `rev/sessions` moves, the session request kinds
+/// (DOCS-native-app-relay.md, "Kinds", and
+/// DOCS-native-app-relay-publish.md), and a session's
 /// transcript: the newest page, older pages on scroll-up, and a poll of
 /// what came after while a turn runs and the sheet is open.
 library;
@@ -8,37 +9,32 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
-import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
-import 'package:todo_implementer/sync/local_copy.dart';
-import 'package:todo_implementer/sync/rtdb_board_relay.dart' show readNode;
+import 'package:todo_implementer/sync/snap_reader.dart';
 
-/// Every new `snap/sessions`, the current one first on listen.
+/// Every new sessions node, the current one first on listen.
 typedef SessionsFeed = Stream<SessionList> Function();
 
-/// The feed over RTDB: [client] reads the sealed node, [moves] is
-/// `RevWatcher.changesOf('sessions')` (a broadcast stream: each listen of
-/// the feed re-listens it).
-/// If [local] is provided, the kept snapshot is emitted first (offline start),
-/// and every successful fetch is saved (swallowing storage errors).
+/// The feed over RTDB: [snaps] reads the node and keeps it on the device,
+/// [moves] is `RevWatcher.changesOf('sessions')` (a broadcast stream: each
+/// listen of the feed re-listens it). The kept node comes first (offline
+/// start).
 ///
-/// A paused listener (the page is behind another tab) reads nothing: the node
-/// is 2.6 MB and moved seven times a minute, 17.7 MB/min of mobile data for a
-/// page nobody saw (kuhy, 2026-12-24: "optimize those apps battery usage 10x
-/// times"). Resumed, it reads once if the node moved; moves during a read are
-/// one more read, not a queue of them.
+/// A paused listener (the page is behind another tab) reads nothing (kuhy,
+/// 2026-12-24: battery). Resumed, it reads once if the node moved; moves
+/// during a read are one more read, not a queue of them.
 SessionsFeed rtdbSessionsFeed({
-  required RtdbClient client,
+  required SnapReader snaps,
   required Stream<int> moves,
-  LocalCopy? local,
 }) => () {
   StreamSubscription<int>? sub;
   late final StreamController<SessionList> out;
+  Json? last;
+  int? rev; // the newest one the watcher reported
   var stale = true; // the node moved since it was last read
   var reading = false;
   var over = false; // no move can come any more
@@ -49,10 +45,9 @@ SessionsFeed rtdbSessionsFeed({
     while (stale && out.hasListener && !out.isPaused) {
       stale = false;
       try {
-        final node = await readNode(client, fullPath('snap/sessions'));
-        if (node is Json && out.hasListener) {
-          out.add(SessionList.fromJson(node));
-          await local?.saveSnapshot('sessions', node).catchError((_) {});
+        final node = await snaps.read('sessions', known: rev);
+        if (node != null && !identical(node, last) && out.hasListener) {
+          out.add(SessionList.fromJson(last = node));
         }
       } on Object {
         // The kept page (if any) stays; the next move or resume reads again.
@@ -66,11 +61,11 @@ SessionsFeed rtdbSessionsFeed({
 
   out = StreamController<SessionList>(
     onListen: () {
-      if (local?.snapshot('sessions') case final kept?) {
-        out.add(SessionList.fromJson(kept));
-      }
+      last = snaps.kept('sessions');
+      if (last case final kept?) out.add(SessionList.fromJson(kept));
       sub = moves.listen(
-        (_) {
+        (moved) {
+          rev = moved;
           stale = true;
           unawaited(read());
         },

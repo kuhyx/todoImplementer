@@ -3,28 +3,40 @@
 /// restart (offline-first, `~/.claude/rules/offline-first.instructions.md`).
 /// Details share a byte [PrefsLocalCopy.budget]: the web build's
 /// localStorage holds about 5 MB, so the oldest saved details go first.
+///
+/// Every write to Android's preferences rewrites their whole file, MBs of
+/// it, so copies wait for [PrefsLocalCopy.flush] (kuhy, 2026-12-24:
+/// battery); only the unsent writes go to disk at once.
 library;
 
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/pack_codec.dart';
 
 /// Characters of detail JSON kept on disk across all cards.
 const kDetailBudget = 2000000;
 
-/// The least time between two disk writes of one big value. Android's
-/// preferences are one file (5 MB here) that every write writes whole; the
-/// board alone moved it once a second.
-const kDiskGap = Duration(seconds: 30);
+/// The least time between two writes of the copies while the app is in
+/// front; leaving it writes them too, so only a crash loses the last ones,
+/// and those are read from the PC again.
+const kKeepGap = Duration(minutes: 5);
+
+/// One of the worker's nodes: its `value` at counter `rev`, and the `id` the
+/// worker gave that value (empty: unknown, a copy from an older app).
+typedef Snap = ({int rev, String id, Json value});
 
 /// Where pulled data is kept.
 abstract interface class LocalCopy {
-  /// The last `snap/board` node, or null when none was kept.
+  /// The last board, or null when none was kept.
   Json? board();
 
-  /// Keeps [node] as the last board.
-  Future<void> saveBoard(Json node);
+  /// The last kept value of node [name] (board, sessions, usage, merges).
+  Snap? snap(String name);
+
+  /// Keeps [snap] as node [name]'s last value.
+  Future<void> saveSnap(String name, Snap snap);
 
   /// The last `task_detail` data of [card], or null.
   Json? detail(String card);
@@ -41,15 +53,11 @@ abstract interface class LocalCopy {
   /// Keeps [items] as the unsent writes.
   Future<void> saveOutbox(List<Json> items);
 
-  /// A named snapshot (e.g., 'sessions', 'usage'), or null.
+  /// The value of node [name], or a named answer of the usage page.
   Json? snapshot(String name);
 
-  /// Keeps [node] as the named snapshot.
+  /// Keeps [node] as the named answer.
   Future<void> saveSnapshot(String name, Json node);
-
-  /// Writes what still waits for its turn on the disk (the app is hidden
-  /// and may be killed).
-  Future<void> flush();
 }
 
 /// [LocalCopy] in the app's preferences.
@@ -58,9 +66,11 @@ class PrefsLocalCopy implements LocalCopy {
   new(
     this.prefs, {
     this.budget = kDetailBudget,
+    this.gap = Duration.zero,
     this.mirror,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now,
+       _wrote = (clock ?? DateTime.now)();
 
   /// The app's preferences.
   final SharedPreferences prefs;
@@ -68,56 +78,42 @@ class PrefsLocalCopy implements LocalCopy {
   /// Characters of detail JSON kept at most.
   final int budget;
 
+  /// The least time between two writes to disk; [flush] does not wait.
+  final Duration gap;
+
   /// Gets every saved outbox too (the uninstall backup, ac034412-0).
   final Future<void> Function(List<Json> items)? mirror;
 
   final DateTime Function() _clock;
+  DateTime _wrote;
 
-  /// Values newer than their copy on the disk.
-  final _held = <String, Json>{};
-
-  /// When each held key was last written.
-  final _wroteAt = <String, DateTime>{};
-
-  /// Keeps [node] under [key]: on the disk now, or in [_held] until
-  /// [kDiskGap] is over or the app is hidden.
-  Future<void> _put(String key, Json node) async {
-    final now = _clock();
-    final last = _wroteAt[key];
-    _held[key] = node;
-    if (last != null && now.difference(last) < kDiskGap) return;
-    await _write(key, now);
-  }
-
-  Future<void> _write(String key, DateTime now) async {
-    final node = _held[key];
-    if (node == null) return;
-    _wroteAt[key] = now;
-    await prefs.setString(key, jsonEncode(node));
-    if (identical(_held[key], node)) _held.remove(key);
-  }
-
-  @override
-  Future<void> flush() async {
-    await _saving;
-    final now = _clock();
-    for (final key in _held.keys.toList()) {
-      await _write(key, now);
-    }
-  }
-
-  Json? _get(String key) => _held[key] ?? _decode(prefs.getString(key));
-
-  static const _boardKey = 'local.board';
+  /// What is not on disk yet, by key: a [Snap], a text, or null (removed).
+  final _unsaved = <String, Object?>{};
 
   /// Card id -> `[stamp, size, savedSeq]`, oldest evicted first.
+  late final Map<String, List<int>> _index = {
+    for (final MapEntry(:key, :value)
+        in (_decode(prefs.getString(_indexKey)) ?? const <String, dynamic>{})
+            .entries)
+      if (value is List && value.length == 3 && value.every((v) => v is int))
+        key: value.cast<int>(),
+  };
+
   static const _indexKey = 'local.details';
 
   static const _outboxKey = 'local.outbox';
 
   static String _key(String card) => 'local.detail.$card';
 
-  Json? _decode(String? raw) {
+  static String _snapKey(String name) => 'local.kept.$name';
+
+  static String _snapshotKey(String name) => 'local.snap.$name';
+
+  /// Where an app from before 2026-12-24 kept node [name], as plain JSON.
+  static String _oldKey(String name) =>
+      name == 'board' ? 'local.board' : _snapshotKey(name);
+
+  static Json? _decode(String? raw) {
     if (raw == null) return null;
     try {
       final node = jsonDecode(raw);
@@ -127,17 +123,54 @@ class PrefsLocalCopy implements LocalCopy {
     }
   }
 
-  /// Read once: every board asks for the stamp of each of its cards.
-  late final Map<String, List<int>> _index = {
-    for (final MapEntry(:key, :value)
-        in (_decode(prefs.getString(_indexKey)) ?? const <String, dynamic>{})
-            .entries)
-      if (value is List && value.length == 3 && value.every((v) => v is int))
-        key: value.cast<int>(),
-  };
+  Json? _read(String key) => _decode(
+    _unsaved.containsKey(key) ? _unsaved[key] as String? : prefs.getString(key),
+  );
+
+  bool _has(String key) => _unsaved.containsKey(key)
+      ? _unsaved[key] != null
+      : prefs.containsKey(key);
+
+  Future<void> _write(Map<String, Object?> values) async {
+    // Last in, last on disk: the index never names a detail still to come.
+    values.keys.forEach(_unsaved.remove);
+    _unsaved.addAll(values);
+    if (_clock().difference(_wrote) >= gap) await flush();
+  }
+
+  /// Writes to disk what waits for it: at least every [gap] while copies
+  /// come in, and when the app leaves the screen.
+  Future<void> flush() {
+    // One at a time: a slow older one must not write over a newer value.
+    final done = _flushing.then((_) => _flush());
+    _flushing = done.catchError((Object _) {});
+    return done;
+  }
+
+  Future<void> _flushing = Future.value();
+
+  Future<void> _flush() async {
+    _wrote = _clock();
+    for (final MapEntry(:key, :value) in {..._unsaved}.entries) {
+      if (value case (:final int rev, :final String id, value: final Json v)) {
+        final kept = await keptText(v, big: key == _snapKey('sessions'));
+        await prefs.setString(key, '$rev $id $kept');
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (prefs.containsKey(key)) {
+        await prefs.remove(key);
+      }
+      // One that came in meanwhile waits for the next flush.
+      if (_same(_unsaved[key], value)) _unsaved.remove(key);
+    }
+  }
+
+  // Two records are never known to be identical, their values are.
+  static bool _same(Object? a, Object? b) =>
+      a is Snap && b is Snap ? identical(a.value, b.value) : identical(a, b);
 
   @override
-  Json? board() => _get(_boardKey);
+  Json? board() => snapshot('board');
 
   @override
   List<Json> outbox() =>
@@ -150,59 +183,71 @@ class PrefsLocalCopy implements LocalCopy {
   }
 
   @override
-  Future<void> saveBoard(Json node) => _put(_boardKey, node);
-
-  @override
   Json? detail(String card) =>
-      _index.containsKey(card) ? _decode(prefs.getString(_key(card))) : null;
+      _index.containsKey(card) ? _read(_key(card)) : null;
 
   @override
   int? stamp(String card) {
     final row = _index[card];
-    return row == null || row[0] < 0 ? null : row[0];
+    // Without its text (a crash between two writes) it is read again.
+    return row == null || row[0] < 0 || !_has(_key(card)) ? null : row[0];
   }
-
-  /// The save under way: details arrive side by side and share the index.
-  Future<void> _saving = Future.value();
 
   @override
-  Future<void> saveDetail(String card, Json data, {int? stamp}) {
-    final save = _saving.then((_) => _saveDetail(card, data, stamp));
-    _saving = save.catchError((_) {});
-    return save;
-  }
-
-  Future<void> _saveDetail(String card, Json data, int? stamp) async {
+  Future<void> saveDetail(String card, Json data, {int? stamp}) async {
     final raw = jsonEncode(data);
     if (raw.length > budget) return;
-    final index = _index..remove(card);
-    final seq = index.values.fold(0, (m, r) => r[2] > m ? r[2] : m) + 1;
-    var used = index.values.fold(0, (s, r) => s + r[1]) + raw.length;
-    final oldest = index.keys.toList()
-      ..sort((a, b) => index[a]![2].compareTo(index[b]![2]));
-    var evicted = false;
-    for (final gone in oldest) {
+    _index.remove(card);
+    final seq = _index.values.fold(0, (m, r) => r[2] > m ? r[2] : m) + 1;
+    var used = _index.values.fold(0, (s, r) => s + r[1]) + raw.length;
+    final oldest = _index.keys.toList()
+      ..sort((a, b) => _index[a]![2].compareTo(_index[b]![2]));
+    final gone = <String>[];
+    for (final card in oldest) {
       if (used <= budget) break;
-      used -= index.remove(gone)![1];
-      await prefs.remove(_key(gone));
-      evicted = true;
+      used -= _index.remove(card)![1];
+      gone.add(card);
     }
-    // Most details come back as they were: only the stamp moved.
-    if (prefs.getString(_key(card)) != raw) {
-      await prefs.setString(_key(card), raw);
-    }
-    index[card] = [stamp ?? -1, raw.length, seq];
-    await _put(_indexKey, {...index});
-    // An index that still names a removed detail would never fetch it again.
-    if (evicted) await _write(_indexKey, _clock());
+    _index[card] = [stamp ?? -1, raw.length, seq];
+    await _write({
+      for (final card in gone) _key(card): null,
+      _key(card): raw,
+      _indexKey: jsonEncode(_index),
+    });
   }
 
-  static String _snapshotKey(String name) => 'local.snap.$name';
+  @override
+  Snap? snap(String name) {
+    if (_unsaved[_snapKey(name)] case final Snap snap) return snap;
+    try {
+      final raw = prefs.getString(_snapKey(name));
+      if (raw != null) {
+        final rev = raw.indexOf(' ');
+        final id = raw.indexOf(' ', rev + 1);
+        final value = keptValue(raw.substring(id + 1));
+        if (value is Json) {
+          return (
+            rev: int.parse(raw.substring(0, rev)),
+            id: raw.substring(rev + 1, id),
+            value: value,
+          );
+        }
+      }
+    } on FormatException {
+      // Damaged: read from the PC again.
+    }
+    final old = _decode(prefs.getString(_oldKey(name)));
+    return old == null ? null : (rev: 0, id: '', value: old);
+  }
 
   @override
-  Json? snapshot(String name) => _get(_snapshotKey(name));
+  Future<void> saveSnap(String name, Snap snap) =>
+      _write({_snapKey(name): snap, _oldKey(name): null});
+
+  @override
+  Json? snapshot(String name) => snap(name)?.value ?? _read(_snapshotKey(name));
 
   @override
   Future<void> saveSnapshot(String name, Json node) =>
-      _put(_snapshotKey(name), node);
+      _write({_snapshotKey(name): jsonEncode(node)});
 }

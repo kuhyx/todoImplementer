@@ -3,54 +3,21 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
-import 'package:todo_implementer/sync/local_copy.dart';
+import 'package:todo_implementer/sync/snap_reader.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 
-class _FakeLocalCopy implements LocalCopy {
-  final Map<String, Json> _store = {};
-
-  @override
-  Json? board() => null;
-
-  @override
-  Future<void> saveBoard(Json node) async {}
-
-  @override
-  Json? detail(String card) => null;
-
-  @override
-  int? stamp(String card) => null;
-
-  @override
-  Future<void> saveDetail(String card, Json data, {int? stamp}) async {}
-
-  @override
-  List<Json> outbox() => const [];
-
-  @override
-  Future<void> saveOutbox(List<Json> items) async {}
-
-  @override
-  Json? snapshot(String name) => _store['snap.$name'];
-
-  @override
-  Future<void> saveSnapshot(String name, Json node) async =>
-      _store['snap.$name'] = node;
-
-  @override
-  Future<void> flush() async {}
-}
+import '../support/relay_db.dart';
 
 void main() {
   group('RtdbUsageRelay', () {
-    late _FakeLocalCopy local;
+    late MemoryCopy local;
     late StreamController<int> movesCtrl;
 
     Future<RelayOutcome> fakeSend(String kind, Json body) =>
         Future.value(RelayOk({}));
 
     setUp(() {
-      local = _FakeLocalCopy();
+      local = MemoryCopy();
       movesCtrl = StreamController<int>.broadcast();
     });
 
@@ -59,15 +26,14 @@ void main() {
     });
 
     test('kept snapshot is emitted first when network fails', () async {
-      local.saveSnapshot('usage', {
-        'agent': {'ok': 2, 'busy': 0, 'failed': 1},
-      });
-
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () => throw StateError('offline'),
+        read: ([_]) => throw StateError('offline'),
         moves: () => movesCtrl.stream,
         gap: Duration.zero,
+        last: () => const {
+          'agent': {'ok': 2, 'busy': 0, 'failed': 1},
+        },
         local: local,
       );
 
@@ -85,29 +51,27 @@ void main() {
       unawaited(sub.cancel());
     });
 
-    test('successful read is saved to local copy', () async {
+    test('the same node read again is not shown again', () async {
+      const node = {
+        'agent': {'ok': 5, 'busy': 1, 'failed': 0},
+      };
+      final asked = <int?>[];
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () async => {
-          'agent': {'ok': 5, 'busy': 1, 'failed': 0},
+        read: ([rev]) async {
+          asked.add(rev);
+          return node;
         },
         moves: () => movesCtrl.stream,
         gap: Duration.zero,
-        local: local,
       );
-
       final got = <Json>[];
       final sub = relay.usage().listen(got.add);
-
       await pumpEventQueue();
+      movesCtrl.add(4);
       await pumpEventQueue();
-      await pumpEventQueue();
-
-      expect(got, hasLength(1));
-      expect(local.snapshot('usage'), isNotNull);
-      expect(local.snapshot('usage'), {
-        'agent': {'ok': 5, 'busy': 1, 'failed': 0},
-      });
+      expect(got, [node]);
+      expect(asked, [null, 4]);
       unawaited(sub.cancel());
     });
 
@@ -115,7 +79,7 @@ void main() {
       var readFails = true;
       final relay = RtdbUsageRelay(
         send: fakeSend,
-        read: () async {
+        read: ([_]) async {
           if (readFails) throw StateError('offline');
           return {
             'agent': {'ok': 1, 'busy': 0, 'failed': 0},
@@ -151,18 +115,19 @@ void main() {
   });
 
   group('kept tokens answers', () {
-    late _FakeLocalCopy local;
+    late MemoryCopy local;
     late Json answer;
 
-    RtdbUsageRelay relay({ReadNode? read}) => RtdbUsageRelay(
+    RtdbUsageRelay relay({ReadNode? read, SnapReader? snaps}) => RtdbUsageRelay(
       send: (kind, body) async => RelayOk(answer),
-      read: read ?? () async => null,
+      read: read ?? ([rev]) async => snaps?.read('usage', known: rev),
+      last: () => snaps?.kept('usage'),
       moves: () => const Stream.empty(),
       local: local,
     );
 
     setUp(() {
-      local = _FakeLocalCopy();
+      local = MemoryCopy();
       answer = {'as_of': 1.0};
     });
 
@@ -197,10 +162,12 @@ void main() {
     });
 
     test('freshUsage reads and keeps; a failed read is refused', () async {
-      final r = relay(read: () async => {'n': 1});
+      final db = RelayDb()..pack('usage', {'n': 1});
+      final r = relay(snaps: db.reader(local));
       expect((await r.freshUsage() as RelayOk).data, {'n': 1});
       expect(r.keptUsage(), {'n': 1});
-      final off = relay(read: () => throw StateError('offline'));
+      expect(relay(snaps: db.reader(local)).keptUsage(), {'n': 1});
+      final off = relay(read: ([_]) => throw StateError('offline'));
       expect(await off.freshUsage(), isA<RelayFailed>());
       expect(await relay().freshUsage(), isA<RelayFailed>());
     });

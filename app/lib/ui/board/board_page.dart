@@ -1,4 +1,4 @@
-/// The board page: the live `snap/board` from the relay, drawn as status
+/// The board page: the live `board` node from the relay, drawn as status
 /// strip, toolbar, column tabs and a card grid that never scrolls vertically
 /// (overflow pages sideways, R7). Tapping a card opens its sheet.
 library;
@@ -67,7 +67,7 @@ class BoardPage extends StatefulWidget {
   /// The link to the PC.
   final BoardRelay relay;
 
-  /// `snap/usage` as it changes (the plan ring), if the relay has it.
+  /// The `usage` node as it changes (the plan ring), if the relay has it.
   final Stream<Json>? usage;
 
   /// Reads the plan weeks before this one.
@@ -84,12 +84,15 @@ class _BoardPageState extends State<BoardPage> {
   /// The wait for the first board.
   final _wait = LoadSteps();
 
-  late final Stream<Board> _boards = _wait
-      .follow(widget.relay.boards())
-      .map((b) => _live.value = b);
+  /// Also while the tab is hidden: the relay sends what waited offline and
+  /// reads the changed cards' details on each board.
+  StreamSubscription<Board>? _boards;
 
-  /// The board as last read, for the sheet that is open.
+  /// The board as last read, for the page and the sheet that is open.
   final _live = ValueNotifier<Board?>(null);
+
+  /// Whether the page is on screen: a hidden one is not drawn again.
+  bool _shown = true;
   ViewState _state = const ViewState();
   final List<RelayFailed> _errors = [];
   RelayFailed? _last;
@@ -102,13 +105,27 @@ class _BoardPageState extends State<BoardPage> {
   @override
   void initState() {
     super.initState();
-    _usageSub = widget.usage?.listen((u) => setState(() => _usage = u));
+    _boards = _wait.follow(widget.relay.boards()).listen((b) {
+      _live.value = b;
+      if (_shown) setState(() {});
+    });
+    _usageSub = widget.usage?.listen((u) {
+      _usage = u;
+      if (_shown) setState(() {});
+    });
     widget.openCard?.addListener(_wanted);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shown = Visibility.of(context);
   }
 
   @override
   void dispose() {
     widget.openCard?.removeListener(_wanted);
+    unawaited(_boards?.cancel());
     unawaited(_usageSub?.cancel());
     _live.dispose();
     super.dispose();
@@ -214,82 +231,78 @@ class _BoardPageState extends State<BoardPage> {
         );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<Board>(
-    stream: _boards,
-    builder: (context, snap) {
-      final read = snap.data;
-      if (read == null) {
-        return Center(child: LoadProgress(_wait, what: 'the board'));
-      }
-      _openWanted(read);
-      // a tap the PC's board shows as Done is no longer drawn by hand
-      _doneNow = stillPending(read, _doneNow);
-      final board = doneNow(read, _doneNow);
-      final view = buildView(board, _state);
-      final active = activeColumn(view, _state);
-      final shown = view.firstWhere((v) => v.column.id == active);
-      final width = MediaQuery.sizeOf(context).width;
-      final wide = width >= kAllColumns;
-      final last = _last;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        child: Column(
-          children: [
-            widget.header ??
-                StatusStrip(
-                  board: board,
-                  usage: _usage,
-                  planWeeks: widget.planWeeks,
-                  onGateway: widget.onGateway,
-                  errors: _errors.length,
-                  onCredits: (on) => _global('credits_fallback', {
-                    'args': {'enabled': on},
-                  }),
-                  onOverride: (model, effort, hours) =>
-                      _global('run_override', {
-                        'args': {
-                          'model': model,
-                          'effort': effort,
-                          'hours': ?hours, // RTDB would drop a null
-                        },
-                      }),
-                  onRefresh: () => _global('snapshot_refresh', const {}),
-                  onCopyErrors: _copyErrors,
-                ),
-            BackupBanner(backup: widget.backup ?? sdcardBackup),
-            if (last != null)
-              failureNote(last, key: const Key('board-failure')),
-            Toolbar(
-              board: board,
-              state: _state,
-              onChanged: (s) => setState(() => _state = s),
-              onNewTask: () => _newTask(board),
-            ),
-            ColumnTabs(
-              view: view,
-              active: wide ? null : active,
-              onPick: (c) =>
-                  setState(() => _state = _state.copyWith(column: c)),
-            ),
-            Expanded(
-              child: wide
-                  ? Row(
-                      children: [
-                        for (final v in view)
-                          Expanded(
-                            child: _column(
-                              v,
-                              columns: (width / view.length ~/ _tileWidth)
-                                  .clamp(1, 4),
+  Widget build(BuildContext context) {
+    final read = _live.value;
+    if (read == null) {
+      return Center(child: LoadProgress(_wait, what: 'the board'));
+    }
+    _openWanted(read);
+    // a tap the PC's board shows as Done is no longer drawn by hand
+    _doneNow = stillPending(read, _doneNow);
+    final board = doneNow(read, _doneNow);
+    final view = buildView(board, _state);
+    final active = activeColumn(view, _state);
+    final shown = view.firstWhere((v) => v.column.id == active);
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= kAllColumns;
+    final last = _last;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: Column(
+        children: [
+          widget.header ??
+              StatusStrip(
+                board: board,
+                usage: _usage,
+                planWeeks: widget.planWeeks,
+                onGateway: widget.onGateway,
+                errors: _errors.length,
+                onCredits: (on) => _global('credits_fallback', {
+                  'args': {'enabled': on},
+                }),
+                onOverride: (model, effort, hours) => _global('run_override', {
+                  'args': {
+                    'model': model,
+                    'effort': effort,
+                    'hours': ?hours, // RTDB would drop a null
+                  },
+                }),
+                onRefresh: () => _global('snapshot_refresh', const {}),
+                onCopyErrors: _copyErrors,
+              ),
+          BackupBanner(backup: widget.backup ?? sdcardBackup),
+          if (last != null) failureNote(last, key: const Key('board-failure')),
+          Toolbar(
+            board: board,
+            state: _state,
+            onChanged: (s) => setState(() => _state = s),
+            onNewTask: () => _newTask(board),
+          ),
+          ColumnTabs(
+            view: view,
+            active: wide ? null : active,
+            onPick: (c) => setState(() => _state = _state.copyWith(column: c)),
+          ),
+          Expanded(
+            child: wide
+                ? Row(
+                    children: [
+                      for (final v in view)
+                        Expanded(
+                          child: _column(
+                            v,
+                            columns: (width / view.length ~/ _tileWidth).clamp(
+                              1,
+                              4,
                             ),
                           ),
-                      ],
-                    )
-                  : _column(shown),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+                        ),
+                    ],
+                  )
+                : _column(shown),
+          ),
+        ],
+      ),
+    );
+  }
 }

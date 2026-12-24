@@ -56,7 +56,7 @@ RelayOutcome outcomeOf(Json result) {
 
 /// The board's link to the PC.
 abstract interface class BoardRelay {
-  /// Every new `snap/board` the worker publishes, newest first on listen.
+  /// Every new `board` node the worker publishes, newest first on listen.
   Stream<Board> boards();
 
   /// Sends one request of [kind] with [body] and waits for its result; with
@@ -70,7 +70,7 @@ abstract interface class BoardRelay {
     String? rid,
   });
 
-  /// Every new `snap/merges` the worker publishes.
+  /// Every new `merges` node the worker publishes.
   Stream<List<MergeSuggestion>> merges();
 
   /// [card]'s last kept `task_detail` data, shown before the live answer.

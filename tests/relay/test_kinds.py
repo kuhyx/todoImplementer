@@ -42,6 +42,12 @@ def test_each_write_kind_posts_to_a_real_route(kind: str) -> None:
     assert call.target in {newtask.PATH, settings.PATH, settings.OVERRIDE_PATH} or any(r.fullmatch(call.target) for r in POST_ROUTES)
 
 
+def test_a_card_is_asked_for_with_or_without_its_diff() -> None:
+    call = kinds.ROUTED["task_detail"].call
+    assert call({"card": CARD}).target == f"/api/task/{CARD}"
+    assert call({"card": CARD, "diff": False}).target == f"/api/task/{CARD}?diff=0"
+
+
 def test_tokens_and_logs_keep_their_parts_in_place() -> None:
     assert (
         kinds.ROUTED["tokens"].call({"path": "/panel", "query": "days=7"}).target
@@ -79,6 +85,8 @@ BAD = [
     req("task_go", {"card": CARD, "args": {}}, extra=True),
     req("task_go", {"card": CARD, "args": {}}, sent_at=-1),
     req("task_detail", {"card": CARD, "extra": 1}),
+    req("task_detail", {"card": CARD, "diff": True}),
+    req("task_issues", {"card": CARD, "diff": False}),
     req("merge_merge", {"group": "0123456789ab", "args": {"extra": 1}}),
     req("tokens", {"path": "/../etc", "query": ""}),
     req("task_shot", {"card": CARD, "name": "a.jpg"}),
@@ -94,6 +102,7 @@ BAD = [
     req("session_transcript", {"id": SID, "from": 1}),
 ]
 GOOD += [
+    req("task_detail", {"card": CARD, "diff": False}),
     req("session_transcript", {"id": SID, "before": 120}),
     req("session_transcript", {"id": SID, "after": 0}),
 ]

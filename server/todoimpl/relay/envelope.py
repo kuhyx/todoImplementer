@@ -111,6 +111,8 @@ def _body_problem(kind: str, body: object) -> str | None:
         return "body must be an object"
     if kind == "session_transcript":
         return _transcript_problem(body)
+    if kind == "task_detail" and body.get("diff") is False:  # optional: the answer comes without the diff
+        body = {k: v for k, v in body.items() if k != "diff"}
     keys, checks = _shape(kind)
     if set(body) != keys:
         return f"body must be exactly {sorted(keys)}"

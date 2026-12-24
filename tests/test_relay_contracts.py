@@ -99,13 +99,17 @@ def test_relay_tree_snapshot_nodes_reuse_the_http_shapes() -> None:
     client = {"platform": "android", "app": "1.0.0", "build": 1, "seen": 5, "fcm": None}
     tree = {
         "meta": {"min_client": 1, "schema": 1},
-        "rev": {"board": 1, "usage": 0, "sessions": 0, "merges": 0},
+        "rev": {"board": 2, "usage": 0, "sessions": 0, "merges": 0, "from": {"board": 2}},
+        "pack": {"board": {"rev": 1, "id": "a1", "z": "eJyrBQAAdQBB"}},
+        "delta": {"board": {"r000000002": {"id": "b2", "was": "a1", "z": "eJyLBgAAXABc"}}},
         "snap": {"board": fixture("board"), "usage": fixture("usage"), "sessions": fixture("sessions")},
         "presence": {"workers": {DEV: worker}, "clients": {DEV: client}},
     }
     validate("relay-nodes", tree)
     with pytest.raises(ValidationError):
         validate("relay-nodes", {**tree, "shell": {}})
+    with pytest.raises(ValidationError):
+        validate("relay-nodes", {**tree, "delta": {"board": {"2": tree["delta"]["board"]["r000000002"]}}})
 
 
 def test_ping_is_counts_only_strings() -> None:

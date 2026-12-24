@@ -46,7 +46,9 @@ const _sessionVerbs = {
 String _seg(Json body, String key) => Uri.encodeComponent('${body[key] ?? ''}');
 
 HttpCall? _read(String kind, Json b) => switch (kind) {
-  'task_detail' => HttpCall.read('/api/task/${_seg(b, 'card')}'),
+  'task_detail' => HttpCall.read(
+    '/api/task/${_seg(b, 'card')}${b['diff'] == false ? '?diff=0' : ''}',
+  ),
   'task_issues' => HttpCall.read('/api/task/${_seg(b, 'card')}/issues'),
   'task_shot' => HttpCall.read(
     '/api/task/${_seg(b, 'card')}/shot/${b['name']}',

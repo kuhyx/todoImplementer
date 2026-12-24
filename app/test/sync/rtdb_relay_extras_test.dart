@@ -10,6 +10,7 @@ import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 
 import '../support/fakes.dart';
+import '../support/relay_db.dart';
 
 void main() {
   late Map<String, Object?> tree;
@@ -45,14 +46,14 @@ void main() {
   });
 
   test('merges: first snapshot, then each rev move', () async {
-    tree[fullPath('snap/merges')] = {
+    putPack(tree, 'merges', {
       'suggestions': [mergeJson('aaaaaaaaaaaa')],
-    };
+    }, 1);
     final seen = <int>[];
     final sub = relay().merges().listen((m) => seen.add(m.length));
     await pumpEventQueue();
-    tree.remove(fullPath('snap/merges'));
-    revs.add(1);
+    putPack(tree, 'merges', null, 2);
+    revs.add(2);
     await pumpEventQueue();
     expect(seen, [1, 0]);
     unawaited(sub.cancel());

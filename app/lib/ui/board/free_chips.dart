@@ -71,7 +71,7 @@ class FreeChips extends StatelessWidget {
   /// Creates the chips.
   const new({required this.usage, super.key});
 
-  /// `snap/usage`, once read.
+  /// The `usage` node, once read.
   final Json? usage;
 
   Widget _chip(String key, IconData icon, String tip, {String? text}) => tapTip(
@@ -164,7 +164,7 @@ class GatewayButton extends StatelessWidget {
   /// Creates the button.
   const new({required this.usage, required this.onTap, super.key});
 
-  /// `snap/usage`, once read.
+  /// The `usage` node, once read.
   final Json? usage;
 
   /// Opens the panel.

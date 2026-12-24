@@ -28,14 +28,14 @@ Then it waits 15 seconds. After that it waits one minute each time.
 
 | Node | A phone asked in the last 10 minutes | No phone asked |
 |---|---|---|
-| `snap/board` | 1 s | 4 s |
-| `snap/sessions` | 5 s | 600 s |
-| `snap/usage`, `snap/merges` | 10 s | 600 s |
+| `board` | 1 s | 4 s |
+| `sessions` | 5 s | 600 s |
+| `usage`, `merges` | 10 s | 600 s |
 
 The app sends `snapshot_refresh` when it starts.
 This makes `publisher.py` read all four nodes at once.
 It writes a node only when the node is new.
-The app reads `snap/sessions` just while the `Sessions` tab shows.
+The app reads the `sessions` node just while the `Sessions` tab shows.
 `pinger.py` gets each new board from `Publisher(on_board=...)`.
 The app tests a message with `notify_test`.
 
@@ -52,8 +52,11 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 |---|---|---|
 | `meta` (clear) | worker | `{min_client, schema: 1}` |
 | `e2e` (clear) | worker, once | the sealing header (salt, cost, check MAC), as the tutor's `tutor/e2e` |
-| `rev` (clear) | worker | `{board, usage, sessions, merges}` counters, bumped after the matching `snap` node is written |
-| `snap/board` | worker | exactly the `GET /api/board` body |
+| `rev` (clear) | worker | `{board, usage, sessions, merges}`: one count for each node |
+| `rev/from/{name}` (clear) | worker | the oldest `rev` that still has a `delta` |
+| `pack/{name}` | worker | `{rev, id, z}`: the whole value at `rev`; `z` = base64 of its deflated `JSON` |
+| `delta/{name}/r{rev, 9 digits}` | worker | `{id, was, z}`: what `rev` changed, from value `was` to value `id` (`relay/treediff.py`) |
+| `snap/board` | worker | the `GET /api/board` body; just apps from before 2026-12-24 read `snap` |
 | `snap/usage` | worker | exactly the `GET /api/usage` body |
 | `snap/sessions` | worker | exactly the `GET /api/sessions` body |
 | `snap/merges` | worker | exactly the `GET /api/merges` body |
@@ -71,13 +74,7 @@ On 2026-12-16 the node held 19,492 rids, since no code dropped them.
 The huge node broke the stream, so the phone got no card text.
 In use, the phone sent 410 asks in one hour.
 
-`Publishing`: the server writes a `snap` node when its data is new.
-It then adds one to the `rev` of that node.
-It leaves at least `250 ms` from one write of a node to the next.
-The app streams `rev` and `presence/workers`.
-It reads a `snap` node when the `rev` of that node moves.
-A `snapshot_refresh` makes the server write each node once more.
-The app sends it when you pull the list down.
+The PC writes a node and the app reads it: see `DOCS-native-app-relay-publish.md`.
 `DOCS-native-app-relay-phone.md` tells what the phone keeps and how it saves its charge.
 
 ## Sealing
@@ -113,11 +110,12 @@ The twelve task actions: `start`, `spec-answers`, `spec-ok`, `send`, `ship`, `cl
 `go`, `rerun`, `wont`, `done-manually` (kind = `task_` + the action with `-` turned to `_`). `new_task` then starts the card, as the route does.
 Since T2060 no card offers `ship` (a green card ships itself), so that kind answers `disabled`. The `close` click went with auto close (2026-12-14).
 
-Read kinds (lane `read`, up to 4 at once). The GET routes that a `snap` node does not cover:
+The app reads these kinds (lane `read`, up to 4 at once).
+No node holds these `GET` routes:
 
 | Kind | HTTP route | Body | Result `data` |
 |---|---|---|---|
-| `task_detail` | `GET /api/task/<card>` | `{card}` | `task.schema.json` |
+| `task_detail` | `GET /api/task/<card>` (`?diff=0`) | `{card, diff?: false}`: the app asks for no diff | `task.schema.json` |
 | `task_issues` | `GET /api/task/<card>/issues` | `{card}` | the route's body |
 | `task_shot` | `GET /api/task/<card>/shot/<name>` | `{card, name}` | `{png_b64}`, at most 4 MB of PNG |
 | `umbrella`, `umbrella_log` | `GET /api/umbrella/<card>[/log/<log>]` | `{card}`, `{card, log}` | `umbrella.schema.json` |

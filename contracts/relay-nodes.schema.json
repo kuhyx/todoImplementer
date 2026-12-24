@@ -17,6 +17,28 @@
       },
       "additionalProperties": false
     },
+    "pack": {
+      "type": "object",
+      "description": "Each node's whole value at a rev.",
+      "properties": {
+        "board": {"$ref": "#/$defs/pack"},
+        "usage": {"$ref": "#/$defs/pack"},
+        "sessions": {"$ref": "#/$defs/pack"},
+        "merges": {"$ref": "#/$defs/pack"}
+      },
+      "additionalProperties": false
+    },
+    "delta": {
+      "type": "object",
+      "description": "What each rev changed, by node and rev; the oldest ones are deleted.",
+      "properties": {
+        "board": {"$ref": "#/$defs/deltas"},
+        "usage": {"$ref": "#/$defs/deltas"},
+        "sessions": {"$ref": "#/$defs/deltas"},
+        "merges": {"$ref": "#/$defs/deltas"}
+      },
+      "additionalProperties": false
+    },
     "presence": {
       "type": "object",
       "properties": {
@@ -37,14 +59,52 @@
     },
     "rev": {
       "type": "object",
-      "description": "Clear counters, bumped after the matching snap node is written; a client listens to rev only and GETs a snap node when its counter moves.",
+      "description": "Clear counters, each written in one PATCH with its nodes; a client listens to rev only and reads the deltas after its own rev, or the pack. from: the oldest rev that still has a delta.",
       "properties": {
         "board": {"type": "integer", "minimum": 0},
         "usage": {"type": "integer", "minimum": 0},
         "sessions": {"type": "integer", "minimum": 0},
-        "merges": {"type": "integer", "minimum": 0}
+        "merges": {"type": "integer", "minimum": 0},
+        "from": {
+          "type": "object",
+          "properties": {
+            "board": {"type": "integer", "minimum": 1},
+            "usage": {"type": "integer", "minimum": 1},
+            "sessions": {"type": "integer", "minimum": 1},
+            "merges": {"type": "integer", "minimum": 1}
+          },
+          "additionalProperties": false
+        }
       },
       "required": ["board", "usage", "sessions", "merges"],
+      "additionalProperties": false
+    },
+    "pack": {
+      "type": "object",
+      "description": "z: base64 of the deflated JSON of the value. id: random, new with each value.",
+      "properties": {
+        "rev": {"type": "integer", "minimum": 1},
+        "id": {"type": "string", "minLength": 1},
+        "z": {"type": "string", "minLength": 1}
+      },
+      "required": ["rev", "id", "z"],
+      "additionalProperties": false
+    },
+    "deltas": {
+      "type": "object",
+      "description": "By rev, as r and 9 digits. z: the patch (treediff-cases.json) that turns the value with the id was into the one with the id id.",
+      "patternProperties": {
+        "^r[0-9]{9}$": {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "was": {"type": "string", "minLength": 1},
+            "z": {"type": "string", "minLength": 1}
+          },
+          "required": ["id", "was", "z"],
+          "additionalProperties": false
+        }
+      },
       "additionalProperties": false
     },
     "worker": {

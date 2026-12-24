@@ -5,7 +5,7 @@
 ## The app keeps its data for when it has no net
 
 `app/lib/sync/offline_relay.dart` does this part.
-It keeps the last `snap/board`, `snap/sessions` and `snap/usage` on the phone.
+It keeps the last value of each node on the phone.
 It keeps the `task_detail` of each card too, up to `kDetailBudget`.
 When that is full, the app drops the ones it got first.
 The app shows this copy first, then the live one.
@@ -34,6 +34,8 @@ So the app now does these things:
 - When you send a change, the app reads the board at once.
 - Once a minute the app reads the `task_detail` of each card that moved.
 - The app sends four such asks at a time.
-- The app writes a big node to the disk once in 30 seconds at most.
+- The app reads just what changed in a node: see `DOCS-native-app-relay-publish.md`.
+- The app writes its copies to the disk once in 5 minutes at most.
 - It writes the rest when you leave the app.
-- The app reads `snap/sessions` just while the `Sessions` tab shows.
+- The app reads the `sessions` node just while the `Sessions` tab shows.
+- The app draws just the tab you see.

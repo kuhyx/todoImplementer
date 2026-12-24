@@ -1,7 +1,7 @@
 /// Everything the app talks to, built once per start.
 library;
 
-import 'dart:async';
+import 'dart:async' show unawaited;
 
 import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -21,6 +21,7 @@ import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/snap_reader.dart';
 import 'package:todo_implementer/sync/step_client.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
@@ -115,15 +116,6 @@ class AppServices {
     final stream = RtdbStream(client);
     final hub = RequestHub(stream, fullPath('requests'));
     final rev = RevWatcher(stream, fullPath('rev'), yieldTo: hub.inFlight);
-    final live = RtdbBoardRelay(
-      client: client,
-      dev: dev,
-      watch: hub.watch,
-      moves: () => rev.changesOf('board'),
-      // Without it the relay falls back to a never-emitting seam: merges
-      // never refreshed (T2310).
-      revOf: rev.changesOf,
-    );
     // Offline-first (T2603): the last board, sessions, usage and card
     // details stay on disk.
     // The outbox and the add-task draft also live in the uninstall backup
@@ -134,8 +126,21 @@ class AppServices {
     final local = PrefsLocalCopy(
       await SharedPreferences.getInstance(),
       mirror: backup.writeOutbox,
+      gap: kKeepGap,
     );
+    // The binding keeps the listener for as long as the app lives.
     AppLifecycleListener(onHide: () => unawaited(local.flush()));
+    final snaps = SnapReader(client, local: local);
+    final live = RtdbBoardRelay(
+      client: client,
+      dev: dev,
+      watch: hub.watch,
+      moves: () => rev.changesOf('board'),
+      // Without it the relay falls back to a never-emitting seam: merges
+      // never refreshed (T2310).
+      revOf: rev.changesOf,
+      snaps: snaps,
+    );
     final drafts = newTaskDrafts;
     start?.at(LoadStep.unsent);
     await backup.attach(local, switch (drafts) {
@@ -150,13 +155,13 @@ class AppServices {
       gate: E2eGate(client: client),
       relay: relay,
       sessions: rtdbSessionsFeed(
-        client: client,
+        snaps: snaps,
         moves: rev.changesOf('sessions'),
-        local: local,
       ),
       usage: RtdbUsageRelay(
         send: relay.send,
-        read: () => readNode(client, fullPath('snap/usage')),
+        read: ([rev]) => snaps.read('usage', known: rev),
+        last: () => snaps.kept('usage'),
         moves: () => rev.changesOf('usage'),
         local: local,
       ),
@@ -178,7 +183,7 @@ class AppServices {
   /// The board's link to the PC (and every page's request sender).
   final BoardRelay relay;
 
-  /// The sessions page's `snap/sessions` feed (null: the page glyph).
+  /// The sessions page's sessions feed (null: the page glyph).
   final SessionsFeed? sessions;
 
   /// The usage page's link to the PC (null in tests of the board alone).

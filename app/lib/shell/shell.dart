@@ -30,7 +30,7 @@ const shellPages = <ShellPage>[
 ];
 
 /// Three-page shell: icon-only navigation bar over the page bodies, each kept
-/// alive once opened.
+/// alive once opened; a hidden one runs no animation.
 ///
 /// The board page plugs in through [board]; sessions and usage are still
 /// their page glyph until P4b/P4c.
@@ -168,7 +168,11 @@ class _ShellState extends State<Shell> {
         children: [
           for (final (i, p) in shellPages.indexed)
             if (_opened.contains(i))
-              KeyedSubtree(key: ValueKey(p.key), child: _body(p))
+              TickerMode(
+                key: ValueKey(p.key),
+                enabled: i == _index,
+                child: _body(p),
+              )
             else
               const SizedBox.shrink(),
         ],

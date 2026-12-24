@@ -1,5 +1,5 @@
 /// Two rings beside the credits switch (T2348): how full the Claude plan
-/// is (the fuller of the 5 h and 7 d windows, from `snap/usage`) and how
+/// is (the fuller of the 5 h and 7 d windows, from the `usage` node) and how
 /// much of this week's free-credit cap is spent. A tap shows the numbers
 /// and the resets; the rings themselves carry no words (textgate).
 library;
@@ -60,7 +60,7 @@ class UsageGauges extends StatelessWidget {
   /// The board (credits and plan limit).
   final Board board;
 
-  /// The newest `snap/usage`, if read.
+  /// The newest `usage` node, if read.
   final Json? usage;
 
   /// Reads the plan weeks before this one.

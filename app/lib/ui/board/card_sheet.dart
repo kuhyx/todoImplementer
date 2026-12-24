@@ -148,9 +148,11 @@ class _CardSheetState extends State<CardSheet> {
 
   /// Reads the card's detail: its session (for the transcript) and note.
   Future<void> _load() async {
-    final out = await widget.relay.send('task_detail', {
-      'card': widget.card.id,
-    }, timeout: kDetailPatience);
+    final out = await widget.relay.send(
+      'task_detail',
+      detailBody(widget.card.id),
+      timeout: kDetailPatience,
+    );
     if (!mounted) return;
     switch (out) {
       case RelayOk(:final data):

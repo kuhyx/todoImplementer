@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/model/usage/route.dart';
@@ -134,9 +135,9 @@ void main() {
 
   test('the RTDB usage relay reads snap/usage on each rev move', () async {
     final moves = StreamController<int>();
-    final reads = <Object?>[
+    final reads = <Json?>[
       {'n': 1},
-      'not an object',
+      null,
       {'n': 2},
     ];
     final sent = <(String, Object?)>[];
@@ -145,7 +146,7 @@ void main() {
         sent.add((kind, body));
         return const RelayOk({});
       },
-      read: () async => reads.removeAt(0),
+      read: ([_]) async => reads.removeAt(0),
       moves: () => moves.stream,
       gap: Duration.zero,
     );

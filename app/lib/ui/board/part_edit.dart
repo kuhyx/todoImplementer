@@ -12,6 +12,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/card_kinds.dart';
@@ -94,9 +95,11 @@ class PartEditsState extends State<PartEdits> {
       _failure = null;
     });
     final out = await _load.run(
-      () => widget.relay.send('task_detail', {
-        'card': widget.card.id,
-      }, timeout: kDetailPatience),
+      () => widget.relay.send(
+        'task_detail',
+        detailBody(widget.card.id),
+        timeout: kDetailPatience,
+      ),
     );
     final draft = await loadPartDraft(widget.card.id, p.id);
     if (!mounted) return;

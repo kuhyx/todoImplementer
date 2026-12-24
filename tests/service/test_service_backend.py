@@ -89,6 +89,24 @@ def test_task_detail_reads_diff_questions_and_stage(rig: Rig, tmp_path: Path) ->
     assert detail["card"]["stage"] == "gate"
 
 
+def test_a_card_opens_without_its_diff_being_made(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[object] = []
+
+    def made(*args: object) -> dict[str, object]:
+        asked.append(args)
+        return {"files": []}
+
+    monkeypatch.setattr("todoimpl.service.backend.worktree_diff", made)
+    tid = rig.note()
+    rig.run(tid, "gate", worktree="/x", base_sha="abc")
+    bare = rig.backend.task(tid, diff=False)
+    assert bare is not None
+    assert (bare["diff"], asked) == (None, [])
+    whole = rig.backend.task(tid)
+    assert whole is not None
+    assert (whole["diff"], asked) == ({"files": []}, [("/x", "abc")])
+
+
 def test_drafted_lesson_and_streams_reach_the_card_and_drawer(rig: Rig) -> None:
     tid = rig.note()
     rig.run(tid, "gate")

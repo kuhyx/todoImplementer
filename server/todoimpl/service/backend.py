@@ -167,14 +167,14 @@ class ServiceBackend:
             board["api_key"] = board_field(latest)
         return board
 
-    def task(self, id8: str) -> dict[str, Any] | None:
-        """GET /api/task/<id8>."""
+    def task(self, id8: str, *, diff: bool = True) -> dict[str, Any] | None:
+        """GET /api/task/<id8>; the app shows no diff, nearly all of the answer, and asks for none."""
         found = next((t for t in self.cache.snapshot().tasks if t.id == id8), None)
         if found is None:
             return None
         run = self._with_extras(load(run_dir(self.root, id8)))
-        diff = worktree_diff(run.worktree, run.base_sha) if run is not None else None
-        detail = build_task(found, run, run_dir(self.root, id8), self._context(), diff)
+        patch = worktree_diff(run.worktree, run.base_sha) if diff and run is not None else None
+        detail = build_task(found, run, run_dir(self.root, id8), self._context(), patch)
         tasks = self.cache.snapshot().tasks  # Start asks first while a higher card waits (T2583)
         mark(detail["card"], backlog(tasks, dict(load_runs(self.root, [t.id for t in tasks]))))
         return detail
