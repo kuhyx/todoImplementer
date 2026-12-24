@@ -193,7 +193,8 @@ small_tool() {
 }
 
 # is_small TOOL ARGS...: true for small_tool, small_uv, `pnpm|npm|yarn [run] install|i|ci|lint|lint:*` and
-# `... exec <linter>`, and for a web job whose every command is light (web_run).
+# `... exec <linter>`, `... exec wrangler d1 migrations apply ... --local` (a local SQLite file, 0.35 GB measured;
+# never a remote one) and for a web job whose every command is light (web_run).
 is_small() {
 	small_tool "$@" && return 0
 	[[ "${1##*/}" == uv ]] && { small_uv "${@:2}" && return 0 || return 1; }
@@ -205,6 +206,8 @@ is_small() {
 		shift || break
 	done
 	[[ "${1:-}" == exec && -n "${2:-}" && "$LINTERS" == *" $2 "* ]] && return 0
+	[[ "${1:-}" == exec && "${*:2:4}" == "wrangler d1 migrations apply" && " $* " == *" --local "* &&
+		" $* " != *" --remote"* ]] && return 0
 	[[ "${1:-}" == run ]] && shift
 	[[ "${1:-}" =~ ^(install|i|ci|lint|lint:[A-Za-z0-9_:-]+)$ ]]
 }

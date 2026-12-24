@@ -66,6 +66,7 @@ def _pin(room: int) -> None:
         ("pnpm", "--dir", "web", "run", "lint"),
         ("npm", "run", "lint:css"),
         ("pnpm", "exec", "eslint", "src"),
+        ("pnpm", "exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", "/tmp/d1"),
         ("flutter", "gen-l10n"),
         ("fvm", "flutter", "gen-l10n"),
         ("dart", "run", "coverage:format_coverage", "--lcov", "--in=coverage"),
@@ -100,6 +101,9 @@ def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, 
     [
         ("pnpm", "test"),  # no package.json here
         ("flutter", "test"),
+        ("pnpm", "exec", "wrangler", "d1", "migrations", "apply", "DB", "--remote"),
+        ("pnpm", "exec", "wrangler", "d1", "migrations", "apply", "DB"),
+        ("pnpm", "exec", "wrangler", "deploy"),
         ("dart", "run", "tool/coverage.dart"),
         ("dart", "compile", "exe", "mcp/todo_mcp.dart", "-o", "x"),
         ("uv", "run", "--script", "tool/shots.py"),

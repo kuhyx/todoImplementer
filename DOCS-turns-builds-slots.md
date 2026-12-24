@@ -100,6 +100,8 @@ So these jobs now have their own line and four slots.
   Three files took more than `2 GB`, so they take a build slot.
   A folder, all tests or a new flag takes a slot too.
 - It takes `dart compile kernel mcp/todo_mcp.dart -o` and one file.
+- It takes `pnpm exec wrangler d1 migrations apply` with `--local`.
+  It never takes a `--remote` run.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.
 - `buildlock.sh --queue` marks these jobs with `small`.
