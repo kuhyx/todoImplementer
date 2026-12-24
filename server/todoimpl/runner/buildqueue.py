@@ -24,78 +24,35 @@ import json
 import os
 import re
 import time
-from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any
 
 from todoimpl import atomic
 
 from . import flutter_parts
+from .buildticket import BOARD, QUEUE, SINCE, WIDE, Ticket, tickets
+from .buildticket import line as _line
+from .buildticket import parse as _parse
 from .cardslice import PARENT
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-QUEUE = "build.queue"
 QLOCK = "build.queue.lock"
 DIGITS = 12
-WIDE = 120  # characters of the command kept in a ticket
 PARK = 120.0  # s a card's build that waited its cap (exit 75) keeps its place for the same command (parked)
 HOLD = 20.0  # s of them it also counts as ahead (the wrapper's HOLD)
 RESERVE = 300.0  # s a dead board check's place is kept for its restarted server (T2168)
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
-BOARD = " board"  # a ticket of the server's own checks (`buildlock.held`) ends with this
 GROWS = 25.0  # s after its start in which a build may still grow to its full memory (the wrapper's GROWS)
 TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")  # runs as 2 to 4 flutter runs of 2.5 GB each
 AGED = 600.0  # s a waiter waits, then ranks as high whatever its priority (T2683; the wrapper's AGED)
+CARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 LEVEL_FILE = "priority"  # a run dir's one-word priority for the queue (T2683); unknown or missing: medium
 LEVELS = {"high": 0, "medium": 1, "low": 2}
 CARD_JSON = "priority.json"  # the drive's priority (repotask/files.py, T2533): a turn start copies it over
 CHILDREN = "children"
-SINCE = "%Y-%m-%d %H:%M:%S"
-CARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
-LINE = re.compile(
-    r"(?P<pid>\d+) (?P<state>wait|held|gone|parked) (?P<card>\S+) \((?P<cmd>.*)\) since (?P<at>.+?)"
-    r"(?P<board> board)?"
-)
-
-
-@dataclass(frozen=True)
-class Ticket:
-    """One ticket: number, owner pid, `wait`, `held` or `gone`, card, command, since, board check or not."""
-
-    seq: int
-    pid: int
-    state: str
-    card: str
-    command: str
-    since: str
-    board: bool = False
-
-
-def tickets(base: Path) -> list[Path]:
-    """Return the ticket files under `base`, oldest first (live or not)."""
-    queue = base / QUEUE
-    found = queue.glob("[0-9]*") if queue.is_dir() else ()
-    return sorted(p for p in found if p.name.isdigit())
-
-
-def _parse(path: Path) -> Ticket:
-    try:
-        text = path.read_text(encoding="utf-8").strip()
-    except OSError:
-        text = ""
-    found = LINE.fullmatch(text)
-    if found is None:
-        return Ticket(int(path.name), 0, "wait", "?", "", "")
-    pid, card, cmd = int(found["pid"]), found["card"], found["cmd"]
-    return Ticket(int(path.name), pid, found["state"], card, cmd, found["at"], bool(found["board"]))
-
-
-def _line(state: str, card: str, command: str, since: str = "") -> str:
-    since = since or time.strftime(SINCE)
-    return f"{os.getpid()} {state} {card} ({command[:WIDE]}) since {since}{BOARD}\n"
 
 
 def level(base: Path, card: str) -> str:
@@ -146,6 +103,14 @@ def refresh(run: Path) -> None:
         if isinstance(data, dict) and data.get("priority") in LEVELS:
             write_level(run, data["priority"])
         return
+
+
+def _left(path: Path, found: Ticket) -> bool:
+    """Say whether this is a parked place whose card has been away `HOLD` s: others may go first."""
+    try:
+        return found.state == "parked" and time.time() - path.stat().st_mtime >= HOLD
+    except FileNotFoundError:
+        return False
 
 
 def _settle(path: Path, fh: IO[bytes]) -> bool:
@@ -214,8 +179,9 @@ def lock_within(fh: IO[Any], limit: float | None) -> bool:
 def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
     """Return the tickets that go before `mine`: waiters by (rank, number), then the held ones (T2683).
 
-    A live held ticket always counts (no build is cut); a live waiter or a parked place counts when it goes
-    first. A dead one is settled on the way (a board check's kept place joins `passed`).
+    A live held ticket always counts (no build is cut); a live waiter counts when it goes first, and so does
+    a place parked less than `HOLD` s ago. A dead one is settled on the way (a board check's kept place joins
+    `passed`).
     """
     base = mine.parent.parent
     aged = cutoff()
@@ -243,9 +209,7 @@ def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
                 if found.state != "parked":  # a board check's place kept for its restarted server
                     passed.add(path.name)
                     continue
-                if time.time() - path.stat().st_mtime >= HOLD:  # it may be claimed again
-                    continue
-            if (key := (rank(base, found, aged), path.name)) < me:
+            if (key := (rank(base, found, aged), path.name)) < me and not _left(path, found):
                 waiting.append((key, path))
     return [path for _, path in sorted(waiting)] + held
 
@@ -269,6 +233,23 @@ def _short(mine: Path, ahead: list[Path]) -> bool:
     return flutter_parts.room(f"{manager}.service/{PARENT}") < need
 
 
+def _went_before(mine: Path) -> None:
+    """Give each place `mine` passes a `since` that ranks high: its card gets the next slot."""
+    base, aged = mine.parent.parent, cutoff()
+    me = (rank(base, _parse(mine), aged), mine.name)
+    for path in tickets(base):
+        found = _parse(path)
+        if not _left(path, found) or found.since <= aged or (rank(base, found, aged), path.name) >= me:
+            continue
+        with contextlib.suppress(FileNotFoundError), path.open("r+", encoding="utf-8") as fh:
+            if lock_within(fh, 1.0) and _left(path, _parse(path)):  # not taken back meanwhile
+                then = path.stat().st_mtime
+                fh.write(f"{found.pid} parked {found.card} ({found.command}) since {aged}\n")
+                fh.truncate()
+                fh.flush()
+                os.utime(path, (then, then))  # when it was parked: its PARK s run on
+
+
 def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
     """Wait until fewer than `slots` tickets go before it; a reserved place is passed over (T2168).
 
@@ -290,6 +271,7 @@ def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
             held = _parse(ahead[-1]).state == "held"
             if lock_within(fh, None if slots == 1 and held else RECHECK):
                 passed.clear()  # a passed place may have been taken back meanwhile: look again
+    _went_before(mine)
 
 
 def _live(fh: IO[bytes]) -> bool:

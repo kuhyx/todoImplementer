@@ -37,6 +37,7 @@ SLOTS = 3  # kuhy, 2026-11-21: three builds at once (was one, 2026-11-11)
 SLOTS_VAR = "TODOIMPL_BUILD_SLOTS"  # tests pin it; the wrapper reads it too
 SLOTS_MARK = "@SLOTS@"
 WRAPPER = "buildlock.sh"
+ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written before that one
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
 # The wrapper runs a big one-compile test suite through the last one, which reads the first.
 PARTS = ("flutter_lcov.py", "flutter_parts.py")
@@ -49,7 +50,7 @@ TOOLS = (
     "ninja", "godot", "pytest", "uv", "fvm",
 )  # fmt: skip
 # `pre-commit` is no shim (T2655): a hook run held its slot for the whole gate (`make fast` cold: 63-84 s).
-# Its nested tools (`uv run pytest` chunks of the gate) lock one by one, each under the scope cap, as `make` did (T2415).
+# Its nested tools (`uv run pytest` chunks of the gate) lock one by one, each under the scope cap (T2415).
 # `make` is no shim (T2415): a gate step like `make lint` did 0.04 s of work but queued minutes behind other
 # cards' builds; each heavy tool its recipes run (uv, pnpm, cargo) locks itself. A plain make+gcc build runs
 # unlocked. `uv run <linter>` skips the lock too: it only reads the tree. Shared with lanes.py.
@@ -66,9 +67,9 @@ GUARDS = ("flock",)
 # Wait shims: a long `timeout` around a waiter and a following `tail` end after 40 s (T2591, waitshim.sh).
 WAITS = ("timeout", "tail")
 WAIT_SOURCE = "waitshim.sh"
-# Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took 475 s of
-# CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB code cache, which R8
-# overflows ("Out of space in CodeCache").
+# Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took
+# 475 s of CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB
+# code cache, which R8 overflows ("Out of space in CodeCache").
 GRADLE_JVM = "-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"
 # Build tuning for every turn: no Gradle daemon left behind, bounded workers and heap, four cargo jobs.
 TUNING = {
@@ -97,7 +98,8 @@ def _put(path: Path, text: str, mode: int) -> None:
 def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
-    _put(base / QUEUE_LIB, Path(__file__).with_name(QUEUE_LIB).read_text(encoding="utf-8"), 0o644)
+    for lib in (ROOM_LIB, QUEUE_LIB):
+        _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8"), 0o644)
     for part in PARTS:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)
     source = Path(__file__).with_name(WRAPPER).read_text(encoding="utf-8")

@@ -16,40 +16,8 @@ GROWS=25            # s after its start in which a build may still grow to its f
 ROOM=0              # MB a new build may use; room sets it
 SHORT=""            # why a waiter with a free slot still waits; wait_turn sets it
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
-
-# room: set ROOM to the MB a new build may use: the PC's available memory, or what is left under a cap
-# above this process (the board's slice) when that is less. Page cache and reclaimable slab count as free.
-room() {
-	local key value _ dir="" max now
-	ROOM=0
-	if [[ -n "${TODOIMPL_BUILD_ROOM_FILE:-}" ]]; then # tests pin it
-		read -r ROOM <"$TODOIMPL_BUILD_ROOM_FILE" || true
-		return 0
-	fi
-	while read -r key value _; do
-		[[ "$key" == MemAvailable: ]] && ROOM=$((value / 1024)) && break
-	done </proc/meminfo
-	while IFS= read -r dir; do [[ "$dir" == 0::* ]] && break; done </proc/self/cgroup
-	dir="${dir#0::}"
-	while [[ "$dir" == /?* ]]; do
-		max="" now=""
-		{ read -r max <"/sys/fs/cgroup$dir/memory.max" && read -r now <"/sys/fs/cgroup$dir/memory.current"; } 2>/dev/null || true
-		if [[ "$max" =~ ^[0-9]+$ && "$now" =~ ^[0-9]+$ ]]; then
-			while read -r key value; do
-				[[ "$key" == inactive_file || "$key" == slab_reclaimable ]] && now=$((now - value))
-			done <"/sys/fs/cgroup$dir/memory.stat"
-			(((max - now) / 1048576 < ROOM)) && ROOM=$(((max - now) / 1048576))
-		fi
-		dir="${dir%/*}"
-	done
-	return 0
-}
-
-# is_tests WORDS: true for a `flutter test`: flutter_parts.py runs it as 2 to 4 flutter runs of 2.5 GB each.
-is_tests() {
-	local words='(^|[ (/])flutter ([^)]* )?test([ )]|$)'
-	[[ "$1" =~ $words ]]
-}
+# shellcheck source-path=SCRIPTDIR source=buildlock_room.sh
+source "${BASH_SOURCE[0]%/*}/buildlock_room.sh"
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -155,10 +123,13 @@ claim_parked() {
 	for f in "$QUEUE"/[0-9]*; do
 		[[ -e "$f" ]] || continue
 		{ exec {fd}<>"$f"; } 2>/dev/null || continue
-		if "$FLOCK" -n "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]]; then
-			read -r line <&"$fd" || true
-			if parked_ticket "$f" "$line" && [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]] &&
-				! other_folder "$f" "$line"; then
+		line=""
+		read -r line <&"$fd" || true
+		# -w: a waiter that looks at the place holds its flock for a moment; giving up then would lose the place
+		if [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]] && ! other_folder "$f" "$line" &&
+			"$FLOCK" -w 2 "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]]; then
+			read -r line <"$f" || true # a build may have passed it meanwhile (went_before)
+			if parked_ticket "$f" "$line"; then
 				TICKET="$f" TFD="$fd"
 				write_ticket "$f" wait "${line##* since }" # it keeps its wait start: aging counts on
 				return 0
@@ -267,9 +238,26 @@ card_rank() {
 	case "$word" in high) RANK=0 ;; low) RANK=2 ;; *) RANK=1 ;; esac
 }
 
-# grown LINE: print the MB a ticket's build may still take.
-grown() {
-	if is_tests "$1"; then echo 10000; else echo 3000; fi
+# went_before RANK: our build starts now: each place away for HOLD s or more that we (of RANK) pass gets a `since`
+# old enough to rank as high, so its card has the next free slot. Its mtime (when it was parked) stays.
+went_before() {
+	local me="$1" f fd line at
+	for f in "$QUEUE"/[0-9]*; do
+		line=""
+		{ read -r line <"$f"; } 2>/dev/null || continue
+		[[ "${line#* }" == parked\ * ]] || continue
+		card_rank "$line"
+		((RANK < me)) || { ((RANK == me)) && [[ "${f##*/}" < "${TICKET##*/}" ]]; } || continue
+		{ exec {fd}<"$f"; } 2>/dev/null || continue
+		if "$FLOCK" -w 1 "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]] && read -r line <&"$fd" &&
+			parked_ticket "$f" "$line" && ! parked_ticket "$f" "$line" "$HOLD" &&
+			[[ "${line##* since }" > "$CUTOFF" ]]; then
+			at="$(stat -c %y "$f")"
+			printf '%s since %s\n' "${line% since *}" "$CUTOFF" >"$f"
+			touch -d "$at" "$f"
+		fi
+		exec {fd}<&-
+	done
 }
 
 # wait_turn: wait until fewer than SLOTS tickets go before ours: every live held one, and every live waiter or
@@ -336,6 +324,7 @@ wait_turn() {
 		"$FLOCK" $words "$fd" && skip=" "
 		exec {fd}<&-
 	done
+	went_before "$me"
 }
 
 drop_ticket() {

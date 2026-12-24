@@ -29,7 +29,7 @@ from todoimpl.sessions import origin
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from .buildqueue import Ticket
+    from .buildticket import Ticket
     from .contention import Meter
 
 LIMIT = 60.0  # s a build may hold a slot before it is heavy

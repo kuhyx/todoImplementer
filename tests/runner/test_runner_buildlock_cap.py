@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import subprocess
 import time
@@ -14,6 +15,10 @@ from todoimpl.runner import buildlock, buildqueue
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+# gate_cap.sh's slice: the wrapper never waits there (in_gate), so nothing can queue; CI runs these
+pytestmark = pytest.mark.skipif(
+    "/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="a capped git hook skips the queue"
+)
 CAP = "2"  # s: the turn's cap is 40; the script reads the env, so the test shrinks it
 GATED = (
     '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
@@ -100,6 +105,59 @@ def test_the_repeat_keeps_its_place_ahead_of_a_later_arrival(env: dict[str, str]
     for name in ("goW", "go1", "go2"):
         (tmp_path / name).touch()
     assert [p.wait(timeout=20) for p in (*held, again, later)] == [0] * 5
+
+
+def _away(ticket: Path, seconds: float) -> None:
+    """Make a parked place look as if its card left `seconds` ago."""
+    then = time.time() - seconds
+    os.utime(ticket, (then, then))
+
+
+def test_a_place_keeps_its_slot_for_a_quick_card_and_lets_others_by_after_that(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    held = _holders(env, tmp_path)
+    assert _run(env, "W")[0].returncode == 75
+    (ticket,) = buildqueue.tickets(buildlock.root())[3:]
+    gated = {**env, buildlock.CAP_VAR: "0"}
+    passer = subprocess.Popen(["cargo", "L"], env={**gated, "GO_FILE": str(tmp_path / "goL")})
+    _until(lambda: len(buildqueue.tickets(buildlock.root())) == 5, "the later build queueing")
+    _away(ticket, 0)
+    (tmp_path / "go0").touch()
+    time.sleep(3)  # longer than one look (RECHECK): the free slot waits for W's card
+    assert len(_starts(env)) == 3
+    _away(ticket, buildqueue.HOLD + 1)
+    _until(lambda: _starts(env)[3:] == ["start L"], "the later build passing the absent card")
+    (buildlock.root() / "card-high").mkdir()
+    (buildlock.root() / "card-high" / buildqueue.LEVEL_FILE).write_text("high\n")
+    behind = subprocess.Popen(["cargo", "M"], env={**gated, buildlock.CARD_VAR: "card-high"})
+    _until(lambda: len(buildqueue.tickets(buildlock.root())) == 5, "a third build queueing")
+    again = subprocess.Popen(["cargo", "W"], env={**gated, "GO_FILE": str(tmp_path / "goW")})
+    _until(lambda: again.pid in {t.pid for t in buildqueue.listing(buildlock.root())}, "the late card back")
+    time.sleep(0.5)
+    assert len(_starts(env)) == 4  # still three builds at once: the late card gets no fourth slot
+    (tmp_path / "go1").touch()
+    _until(lambda: len(_starts(env)) == 5, "the late card's build")
+    time.sleep(0.5)
+    assert _starts(env)[4:] == ["start W"]  # it has the next slot, even before a high card that came later
+    for name in ("goW", "goL", "go2"):
+        (tmp_path / name).touch()
+    assert [p.wait(timeout=20) for p in (*held, passer, again, behind)] == [0] * 6
+
+
+def test_a_card_keeps_its_place_while_a_waiter_looks_at_it(env: dict[str, str], tmp_path: Path) -> None:
+    held = _holders(env, tmp_path)
+    assert _run(env, "W")[0].returncode == 75
+    (ticket,) = buildqueue.tickets(buildlock.root())[3:]
+    with ticket.open("rb") as look:
+        fcntl.flock(look, fcntl.LOCK_EX)
+        again = subprocess.Popen(["cargo", "W"], env={**env, buildlock.CAP_VAR: "0"})
+        time.sleep(0.5)
+    _until(lambda: again.pid in {t.pid for t in buildqueue.listing(buildlock.root())}, "the card back")
+    assert [t.seq for t in buildqueue.listing(buildlock.root()) if t.pid == again.pid] == [4]
+    for n in range(3):
+        (tmp_path / f"go{n}").touch()
+    assert [p.wait(timeout=20) for p in (*held, again)] == [0] * 4
 
 
 def test_a_parked_place_that_nobody_claims_runs_out(env: dict[str, str], tmp_path: Path) -> None:

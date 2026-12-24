@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .buildlock import CARD_VAR, holders, slot_lock, slots
-from .buildqueue import LINE, tickets
+from .buildticket import LINE, tickets
 
 PROC = Path("/proc")
 CHILDREN = "children"  # an umbrella run keeps its children's run dirs here; each is its own card

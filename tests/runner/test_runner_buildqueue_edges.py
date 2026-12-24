@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fcntl
 import io
+import os
 import subprocess
 import threading
 import time
@@ -107,3 +108,21 @@ def test_t2168_a_live_twin_an_expired_place_or_a_vanished_one_is_never_claimed(
     monkeypatch.setattr(buildqueue, "tickets", lambda _base: [queue / "000000000005"])
     monkeypatch.setattr(buildqueue, "_parse", lambda _path: ghost)
     assert buildqueue._claim(base, "c1-0", "make test") is None
+
+
+def test_the_board_waits_for_a_quick_card_only_and_both_sides_share_the_limit() -> None:
+    queue = buildlock.root() / buildqueue.QUEUE
+    queue.mkdir(parents=True)
+    parked, mine = queue / "000000000001", queue / "000000000002"
+    parked.write_text("1 parked card-x (cargo W) since 2099-01-01 10:00:00\n")
+    mine.write_text("2 wait card-y (make test) since 2099-01-01 10:00:01 board\n")
+    assert buildqueue._live_ahead(mine, set()) == [parked]
+    then = time.time() - buildqueue.HOLD - 1
+    os.utime(parked, (then, then))
+    assert buildqueue._live_ahead(mine, set()) == []
+    before = parked.stat().st_mtime
+    buildqueue._went_before(mine)
+    assert buildqueue._parse(parked).since <= buildqueue.cutoff()  # ranks as high once its card is back
+    assert parked.stat().st_mtime == pytest.approx(before, abs=0.01)  # and runs out when it would have
+    lib = Path(buildqueue.__file__).with_name(buildlock.QUEUE_LIB).read_text()
+    assert f"\nHOLD={buildqueue.HOLD:.0f} " in lib

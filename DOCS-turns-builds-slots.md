@@ -35,3 +35,20 @@ So a build now needs a free slot and free RAM.
   It starts two to four runs for a big set of tests.
 - Cards read the rule in `buildlock_queue.sh` (`wait_turn`).
   The board reads the same rule in `buildqueue.py` (`_short`).
+
+## A place in line keeps a free slot for a short time
+
+A build waits `40 s` in one call. The card must then make the same call again.
+The line keeps the place of that card for `120 s`.
+The old rule kept a free slot for that card all this time.
+We watched the line on 2026-12-24.
+The old rule left the slots empty 44 % of the time.
+Most cards made the next call in `15 s`. Some cards took `60 s`.
+
+- A place keeps a free slot for `20 s` (`HOLD`).
+  A quick card finds its slot free.
+- The next build in line can then take the slot.
+- A late card still has its place for the rest of the `120 s`.
+  The line then ranks this place as `high`.
+  So its card gets the next free slot.
+- The PC never runs a fourth build for a late card.
