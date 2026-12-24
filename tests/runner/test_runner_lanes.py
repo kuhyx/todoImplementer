@@ -43,7 +43,19 @@ def _hold(name: str, seconds: float) -> None:
         ("flutter test", lanes.HEAVY),
         ("ruff check . && flutter analyze", lanes.HEAVY),
         ("ruff check . ; pnpm build", lanes.HEAVY),
-        ("uv sync", lanes.HEAVY),
+        ("timeout -k 5 2700 bash -c 'ruff check .'", lanes.LIGHT),  # how a no-limit step runs
+        ("timeout -k 5 2700 bash -c 'make test'", lanes.HEAVY),
+        ("bash -c 'cd app && ruff check .'", lanes.LIGHT),
+        ("cd app && pre-commit run", lanes.HEAVY),  # the config of another folder: unknown
+        ("cd app", lanes.HEAVY),
+        ("uv sync", lanes.FREE),
+        ("uv sync --frozen --quiet", lanes.FREE),
+        ("timeout -k 5 2700 bash -c 'flutter pub get --enforce-lockfile'", lanes.FREE),
+        ("cd app && fvm flutter pub get --enforce-lockfile", lanes.FREE),
+        ("pnpm install --frozen-lockfile", lanes.FREE),
+        ("pnpm install left-pad", lanes.HEAVY),
+        ("uv sync && ruff check .", lanes.LIGHT),
+        ("uv sync && make test", lanes.HEAVY),
         ("uv run pytest", lanes.HEAVY),
         ("python3 scripts/x.py", lanes.HEAVY),
         ("bash scripts/x.sh", lanes.HEAVY),
@@ -161,3 +173,16 @@ def test_t2186_h_a_script_that_cannot_be_read_is_heavy(tmp_path: Path) -> None:
     config = "repos:\n  - repo: local\n    hooks:\n" + _hook("lines", "python3 lines.py")
     (tmp_path / ".pre-commit-config.yaml").write_text(config, encoding="utf-8")
     assert lanes.classify("pre-commit run --all-files", tmp_path) == lanes.HEAVY
+
+
+def test_an_install_takes_no_lane_while_the_build_lock_is_held(world: Env, tmp_path: Path) -> None:
+    """A night step's `uv sync` runs at once behind a full build queue and a busy light slot."""
+    timing = lanes.Timing()
+    command = "timeout -k 5 60 bash -c 'uv sync --frozen'"
+    _hold(buildlock.LOCK, 30)
+    _hold(lanes.LIGHT_LOCK, 30)
+    began = time.monotonic()
+    with lanes.admitted(command, tmp_path, "board", subprocess.DEVNULL, timing):
+        pass
+    assert time.monotonic() - began < 5
+    assert (timing.lane, timing.queue_s) == (lanes.FREE, 0.0)

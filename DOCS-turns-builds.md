@@ -88,16 +88,12 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   They build no code. One held a slot for more than a minute.
 - Only the wrapper's bash holds the lock fds; the tool runs without them (in the background, so the wrapper hears
   SIGUSR1 and forwards TERM, INT as TERM, and HUP), so a daemon it leaves never keeps the lock.
-- The board's checks (`checks.run_capped`: done_check, `make test`, pre-commit, gate steps) take
-  a lane before their timeout starts (T2186, `runner/lanes.py`). `lanes.classify` calls a command `light` only when
-  every part (split on `;`, `&&`, `||`, `|`; `timeout`, `uv run`, `python -m`, `VAR=` peeled) is a known linter
-  (ruff, mypy, pyright, shellcheck, shfmt, black, isort, flake8, pylint, bandit, codespell, yamllint, actionlint,
-  markdownlint, eslint, prettier, git, plus head/tail/grep/wc/sort/cat as output filters), or `pre-commit` when no
-  hook `id`, `name`, `entry` or `language` of the repo's config names a build tool, `build`, `test` or `tests`
-  and no repo script an entry runs mentions one. Everything else (make, flutter, uv sync, scripts, `$(...)`,
-  subshells, an unreadable config) is `heavy`. A heavy check takes the build lock as above; a light one takes the
-  one-slot `$TODOIMPL_HOME/light.lock` (holder in `light.lock.holder`, same wait line), so a check wrongly called
-  light costs at most one extra build next to the one build: the 2-slot fallback. Both run under capped.sh.
+- The board puts each check in a lane.
+  The file `runner/lanes.py` has the rules.
+  A style check takes the light lane.
+  A package install takes no lane.
+  A build takes the build lock.
+  The board sees a new check as a build.
 - Queue and run time are separate (T2185): `run_check` writes one event per check, `check <name>: lane=<heavy|light>
   queue=<s> run=<s> exit=<n|timeout> [behind=<holder>]` (a restart resets the queue part). While a check queues
   the card's `current` reads `⏳🔒 <holder> <HH:MM>` (the idle-turn line below, `bgwait.holder`; a ship step reads

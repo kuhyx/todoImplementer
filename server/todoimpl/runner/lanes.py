@@ -5,6 +5,8 @@ gradle builds on the one build lock (analysis of 2026-11-19: 577 idle minutes be
 `light` only when every part of it is a positively known linter; anything unknown is `heavy` and takes the
 build lock as before. A light check takes the light slot instead: one slot machine-wide, so a check wrongly
 called light still adds at most one extra build next to the one heavy build. Both run under capped.sh.
+A command that only installs locked packages takes no lane (`FREE`), as in a card's shell (buildlock.sh): it
+waits on the network, not the CPU, and one stood ten minutes in the build queue (2026-12-24).
 """
 
 from __future__ import annotations
@@ -28,11 +30,16 @@ if TYPE_CHECKING:
 
 HEAVY = "heavy"
 LIGHT = "light"
+FREE = "free"
 LIGHT_LOCK = "light.lock"
 LIGHT_HOLDER = "light.lock.holder"
 # Programs that only read the tree and report: linters, formatters in check mode, type checkers, git.
 LIGHT_TOOLS = buildlock.LINTERS | frozenset(shlex.split("git head tail grep wc sort cat"))
 WRAPPERS = frozenset({"capped.sh", "nice", "ionice", "env", "timeout", "uv", "python", "python3"})
+SHELLS = frozenset({"bash", "sh"})
+INSTALL = re.compile(
+    r"(?:uv sync|(?:fvm )?(?:flutter|dart) pub get|pnpm (?:install|i)|npm ci)(?: --?[\w-]+(?:=\S+)?)*"
+)  # with flags only: `pnpm install x` adds a package
 SEPARATORS = frozenset({";", "&&", "||", "|"})
 REDIRECT = re.compile(r"^(?:[<>][<>&]*|&[<>&]+)$")  # not a lone `&`: that is a background job
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
@@ -91,12 +98,14 @@ def _unassigned(words: list[str]) -> list[str]:
     return words[skip:]
 
 
-def _program(words: list[str]) -> str:
-    """Return the program a segment runs, wrappers (`timeout 50`, `uv run --frozen`, `python -m`) peeled."""
+def _peeled(words: list[str]) -> list[str]:
+    """Return a segment from its program on, wrappers (`timeout 50`, `uv run`, `python -m`) peeled."""
     words = _unassigned(words)
     while words and (wrapper := Path(words[0]).name) in WRAPPERS:
         rest = words[1:]
         if wrapper == "timeout":
+            while rest and rest[0].startswith("-"):
+                rest = rest[2 if rest[0] in {"-k", "-s"} else 1 :]
             rest = rest[1:]  # its duration
         elif wrapper in {"python", "python3"}:
             if rest[:1] != ["-m"]:
@@ -105,12 +114,12 @@ def _program(words: list[str]) -> str:
         else:
             if wrapper == "uv":
                 if rest[:1] != ["run"]:
-                    break  # uv sync, uv pip, ...: unknown
+                    break  # uv sync, uv pip, ...: no wrapper
                 rest = rest[1:]
             while rest and rest[0].startswith("-"):
                 rest = rest[1:]
         words = _unassigned(rest)
-    return Path(words[0]).name if words else ""
+    return words
 
 
 def _segments(command: str) -> list[list[str]] | None:
@@ -136,19 +145,33 @@ def _segments(command: str) -> list[list[str]] | None:
     return segments
 
 
-def classify(command: str, cwd: Path) -> str:
-    """Return `light` when every part of the command is a known linter, else `heavy` (the safe default)."""
-    segments = _segments(command)
-    if not segments:
+def _lane(words: list[str], cwd: Path | None) -> str:
+    """Return the lane of one segment; `cwd` is None when an earlier `cd` left the known directory."""
+    if len(words) == len(["bash", "-c", "command"]) and Path(words[0]).name in SHELLS and words[1] == "-c":
+        return classify(words[2], cwd)
+    if INSTALL.fullmatch(" ".join(words)):
+        return FREE
+    prog = Path(words[0]).name if words else ""
+    if prog == "pre-commit":
+        return LIGHT if cwd is not None and precommit_light(cwd) else HEAVY
+    return LIGHT if prog in LIGHT_TOOLS else HEAVY
+
+
+def classify(command: str, cwd: Path | None) -> str:
+    """Return `free` when the command only installs packages, `light` when every other part is a known linter.
+
+    Anything else is `heavy`, the safe default. A `cd DIR` in front counts as neither.
+    """
+    found = set()
+    for words in _segments(command) or []:
+        peeled = _peeled([w for w in words if w])
+        if peeled[:1] == ["cd"]:
+            cwd = None
+            continue
+        found.add(_lane(peeled, cwd))
+    if not found or HEAVY in found:
         return HEAVY
-    for words in segments:
-        prog = _program([w for w in words if w])
-        if prog == "pre-commit":
-            if not precommit_light(cwd):
-                return HEAVY
-        elif prog not in LIGHT_TOOLS:
-            return HEAVY
-    return LIGHT
+    return LIGHT if LIGHT in found else FREE
 
 
 def _holder_text(path: Path) -> str:
@@ -213,6 +236,13 @@ def admitted(
     """Wait for the command's lane, then yield; fill `timing` and show the wait on the card (T2185)."""
     timing = timing if timing is not None else Timing()
     timing.lane = classify(command, cwd)
+    if timing.lane == FREE:
+        began = time.monotonic()
+        try:
+            yield
+        finally:
+            timing.run_s = time.monotonic() - began
+        return
     heavy = timing.lane == HEAVY
     lock = buildlock.root() / (buildlock.LOCK if heavy else LIGHT_LOCK)
     watch, key = stepwatch.current(), id(timing)
