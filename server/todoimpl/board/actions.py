@@ -18,7 +18,8 @@ from .needs import needs
 from .norepo import is_yours
 from .parts import kuhys
 from .precheck import NO_DONE, note_block
-from .status import MANUAL_STAGE, TERM_STAGE, Status
+from .reopened import can
+from .status import MANUAL_STAGE, REOPENED, TERM_STAGE, Status
 from .types import MANUAL_REASON, fmt_when
 
 if TYPE_CHECKING:
@@ -95,11 +96,14 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     out = _primary(task, run, status, block, repo_missing)
     if any(a.id == "start" and a.reason == NO_DONE for a in out):  # the missing thing's own input (56478566)
         out.append(Action("done-when", "Done when"))
-    if status in WONT:  # T2045: abandons every note behind the card
+    again = run is not None and bool(run.extra.get(REOPENED)) and task.status == "done"
+    if status in WONT and not again:  # T2045: abandons every note behind the card; a reopened one's are done
         out.append(Action("wont", "Won't do", confirm=True))
     if status not in DONE:  # T2064: kuhy did it himself; the one thing a push in flight cannot take
         why = DONE_WHY.get(status)  # one tap, no hold or second click (kuhy, 2026-12-22, 21b9c44a-0)
         out.append(Action("done-manually", "Done manually", why is None, why))
+    if run is not None and status in DONE and can(run):
+        out.append(Action("send", "Send to Claude"))  # it opens the card again (runner/reopen.py)
     if run is not None and status not in DONE:
         out += _session(run, status) + _model(run, status, usual)
     out += _prestart(out, run, status, pin, effort, usual) + prioaction.action(task, status)

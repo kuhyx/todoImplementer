@@ -20,6 +20,10 @@ from todoimpl.relay.status import NOTIFY, STATUS
 from todoimpl.sessions import live as sessions_live
 from todoimpl.stall import subagent
 
+# A commit hook exports its own index: a test's `git add` emptied the checkout's (2026-12-24, 21b9c44a-0).
+for _name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX"):
+    os.environ.pop(_name, None)
+
 
 @pytest.fixture(autouse=True)
 def _scratch(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:

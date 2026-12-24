@@ -76,7 +76,7 @@ same transcript goes on:
 ## What the board does to a session
 
 - Send pastes the text and then sends the Enter key (`term/keys.py`).
-- In the midst of a turn, Claude Code queues the text, as when he types.
+- Claude Code queues the text while a turn runs.
 - Send on a dead session runs `claude --resume <id> <text>` in the same tmux session. A capped one, or one still handing off: DOCS-term-reboot.md.
 - A model pick types `/model <id>` in the session.
 - A session that has not reached its first hook (no `term.json`) is started again on the new pin instead.
@@ -86,12 +86,13 @@ same transcript goes on:
 - `/model` also saves the pick in `~/.claude/settings.json` as the default for each new session.
 - So the pick then puts his old default back.
 - The card keeps its new model.
-- On 2026-12-14, a Haiku pick on a test card set Haiku for his new sessions.
+- A Haiku pick once set Haiku for his new sessions (2026-12-14).
 - Cancel and Done both kill the tmux session.
+- Send wakes a Done card's session (`DOCS-manual.md`).
 - "Open in terminal" opens a Terminator window on the session, never as a child of the board.
 - With no X display (the night lock), that button is grey: "night lockdown: no display".
 - The "Copy attach command" button gives `tmux -L todoimpl attach -t '=ti-<card>'`.
-- `C-b d` leaves the session, and the session goes on.
+- `C-b d` leaves the session, which goes on.
 
 ## New parts
 

@@ -25,6 +25,7 @@ SILENT = "silent"  # run.extra: a turn with no real action for 1 min: since, ver
 CLOSED = ("done", "abandoned")
 DONE_STAGES = ("shipped",)
 MANUAL_STAGE = "done_manually"  # kuhy did the work himself (T2064); the run ended with no push
+REOPENED = "reopened"  # run.extra: a message opened the Done card again (runner/reopen.py)
 CYCLE_ENDS = ("shipped", MANUAL_STAGE)  # a repo task's run is over here; parts left make it Backlog again
 TERM_STAGE = "term"  # the card runs as a terminal session (DOCS-term.md)
 TERM = "term"  # run.extra: what term/watch.py last read from the session (`kind`, `text`)
@@ -91,6 +92,8 @@ def _closed(task: TaskLike, run: RunState | None) -> Status | None:
     stage = run.stage if run is not None else None
     if stage == MANUAL_STAGE:
         return Status.DONE_MANUALLY
+    if run is not None and stage == TERM_STAGE and run.extra.get(REOPENED):
+        return None
     if task.status == "done" or stage in DONE_STAGES:
         return Status.DONE
     if task.status == "abandoned":

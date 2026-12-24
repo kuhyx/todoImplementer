@@ -18,7 +18,7 @@ from todoimpl import atomic
 from todoimpl.board.parse import StateError
 from todoimpl.board.repos import canonical
 from todoimpl.board.state import FILE, peek
-from todoimpl.board.status import CYCLE_ENDS, DONE_STAGES, MANUAL_STAGE
+from todoimpl.board.status import CYCLE_ENDS, DONE_STAGES, MANUAL_STAGE, REOPENED
 from todoimpl.repotask.ids import norm, repo_card_id
 from todoimpl.todo_mcp.items import Item
 from todoimpl.todo_mcp.model import Task
@@ -95,7 +95,7 @@ class ClosedNotes:
         return found
 
     def _shipped_ids(self) -> set[str]:
-        """Return the note id8 of every run dir whose state is `shipped`."""
+        """Return the note id8 of every run dir whose state is `shipped`, or that a message opened again."""
         ids: set[str] = set()
         if not self._root.is_dir():
             return ids
@@ -109,7 +109,7 @@ class ClosedNotes:
                 continue
             if (
                 run is not None
-                and run.stage in (*DONE_STAGES, MANUAL_STAGE)
+                and (run.stage in (*DONE_STAGES, MANUAL_STAGE) or run.extra.get(REOPENED))
                 and not run.extra.get("repotask")
             ):
                 ids.add(id8)
@@ -129,7 +129,9 @@ class ClosedNotes:
                 run = peek(directory)
             except StateError:
                 continue
-            if run is None or run.stage not in CYCLE_ENDS or not run.extra.get("repotask") or not run.repo:
+            if run is None or not run.extra.get("repotask") or not run.repo:
+                continue
+            if run.stage not in CYCLE_ENDS and not run.extra.get(REOPENED):
                 continue
             repo = canonical(run.repo)
             title = str(run.extra.get("repotask_title") or repo)

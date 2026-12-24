@@ -21,7 +21,7 @@ from todoimpl.term import revive as term_revive
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import effortswitch, foldguard, jobs, modelswitch, partsend, phone, prepin, retry, stopping
+from . import effortswitch, foldguard, jobs, modelswitch, partsend, phone, prepin, reopen, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -243,6 +243,7 @@ class Scheduler(Engine):
         if not text.strip():
             msg = "The message is empty"
             raise RunnerError(msg, "bad_request")
+        reopen.back(self, card)  # a card in Done: the message resumes its session (21b9c44a-0)
         with self._cv:
             st = self._load(card)
             if st.stage in FINAL:

@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board.actions import FINAL_STAGES
 from todoimpl.board.parse import StateError
 from todoimpl.board.state import FILE, load
-from todoimpl.board.status import CYCLE_ENDS
+from todoimpl.board.status import CYCLE_ENDS, REOPENED
 from todoimpl.repotask import files
 from todoimpl.runner.files import read_json
 from todoimpl.runner.scheduler import RunnerError
@@ -159,10 +159,11 @@ class NoteDoneWatcher:
     def _leaves(run: RunState, *, repotask: bool = False) -> bool:
         """Say whether the board closes this run's notes itself, or the run is over: nothing to notice.
 
-        A repo task whose cycle ended with parts left is not over: its new parts may be done by hand.
+        A repo task whose cycle ended with parts left is not over: its new parts may be done by hand. A card a
+        message opened again had its notes done before that: only kuhy's click rests it.
         """
         over = run.stage in FINAL_STAGES and not (repotask and run.stage in CYCLE_ENDS)
-        return run.stage in OWN_CLOSE or over
+        return run.stage in OWN_CLOSE or over or bool(run.extra.get(REOPENED))
 
     @staticmethod
     def _part_keys(directory: Path) -> tuple[str, ...]:

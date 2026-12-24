@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board import autorun
 from todoimpl.board.actions import FINAL_STAGES
 from todoimpl.board.state import load, run_dir
+from todoimpl.board.status import REOPENED
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.runner.stopping import refusal
 from todoimpl.todo_mcp.model import TodoError
@@ -52,7 +53,9 @@ def done_manually(backend: ServiceBackend, id8: str) -> None:
         shown = next((t for t in backend.cache.snapshot().tasks if t.id == id8), None)
         if run is not None and (why := refusal(run.stage, repotask=bool(shown and shown.parts))) is not None:
             raise RunnerError(why, "disabled")
-        found = view.done_manually(id8, EVIDENCE)
+        again = run is not None and run.extra.get(REOPENED) and shown is not None and shown.status == "done"
+        # a card a message opened again: its notes are closed already
+        found = shown if again else view.done_manually(id8, EVIDENCE)
         backend.scheduler.done_manually(id8, repo=found.repo, title=found.title, repotask=bool(found.parts))
 
     backend._click(id8, "done_manually", finish)  # noqa: SLF001 - the shared click path

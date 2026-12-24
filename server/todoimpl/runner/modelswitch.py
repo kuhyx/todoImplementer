@@ -28,7 +28,7 @@ from todoimpl.term import runon as term_runon
 from todoimpl.term import shellpane as term_shellpane
 from todoimpl.term import status as term_status
 
-from . import adopt, prepin
+from . import adopt, prepin, reopen
 from .files import read_json, write_json
 
 if TYPE_CHECKING:
@@ -76,6 +76,8 @@ def pick(sched: Scheduler, card: str, model: str, note: str = "") -> None:
     model = model if model == modelpick.DEFAULT else modelpick.resolve(model)
     if not note and prepin.resting(store.load(sched.root / card)):
         prepin.check(sched, card)  # the note's read stays outside the lock, as in Scheduler.start
+    if note:  # "opus: do X" to a card in Done opens it again
+        reopen.back(sched, card)
     with sched._cv:  # noqa: SLF001 - the Scheduler's own lock, as in stopping.done_manually
         if not note and _saved(sched, card, model):
             return

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.board import state as store
 from todoimpl.board.actions import FINAL_STAGES
-from todoimpl.board.status import CYCLE_ENDS, DONE_STAGES, MANUAL_STAGE
+from todoimpl.board.status import CYCLE_ENDS, DONE_STAGES, MANUAL_STAGE, REOPENED
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.todo_mcp.model import TodoError
@@ -33,7 +33,10 @@ log = logging.getLogger("todoimpl.runner")
 
 
 def cancel(sched: Scheduler, card: str) -> None:
-    """Cancel click: stop the run, keep its dir, abandon the note when no other section is open."""
+    """Cancel click: stop the run, keep its dir, abandon the note when no other section is open.
+
+    A card a message opened again goes back to Done: its notes are closed as done and stay so.
+    """
     from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
 
     with sched._cv:  # noqa: SLF001 - the Scheduler's own lock
@@ -41,6 +44,7 @@ def cancel(sched: Scheduler, card: str) -> None:
         if st.stage in FINAL_STAGES:
             msg = f"The run is already {st.stage}"
             raise RunnerError(msg, "disabled")
+        again = False
         (sched.root / card / modelswitch.FILE).unlink(missing_ok=True)  # a pending pick must not restart it
         if st.stage == term_driver.STAGE:
             term_host.kill(card)  # the card's terminal session ends with it (DOCS-term.md)
@@ -48,11 +52,14 @@ def cancel(sched: Scheduler, card: str) -> None:
             sched.kill(card)
         else:
             _leave(sched, card)
-            st.stage = "cancelled"
+            again = bool(st.extra.pop(REOPENED, False))
+            st.stage = MANUAL_STAGE if again else "cancelled"
             sched.save(card, st)
             sched.bus.publish(card, {"type": "done"})
             reap.spawn(sched, card)  # T2433
     cardslice.stop(card)  # its session's own jobs too: a render it started must not run on (T2401)
+    if again:
+        return
     try:  # a cancelled card is abandoned in the todo app too, where a whole note can be (T1815)
         sched.client.abandon(card)
     except TodoError as exc:
@@ -120,6 +127,7 @@ def settle(sched: Scheduler, card: str) -> bool:
     if wanted.get("repotask"):  # ClosedNotes rebuilds the Done card of a repo task from these two
         st.extra.update(repotask=True, repotask_title=wanted.get("title") or st.repo or card)
     st.stage, st.error = MANUAL_STAGE, None
+    st.extra.pop(REOPENED, None)
     sched.save(card, st)
     path.unlink(missing_ok=True)
     sched.bus.publish(card, {"type": "done"})

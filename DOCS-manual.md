@@ -30,6 +30,35 @@ like after a shipped cycle (`status.CYCLE_ENDS`); Start begins the next cycle, a
 card again (a card already shipped or done manually with no part left is refused). The click is an intervention
 (`interventions.jsonl`, kind `done_manually`).
 
+## A message wakes a Done card
+
+kuhy made this wish on 2026-12-24 (`21b9c44a-0`).
+
+- A Done card keeps the Send button while its transcript is on disk (`board/reopened.py`).
+- `runner/reopen.py` holds the code.
+- `Scheduler.send` calls it, and so does a model note with text.
+
+Send takes these steps:
+
+1. The board lets the `reap` of the card end first.
+2. It makes the worktree again if `reap` took it.
+   If that fails, the card stays in Done and shows him the error.
+3. It drops `done_word_at` from `term.json`, as that word would close the card at once.
+4. It sets the stage to `term` and sets `run.extra["reopened"]`.
+5. It starts the old session with his text as the next prompt.
+
+The todo app keeps the note closed.
+The mark does the rest:
+
+- `ClosedNotes` keeps the card on the board.
+- `status.compute` reads the session, not the note.
+- `NoteDoneWatcher` skips the card.
+- `done-manually` and `cancel` both put the card back in Done.
+- `cancel` does not touch the note.
+- The card does not show `wont`.
+
+A card with no transcript on disk shows no Send.
+
 ## The other direction: a note done in the todo app
 
 The todo app lists open notes only, so a done note used to leave the board (a run on it went on). `NoteDoneWatcher`
