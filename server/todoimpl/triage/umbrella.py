@@ -10,7 +10,9 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl import notesize
 from todoimpl.board.repos import is_clone_of, repo_path
+from todoimpl.umbrella.note import every_repo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -64,9 +66,16 @@ def workflow_names(repos: list[str], find: Callable[[str], Path] = repo_path, li
 
 
 def body(title: str, text: str, repos: list[str], note: str) -> str:
-    """Return the umbrella body: the marker, a checkbox and a `## ` child per repo, each holding the ask."""
-    ask = f"{title}\n\n{text}".strip()
-    lines = ["Umbrella: per-repo", *(f"- [ ] {repo} ({note})" for repo in repos)]
-    for repo in repos:
-        lines += [f"## {repo} ({note})", ask]
-    return "\n".join(lines)
+    """Return the umbrella body: the marker, the ask once and a checkbox per repo (`note.every_repo`)."""
+    return every_repo(f"{title}\n\n{text}", repos, note)
+
+
+def too_big(title: str, body: str, repos: list[str]) -> str | None:
+    """Return why the umbrella is over the note cap, naming what the note's text and the repo list take."""
+    if notesize.fits(title, body):
+        return None
+    listed = notesize.size(*(f"- [ ] {repo} (12345678)\n" for repo in repos))
+    return (
+        f"the text and its list of {len(repos)} repos ({listed / 1024:.1f} KB) do not fit in one "
+        f"{notesize.MAX_BYTES // 1024} KB note: shorten the text"
+    )

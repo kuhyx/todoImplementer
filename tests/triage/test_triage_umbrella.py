@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from conftest import Triage
 from servicefakes import Rig
-from todoimpl.board.state import run_dir
+from todoimpl.board.state import load, run_dir
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.triage import label, umbrella
 from todoimpl.triage.classify import parse
@@ -92,6 +92,50 @@ def test_t2072_a_refused_umbrella_write_is_kept_as_an_error(
     monkeypatch.setattr(run.service.client, "update_task", refuse)
     run.service.tick()
     assert label.load(run_dir(rig.root, card))["error"] == "body: refused"  # type: ignore[index]
+
+
+YOGA = "Go through ALL repos, optimize ALL of their pipelines to at most 10 seconds on a yoga 11e"
+MANY = [f"kuhyx/some-longer-repo-name-{n}" for n in range(57)]
+
+
+def _pressed(rig: Rig, triage: Make, monkeypatch: pytest.MonkeyPatch, body: str) -> str:
+    """Press Start on a note for 57 cloned repos (no token: every one) and return its card id."""
+    monkeypatch.setattr(umbrella, "is_clone_of", lambda _clone, _repo: True)
+    card = rig.note(YOGA, body, repo=None)
+    run = triage({"label": "all_repos", "reason": "all"})
+    run.service.repos = lambda: MANY
+    rig.backend.start(card)
+    return card
+
+
+def test_9a979068_a_short_note_for_57_repos_starts(
+    rig: Rig, triage: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kuhy, 2026-12-24: "says the note body is over 15 kb but it is clearly NOT" (638 bytes, 57 copies of it)."""
+    text = f"{YOGA} gen 7\n\n## how\n- [ ] kuhyx/x (abcd1234)\n```\nmake test\n```\n  then cap them"
+    card = _pressed(rig, triage, monkeypatch, text)
+    body = rig.backend.cache.snapshot().tasks[0].body
+    assert load(run_dir(rig.root, card)) is None  # no failed run
+    assert [c[1] for c in rig.scheduler.calls if c[0] == "start"] == [card]
+    assert body.count("make test") == 1
+    assert rig.card(card)["umbrella"]["total"] == len(MANY)
+    kids = umbrella_note.children(body, card[:8])
+    assert [c.repo for c in kids] == MANY
+    assert {c.text for c in kids} == {f"{YOGA}\n\n{text}"}  # headings, boxes and fences of the text stay text
+    assert (kids[56].cid, kids[56].title) == (f"{card[:8]}-57", YOGA)
+    ticked = umbrella_note.tick(body, kids[56].label)
+    assert [c.index for c in umbrella_note.children(ticked, card[:8]) if c.done] == [56]
+
+
+def test_9a979068_a_text_too_long_beside_its_repo_list_says_so(
+    rig: Rig, triage: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = _pressed(rig, triage, monkeypatch, "x" * 14_000)
+    state = load(run_dir(rig.root, card))
+    assert state is not None
+    assert state.error == (
+        "start: the text and its list of 57 repos (2.7 KB) do not fit in one 15 KB note: shorten the text"
+    )
 
 
 def test_t2072_has_token_reads_a_missing_hit_a_bad_dir_and_a_timeout_as_no(

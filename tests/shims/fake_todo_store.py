@@ -105,6 +105,9 @@ def _join_checks(older: str | None, newer: str | None) -> str | None:
     return f"( {older} ) && ( {newer} )" if newer else older
 
 
+MAX_NOTE_BYTES = 15 * 1024  # the todo app's `kMaxNoteBytes`: a write that grows a note past it is refused
+
+
 class FakeStore:
     """The six tools over a dict of notes; ``call`` raises ``ToolError`` for refusals."""
 
@@ -209,12 +212,16 @@ class FakeStore:
         lines = note.text.split("\n")
         title = _req(args, "title") if "title" in args else lines[0]
         body = (_opt(args, "body") or "") if "body" in args else "\n".join(lines[1:]).lstrip()
+        text = f"{title}\n\n{body}" if body else title
+        if len(text.encode()) > max(MAX_NOTE_BYTES, len(note.text.encode())):  # the app's own cap (9a979068-0)
+            msg = "body: note is over 15 KB, shorten it"
+            raise ToolError(msg)
         prio, repo = _pick(args, "priority", _PRIORITIES), _repo(args)
         if "done_check" in args:
             note.done_check = _opt(args, "done_check")
         if status and note.status == "done":
             note.evidence = None
-        note.text = f"{title}\n\n{body}" if body else title
+        note.text = text
         note.priority, note.status = prio or note.priority, status or note.status
         note.repo = repo or note.repo
         return self._saved(note, "updated")

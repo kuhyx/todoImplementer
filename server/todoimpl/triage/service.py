@@ -132,7 +132,7 @@ class TriageService:
 
     def _act(self, card: CardTask, verdict: label.Verdict, directory: Path) -> None:
         """Do what a label needs without a click: existing_repo sets the repo, all_repos makes an umbrella."""
-        note, fields = card.item.note_id[:8], {}
+        note, fields, found = card.item.note_id[:8], {}, []
         if verdict.label == label.EXISTING_REPO:
             fields = {"repo": verdict.repo}
         elif verdict.label == label.ALL_REPOS:
@@ -143,10 +143,15 @@ class TriageService:
                 label.update(directory, error="no repo matches")
                 return
             label.update(directory, repos=found)
-            fields = {"body": umbrella.body(card.title, card.item.body, found, note)}
         else:
             return
         try:
+            if found:  # from the whole note: the card holds only its `## ` section, and this rewrites it all
+                whole = self.client.get_task(note)
+                fields = {"body": umbrella.body(whole.title, whole.body, found, note)}
+                if error := umbrella.too_big(whole.title, fields["body"], found):
+                    label.update(directory, error=error)
+                    return
             self.client.update_task(note, **fields)
         except TodoError as exc:
             log.warning("setting the repo of %s failed: %s", card.id, exc)

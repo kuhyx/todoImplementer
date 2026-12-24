@@ -7,12 +7,20 @@
     ## kuhyx/<repo> (<orig id8>)
     <the original note's full text>
 
+or, when every repo gets the same task (an `all_repos` note, 9a979068-0), the text once and no sections:
+
+    Umbrella: per-repo
+    Every repo:
+    > <the note's full text, quoted>
+    - [ ] kuhyx/<repo> (<note id8>)
+
 Pure text functions; nothing here imports another todoimpl module, so the todo-note layer can use them.
 """
 
 from __future__ import annotations
 
 import functools
+import itertools
 import re
 from dataclasses import dataclass
 
@@ -23,6 +31,7 @@ _HEAD = re.compile(rf"^## (?:\[x\] )?(?P<repo>{_REPO}) \((?P<key>[A-Za-z0-9]{{8}
 _BOX = re.compile(rf"^- \[(?P<mark>[ xX-])\] (?P<repo>{_REPO}) \((?P<key>[A-Za-z0-9]{{8}}(?:-\d+)?)\)\s*$")
 _SCAN = re.compile(r"Scan[^:\n]*:\s*(\d+)\s+items?", re.IGNORECASE)
 _CHECK = re.compile(r"^(?:member )?done_check:\s*`?(.*?)`?\s*$", re.IGNORECASE)
+_EVERY = "Every repo:"  # the header line before the quoted text every child without a section shares
 _FENCE = "```"
 FREE_TIER = "free"  # `Tier: free`: no Claude manager, each public child on the free models (T2623)
 HAIKU_TIER = "haiku"  # `Tier: haiku`: no Claude manager, each child on Haiku (private repos' errors, T2641)
@@ -157,21 +166,47 @@ def add_children(body: str, new: list[tuple[str, str, str]]) -> str:
     return "\n".join([*lines[:at], *boxes, *lines[at:], *sections])
 
 
+def every_repo(text: str, repos: list[str], label: str) -> str:
+    """Return the body of an umbrella whose repos all get `text`: the text once, quoted, then a box per repo.
+
+    A section per repo repeated it 57 times: a 638-byte note became a 40 KB write, which the todo app refused
+    as "note is over 15 KB" (kuhy, 2026-12-24, 9a979068-0). Quoted, no line of it reads as a heading or a box.
+    """
+    quoted = [f"> {line}".rstrip() for line in text.strip().split("\n")]
+    return "\n".join(["Umbrella: per-repo", _EVERY, *quoted, *(f"- [ ] {repo} ({label})" for repo in repos)])
+
+
+def _shared(lines: list[str]) -> str:
+    """Return the text quoted under the `Every repo:` header line, unquoted; "" when the header has none."""
+    at = next((i for i, line in enumerate(lines) if line.strip() == _EVERY), len(lines))
+    quoted = itertools.takewhile(lambda line: line.startswith(">"), lines[at + 1 :])
+    return "\n".join(line[1:].removeprefix(" ") for line in quoted)
+
+
+def _parts(lines: list[str], open_: list[bool]) -> list[tuple[str, str, str]]:
+    """Return (repo, label key, text) per child: its `## ` section, or its box when all share one text."""
+    heads = [(i, m) for i, line in enumerate(lines) if open_[i] and (m := _HEAD.match(line))]
+    if not heads:
+        shared = _shared(lines[: _header_end(lines, open_)])
+        return [(repo, key, shared) for repo, key, _mark in boxes("\n".join(lines))] if shared else []
+    stops = [at for at, _ in heads[1:]] + [len(lines)]
+    return [
+        (head.group("repo"), head.group("key"), "\n".join(lines[at + 1 : stop]).strip())
+        for (at, head), stop in zip(heads, stops, strict=True)
+    ]
+
+
 def children(body: str, umbrella: str = "") -> list[Child]:
     """Return the children in file order (`umbrella`, the note id8, names their run ids); done = ticked."""
     lines = body.split("\n")
     open_ = _outside_fences(lines)
-    boxes = _boxes(lines, open_, _header_end(lines, open_))
-    heads = [(i, m) for i, line in enumerate(lines) if open_[i] and (m := _HEAD.match(line))]
+    marks = _boxes(lines, open_, _header_end(lines, open_))
     seen: dict[str, int] = {}
     found = []
-    for n, (at, head) in enumerate(heads):
-        stop = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
-        text = "\n".join(lines[at + 1 : stop]).strip()
+    for n, (repo, key, text) in enumerate(_parts(lines, open_)):
         check = next((m.group(1) for line in text.split("\n") if (m := _CHECK.match(line.strip()))), None)
-        key, repo = head.group("key"), head.group("repo")
         occ = seen[key] = seen.get(key, -1) + 1
-        same = [mark for _, k, mark in boxes if k == key]
+        same = [mark for _, k, mark in marks if k == key]
         mark = same[occ] if occ < len(same) else " "
         found.append(
             Child(

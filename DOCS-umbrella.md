@@ -19,6 +19,8 @@ Tier: cheap
 
 - Recognised by an `Umbrella: per-repo` line in the header (before the first `## ` heading, outside code fences),
   before the "no repo means Yours" rule. The note has no `repo`; one with a repo works the same.
+- One text for every repo (an `all_repos` note): an `Every repo:` header line, the text quoted once, no sections;
+  each box is a child with that text (`note.every_repo`, `DOCS-triage.md`).
 - Its `## ` sections are the **children**, not items: `split_items` returns ONE item, so the board has one card
   `<note id8>-0`. Only headings shaped `## kuhyx/<repo> (<id8>)` start a child; any other `##` inside a child's text
   stays in that text. Each child's **run id** is `<umbrella id8>-<position + 1>` (`note.Child.cid`, e.g.

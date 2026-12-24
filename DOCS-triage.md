@@ -22,6 +22,12 @@ note is triaged again, an unchanged one never. A failed call leaves the note unt
 | `research` | mainly URLs or articles; never a note that asks to make something, even when it says "research how" (T2090) | Backlog card with Start; Start runs the research session (below) |
 | `manual` | not code (also: an unknown repo or a bad name in the answer) | Yours; Start asks again (below) |
 
+**An `all_repos` note holds its text once** (kuhy, 2026-12-24, 9a979068-0: "says the note body is over 15 kb but it is
+clearly NOT"). The umbrella used to repeat the whole text in a section per repo, so his 638-byte note for 57 repos
+became a 40 KB write, which the todo app refused. Now the text is quoted once under `Every repo:` above the repo
+boxes (`umbrella/note.every_repo`; 2.9 KB for that note), and it is the whole note, not only its first `## ` section.
+Only a text that does not fit beside its repo list fails, and the error says so (`triage/umbrella.too_big`).
+
 `board/norepo.py` `is_yours` is the one rule: no repo, not an umbrella and no `new_repo` or `research` label. The card
 carries `triage` (`task_card.triage`, optional), drawn as an icon with the name only in tooltip and aria-label.
 `CardTask.triage` is read from the run dir by the board fetch; the tick also patches the cache snapshot at once (`TaskCache.set_triage`, T2074), because a label is a file and no note change wakes a fetch (about 30 s). A reply with broken JSON but readable fields still counts (T2076).
