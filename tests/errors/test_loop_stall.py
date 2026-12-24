@@ -6,8 +6,9 @@ the LOWEST priority and runs after his own.
 
 from __future__ import annotations
 
+import pytest
 from errfakes import kartka_entry
-from loopfakes import World
+from loopfakes import World, old_tick
 from todoimpl.errors.sources import Source, state_base
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.stall import report, slowstep
@@ -34,6 +35,21 @@ def test_t2687_a_stall_ticket_waits_for_the_gate_on_the_automatic_note(world: Wo
     extra = world.sched.extras[0]
     assert extra is not None
     assert extra["app_error"]["reason"] == "weekly"
+
+
+def test_a_stall_with_its_own_card_waits_for_the_gate_too(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kuhy, 2026-12-24, on "a stall ticket with its own card still skips the cap": "how to fix thos limits"."""
+    board = _with_stall(world)
+    world.reason = None  # over the 80 % or the day's cap, no credits
+    old_tick(world, monkeypatch)
+    old_tick(world, monkeypatch)
+    assert world.starts() == []
+    assert f"Error-Signature: {report.APP}:stall-memory" in world.note_text()
+    world.reason = "weekly"
+    old_tick(world, monkeypatch)
+    assert world.starts() == [("start", board, True)]
 
 
 def test_t2687_a_stall_and_an_app_report_are_one_card(world: World) -> None:

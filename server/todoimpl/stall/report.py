@@ -3,7 +3,7 @@
 The report is `<error state>/app-errors/todoimplementer.json`, a contract `report` (app-error.schema.json):
 one record per cause (`stall-memory`, `stall-buildlock`, `stall-job-<tool>`, `stall-model`), its count the
 number of stall episodes. The errors loop turns each record into one part of the todoImplementer card and
-starts it first, with no usage gate (`is_stall`). Every episode is also a line of `<run root>/stalls.jsonl`
+starts it first, behind the usage gate (`is_stall`). Every episode is also a line of `<run root>/stalls.jsonl`
 (and its end another), and `<run root>/stalls.json` holds the open episodes: a restart never counts one twice.
 """
 
@@ -35,7 +35,7 @@ def path() -> Path:
 
 
 def is_stall(key: str) -> bool:
-    """Say whether an errors-loop key (`<app>:<signature>`) is a stall: it starts first and ungated.
+    """Say whether an errors-loop key (`<app>:<signature>`) is a stall: it starts first, once the gate is open.
 
     Matches:
     - `todoimplementer:stall-...` (board's own stalls, cause from stall/cause.py)

@@ -74,15 +74,21 @@ backticks become quotes, so an error cannot split the note.
 - **Closed by hand.** A ticket missing from the board for two ticks (a Ship may be closing it right now) is
   forgotten, and the next report makes a new one.
 
-**Who starts first** (`idle.py`, T2582). A ticket is the board's own when its key is `todoimplementer:*` or its
-signature starts `stall-`, `slow-`, `heavy-`, `nolimit-` or ends `-stray` (`marks.board_key`); every other one is
-another app's report. Each tick looks at the cards in this order: a card holding a stall (reason `stall`, no usage
-gate), then a card holding any other board ticket, then cards of only other apps' reports. Such a card also waits
-while any other run dir holds a run that works, is queued or paused (`spec` to `shipping`, `paused_limit`,
-`paused_retry`) with no error and no `Q:`/`A:` tag; a run resting on kuhy (Needs you, waiting for the phone) does
-not hold it, nor does a Backlog card nobody started. Inside a card kuhy's parts still come first, then the board's,
-then the reports (`repotask/lane.py`, DOCS-repotask.md), and a card of only reports counts as `low` everywhere
-(the board's sort, the Start confirm, the weekly reserve).
+**The board sorts its cards before it starts one.**
+
+- `idle.py` sorts the cards.
+  1. The board starts a card with a stall first.
+  2. It then starts its other cards.
+  3. It starts the cards of other apps last.
+- `marks.board_key` finds the cards of the board by their key.
+  - `BOARD_SIGNATURE` lists the names it looks for.
+- The board starts no card of other apps while it works.
+  - `idle.BUSY` lists what counts as work.
+  - The board does not count a card that waits for kuhy.
+- `repotask/lane.py` sorts the parts of one card.
+  - It puts the parts of kuhy first.
+  - It puts the parts of the board next.
+- A card with only app parts has the `low` mark.
 
 **Routes (kuhy, 2026-11-30, T2641, `errors/route.py`).** Each ticket goes where its repo says:
 
@@ -123,7 +129,8 @@ own no-limit reds, slow steps and heavy builds on public repos (kuhy, 2026-11-29
 on one `Tier: free` umbrella, which starts with reason
 `free` while a public child is open and the gateway is up (`DOCS-umbrella-onenote.md`, "`Tier: free`").
 
-From 2027-01-04 the gate also checks the cap for each day.
+The gate checks `stall` cards too.
+From 2027-01-04 it also checks the cap for each day.
 `DOCS-tracking-allowance.md` has the rule.
 
 A card starts only when it has no run, or its run is `shipped` (the next cycle: a cycle never starts by itself

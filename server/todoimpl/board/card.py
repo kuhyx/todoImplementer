@@ -107,7 +107,7 @@ def _finished(run: RunState) -> str:
 def _working(run: RunState) -> str:
     """Return the stage line; a run waiting to retry says when and why."""
     if run.stage == TERM_STAGE:
-        if term_kind(run) in autorun.RESTS:
+        if term_kind(run) in autorun.RESTS or autorun.record(run.extra).get("halted"):
             return _overseen(run)
         return term_line(run) or "working in its terminal session"
     if run.stage == "paused_retry":

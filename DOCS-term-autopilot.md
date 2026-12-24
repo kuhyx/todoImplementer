@@ -22,6 +22,9 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
   - It never gives up: the card is always running or done.
 - From 2027-01-04 the cap for each day can stop `term/autopilot.py`.
   - It sends no message past the cap.
+  - It tells a turn at work to save its work and stop.
+  - It sends `Escape` if the turn still runs after 15 min.
+  - It sets `halted` when it stops a turn.
   - The card shows the time the cap lifts.
   - The cap does not stop a card on the free API credits.
   - `DOCS-tracking-allowance.md` has the rule.

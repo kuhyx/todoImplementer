@@ -54,11 +54,14 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
   are in `--settings` only when the peer server (`run_job`) is, fail open, and the prompt (`standing.WAITS`)
   says the same.
   Not fixed by either: `stall-buildlock` (a queued build); a closed ticket of it reopens when seen.
-- A `stall-job` on a repo's own gate or test step (`check_gate_stamp.sh step <id>`, `test_shard.sh <shard>`,
-  `test.sh --shard N/M`, T2450) is
-  filed as `perf.slowstep` (`slow-<step>`) in `app-errors/slow-steps.json` against the card's repo, like heavy
-  builds; other stalls stay todoImplementer tickets. These routed slow-step tickets are stalls too (reason `stall`).
-- A stall ticket skips the usage gate and goes before every other error card (reason `stall`, "Who starts first").
+- `stall/slowstep.py` finds a `stall-job` on a test step of a repo.
+  - It knows `check_gate_stamp.sh step <id>`, `test_shard.sh <shard>` and `test.sh --shard N/M`.
+  - The board writes it to `app-errors/slow-steps.json`.
+  - Its type is `perf.slowstep` and its key is `slow-<step>`.
+  - The repo of the card gets the fix.
+  - The board sees it as a stall too.
+- `gate.py` checks a `stall` card like each card of the board.
+  The board starts it before the other error cards.
 
 ## Measuring the stall log (2026-12-04)
 

@@ -18,9 +18,12 @@ This doc sets how much of the week the board may use each day.
   `runner/resetwatch.py` asks it before it starts a card.
   `term/autopilot.py` asks it before it sends a message.
   The board can still use the free API credits past the cap.
-  The cap does not stop a turn at work.
+  `term/autopilot.py` also asks it when a turn is at work.
+  The board then tells the card to save its work and stop.
+  The board stops the turn if it still runs after 15 min.
+  The board does not stop a turn kuhy starts past the cap.
   The card shows the time the cap lifts.
-  The cap does not stop a `stall` card.
+  The cap also stops a `stall` card.
 - No board hold stops a card kuhy asked for.
   On 2026-12-14 kuhy said he wants such cards to start at once.
   He wrote the note of such a card, and its `created_by` says `kuhy`.

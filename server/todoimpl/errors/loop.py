@@ -254,20 +254,16 @@ class ErrorLoop:
 
         now = self.clock()
         data = ledger.load(self.root)
-        # A stall ticket (DOCS-errors-stalls.md, "Stalls") goes first and skips the usage gate: kuhy's top
-        # priority; then the board's other tickets; other apps' reports last, and only on an idle board
+        # A stall ticket (DOCS-errors-stalls.md, "Stalls") goes first, behind the usage gate like every automatic
+        # card (kuhy, 2026-12-24); then the board's other tickets; other apps' reports last, and only on an idle board
         # (T2582).
         wanted = sorted(self._wanted(cards).items(), key=lambda kv: _order([k for k, _f in kv[1]]))
         for card, parts in wanted:
             keys = [key for key, _found in parts]
             if not self._resting(card) or (idle.app_only(keys) and idle.busy(self.root, card)):
                 continue
-            # a one-note's stall tickets are no stall: the automatic note waits for the gate like any card
-            # (T2630, T2641); it runs on Sonnet only, never the free models (T2687)
-            noted = onenote.any_one(parts[0][1].text)
-            stall = not noted and any(is_stall(key) for key in keys)
             repo = str(data[keys[0]]["repo"])
-            reason = "stall" if stall else self.gate.check(self.root, repo, now)
+            reason = self.gate.check(self.root, repo, now)
             if reason is None:
                 continue
             try:

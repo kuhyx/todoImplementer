@@ -60,6 +60,7 @@ class Rig:
     def __init__(self, root: Path, reply: str = "Go on with 6bb3e5b5, then close it.") -> None:
         self.sent: list[tuple[str, str]] = []
         self.closed: list[str] = []
+        self.halted: list[str] = []
         self.briefs: list[str] = []
         self.reply, self.now, self.close_ok = reply, NOW, True
 
@@ -79,7 +80,7 @@ class Rig:
 
         self.pilot = autopilot.Autopilot(
             root, cards=lambda: [], send=lambda c, t: self.sent.append((c, t)), close=close, mark=mark,
-            decide=decide, clock=lambda: self.now,
+            decide=decide, halt=self.halted.append, clock=lambda: self.now,
         )  # fmt: skip
         self.root = root
 
@@ -221,6 +222,46 @@ def test_over_the_days_cap_a_session_on_the_free_credits_goes_on(
     assert rig.pilot.look(_card()) == "over the cap"  # its claude runs on the plan
     (tmp_path / CARD / runon.REPL).touch()
     assert rig.pilot.look(_card()) == "sent"
+
+
+def _turn(rig: Rig, kind: str, *, wrote: float) -> None:
+    """The session is `kind` now and last wrote at `wrote`; the overseer's record stays."""
+    keep = store.load(rig.root / CARD)
+    assert keep is not None
+    _run(rig.root, kind, age=NOW - wrote, extra={autorun.KEY: autorun.record(keep.extra)})
+
+
+def test_a_long_turn_over_the_cap_is_asked_to_end_then_stopped_and_goes_on_later(tmp_path: Path) -> None:
+    """kuhy, 2026-12-24, on "one long turn can still run past the cap": "how to fix thos limits"."""
+    rig = _over_the_cap(tmp_path)
+    _turn(rig, "working", wrote=rig.now)
+    assert rig.pilot.look(_card()) == "asked to stop"
+    assert "end your turn now" in rig.sent[0][1]
+    rig.now += autopilot.HALT - 1.0
+    assert rig.pilot.look(_card()) == "wraps up" and rig.halted == []
+    rig.now += 1.0
+    _turn(rig, "working", wrote=rig.now)
+    assert rig.pilot.look(_card()) == "stopped" and rig.halted == [CARD]
+    rig.now += 600.0  # an Escape leaves no end of turn in the transcript: the kind stays working
+    assert rig.pilot.look(_card()) == "over the cap"
+    lifts = hold.until(tmp_path, rig.now)
+    assert lifts is not None
+    rig.now = lifts + 1.0
+    assert rig.pilot.look(_card()) == "sent"
+    assert not rig.record().get("halted") and len(rig.sent) == 2
+
+
+def test_a_turn_kuhy_starts_over_the_cap_is_never_stopped(tmp_path: Path) -> None:
+    rig = _over_the_cap(tmp_path)
+    _turn(rig, "working", wrote=rig.now)
+    assert rig.pilot.look(_card()) == "asked to stop"
+    rig.now += 400.0
+    _turn(rig, "finished", wrote=rig.now - 300.0)  # it ended its turn as asked
+    assert rig.pilot.look(_card()) == "over the cap"
+    rig.now += 5000.0
+    _turn(rig, "working", wrote=rig.now)  # kuhy typed something
+    assert rig.pilot.look(_card()) == "working"
+    assert len(rig.sent) == 1 and rig.halted == []
 
 
 def test_no_open_box_closes_the_note(tmp_path: Path) -> None:

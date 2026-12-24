@@ -11,6 +11,8 @@ Every `INTERVAL` seconds, for each open automatic note (`board/autorun.py`) whos
   background agent goes first): nothing. A `kuhy` mark is dropped once the session works again (he answered).
 - it rests and no box is open: the note closes as done, read fresh first so a ticket filed since is never
   swept up; that ends the session, and the next ticket starts a new note (errors/onenote.py).
+- it works over the day's cap: it is told once to commit and end its turn, and `HALT` s later Escape stops it. A
+  turn that began after it rested over the cap is kuhy's own and goes on.
 - it rests over the day's cap (`hold.auto_waits`) and no free credits pay: nothing is sent until the cap lifts.
 - it rests with open boxes, and its wait (`BACKOFF`) is over: Opus, in a tool-less one-shot, reads the open
   tickets and the session's last reply and writes the next message, which the board types in (Send; an ended
@@ -37,7 +39,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.runner import oneshot
 from todoimpl.usage import hold
 
-from . import runon, status
+from . import keys, runon, status
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -51,6 +53,13 @@ BACKOFF = (0.0, 600.0, 1800.0, 3600.0, 3 * 3600.0, 6 * 3600.0)  # wait after 0, 
 TIMEOUT = 300.0
 WAIT = "WAIT"
 KUHY = "KUHY:"
+HALT = 900.0  # seconds a turn over the day's cap has to end by itself before Escape stops it
+SETTLE = 60.0  # writes this long after the Escape are a new turn
+JITTER = 3600.0  # the plan's reset instant moves by less than this between readings
+WRAP = (
+    "The board's usage cap for today is reached (kuhy's rule). Start nothing new: finish the step you are in, commit"
+    " what works, and end your turn now, whatever a Stop hook asks. The board sends you on at {when}."
+)
 TICKET = 600  # characters of each open ticket's text in the brief
 TICKETS = 40  # open tickets listed in the brief
 
@@ -151,12 +160,13 @@ class Autopilot:
         close: Callable[[str], bool],
         mark: Callable[[str, str, dict[str, Any] | None], None],
         decide: Callable[[str], str] | None = None,
+        halt: Callable[[str], None] = keys.escape,
         clock: Callable[[], float] = time.time,
         interval: float = INTERVAL,
     ) -> None:
         """`close(card)` closes a note with no open box (False when a fresh read finds one); nothing runs yet."""
         self.root, self._cards, self._send, self._close, self._mark = root, cards, send, close, mark
-        self._decide = decide or opus(root)
+        self._decide, self._halt = decide or opus(root), halt
         self._clock, self._interval = clock, interval
         self._stop = threading.Event()
 
@@ -195,7 +205,13 @@ class Autopilot:
         now, kind, rec = self._clock(), term_kind(st), autorun.record(st.extra)
         view = st.extra.get(TERM)
         transcript = view.get("transcript") if isinstance(view, dict) else None
-        if kind not in autorun.RESTS or now - status.last_write(transcript) < GRACE:
+        wrote, halted = status.last_write(transcript), float(rec.get("halted") or 0.0)
+        if halted and (kind in autorun.RESTS or wrote > halted + SETTLE):  # its turn ended, or a new one began
+            halted, rec = 0.0, {**rec, "halted": None, "asked": None}
+            self._mark(card.id, autorun.KEY, rec)
+        elif kind == "working" and not halted and (did := self._over_cap(card.id, rec, now)):
+            return did
+        if (kind not in autorun.RESTS and not halted) or now - wrote < GRACE:
             if rec.get("kuhy") and kind == "working":  # he answered: the overseer takes over again
                 self._mark(card.id, autorun.KEY, {**rec, "kuhy": None})
             return "working"
@@ -208,10 +224,33 @@ class Autopilot:
         if now < float(rec.get("at", 0.0)) + backoff(fruitless):
             return "waits"
         if hold.auto_waits(self.root, now) and not self._on_credits(card.id, kind, now):
-            if rec.get("cap") != (lifts := hold.until(self.root, now)):  # the card's line says when it lifts
-                self._mark(card.id, autorun.KEY, {**rec, "cap": lifts})
+            if rec.get("asked") and not halted or not self._noted(rec, now):  # the card's line says when it lifts
+                self._mark(card.id, autorun.KEY, {**rec, "cap": hold.until(self.root, now), "asked": None})
             return "over the cap"
         return self._nudge(card, kind, transcript, rec, len(boxes), fruitless, now)
+
+    def _noted(self, rec: dict[str, Any], now: float) -> bool:
+        """Say whether the record already names the cap that holds now."""
+        return abs(float(rec.get("cap") or 0.0) - float(hold.until(self.root, now) or 0.0)) < JITTER
+
+    def _over_cap(self, card: str, rec: dict[str, Any], now: float) -> str:
+        """End a working turn that runs over the day's cap: ask once, Escape after `HALT`; "" = let it work."""
+        if not hold.auto_waits(self.root, now) or self._on_credits(card, "working", now):
+            return ""
+        asked, noted = float(rec.get("asked") or 0.0), self._noted(rec, now)
+        if noted and not asked:
+            return ""  # it rested over this cap already: kuhy started this turn
+        if not noted:
+            lifts = hold.until(self.root, now)
+            self._send(card, WRAP.format(when=time.strftime("%a %H:%M", time.localtime(lifts))))
+            self._mark(card, autorun.KEY, {**rec, "cap": lifts, "asked": now})
+            return "asked to stop"
+        if now - asked < HALT:
+            return "wraps up"
+        self._halt(card)
+        self._mark(card, autorun.KEY, {**rec, "halted": now})
+        log.info("autopilot: stopped the turn of %s over the day's cap", card)
+        return "stopped"
 
     def _on_credits(self, card: str, kind: str, now: float) -> bool:
         """Say whether the free API credits would pay the session's next turn: it runs on them, or resumes on them."""
