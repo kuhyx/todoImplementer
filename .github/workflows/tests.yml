@@ -1,0 +1,36 @@
+name: Tests
+
+# Every Python test. The commit hook runs only the tests a change reaches, for a
+# few seconds; this is the full check.
+on:
+  push:
+    branches: [main, todo/072e36aa]
+    paths-ignore: ["app/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["app/**", "**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      TODOIMPL_TEST_SHARD: ${{ matrix.shard }}/8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: sudo apt-get install -y -q --no-install-recommends tmux
+      - run: uv run --frozen pytest -n 4 --dist worksteal -q
