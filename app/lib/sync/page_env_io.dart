@@ -14,3 +14,9 @@ Future<String?>? takeEarly(String target) => null;
 
 /// Nothing to reload on the phone.
 void reloadPage() {}
+
+/// Nothing to get ahead on the phone.
+Future<void> renewPage() async {}
+
+/// The phone runs what is installed.
+bool pageRenewed() => false;

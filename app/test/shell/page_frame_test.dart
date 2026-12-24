@@ -117,6 +117,7 @@ void main() {
   testWidgets('a new build reloads, but not while he types', (tester) async {
     var build = 'b1';
     var reloads = 0;
+    var gets = 0;
     var up = true;
     final relay = HttpRelay(
       client: MockClient((_) async {
@@ -133,6 +134,8 @@ void main() {
             page: _page,
             relay: relay,
             reload: () => reloads++,
+            renew: () async => gets++,
+            renewed: () => false,
             child: const TextField(),
           ),
         ),
@@ -144,14 +147,42 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pump();
     await tester.pump(kVersionPoll);
-    expect(reloads, 0);
+    expect((gets, reloads), (1, 0)); // the files come while he types
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.pump(kVersionPoll);
-    expect(reloads, 1);
+    expect((gets, reloads), (1, 1));
     relay.online.value = up = false;
     await tester.pump();
     expect(find.byKey(const Key('server-offline')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an app the browser held makes way for the new one', (
+    tester,
+  ) async {
+    var there = false;
+    var reloads = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PageFrame(
+          page: _page,
+          relay: HttpRelay(
+            client: MockClient((_) async => http.Response('{}', 200)),
+            base: Uri.parse('http://127.0.0.1:8786/'),
+            csrf: 't',
+          ),
+          reload: () => reloads++,
+          renewed: () => there,
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pump(kVersionLook);
+    expect(reloads, 0);
+    there = true;
+    await tester.pump(kVersionLook);
+    expect(reloads, 1);
     await tester.pumpWidget(const SizedBox());
   });
 }

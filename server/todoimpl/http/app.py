@@ -96,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         fresh, accept = unchanged(reply, asked), self.headers.get("Accept-Encoding")
         if isinstance(fresh, FileReply):
-            fresh = fresh.load(accept)
+            fresh = fresh.load(accept, self.headers.get("Available-Dictionary"))
         if self.path not in router.kept:
             self._send(gate.renew(pack.packed(fresh, accept), access))
             return

@@ -52,11 +52,11 @@ kuhy wants a bar with steps and the time (2026-12-24).
 
 The server sends the first `14 KB` at once.
 The browser gets the rest in a next step.
-The app needs `2.6 MB`.
+The app needs `2.5 MB`.
 So `http/still.py` draws the board in the page.
 You see your cards before the app loads.
 
-- The page and the view need less than `14 KB`. The bare page takes `2.2 KB`.
+- The page and the view need less than `14 KB`. The bare page takes `3.5 KB`.
 - The view drops cards until it fits `BUDGET`.
 - The view must match the app.
   A change to `card_tile.dart`, `board_view.dart` or `fit_grid.dart` needs a change to `still.py`.
@@ -64,6 +64,38 @@ You see your cards before the app loads.
 - The first frame of the app hides the view.
 - `main.dart` holds that frame for `3 s` at most.
 - A link to a card hides the view at once.
+
+## The page loads each file once
+
+kuhy wants to see the size, the speed and the rest of a load (2026-12-24).
+He wants the app to load the least it needs first.
+
+| What the browser gets | Before | Now |
+| --- | --- | --- |
+| The first load | `2.67 MB` | `2.5 MB` |
+| The next load | a check of each file | no file |
+| The first load of a new build | `868 KB` | `1` to `227 KB`, and `90 KB` more for new icons |
+
+- `scripts/pack_page.py` packs each big file as `br` and `zstd`.
+- `scripts/release_page.py` keeps the last `8` builds of the app in `app/build/apps/<hash>/`.
+- `http/static.py` serves them as `/app-<hash>/`, `/assets-<hash>/` and `/engine-<hash>/`.
+  A new file gets a new name.
+  So the browser keeps each file for good.
+- If the browser has an old script, the server sends just the new parts.
+  `RFC 9842` tells how the browser asks for them.
+  Chrome does this on `https`.
+- A browser with no such skill gets the whole script.
+- If the browser has just the old app, the page waits `1.5 s`.
+  Then the page starts the old app and gets the new one.
+  The page loads the new app when you do not type.
+  A sheet on the page stops this too.
+- If the page is up, it gets the files of a new build first.
+  Then the page loads the new build (`shell/page_frame.dart`).
+- `app/web/index.html` counts each part of a file.
+  `X-Size` gives the full size of the file.
+  The page takes the speed from the last `3 s`.
+- `canvaskit.wasm` takes `1.55 MB` of the first load.
+  Flutter needs this file.
 
 ## The server sends less and holds less
 

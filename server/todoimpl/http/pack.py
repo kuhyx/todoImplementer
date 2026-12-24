@@ -38,7 +38,8 @@ _DELTA: Final = {
     zstd.CompressionParameter.window_log: 23,  # the whole old body is in reach; a browser takes no more
     zstd.CompressionParameter.enable_long_distance_matching: 1,
 }
-HELD_BYTES: Final = 8 * 1024 * 1024  # old bodies kept to be a dictionary: three of the sessions, more of the others
+# Old bodies kept to be a dictionary: three of the sessions, more of the others.
+HELD_BYTES: Final = 8 * 1024 * 1024
 _lock = threading.Lock()
 _packed: OrderedDict[tuple[str, str], bytes] = OrderedDict()
 _sent: OrderedDict[bytes, bytes] = OrderedDict()  # SHA-256 -> a body a browser may hold
@@ -67,13 +68,18 @@ def tagged(reply: Reply) -> Reply:
     )
 
 
+def takes_coding(accept: str | None, name: str) -> bool:
+    """Return whether an Accept-Encoding header names a coding without refusing it."""
+    for part in (accept or "").lower().split(","):
+        asked, _, quality = part.strip().partition(";")
+        if asked.strip() == name:
+            return quality.replace(" ", "") not in {"q=0", "q=0.0", "q=0.00", "q=0.000"}
+    return False
+
+
 def coding(accept: str | None) -> str | None:
     """Return the best coding the client takes: zstd, gzip or None."""
-    asked = {}
-    for part in (accept or "").lower().split(","):
-        name, _, quality = part.strip().partition(";")
-        asked[name.strip()] = quality.replace(" ", "") not in {"q=0", "q=0.0", "q=0.00", "q=0.000"}
-    return next((name for name in _PACK if asked.get(name)), None)
+    return next((name for name in _PACK if takes_coding(accept, name)), None)
 
 
 def packed(reply: Reply, accept: str | None) -> Reply:
@@ -140,6 +146,7 @@ def differed(reply: Reply, path: str, accept: str | None, available: str | None)
 
 def _varied(reply: Reply) -> Reply:
     headers = tuple(
-        (name, "Accept-Encoding, Available-Dictionary" if name == "Vary" else value) for name, value in reply.headers
+        (name, "Accept-Encoding, Available-Dictionary" if name == "Vary" else value)
+        for name, value in reply.headers
     )
     return Reply(reply.status, reply.body, reply.ctype, headers, reply.close)

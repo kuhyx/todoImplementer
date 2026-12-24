@@ -1,5 +1,6 @@
 /// Around the shell on the PC page: loads the page again when the server
-/// runs another build, and shows a glyph while the server does not answer.
+/// runs another build and the browser has its files, and shows a glyph while
+/// the server does not answer.
 library;
 
 import 'dart:async';
@@ -27,6 +28,8 @@ class PageFrame extends StatefulWidget {
     required this.relay,
     required this.child,
     this.reload = reloadPage,
+    this.renew = renewPage,
+    this.renewed = pageRenewed,
     super.key,
   });
 
@@ -42,6 +45,12 @@ class PageFrame extends StatefulWidget {
   /// Loads the page again.
   final VoidCallback reload;
 
+  /// Gets the new build's files ahead of the reload.
+  final Future<void> Function() renew;
+
+  /// Whether a newer app than the running one is in the browser already.
+  final bool Function() renewed;
+
   @override
   State<PageFrame> createState() => _PageFrameState();
 }
@@ -50,6 +59,8 @@ class _PageFrameState extends State<PageFrame> {
   late final Timer _timer;
   int _heard = 0; // the relay's reads when one last came in
   Duration _silent = Duration.zero;
+  String _got = ''; // the build whose files the browser has
+  bool _getting = false;
 
   @override
   void initState() {
@@ -72,6 +83,7 @@ class _PageFrameState extends State<PageFrame> {
   }
 
   Future<void> _check() async {
+    if (widget.renewed() && !_busy) return widget.reload();
     var build = widget.relay.build.value;
     if (widget.relay.heard != _heard) {
       _heard = widget.relay.heard;
@@ -83,7 +95,14 @@ class _PageFrameState extends State<PageFrame> {
       build = str(out.data, 'build');
     }
     if (build.isEmpty || widget.page.build.isEmpty) return;
-    if (build != widget.page.build && !_busy) widget.reload();
+    if (build == widget.page.build || _getting) return;
+    if (_got != build) {
+      _getting = true;
+      await widget.renew();
+      _getting = false;
+      _got = build;
+    }
+    if (mounted && !_busy) widget.reload();
   }
 
   @override

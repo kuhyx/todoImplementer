@@ -3,6 +3,7 @@
 import gzip
 import random
 import re
+import runpy
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -73,12 +74,16 @@ def test_the_fullest_board_is_under_14_kb_with_its_headers(live: Live) -> None:
 
 
 def test_the_real_page_fits_with_the_fullest_picture_and_counts_its_steps() -> None:
-    page = (Path(__file__).parents[2] / "app" / "web" / "index.html").read_text(encoding="utf-8")
+    root = Path(__file__).parents[2]
+    slim = runpy.run_path(str(root / "scripts" / "release_page.py"))["slim"]  # as the page goes out
+    page = slim((root / "app" / "web" / "index.html").read_text(encoding="utf-8"))
     assert still.BUDGET + len(gzip.compress(page.encode(), 4)) + 500 < FIRST_FLIGHT  # 500: the headers
     assert "<body>" in page  # where the picture goes: the loader after it stands over it
     loader = page.split('id="load" role', 1)[1].split("</script>", 1)[0]
     files = ("/flutter_bootstrap.js", "/main.dart.js", "/canvaskit.wasm", "/api/board")
-    assert [loader.index(f"['{file}'") for file in files] == sorted(loader.index(f"['{file}'") for file in files)
+    assert [loader.index(f"['{file}'") for file in files] == sorted(
+        loader.index(f"['{file}'") for file in files
+    )
     assert "flutter-first-frame" in loader
     assert "animation" not in stillart.STYLE  # the picture has no loader of its own beside it
 

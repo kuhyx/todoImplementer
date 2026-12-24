@@ -67,6 +67,27 @@ Future<String?>? takeEarly(String target) {
 /// Loads the page again (a new server build).
 void reloadPage() => _location.reload();
 
+@JS('todoimplRenew')
+external JSFunction? get _renew;
+
+@JS('todoimplNew')
+external JSBoolean? get _new;
+
+/// Gets the server's newest app into the browser's cache (`web/index.html`),
+/// so the reload after it downloads nothing. A page without a release and a
+/// failed download end at once: the reload then loads what it needs itself.
+Future<void> renewPage() async {
+  try {
+    await (_renew?.callAsFunction() as JSPromise?)?.toDart;
+  } on Object {
+    return;
+  }
+}
+
+/// Whether the page started an app the browser already held, and the newest
+/// one is there now.
+bool pageRenewed() => _new?.toDart ?? false;
+
 /// The address bar of the serving page, null when no server stamped it.
 /// Flutter's own handling of the URL is turned off: it wrote its route name
 /// (`/`) over the card's hash.

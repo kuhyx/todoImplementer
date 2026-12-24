@@ -32,12 +32,13 @@
   </style>
 </head>
 <body>
-  <div id="load" role="status"><p><span></span><span></span></p><i><b></b></i><p></p></div>
+  <div id="load" role="status"><p><span></span><span></span></p><i><b></b></i><p></p><p><span></span><span></span></p></div>
   <script>
     // How far the page is before the app draws, in the look of `lib/ui/load_progress.dart`: a step is done when the
-    // browser has its file, the last one with the app's first picture.
+    // browser has its file, the last one with the app's first picture. `todoimplFiles` are the downloads under way.
     (() => {
-      const box = document.getElementById('load'), [count, time] = box.querySelectorAll('span');
+      const files = (window.todoimplFiles = []);
+      const box = document.getElementById('load'), [count, time, size, rate] = box.querySelectorAll('span');
       const left = new Map([
         ['/flutter_bootstrap.js', 'Getting the starter'],
         ['/main.dart.js', 'Downloading the app'],
@@ -45,29 +46,117 @@
         ...(document.querySelector('meta[name="todoimpl-csrf"]') ? [['/api/board', 'Reading the board']] : []),
         ['', 'Starting the app'],
       ]);
-      const total = left.size;
+      const total = left.size, past = [];
+      const text = (bytes, all) => (all < 1e6 ? `${Math.round(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
       const draw = () => {
-        const done = total - left.size;
+        const done = total - left.size, now = performance.now();
         count.textContent = `Step ${done + 1} of ${total}`;
-        time.textContent = `${Math.floor(performance.now() / 1000)} s`;
-        box.querySelector('b').style.width = `${(100 * done) / total}%`;
-        box.lastChild.textContent = left.values().next().value;
+        time.textContent = `${Math.floor(now / 1000)} s`;
+        box.children[2].textContent = left.values().next().value;
+        const all = files.reduce((sum, file) => sum + file.all, 0), got = files.reduce((sum, file) => sum + file.got, 0);
+        let part = done / total;
+        if (all && files.every((file) => file.all)) {
+          part = (0.9 * got) / all;
+          past.push([now, got]);
+          while (past.length > 2 && now - past[0][0] > 3000) past.shift();
+          const speed = (1000 * (got - past[0][1])) / (now - past[0][0] || 1);
+          size.textContent = `${text(got, all).split(' ')[0]} of ${text(all, all)}, ${text(all - got, all)} left`;
+          rate.textContent = got < all && speed ? `${text(speed, speed)}/s, ${Math.ceil((all - got) / speed)} s left` : '';
+        }
+        box.querySelector('b').style.width = `${100 * part}%`;
       };
       const seen = new PerformanceObserver((list) => {
-        for (const {name} of list.getEntries()) {
+        for (const {name, responseStatus} of list.getEntries()) {
+          if (responseStatus && responseStatus !== 200) continue; // a look into the cache that found nothing
           const path = new URL(name).pathname;
           for (const file of left.keys()) if (file && path.endsWith(file)) left.delete(file);
         }
         draw();
       });
       seen.observe({type: 'resource', buffered: true});
-      const tick = setInterval(draw, 1000);
+      const tick = setInterval(draw, 250);
       addEventListener('flutter-first-frame', () => {
         seen.disconnect();
         clearInterval(tick);
         box.remove();
       }, {once: true});
       draw();
+    })();
+  </script>
+  <script>
+    // Starts the app. The server names each release after its content (`http/static.py`), so what the browser holds is
+    // right for good. A page that lacks the new release but holds an older one starts that after 1.5 s and gets the new
+    // one behind it; `todoimplNew` then tells `lib/shell/page_frame.dart` to open the page again.
+    (() => {
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      const named = (page) => JSON.parse(page.querySelector('meta[name="todoimpl-app"]')?.content || 'null');
+      const app = named(document), key = 'todoimpl-app';
+      const start = (name, assets) => {
+        if (name) {
+          window.todoimplConfig =
+            {entrypointBaseUrl: `app-${name}/`, canvasKitBaseUrl: `engine-${app.engine}/`, assetBase: `/assets-${assets}/`};
+          addEventListener('flutter-first-frame', () => {
+            try { localStorage[key] = name; } catch { /* a browser that keeps nothing loads it all again */ }
+          }, {once: true});
+        }
+        const script = document.createElement('script');
+        script.src = `${name ? `app-${name}/` : ''}flutter_bootstrap.js`;
+        document.body.append(script);
+      };
+      if (!app) return start();
+
+      const holds = (url) => fetch(url, {cache: 'only-if-cached', mode: 'same-origin'})
+        .then((reply) => (reply.body?.cancel(), reply.ok), () => false);
+      // Reads a file into the browser's cache and counts its bytes as they come: `X-Size` is the size unpacked.
+      const get = async (url) => {
+        const file = {all: 0, got: 0};
+        todoimplFiles.push(file);
+        for (;; await wait(2000)) {
+          try {
+            const reply = await fetch(url);
+            if (!reply.ok) throw Object.assign(new Error(`${url}: ${reply.status}`), {final: true});
+            const sent = +reply.headers.get('Content-Length') || 1, whole = +reply.headers.get('X-Size') || sent;
+            file.all = sent;
+            file.got = 0;
+            const reader = reply.body.getReader();
+            for (let read; !(read = await reader.read()).done;) file.got += (read.value.length * sent) / whole;
+            file.got = sent; // the parts do not add up to the last digit
+            return;
+          } catch (error) {
+            if (error.final) throw error; // else the line broke: again
+          }
+        }
+      };
+      // As Flutter's loader chooses.
+      const chromium = window.ImageDecoder && Intl.v8BreakIterator && Intl.Segmenter
+        && (navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/')) ? 'chromium/' : '';
+      let last;
+      try { last = localStorage[key]; } catch { /* as above */ }
+      const parts = ({app, engine, assets, first}) => [
+        [`/app-${app}/main.dart.js`, `/app-${app}/flutter_bootstrap.js`],
+        [`/engine-${engine}/${chromium}canvaskit.wasm`, `/engine-${engine}/${chromium}canvaskit.js`],
+        first.map((file) => `/assets-${assets}/${file}`),
+      ];
+      // Gets what the browser lacks of a release. Without a kept app it lacks all: nothing to look up.
+      const load = async (release) => {
+        const lacks = await Promise.all(parts(release).map(async (group) => (last && await holds(group[0]) ? [] : group)));
+        await Promise.all(lacks.flat().map(get));
+      };
+      window.todoimplRenew = async () => {
+        const page = await (await fetch(location.pathname)).text();
+        const next = named(new DOMParser().parseFromString(page, 'text/html'));
+        if (next) await load(next);
+      };
+      (async () => {
+        const older = last !== app.app && app.older[last];
+        const loading = load(app).then(() => true, (error) => console.warn(error));
+        if (older && await holds(`/app-${last}/main.dart.js`) && !await Promise.race([loading, wait(1500)])) {
+          loading.then((all) => (window.todoimplNew = all));
+          return start(last, older);
+        }
+        await loading;
+        start(app.app, app.assets);
+      })();
     })();
   </script>
   <script>
@@ -93,6 +182,5 @@
       setTimeout(() => Object.keys(early).forEach((target) => delete early[target]), 10000);
     })();
   </script>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

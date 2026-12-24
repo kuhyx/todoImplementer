@@ -24,9 +24,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 _log = logging.getLogger(__name__)
-# Bytes, packed. The page's own 2.2 KB (its start loader is half of it) and the headers come on top, under 14 KB
-# together.
-BUDGET: Final = 10_900
+# Bytes, packed. The page's own 3.5 KB (what counts and starts the download) and the headers come on top, under
+# 14 KB together.
+BUDGET: Final = 10_000
 TILES: Final = (32, 24, 16, 12, 8, 4)  # per column: the most that fits the budget
 OK: Final = 200
 

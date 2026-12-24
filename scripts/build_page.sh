@@ -12,11 +12,15 @@ if [[ ! -f lib/config/firebase_local.dart ]]; then
 	dart run tool/write_firebase_config.dart "${args[@]}"
 fi
 
-# Each big file gets a zstd copy the server sends as it is (3.5 MB of script are 0.9 MB on the wire).
+# Each big file gets a packed copy the server sends as it is (3.5 MB of script are 0.8 MB on the wire).
+python=../.venv/bin/python
+[[ -x $python ]] || python=python3
 pack() {
-	local python=../.venv/bin/python
-	[[ -x $python ]] || python=python3
 	"$python" ../scripts/pack_page.py build/web || echo "build_page.sh: not packed: the server packs while it answers"
+}
+# The app's files are kept as a release: a browser holds it for good and gets the next one as a difference.
+release() {
+	"$python" ../scripts/release_page.py build/web || echo "build_page.sh: no release: browsers ask for each file"
 }
 
 # A page already built from these very files stays: a deploy that changes only the server takes no build slot
@@ -31,6 +35,7 @@ key="$(inputs | sha256sum)"
 if [[ -z "${FORCE:-}" && -f build/web/main.dart.js && "$(cat "$stamp" 2>/dev/null)" == "$key" ]]; then
 	echo "build_page.sh: app/ is as the last page build had it: nothing to build"
 	pack
+	release
 	exit 0
 fi
 # A page any checkout here built from these files is taken as it is: a card's gate builds it in the worktree, and
@@ -45,6 +50,7 @@ if [[ -z "${FORCE:-}" && -f "$kept/main.dart.js" ]]; then
 	mv -T build/web.new build/web
 	touch "$kept"
 	echo "build_page.sh: took the page another checkout built from these files"
+	release
 	exit 0
 fi
 
@@ -75,4 +81,5 @@ if (($(stat -c %Y build/web/main.dart.js 2>/dev/null || echo 0) >= start)); then
 		pack
 		echo "build_page.sh: app/ changed while this build waited or ran: the next run builds it again"
 	fi
+	release
 fi
