@@ -128,7 +128,7 @@ class Scheduler(Engine):
         """
         stopping.recover(self)
         modelswitch.recover(self)
-        term_revive.revive(self.root, self.bus.publish, self.clock())  # only starts tmux: no state written
+        term_revive.revive(self.root, self.bus.publish, self.clock())  # before the watch reads
         term_watch.start(self.root, self.clock, self.bus.publish, lambda: self._closed, self._cv)
 
     def start(self, card: str, *, auto_ship: bool | None = None, extra: dict[str, Any] | None = None) -> None:

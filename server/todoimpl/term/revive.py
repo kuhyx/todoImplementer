@@ -14,7 +14,8 @@ After a kill (`killed` and `comeback`, from the watch). The pane is dead and he 
 four cards at work read "the session ended: Send resumes it" (kuhy, 21b9c44a-0: "says session ended but it did
 not"). Such a session resumes `WAITS` seconds after its death; after that many comebacks in an hour it stays ended.
 
-A session at work when it died (`midway`) gets a note as its next prompt; an idle one just resumes.
+A session at work when it died (`midway`) gets a note as its next prompt; an idle one just resumes. So does one
+whose turn the overseer stopped over the day's cap (`autopilot.HALT`): it goes on when the cap lifts.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.atomic import write_text
+from todoimpl.board import autorun
 from todoimpl.board import state as store
 
 from . import capped, held, host, status
@@ -34,6 +36,8 @@ from .driver import STAGE, resume
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from todoimpl.board.state import RunState
 
 log = logging.getLogger("todoimpl.term")
 NOTE = "(board) The PC restarted while you were working (reboot or power cut). Carry on from where you stopped."
@@ -60,11 +64,19 @@ def cut(term: dict[str, Any]) -> bool:
     return isinstance(prompt, (int, float)) and not (isinstance(stop, (int, float)) and stop >= prompt)
 
 
-def midway(view: object, term: dict[str, Any]) -> bool:
-    """Say whether the session was at work when it died; `view`: the last one the watch stored.
+def _stopped(extra: dict[str, Any], term: dict[str, Any]) -> bool:
+    """Say whether the overseer stopped the session's last turn: its transcript has no end, yet it rests."""
+    return autorun.stopped(extra, status.last_write(term.get("transcript")))
+
+
+def midway(extra: dict[str, Any], term: dict[str, Any]) -> bool:
+    """Say whether the session was at work when it died; `extra`: its run's, with the last view the watch stored.
 
     A Stop is no proof of rest: a Stop hook may have sent it on (5fdd2bf6-0, 2026-12-24), or its builds ran.
     """
+    if _stopped(extra, term):
+        return False
+    view = extra.get(VIEW)
     seen = view if isinstance(view, dict) else {}
     if seen.get("kind") == CUT:
         return bool(seen.get("midway"))
@@ -86,13 +98,27 @@ def _due(term: dict[str, Any], card: str, now: float) -> float | None:
     return None if at is None or capped.pending(sid, now=now) else at + WAITS[used]
 
 
-def killed(run_dir: Path, card: str, now: float, before: object) -> dict[str, Any]:
+def _keep_stopped(st: RunState, term: dict[str, Any], now: float) -> bool:
+    """Carry the overseer's stop over to the session that comes back; True when `st` changed.
+
+    The resume may write to the transcript, which would read as a turn kuhy started: the stop counts from now. A
+    session the context cap handed off starts to work at once instead: the overseer looks at it afresh.
+    """
+    if not _stopped(st.extra, term):
+        return False
+    fresh = capped.handoff(str(term.get("session_id"))) is not None
+    marks = {"halted": None, "asked": None, "cap": None} if fresh else {"halted": now}
+    st.extra[autorun.KEY] = {**autorun.record(st.extra), **marks}
+    return True
+
+
+def killed(run_dir: Path, card: str, now: float, extra: dict[str, Any]) -> dict[str, Any]:
     """Return what an `ended` view changes to when something killed the session, {} when it just ended."""
     term = status.read_term(run_dir)
     if (due := _due(term, card, now)) is not None:
         at = time.strftime("%H:%M", time.localtime(due))
         line = f"something killed its session: it resumes by itself at {at}"
-        return {"kind": CUT, "line": line, "midway": midway(before, term)}
+        return {"kind": CUT, "line": line, "midway": midway(extra, term)}
     if len(_comebacks(term, now)) >= len(WAITS) and not quit_by_him(term):
         return {"line": f"something killed its session {len(WAITS) + 1} times in an hour: Send resumes it"}
     return {}
@@ -113,7 +139,8 @@ def comeback(root: Path, card: str, now: float, publish: Callable[[str, dict[str
         due = _due(term, card, now)
         if st is None or st.stage != STAGE or due is None or now < due:
             return False
-        on = midway(st.extra.get(VIEW), term)
+        on = midway(st.extra, term)
+        _keep_stopped(st, term, now)
         term[REVIVED] = [*_comebacks(term, now), now]  # before the start: one that fails counts too
         write_text(run_dir / status.FILE, json.dumps(term))
         resume(st, run_dir, str(term["session_id"]), KILLED if on else None)
@@ -138,7 +165,7 @@ def wanted(root: Path, card: str) -> tuple[str, str | None] | None:
     sid = term.get("session_id")
     if not isinstance(sid, str) or not sid or quit_by_him(term) or host.exists(card):
         return None
-    return sid, NOTE if midway(st.extra.get(VIEW), term) else None
+    return sid, NOTE if midway(st.extra, term) else None
 
 
 def revive(root: Path, publish: Callable[[str, dict[str, Any]], None], now: float) -> list[str]:
@@ -152,6 +179,8 @@ def revive(root: Path, publish: Callable[[str, dict[str, Any]], None], now: floa
                 continue
             st = store.load(root / card)
             assert st is not None  # noqa: S101 - wanted loaded it
+            if _keep_stopped(st, status.read_term(root / card), now):
+                store.save(root / card, st)
             resume(st, root / card, found[0], found[1])
         except Exception:
             log.exception("reviving the terminal session of %s failed", card)

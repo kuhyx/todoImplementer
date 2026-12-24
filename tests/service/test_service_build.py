@@ -1,8 +1,6 @@
 """build_backend: defaults, scheduler import, startup with the todo app down."""
 
-import sys
 import threading
-import types
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +42,7 @@ def test_scheduler_is_imported_lazily_and_gets_the_item_view(
             super().__init__()
             seen.update(client=client, root=root)
 
-    module = types.ModuleType("todoimpl.runner.scheduler")
-    module.Scheduler = Scheduler  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "todoimpl.runner.scheduler", module)
+    monkeypatch.setattr("todoimpl.runner.scheduler.Scheduler", Scheduler)
     backend = build_backend(root=tmp_path, build="x", client=TodoClient(fake.url, fake.token), refresh=False)
     assert isinstance(seen["client"], ItemView)
     assert seen["root"] == tmp_path
@@ -78,9 +74,7 @@ def test_t901_scheduler_recovery_can_read_the_notes_at_construction(
             super().__init__()
             seen["card"] = client.get_task(card).id
 
-    module = types.ModuleType("todoimpl.runner.scheduler")
-    module.Scheduler = Scheduler  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "todoimpl.runner.scheduler", module)
+    monkeypatch.setattr("todoimpl.runner.scheduler.Scheduler", Scheduler)
     backend = build_backend(root=tmp_path, build="x", client=TodoClient(fake.url, fake.token))
     backend.cache.stop()
     assert seen == {"card": card}

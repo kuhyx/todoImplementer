@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from todoimpl.board import autorun
 from todoimpl.board import state as store
 from todoimpl.board.state import RunState
 from todoimpl.term import host, revive
@@ -42,6 +43,18 @@ def test_an_idle_card_resumes_and_one_cut_mid_turn_is_told_to_carry_on(tmp_path:
     assert started[1][1].startswith(f"claude --resume {SID} ")
     assert "restarted" in started[1][1]
     assert [card for card, _ in seen] == back
+
+
+def test_a_turn_the_cap_stopped_stays_stopped_after_a_reboot(tmp_path: Path, started: list) -> None:
+    _card(tmp_path, "aaaaaaaa-0", prompt_at=30.0)
+    st = store.load(tmp_path / "aaaaaaaa-0")
+    assert st is not None
+    st.extra[autorun.KEY] = {"halted": 40.0}
+    store.save(tmp_path / "aaaaaaaa-0", st)
+    assert revive.revive(tmp_path, lambda *_a: None, 500.0) == ["aaaaaaaa-0"]
+    assert started == [("aaaaaaaa-0", f"claude --resume {SID}")]
+    st = store.load(tmp_path / "aaaaaaaa-0")
+    assert st is not None and st.extra[autorun.KEY] == {"halted": 500.0}
 
 
 def test_a_live_pane_a_quit_claude_or_another_stage_stay_as_they_are(

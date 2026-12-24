@@ -54,7 +54,6 @@ TIMEOUT = 300.0
 WAIT = "WAIT"
 KUHY = "KUHY:"
 HALT = 900.0  # seconds a turn over the day's cap has to end by itself before Escape stops it
-SETTLE = 60.0  # writes this long after the Escape are a new turn
 JITTER = 3600.0  # the plan's reset instant moves by less than this between readings
 WRAP = (
     "The board's usage cap for today is reached (kuhy's rule). Start nothing new: finish the step you are in, commit"
@@ -205,9 +204,9 @@ class Autopilot:
         now, kind, rec = self._clock(), term_kind(st), autorun.record(st.extra)
         view = st.extra.get(TERM)
         transcript = view.get("transcript") if isinstance(view, dict) else None
-        wrote, halted = status.last_write(transcript), float(rec.get("halted") or 0.0)
-        if halted and (kind in autorun.RESTS or wrote > halted + SETTLE):  # its turn ended, or a new one began
-            halted, rec = 0.0, {**rec, "halted": None, "asked": None}
+        wrote, halted = status.last_write(transcript), bool(rec.get("halted"))
+        if halted and (kind in autorun.RESTS or not autorun.stopped(st.extra, wrote)):  # it ended, or a new one began
+            halted, rec = False, {**rec, "halted": None, "asked": None}
             self._mark(card.id, autorun.KEY, rec)
         elif kind == "working" and not halted and (did := self._over_cap(card.id, rec, now)):
             return did

@@ -25,6 +25,7 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
   - It tells a turn at work to save its work and stop.
   - It sends `Escape` if the turn still runs after 15 min.
   - It sets `halted` when it stops a turn.
+  - `term/revive.py` keeps `halted` when it starts a dead session again.
   - The card shows the time the cap lifts.
   - The cap does not stop a card on the free API credits.
   - `DOCS-tracking-allowance.md` has the rule.

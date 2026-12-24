@@ -45,7 +45,7 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
     view = status.read(run_dir, alive=host.alive(card), now=now, screen=lambda: host.screen(card)).as_dict()
     seen = store.peek(run_dir)
     if view["kind"] == "ended":
-        view |= revive.killed(run_dir, card, now, seen.extra.get(KEY) if seen is not None else None)
+        view |= revive.killed(run_dir, card, now, seen.extra if seen is not None else {})
     if seen is not None and seen.stage == STAGE and seen.extra.get(KEY) == view:
         return False
     with lock or threading.Lock():

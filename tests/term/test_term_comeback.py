@@ -11,11 +11,12 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from todoimpl.board import autorun
 from todoimpl.board import state as store
 from todoimpl.board.card import current_line
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status
-from todoimpl.term import deliver, host, inputbox, keys, revive, status, watch
+from todoimpl.term import capped, deliver, host, inputbox, keys, revive, status, watch
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -101,6 +102,52 @@ def test_an_idle_session_comes_back_idle_one_with_builds_running_is_told(tmp_pat
     _watch(tmp_path, DIED + 3)
     assert _watch(tmp_path, DIED + 16)
     assert "carry on" in pane.lines[1]
+
+
+def _stopped(root: Path, halted: float) -> Path:
+    """The overseer stopped the session's turn over the day's cap at `halted`; it last wrote at `DIED - 60`."""
+    run_dir = _card(root, [PROMPT, REPLY], {"kind": "working"}, prompt_at=DIED - 900)
+    st = store.load(run_dir)
+    assert st is not None
+    st.extra[autorun.KEY] = {"cap": DIED + 9000.0, "asked": halted - 900, "halted": halted, "said": "Go on."}
+    store.save(run_dir, st)
+    return run_dir
+
+
+def _record(run_dir: Path) -> dict[str, Any]:
+    st = store.load(run_dir)
+    assert st is not None
+    return autorun.record(st.extra)
+
+
+def test_a_turn_the_cap_stopped_stays_stopped_when_its_session_comes_back(tmp_path: Path, pane: Pane) -> None:
+    run_dir = _stopped(tmp_path, DIED - 61)
+    _watch(tmp_path, DIED + 3)
+    assert _watch(tmp_path, DIED + 16)
+    assert pane.lines == [f"claude --resume {SID}"]
+    wrote = DIED + 20  # the resume itself writes to the transcript: no turn of kuhy's
+    assert _record(run_dir)["halted"] == DIED + 16 and _record(run_dir)["said"] == "Go on."
+    assert autorun.stopped({autorun.KEY: _record(run_dir)}, wrote)
+
+
+def test_a_turn_begun_after_the_stop_carries_on_when_its_session_comes_back(tmp_path: Path, pane: Pane) -> None:
+    run_dir = _stopped(tmp_path, DIED - 600)
+    _watch(tmp_path, DIED + 3)
+    assert _watch(tmp_path, DIED + 16)
+    assert "carry on" in pane.lines[0]
+    assert _record(run_dir)["halted"] == DIED - 600
+
+
+def test_a_stopped_session_that_was_handed_off_is_judged_afresh(
+    tmp_path: Path, pane: Pane, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its continuation starts to work at once: with the marks gone the overseer asks it to stop as well."""
+    run_dir = _stopped(tmp_path, DIED - 61)
+    monkeypatch.setattr(capped, "handoff", lambda _sid: tmp_path / "auto-x.md")
+    _watch(tmp_path, DIED + 3)
+    assert _watch(tmp_path, DIED + 16)
+    assert len(pane.lines) == 1
+    assert [_record(run_dir)[mark] for mark in ("cap", "asked", "halted")] == [None, None, None]
 
 
 def test_one_he_quit_or_ended_with_done_stays_ended(tmp_path: Path, pane: Pane) -> None:

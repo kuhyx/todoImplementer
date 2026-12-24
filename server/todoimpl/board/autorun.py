@@ -18,6 +18,7 @@ from todoimpl.umbrella import note
 MARKER = "Automatic: all"  # errors/onenote.AUTO.marker (that module imports board.status: no import here)
 KEY = "autopilot"  # run.extra: the overseer's record (term/autopilot.py)
 RESTS = frozenset({"finished", "needs", "ended"})  # term kinds the overseer moves on; limit and permission wait
+SETTLE = 60.0  # a session that writes this long after the overseer stopped its turn is in a new turn
 
 
 def automatic(body: str) -> bool:
@@ -37,6 +38,12 @@ def record(extra: dict[str, Any]) -> dict[str, Any]:
     """Return the overseer's record of a run, {} when it has none."""
     found = extra.get(KEY)
     return dict(found) if isinstance(found, dict) else {}
+
+
+def stopped(extra: dict[str, Any], wrote: float) -> bool:
+    """Say whether the overseer stopped the session's turn over the day's cap; `wrote`: when it last wrote."""
+    at = float(record(extra).get("halted") or 0.0)
+    return at > 0 and wrote <= at + SETTLE
 
 
 def kuhy(extra: dict[str, Any]) -> str:
