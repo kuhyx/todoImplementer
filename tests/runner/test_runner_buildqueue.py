@@ -111,7 +111,7 @@ def test_t2164_a_later_arrival_never_overtakes_a_waiter_slow_to_wake(
     assert holder.wait(timeout=30) == 0
     late = _start(world, "LATE", tmp_path)
     time.sleep(0.5)  # the newcomer has every chance to jump the queue now
-    for pid in stopped:
+    for pid in reversed(stopped):  # children first: a running parent reaps an ended one
         os.kill(pid, signal.SIGCONT)
     assert (slow.wait(timeout=30), late.wait(timeout=30)) == (0, 0)
     assert [line for line in _log(world) if line.startswith("start")] == [
