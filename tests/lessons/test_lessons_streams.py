@@ -4,6 +4,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.lessons import run_skills, skills_loaded, streams
+from todoimpl.usage import events
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -74,15 +75,8 @@ def test_run_skills_merges_all_streams_of_a_run(tmp_path: Path) -> None:
 
 
 def test_t1908_an_unchanged_stream_is_parsed_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every /api/board re-parsed every stream of every run (137k events, 4 s); now cached."""
-    parsed: list[Path] = []
-    real = streams.skill_events  # patched on streams below
-
-    def counting(path: Path) -> Any:
-        parsed.append(path)
-        return real(path)
-
-    monkeypatch.setattr(streams, "skill_events", counting)
+    """Every /api/board re-parsed every stream of every run (137k events, 4 s); now kept."""
+    parsed = counted(monkeypatch)
     stream = write(tmp_path / "a.stream.jsonl", [skill_use("grilling")])
     assert skills_loaded(stream) == skills_loaded(stream) == ["grilling"]
     assert len(parsed) == 1
@@ -91,13 +85,31 @@ def test_t1908_an_unchanged_stream_is_parsed_once(tmp_path: Path, monkeypatch: p
     assert len(parsed) == 2
 
 
-def test_a_missing_stream_has_no_skills_and_the_cache_is_bounded(
+def test_a_restarted_server_does_not_read_a_finished_stream_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert skills_loaded(tmp_path / "gone.stream.jsonl") == []
-    monkeypatch.setattr(streams, "CACHE_MAX", 1)
-    one = write(tmp_path / "1.stream.jsonl", [skill_use("grilling")])
-    two = write(tmp_path / "2.stream.jsonl", [skill_use("textgate")])
-    assert skills_loaded(one) == ["grilling"]
-    assert skills_loaded(two) == ["textgate"]
-    assert list(streams._CACHE) == [two]
+    """A card's streams are up to 774 MB: each deploy read them again when the card was opened."""
+    parsed = counted(monkeypatch)
+    monkeypatch.setattr(events, "SAVE_MISSES", 1)
+    run = tmp_path / "abcdef12-0"
+    run.mkdir()
+    write(run / "a.stream.jsonl", [skill_use("grilling")])
+    assert run_skills(run) == ["grilling"]
+    events.keep(tmp_path)
+    monkeypatch.setattr(events, "_MEMO", {})  # what a new process starts with
+    monkeypatch.setattr(events, "_restored", set())
+    assert run_skills(run) == ["grilling"]
+    assert len(parsed) == 1
+
+
+def counted(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Return the list that gets each stream file read from here on."""
+    parsed: list[Path] = []
+    real = streams.iter_events
+
+    def counting(path: Path, needle: bytes = b"") -> Any:
+        parsed.append(path)
+        return real(path, needle)
+
+    monkeypatch.setattr(streams, "iter_events", counting)
+    return parsed

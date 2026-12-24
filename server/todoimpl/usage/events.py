@@ -14,7 +14,7 @@ from todoimpl import atomic, fastjson
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-MEMO_MAX = 100_000  # T2689: two tags per stream; 4604 live streams overflowed 8192 and reread 5.4 GB a poll
+MEMO_MAX = 100_000  # T2689: three tags per stream; 4604 live streams overflowed 8192 and reread 5.4 GB a poll
 _MEMO: dict[tuple[str, Path], tuple[tuple[int, int], Any]] = {}
 STORE = "usage-memo.json"  # the memo on disk: a restart reread 5.5 GB for 4 minutes and served no page
 SAVE_EVERY = 600.0  # live streams change all the time; losing their last entries costs one reread each
