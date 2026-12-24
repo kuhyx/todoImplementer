@@ -275,6 +275,7 @@ wait_turn() {
 		read -r line <"$TICKET" || true
 		busy=0 need=3000 SHORT=""
 		is_tests "$WHAT" && need=5000
+		((SMALL)) && need=$SMALL_MB
 		card_rank "$line"
 		me="$RANK"
 		prev="" held="" ahead=0
@@ -301,16 +302,17 @@ wait_turn() {
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
 				held="$f" ahead=$((ahead + 1)) busy=1
-				[[ "${line##* since }" > "$young" ]] && need=$((need + $(grown "$line")))
+				[[ "${line##* since }" > "$young" ]] && need=$((need + $(ahead_grows "$line")))
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
-					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(grown "$line")))
+					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(ahead_grows "$line")))
 				fi
 			fi
 			exec {fd}<&-
 		done
 		AHEAD="$ahead"
+		other_lane
 		if ((ahead < SLOTS)); then
 			((busy)) || break
 			room
@@ -370,7 +372,7 @@ show_queue() {
 			read -r line <"$f" || true
 			n=$((n + 1))
 			read -r pid rest <<<"$line" || true
-			echo "$n ${rest:-wait ? () since ?} pid ${pid:-0}"
+			echo "${1:-}$n ${rest:-wait ? () since ?} pid ${pid:-0}"
 		fi
 		exec {fd}<&-
 	done

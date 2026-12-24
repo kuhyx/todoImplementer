@@ -57,3 +57,15 @@ Most cards made the next call in `15 s`. Some cards took `60 s`.
 - The PC never runs a fourth build for a late card.
 - Each card in the line reads each place.
   This short read does not turn an old place into a build.
+
+## Small jobs take no build slot
+
+An install or a code check needs less RAM.
+Long test runs made these jobs wait on 2026-12-24.
+So these jobs now have their own line and two slots.
+
+- The line takes `pnpm`, `npm` and `yarn` jobs.
+- The jobs run `install`, `i`, `ci`, `lint` or `lint:*`.
+- Next to a live build, a small job needs `2 GB`.
+- A build leaves `1.5 GB` free for a young small job.
+- `buildlock.sh --queue` marks these jobs with `small`.

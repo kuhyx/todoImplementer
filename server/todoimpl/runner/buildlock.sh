@@ -8,17 +8,17 @@ set -euo pipefail
 
 readonly HERE="${BASH_SOURCE[0]%/*}"
 readonly SHIMS="$HERE/shims"
-readonly LOCK="$HERE/build.lock"
-readonly HOLDER="$HERE/build.lock.holder"
-readonly SLOTS="${TODOIMPL_BUILD_SLOTS:-@SLOTS@}" # filled in by buildlock.py from SLOTS; tests pin it
+LOCK="$HERE/build.lock" # LOCK, HOLDER, SLOTS, QUEUE, QLOCK: small_lane changes them
+HOLDER="$HERE/build.lock.holder"
+SLOTS="${TODOIMPL_BUILD_SLOTS:-@SLOTS@}" # filled in by buildlock.py from SLOTS; tests pin it
 readonly RECHECK=2 # s a waiter blocks on one ticket or slot before it looks again (more than one slot)
 CAP="${TODOIMPL_BUILD_CAP:-0}"
 [[ "$CAP" =~ ^[0-9]+$ ]] || CAP=0
 readonly CAP # a card's turn sets it (buildlock.turn_env): s one call may wait for its turn
 readonly PARK=120 # s a parked place (the call that hit CAP) is kept for the same command to run again
 SLOT_HOLDER="$HOLDER"
-readonly QUEUE="$HERE/build.queue"
-readonly QLOCK="$HERE/build.queue.lock"
+QUEUE="$HERE/build.queue"
+QLOCK="$HERE/build.queue.lock"
 readonly SHELLS=" bash sh zsh dash ksh fish node "
 readonly SERVES=" dev serve start preview watch mcp-server "
 readonly FETCHES=" pip sync lock add remove venv python " # uv commands that only fetch packages (is_light)
@@ -310,7 +310,7 @@ main() {
 	FLOCK="$REAL"
 	whose
 	case "$1" in
-	--queue) show_queue && exit 0 ;;
+	--queue) show_queue && small_lane && show_queue "small " && exit 0 ;;
 	--flock) shift && guard_flock "$@" ;;
 	esac
 	WHAT="$*"
@@ -341,6 +341,7 @@ main() {
 		exec "${PARTS[@]}" "$REAL" "${ARGS[@]:1}"
 	fi
 	BIN="$REAL"
+	is_small "$@" && small_lane
 	run_locked "$@"
 }
 

@@ -44,3 +44,51 @@ is_tests() {
 grown() {
 	if is_tests "$1"; then echo 8000; else echo 3000; fi
 }
+
+# The small lane: a package install or a lint needs little memory (install and `npm ci` measured under 0.3 GB,
+# 2026-12-24), so it takes none of the SLOTS build slots. It has its own queue and slots, with the same memory
+# check.
+SMALL_SLOTS=2
+SMALL_MB=2000  # MB a small job needs free
+SMALL_GROWS=1500 # MB a build leaves free for a young small job
+SMALL=0
+
+# is_small TOOL ARGS...: true for `pnpm|npm|yarn [run] install|i|ci|lint|lint:*`.
+is_small() {
+	[[ "${1##*/}" =~ ^(pnpm|npm|yarn)$ ]] || return 1
+	shift
+	while [[ "${1:-}" == -* ]]; do
+		case "$1" in -C | --dir | --filter | -F | --prefix) shift ;; esac
+		shift || break
+	done
+	[[ "${1:-}" == run ]] && shift
+	[[ "${1:-}" =~ ^(install|i|ci|lint|lint:[A-Za-z0-9_:-]+)$ ]]
+}
+
+# small_lane: point the queue, slot and holder names at the small lane's own.
+small_lane() {
+	SMALL=1 SLOTS="$SMALL_SLOTS"
+	QUEUE="$HERE/small.queue" QLOCK="$HERE/small.queue.lock"
+	LOCK="$HERE/small.lock" HOLDER="$HERE/small.lock.holder" SLOT_HOLDER="$HERE/small.lock.holder"
+}
+
+# ahead_grows LINE: MB a build or waiter of our own lane may still take.
+ahead_grows() {
+	if ((SMALL)); then echo "$SMALL_GROWS"; else grown "$1"; fi
+}
+
+# other_lane: add to wait_turn's `need` what the other lane's running jobs may still take; a small job also
+# sets `busy` when a build runs, so it checks the memory then. It reads lines only and takes no flock: the
+# owner's /proc entry says it is alive.
+other_lane() {
+	local f line dir="$HERE/small.queue"
+	((SMALL)) && dir="$HERE/build.queue"
+	for f in "$dir"/[0-9]*; do
+		line=""
+		{ read -r line <"$f"; } 2>/dev/null || continue
+		[[ "${line#* }" == held\ * && -d "/proc/${line%% *}" ]] || continue
+		((SMALL)) && busy=1
+		[[ "${line##* since }" > "$young" ]] || continue
+		if ((SMALL)); then need=$((need + $(grown "$line"))); else need=$((need + SMALL_GROWS)); fi
+	done
+}

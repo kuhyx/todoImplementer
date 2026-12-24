@@ -1,0 +1,86 @@
+"""The small lane: a package install or a lint takes no build slot, and still checks the memory (2026-12-24)."""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import subprocess
+import time
+from pathlib import Path
+from typing import IO, TYPE_CHECKING, Any
+
+import pytest
+from runnerfakes import executable
+from todoimpl.runner import buildlock, buildqueue, flutter_parts
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+
+@pytest.fixture
+def base(monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv(buildlock.SLOTS_VAR, "3")
+    root = buildlock.root()
+    (root / buildqueue.QUEUE).mkdir(parents=True, exist_ok=True)
+    return root
+
+
+@pytest.fixture
+def env(base: Path, tmp_path: Path) -> dict[str, str]:
+    if "/gatecap.slice/" in Path("/proc/self/cgroup").read_text():
+        pytest.skip("a capped git hook skips the queue")  # CI and a plain run do these
+    shims = buildlock.ensure(base)
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    for tool in ("pnpm", "npm"):
+        executable(fakebin / tool, "#!/bin/bash\nexit 0\n")
+    path = f"{shims}:{fakebin}:{os.environ['PATH']}"
+    return {**os.environ, "PATH": path, buildlock.CARD_VAR: "card-b", buildlock.CAP_VAR: "0"}
+
+
+@pytest.fixture
+def full(base: Path) -> Iterator[None]:
+    """Three live builds that started long ago: every build slot is taken."""
+    held: list[IO[Any]] = []
+    for seq in (1, 2, 3):
+        path = base / buildqueue.QUEUE / f"{seq:012d}"
+        path.write_text(f"{os.getpid()} held card-{seq} (cmake) since 2026-01-01 10:00:00\n")
+        held.append(path.open("a"))
+        fcntl.flock(held[-1], fcntl.LOCK_EX)
+    yield
+    for fh in held:
+        fh.close()
+
+
+def _pin(room: int) -> None:
+    Path(os.environ[flutter_parts.ROOM_VAR]).write_text(f"{room}\n")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [("pnpm", "install"), ("npm", "ci"), ("pnpm", "--dir", "web", "run", "lint"), ("npm", "run", "lint:css")],
+)
+@pytest.mark.usefixtures("full")
+def test_a_small_job_runs_while_every_build_slot_is_taken(env: dict[str, str], argv: tuple[str, ...]) -> None:
+    _pin(8000)
+    subprocess.run(argv, env=env, check=True, timeout=10)
+
+
+@pytest.mark.usefixtures("full")
+def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, str]) -> None:
+    _pin(1000)
+    with subprocess.Popen(["pnpm", "install"], env=env, stderr=subprocess.PIPE, text=True) as job:
+        time.sleep(1.5)
+        assert job.poll() is None
+        assert "small " in subprocess.run(
+            [base / "buildlock.sh", "--queue"], env=env, capture_output=True, text=True, check=True
+        ).stdout
+        _pin(8000)
+        assert job.wait(timeout=10) == 0
+
+
+@pytest.mark.usefixtures("full")
+def test_any_other_script_still_waits_for_a_build_slot(env: dict[str, str]) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(["pnpm", "test"], env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
