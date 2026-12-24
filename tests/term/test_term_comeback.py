@@ -41,8 +41,9 @@ class Pane:
 
 
 @pytest.fixture
-def pane(monkeypatch: pytest.MonkeyPatch) -> Pane:
+def pane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pane:
     fake = Pane()
+    monkeypatch.setattr(capped, "HANDOFF_DIR", tmp_path / "handoff")  # the real session SID names handed off later
     monkeypatch.setattr(host, "died", lambda _card: fake.died)
     monkeypatch.setattr(host, "alive", lambda _card: fake.died is None)
     monkeypatch.setattr(host, "screen", lambda _card: "")

@@ -65,6 +65,12 @@ def pending(session_id: str | None, *, now: float | None = None) -> bool:
     return age < SETTLE or (age < WAIT and _launching(path))
 
 
+def settled(session_id: str, *, now: float | None = None) -> bool:
+    """Say whether the cap ended this session so long ago that its continuation needs nothing more of it."""
+    found = _handoff(session_id, now)
+    return found is not None and found[1] >= WAIT and not _launching(found[0])
+
+
 def handoff(session_id: str, *, now: float | None = None) -> Path | None:
     """Return the handoff of a session the cap ended and nothing continued; None if live or `pending`."""
     found = _handoff(session_id, now)

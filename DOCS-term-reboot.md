@@ -93,3 +93,15 @@ A pane whose keyboard a bare shell reads (`term/shellpane.py`, `term/deliver.py`
 beside it, then resumes the session with the message; a model or effort pick is kept for that resume. The cap's
 takeover left such panes: tmux resumes a stopped pane process at once, so the shell ate the Enter of every paste
 (21b9c44a-0, 2026-12-22). The takeover now leaves tmux panes alone and opens a tmux window.
+
+## The board shuts old windows
+
+- At its cap, a session may give its work to a new `tmux` window.
+- The old `claude` stays in its old window and holds RAM.
+- On `2026-12-24` one card had 21 such windows, with `2 GB` in RAM and swap.
+- So `term/leftovers.py` looks at each card once a minute and shuts them.
+- It shuts a window when all of these hold:
+  - The session gave its work to the next one at least `20 min` back.
+  - It rests, and it runs no build.
+  - The card shows a new session in some other window.
+- The board keeps the text, so `claude --resume` still brings the session back.
