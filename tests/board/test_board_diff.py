@@ -1,5 +1,6 @@
 """worktree_diff against a real throwaway git repo (hermetic HOME, no network)."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -86,3 +87,51 @@ def test_t1880_non_utf8_file_in_the_worktree_does_not_crash_the_diff(repo: Path)
     assert got is not None
     assert [f["path"] for f in got["files"]] == ["latin1.txt"]
     assert "zaj" in got["patch"]
+
+
+def rewritten_unseen(repo: Path, index_age: int) -> list[str]:
+    """Change a.txt, its size and time as before; return the diff's files. The index is that much newer."""
+    then = 1_700_000_000
+    git(repo, "config", "core.trustctime", "false")
+    os.utime(repo / "a.txt", (then, then))
+    git(repo, "add", "a.txt")  # the index learns the time
+    git(repo, "update-index", "--refresh")
+    os.utime(repo / ".git" / "index", (then + index_age, then + index_age))
+    (repo / "a.txt").write_text("ONE\nTWO\n", encoding="utf-8")
+    os.utime(repo / "a.txt", (then, then))
+    got = worktree_diff(str(repo), "HEAD")
+    assert got is not None
+    return [f["path"] for f in got["files"]]
+
+
+def test_a_file_at_rest_is_not_read_again(repo: Path) -> None:
+    """Each look at a card read and hashed its whole worktree: 0.6 s for 4004 files."""
+    assert rewritten_unseen(repo, 60) == []
+
+
+def test_a_file_changed_in_the_moment_the_index_was_written_is_seen(repo: Path) -> None:
+    assert rewritten_unseen(repo, 0) == ["a.txt"]
+
+
+def test_a_linked_worktree_shows_its_own_changes(repo: Path, tmp_path: Path) -> None:
+    """A card works in one: its index is in the main clone's .git/worktrees."""
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "worktree", "add", "-q", "-b", "card", str(tmp_path / "wt"))
+    (tmp_path / "wt" / "a.txt").unlink()
+    (tmp_path / "wt" / "two words.txt").write_text("x\n\ny\n", encoding="utf-8")
+    git(tmp_path / "wt", "add", "two words.txt")
+    got = worktree_diff(str(tmp_path / "wt"), base)
+    assert got is not None
+    assert {f["path"]: (f["added"], f["removed"]) for f in got["files"]} == {
+        "a.txt": (0, 2),
+        "two words.txt": (3, 0),
+    }
+    assert got["patch"].startswith("diff --git a/a.txt")
+
+
+def test_a_repo_without_an_index_is_read_from_the_base(repo: Path) -> None:
+    (repo / ".git" / "index").unlink()
+    (repo / "new.txt").write_text("x\n", encoding="utf-8")
+    got = worktree_diff(str(repo), "HEAD")
+    assert got is not None
+    assert [f["path"] for f in got["files"]] == ["new.txt"]
