@@ -97,8 +97,10 @@ TEST_JOBS ?= 6
 # Lock first, scope second (T2417): the uv shim queues on the build lock outside capped.sh's 60 s scope,
 # then the tool inside starts at once under the held lock.
 TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
-# flutter takes no lock, so its scope can come first.
-APPCAP := CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
+# The same for flutter where it is the board's queueing shim: web-build and web-test were cut at 60 s while they
+# still waited for a slot (2026-12-24). No shim (CI, a plain PC): no queue.
+SLOT := $(wildcard $(dir $(shell command -v flutter))../buildlock.sh)
+APPCAP := $(if $(SLOT),$(SLOT) env) CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
 DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || uv run --frozen python scripts/deps_record.py >/dev/null; }
 COV_DIR ?= .
