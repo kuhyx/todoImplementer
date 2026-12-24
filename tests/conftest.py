@@ -113,6 +113,14 @@ def _direct_turn_launch(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _room_for_builds(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the memory the build queue sees, so a full PC never makes a test's build wait."""
+    pinned: Path = _scratch / "build-room"
+    pinned.write_text("100000\n", encoding="utf-8")
+    monkeypatch.setenv("TODOIMPL_BUILD_ROOM_FILE", str(pinned))
+
+
+@pytest.fixture(autouse=True)
 def _hold_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Rest runs at the gate as before T2060, so tests drive Ship by hand; tests of the new rule unset it."""
     monkeypatch.setenv("TODOIMPL_HOLD_GATE", "1")

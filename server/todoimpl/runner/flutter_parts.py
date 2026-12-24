@@ -30,6 +30,9 @@ from pathlib import Path
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
+PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
+ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file; the wrapper reads it too
+CGROUPS = Path("/sys/fs/cgroup")
 NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
 VALUED = frozenset(
@@ -180,6 +183,32 @@ def _report(texts: list[str], codes: list[int]) -> int:
     return code
 
 
+def room(cgroup: str | None = None) -> int:
+    """Return the MB a build may use: the PC's available memory, or less under a nearer cgroup cap.
+
+    The same sum as `room` in buildlock_queue.sh. `cgroup` is this process's own when none is given.
+    """
+    if pinned := os.environ.get(ROOM_VAR):
+        return int(Path(pinned).read_text(encoding="utf-8"))
+    info = Path("/proc/meminfo").read_text(encoding="utf-8")
+    free = int(info.split("MemAvailable:")[1].split()[0]) >> 10
+    if cgroup is None:
+        lines = Path("/proc/self/cgroup").read_text(encoding="utf-8").splitlines()
+        cgroup = next((line[3:] for line in lines if line.startswith("0::")), "/")
+    at = CGROUPS / cgroup.strip("/")
+    while at != CGROUPS:
+        try:
+            cap = int((at / "memory.max").read_text(encoding="utf-8"))  # "max": no cap here
+            used = int((at / "memory.current").read_text(encoding="utf-8"))
+            stat = dict(line.split() for line in (at / "memory.stat").read_text(encoding="utf-8").splitlines())
+            used -= int(stat["inactive_file"]) + int(stat["slab_reclaimable"])
+            free = min(free, (cap - used) >> 20)
+        except (OSError, ValueError):
+            pass
+        at = at.parent
+    return free
+
+
 def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program for coverage, else as it is."""
     at = command.index("test") + 1
@@ -189,6 +218,8 @@ def main(command: list[str]) -> int:
         one = _bundle(split[1]) if split else None
         os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
     parts = min(MAX_PARTS, len(split[1]) // (slow or FILES_PER_PART)) if split else 0
+    if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
+        parts = min(parts, max(2, room() // PART_MB))
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split

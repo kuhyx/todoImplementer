@@ -19,7 +19,44 @@
 
 AGED=600            # s a waiter waits, then ranks as high whatever its priority (buildqueue.AGED)
 LEVEL_FILE=priority # a run dir's one-word priority (buildqueue.LEVEL_FILE)
+GROWS=25            # s after its start in which a build may still grow to its full memory (buildqueue.GROWS)
+ROOM=0              # MB a new build may use; room sets it
+SHORT=""            # why a waiter with a free slot still waits; wait_turn sets it
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
+
+# room: set ROOM to the MB a new build may use: the PC's available memory, or what is left under a memory cap
+# above this process (the board's slice) when that is less. Page cache and reclaimable slab count as free.
+room() {
+	local key value _ dir="" max now
+	ROOM=0
+	if [[ -n "${TODOIMPL_BUILD_ROOM_FILE:-}" ]]; then # tests pin it
+		read -r ROOM <"$TODOIMPL_BUILD_ROOM_FILE" || true
+		return 0
+	fi
+	while read -r key value _; do
+		[[ "$key" == MemAvailable: ]] && ROOM=$((value / 1024)) && break
+	done </proc/meminfo
+	while IFS= read -r dir; do [[ "$dir" == 0::* ]] && break; done </proc/self/cgroup
+	dir="${dir#0::}"
+	while [[ "$dir" == /?* ]]; do
+		max="" now=""
+		{ read -r max <"/sys/fs/cgroup$dir/memory.max" && read -r now <"/sys/fs/cgroup$dir/memory.current"; } 2>/dev/null || true
+		if [[ "$max" =~ ^[0-9]+$ && "$now" =~ ^[0-9]+$ ]]; then
+			while read -r key value; do
+				[[ "$key" == inactive_file || "$key" == slab_reclaimable ]] && now=$((now - value))
+			done <"/sys/fs/cgroup$dir/memory.stat"
+			(((max - now) / 1048576 < ROOM)) && ROOM=$(((max - now) / 1048576))
+		fi
+		dir="${dir%/*}"
+	done
+	return 0
+}
+
+# is_tests WORDS: true for a `flutter test`: flutter_parts.py runs it as 2 to 4 flutter runs of 2.5 GB each.
+is_tests() {
+	local words='(^|[ (/])flutter ([^)]* )?test([ )]|$)'
+	[[ "$1" =~ $words ]]
+}
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -45,7 +82,7 @@ held_by() {
 say_waiting() {
 	((SAID)) && return 0
 	SAID=1
-	echo "waiting for build lock held by $(held_by); $1 ahead" >&2
+	echo "waiting for build lock held by $(held_by); $1 ahead$SHORT" >&2
 }
 
 # over_cap: true once this call has waited its CAP s.
@@ -62,7 +99,7 @@ park() {
 	exec {TFD}>&-
 	exec 9>&-
 	echo "buildlock: queued: position $((AHEAD + 1)) of $n, held by $(held_by); run the same command again within" \
-		"$PARK s to keep your place (waited $CAP s: one call waits at most that long)" >&2
+		"$PARK s to keep your place (waited $CAP s: one call waits at most that long)$SHORT" >&2
 	exit 75
 }
 
@@ -193,18 +230,30 @@ card_rank() {
 	case "$word" in high) RANK=0 ;; low) RANK=2 ;; *) RANK=1 ;; esac
 }
 
+# grown LINE: print the MB a ticket's build may still take.
+grown() {
+	if is_tests "$1"; then echo 10000; else echo 3000; fi
+}
+
 # wait_turn: wait until fewer than SLOTS tickets go before ours (T2683): every live held one, and every live
 # waiter or parked place whose (rank, number) is lower than ours. Each look settles the dead ones (removed; a
 # kept board place is passed over). It blocks on a held ticket when there is one (one slot: until it ends),
 # else on the last waiter ahead for RECHECK s, then it counts again: any build that ends lets it on (T2420),
 # and ranks change as waiters age or kuhy picks a priority.
+#
+# Memory too (kuhy, 2026-12-24: "so they do not eat up all ram again"): with another live build before it, a
+# build also waits until ROOM holds what it needs plus what the builds before it may still take: a waiter ahead
+# and one that started within GROWS s have not grown yet. The only live build always goes, so nothing starves.
 wait_turn() {
-	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" "
+	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young
 	while :; do
 		printf -v now '%(%s)T' -1
 		printf -v CUTOFF '%(%F %T)T' "$((now - AGED))"
+		printf -v young '%(%F %T)T' "$((now - GROWS))"
 		line=""
 		read -r line <"$TICKET" || true
+		busy=0 need=3000 SHORT=""
+		is_tests "$WHAT" && need=5000
 		card_rank "$line"
 		me="$RANK"
 		prev="" held="" ahead=0
@@ -224,17 +273,23 @@ wait_turn() {
 					rm -f "$f"
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
-				held="$f" ahead=$((ahead + 1))
+				held="$f" ahead=$((ahead + 1)) busy=1
+				[[ "${line##* since }" > "$young" ]] && need=$((need + $(grown "$line")))
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
-					prev="$f" ahead=$((ahead + 1))
+					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(grown "$line")))
 				fi
 			fi
 			exec {fd}<&-
 		done
 		AHEAD="$ahead"
-		((ahead >= SLOTS)) || break
+		if ((ahead < SLOTS)); then
+			((busy)) || break
+			room
+			((ROOM < need)) || break
+			SHORT="; a slot is free but memory is short: $ROOM MB left, $need MB needed"
+		fi
 		over_cap && park
 		words="-w $RECHECK"
 		if [[ -n "$held" ]]; then

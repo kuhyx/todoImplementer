@@ -25,13 +25,16 @@ import os
 import re
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any
 
 from todoimpl import atomic
 
+from . import flutter_parts
+from .cardslice import PARENT
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
 QUEUE = "build.queue"
 QLOCK = "build.queue.lock"
@@ -42,6 +45,8 @@ RESERVE = 300.0  # s a dead board check's place is kept for its restarted server
 RECHECK = 2.0  # s a waiter with more than one slot blocks on one ticket before it counts again (T2420)
 POLL = 0.05  # s between tries of a lock with a time limit (fcntl has no timed flock)
 BOARD = " board"  # a ticket of the server's own checks (`buildlock.held`) ends with this
+GROWS = 25.0  # s after its start in which a build may still grow to its full memory (the wrapper's GROWS)
+TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")  # runs as 2 to 4 flutter runs of 2.5 GB each
 AGED = 600.0  # s a waiter waits, then ranks as high whatever its priority (T2683; the wrapper's AGED)
 LEVEL_FILE = "priority"  # a run dir's one-word priority for the queue (T2683); unknown or missing: medium
 LEVELS = {"high": 0, "medium": 1, "low": 2}
@@ -242,14 +247,34 @@ def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
     return [path for _, path in sorted(waiting)] + held
 
 
+def _short(mine: Path, ahead: list[Path]) -> bool:
+    """Say whether memory is too short to start beside the live builds `ahead` (`wait_turn` in the wrapper).
+
+    A waiter ahead and a build younger than `GROWS` have not grown yet, so what they may take is kept free.
+    With no live build ahead it is never short: the only build always goes, so nothing starves.
+    """
+    live = [found for found in map(_parse, ahead) if found.state in {"held", "wait"}]
+    if not live:
+        return False
+    young = time.strftime(SINCE, time.localtime(time.time() - GROWS))
+    need = 5000 if TESTS.search(_parse(mine).command) else 3000
+    for found in live:
+        if found.state == "wait" or found.since > young:
+            need += 10000 if TESTS.search(found.command) else 3000
+    own = Path("/proc/self/cgroup").read_text(encoding="utf-8").partition("0::")[2]
+    manager = own.partition(".service/")[0]  # the user's systemd: a check runs in the slice below it
+    return flutter_parts.room(f"{manager}.service/{PARENT}") < need
+
+
 def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
     """Wait until fewer than `slots` tickets go before it; a reserved place is passed over (T2168).
 
     It blocks on a held ticket when there is one (with one slot until it ends), else on the last waiter ahead
-    for `RECHECK` s: ranks change as waiters age or kuhy picks a priority, so it counts again.
+    for `RECHECK` s: ranks change as waiters age or kuhy picks a priority, so it counts again. With a free
+    slot it still waits while memory is short (`_short`).
     """
     passed: set[str] = set()
-    while len(ahead := _live_ahead(mine, passed)) >= slots:
+    while len(ahead := _live_ahead(mine, passed)) >= slots or _short(mine, ahead):
         try:
             fh = ahead[-1].open("rb")
         except FileNotFoundError:

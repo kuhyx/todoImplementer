@@ -7,14 +7,11 @@ import json
 import os
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 from runnerfakes import executable
 from todoimpl.runner import buildlock, flutter_parts
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 # A fake flutter: logs its argv and its settings, says how many files it got, fails on one named bad_test.dart.
 FLUTTER = f"""#!{sys.executable}
@@ -97,6 +94,17 @@ def test_a_package_with_slow_files_asks_for_a_part_from_fewer_of_them(package: P
     (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=0\n")
     _, runs = _run(package, "flutter", "test")
     assert len(runs) == 1  # no such size: the usual one
+
+
+@pytest.mark.parametrize(("room", "parts"), [(100_000, 4), (8_000, 3), (6_000, 2), (0, 2)])
+def test_a_big_suite_starts_only_as_many_runs_as_memory_holds(package: Path, room: int, parts: int) -> None:
+    Path(os.environ[flutter_parts.ROOM_VAR]).write_text(f"{room}\n")
+    (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=5\n")
+    _files(package, 20)
+    done, runs = _run(package, "flutter", "test")
+    assert done.returncode == 0
+    assert len(runs) == parts
+    assert sum(len(r["files"]) for r in runs) == 20
 
 
 def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_path: Path) -> None:

@@ -1,0 +1,160 @@
+"""A free build slot is not enough: a build beside another one waits until memory holds it (2026-12-24).
+
+One `flutter test` takes up to 10 GB, so three slots took more than the board's 18 GB and the kernel killed
+the cards' processes 2,788 times. The wrapper (`wait_turn`) and the board's own checks (`_short`) both look.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import IO, TYPE_CHECKING, Any
+
+import pytest
+from runnerfakes import executable
+from todoimpl.runner import buildlock, buildqueue, flutter_parts
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+LONG_AGO = "2026-01-01 10:00:00"
+QUEUE_SH = Path(buildqueue.__file__).with_name("buildlock_queue.sh")
+
+
+def _pin(room: int) -> None:
+    Path(os.environ[flutter_parts.ROOM_VAR]).write_text(f"{room}\n")
+
+
+def _until(check: Callable[[], bool], what: str) -> None:
+    deadline = time.monotonic() + 15
+    while not check():
+        assert time.monotonic() < deadline, f"{what} never happened"
+        time.sleep(0.02)
+
+
+@pytest.fixture
+def base(monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv(buildlock.SLOTS_VAR, "3")
+    monkeypatch.setattr(buildqueue, "RECHECK", 0.1)
+    root = buildlock.root()
+    (root / buildqueue.QUEUE).mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def _ticket(base: Path, seq: int, state: str, command: str, since: str = "") -> IO[Any]:
+    """Write another build's live ticket: the lock on the returned file keeps it alive."""
+    path = base / buildqueue.QUEUE / f"{seq:012d}"
+    path.write_text(f"1 {state} card-{seq} ({command}) since {since or time.strftime(buildqueue.SINCE)}\n")
+    fh = path.open("a")
+    fcntl.flock(fh, fcntl.LOCK_EX)
+    return fh
+
+
+@pytest.fixture
+def env(base: Path, tmp_path: Path) -> dict[str, str]:
+    """Return the environment of a card whose `cmake` and `flutter` go through the wrapper."""
+    shims = buildlock.ensure(base)
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    for tool in ("cmake", "flutter"):
+        executable(fakebin / tool, "#!/bin/bash\nexit 0\n")
+    path = f"{shims}:{fakebin}:{os.environ['PATH']}"
+    return {**os.environ, "PATH": path, buildlock.CARD_VAR: "card-b"}
+
+
+def _build(env: dict[str, str], *argv: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(argv, env=env, stderr=subprocess.PIPE, text=True)
+
+
+def test_a_card_build_waits_for_memory_beside_another_build_then_goes(base: Path, env: dict[str, str]) -> None:
+    _pin(4000)
+    with _ticket(base, 1, "held", "cmake"):  # just started: it may still take 3000 MB
+        build = _build(env, "cmake", "B")
+        time.sleep(0.6)
+        assert build.poll() is None
+        _pin(6000)  # another program ended; the build beside it still runs
+        said = build.communicate(timeout=15)[1]
+    assert build.returncode == 0
+    assert "a slot is free but memory is short: 4000 MB left, 6000 MB needed" in said
+
+
+def test_a_build_that_is_grown_counts_only_through_the_memory_it_took(base: Path, env: dict[str, str]) -> None:
+    _pin(4000)
+    with _ticket(base, 1, "held", "flutter test", LONG_AGO):
+        assert _build(env, "cmake", "B").wait(timeout=15) == 0
+        tests = _build(env, "flutter", "test", "--name", "x")  # needs 5000 itself
+        time.sleep(0.6)
+        assert tests.poll() is None
+    assert tests.wait(timeout=15) == 0  # the only build now: it goes whatever is left
+
+
+def test_the_only_build_goes_with_no_memory_left(base: Path, env: dict[str, str]) -> None:
+    _pin(0)
+    assert _build(env, "cmake", "A").wait(timeout=15) == 0
+
+
+def test_a_board_check_waits_for_memory_beside_another_build_then_goes(base: Path) -> None:
+    _pin(4000)
+    done: list[str] = []
+
+    def check() -> None:
+        with buildlock.held("card-b", "cmake test", 0):
+            done.append("held")
+
+    with _ticket(base, 1, "held", "cmake"):
+        thread = threading.Thread(target=check)
+        thread.start()
+        time.sleep(0.4)
+        assert done == []
+        _pin(6000)
+        thread.join(10)
+        assert done == ["held"]
+
+
+@pytest.mark.parametrize(
+    ("mine", "state", "command", "since", "need"),
+    [
+        ("make", "held", "make", LONG_AGO, 3000),
+        ("make", "held", "make", "", 6000),
+        ("make", "wait", "make", LONG_AGO, 6000),
+        ("make", "held", "/opt/flutter/bin/flutter --no-color test", "", 13000),
+        ("cd app && flutter test", "held", "flutter build apk", LONG_AGO, 5000),
+        ("flutter build apk --dart-define=test", "held", "flutter tester", "", 6000),
+    ],
+)
+def test_what_a_build_needs(base: Path, mine: str, state: str, command: str, since: str, need: int) -> None:  # noqa: PLR0913, PLR0917 - one column each
+    with _ticket(base, 1, state, command, since) as other, _ticket(base, 2, "wait", mine) as own:
+        ahead = [Path(other.name)]
+        _pin(need)
+        assert not buildqueue._short(Path(own.name), ahead)
+        _pin(need - 1)
+        assert buildqueue._short(Path(own.name), ahead)
+        assert not buildqueue._short(Path(own.name), [])
+
+
+def test_room_is_the_least_left_under_any_cap_above(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(flutter_parts.ROOM_VAR)
+    monkeypatch.setattr(flutter_parts, "CGROUPS", tmp_path)
+    card = tmp_path / "board.slice/card.slice"
+    card.mkdir(parents=True)
+    for at, cap, used in ((card.parent, str(1000 << 20), 950 << 20), (card, "max", 900 << 20)):
+        (at / "memory.max").write_text(f"{cap}\n")
+        (at / "memory.current").write_text(f"{used}\n")
+        (at / "memory.stat").write_text(f"anon 1\ninactive_file {40 << 20}\nslab_reclaimable {10 << 20}\n")
+    assert flutter_parts.room("/board.slice/card.slice") == 100  # 1000 - 950, and 50 of it is only cache
+    assert flutter_parts.room("/gone.slice") > 100  # no cap: the PC's available memory
+
+
+def test_the_wrapper_and_the_board_see_the_same_room(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(flutter_parts.ROOM_VAR)
+
+    def near() -> bool:  # other programs take and give memory between the two looks
+        ask = ["bash", "-c", f'source "{QUEUE_SH}"; room; echo "$ROOM"']
+        shell = int(subprocess.run(ask, capture_output=True, text=True, check=True).stdout)
+        return shell > 0 and abs(shell - flutter_parts.room()) < 300
+
+    _until(near, "the same room in both")
