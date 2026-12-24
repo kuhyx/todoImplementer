@@ -13,7 +13,7 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from todoimpl.sessions import origin
+from todoimpl.sessions import devices, origin
 from todoimpl.tokens_api import paths
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ def verdict(
     runner: CommandRunner, session: Session, manual: str | None, override: str | None = None
 ) -> Verdict:
     """Return (repo, None) when the session can move, else (None, why); git runs only for a stalled one."""
-    reason = status_reason(session, manual)
+    reason = status_reason(session, manual) or devices.reason(session.path)
     if reason is not None:
         return None, reason
     if override is not None:

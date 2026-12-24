@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from todoimpl import night
 
+from . import device_push
 from .auth import PUBLIC_ORIGIN, check_post
 from .devices_store import MAX_TOKEN, DeviceStore, default_path
 from .pairing import PairCodes
@@ -99,6 +100,8 @@ class Gate:
         local = len(hosts) == 1 and is_local(hosts[0], self.port) and target.startswith("/")
         if local:
             return Admission(local=True)
+        if method == "POST" and target == device_push.PATH:  # checks its own key, day and night
+            return Admission(local=False)
         if night.is_night():  # kuhy sleeps: the phone gets nothing, pairing included
             retry = str(max(1, int(night.to_morning())))
             return _plain(423, (("Retry-After", retry),), close=method == "POST")

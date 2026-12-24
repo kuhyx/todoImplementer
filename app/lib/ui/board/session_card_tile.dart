@@ -8,6 +8,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 
 /// Glyph of a session card's kind.
 IconData sessionKindIcon(String kind) => switch (kind) {
@@ -52,7 +53,7 @@ class SessionCardTile extends StatelessWidget {
         sessionKindName(session.kind),
         session.title,
         session.current,
-        session.terminal ?? 'not running',
+        session.device ?? session.terminal ?? 'not running',
       ].where((t) => t.isNotEmpty).join('. '),
       excludeSemantics: true,
       child: Material(
@@ -102,13 +103,16 @@ class SessionCardTile extends StatelessWidget {
                       color: tone,
                     ),
                     const Spacer(),
-                    Icon(
-                      Icons.terminal,
-                      size: AppTextSize.body,
-                      color: session.terminal == null
-                          ? AppPalette.lineDark
-                          : AppPalette.mutedOnDark,
-                    ),
+                    if (session.device case final device?)
+                      DeviceGlyph(device)
+                    else
+                      Icon(
+                        Icons.terminal,
+                        size: AppTextSize.body,
+                        color: session.terminal == null
+                            ? AppPalette.lineDark
+                            : AppPalette.mutedOnDark,
+                      ),
                   ],
                 ),
               ],

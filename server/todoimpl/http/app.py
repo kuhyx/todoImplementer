@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
-from . import peer, upload
+from . import device_push, peer, upload
 from .auth import DEFAULT_ORIGINS, kept_token, new_token
 from .device_gate import Admission, Gate
 from .reply import Reply, unchanged
@@ -87,6 +87,9 @@ class Handler(BaseHTTPRequestHandler):
         if (access := self._admit()) is None:
             return
         router = self.server.router
+        if urlsplit(self.path).path == device_push.PATH:  # a hook on another device, with its own key
+            self._send(device_push.handle(self.headers, self.rfile.read))
+            return
         if self.server.gate.serves("POST", self.path):
             reply = self.server.gate.mint(
                 access,

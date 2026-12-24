@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.sessions import live, movable, phonestore, sendguard
+from todoimpl.sessions import devices, live, movable, phonestore, sendguard
 from todoimpl.sessions.chain import Chains
 from todoimpl.sessions.markstore import read_marks
 from todoimpl.sessions.parse import USER_CHARS, Session
@@ -95,7 +95,7 @@ def canonical_id(value: object) -> str | None:
 
 def warm() -> None:
     """Fill the scan cache before the first request needs it (the server calls this once, at start)."""
-    SCANNER.scan(projects_dir())
+    SCANNER.scan(projects_dir(), more=devices.projects())
 
 
 def find(session_id: str) -> Session | None:
@@ -104,8 +104,8 @@ def find(session_id: str) -> Session | None:
 
 
 def live_state(session_id: str) -> str | None:
-    """Return busy or idle while an interactive claude holds the session, else None."""
-    return live.running().get(session_id)
+    """Return busy or idle while an interactive claude, on any device, holds the session, else None."""
+    return devices.running().get(session_id)
 
 
 def scan_all() -> dict[str, Session]:
@@ -126,8 +126,8 @@ class _View:
 def _view(*, lazy: bool = False) -> _View:
     """Scan, settle each status by whether its claude still runs, then lay the phone and page turns over it."""
     rows = phonestore.settle()
-    sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows), lazy=lazy)
-    running = live.running()
+    sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows), lazy=lazy, more=devices.projects())
+    running = devices.running()
     settled = live.settle(sessions, running)
     return _View(_with_turns(settled, rows, running), scanned, running, rows)
 
@@ -255,6 +255,7 @@ def _row(
         "model": session.model,
         "send_ok": send_reason is None,
         "send_reason": send_reason,
+        "device": devices.of(session.path),
         "stop_ok": row is not None and row["state"] == phonestore.RUNNING,
         "turn": phonestore.turn(row),
         "waiting": waiting,
@@ -288,6 +289,8 @@ def state_listing(runner: CommandRunner) -> dict[str, Any]:
     marks = read_marks(marks_path())
     horizon_ns = time.time_ns() - WINDOW_DAYS * 86_400 * 1_000_000_000
     open_ones = [s for s in sessions.values() if not _closed(s, marks.get(s.id)) and s.mtime_ns >= horizon_ns]
+    # Its jobs and units run on its own device: asking this PC about them would answer for another one.
+    open_ones = [s for s in open_ones if devices.of(s.path) is None]
     return STATE.compute(runner, open_ones)
 
 

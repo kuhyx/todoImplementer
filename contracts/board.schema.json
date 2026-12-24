@@ -113,9 +113,10 @@
         "attach_command": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
         "resume_command": {"type": "string", "minLength": 1},
         "send_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
-        "open_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+        "open_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "device": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}], "description": "The other device the session is on (\"laptop kuchynet\", \"phone\"; DOCS-sessions-devices.md), null for this PC."}
       },
-      "required": ["id", "title", "project", "cwd", "kind", "column", "current", "updated", "model", "terminal", "attach_command", "resume_command", "send_reason", "open_reason"],
+      "required": ["id", "title", "project", "cwd", "kind", "column", "current", "updated", "model", "terminal", "attach_command", "resume_command", "send_reason", "open_reason", "device"],
       "additionalProperties": false
     }
   }

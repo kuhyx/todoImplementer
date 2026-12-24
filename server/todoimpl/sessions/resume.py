@@ -19,7 +19,7 @@ import time
 from typing import TYPE_CHECKING
 
 from todoimpl.sessions import api
-from todoimpl.sessions.lookup import is_bulk, known_sessions, plural
+from todoimpl.sessions.lookup import here, is_bulk, plural
 from todoimpl.sessions.result import MutationResult
 from todoimpl.tokens_api import paths
 
@@ -113,7 +113,7 @@ def apply(runner: CommandRunner, body: object) -> MutationResult:
     refused = _over_cap(body)
     if refused is not None:
         return refused
-    sessions = known_sessions(body)
+    sessions = here(body)
     if isinstance(sessions, MutationResult):
         return sessions
     refused = _missing_dirs(sessions)

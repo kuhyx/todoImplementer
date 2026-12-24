@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board.state import run_root
 from todoimpl.term import host, keys, opener, shellpane
 
-from . import api, live, mark, markstore, phonestore, sendguard, takeover, where
+from . import api, devices, live, mark, markstore, phonestore, sendguard, takeover, where
 from .chain import Chains
 from .result import MutationResult
 
@@ -66,6 +66,8 @@ def lives() -> dict[str, Live]:
 
 def send_reason(session: Session, found: Live | None, gone_on: str | None) -> str | None:
     """Return why Send cannot go into the session now, None when it can (a paste, or a resume in tmux)."""
+    if (away := devices.reason(session.path)) is not None:
+        return away
     if found is not None and own(found.place.card):
         return None
     if found is not None and (why := takeover.blocker(found.pid, found.place.terminal)) is not None:
@@ -77,8 +79,10 @@ def send_reason(session: Session, found: Live | None, gone_on: str | None) -> st
     return None
 
 
-def open_reason(found: Live | None) -> str | None:
+def open_reason(found: Live | None, path: str = "") -> str | None:
     """Return why Open cannot show the session now, None when it can (a board-hosted live session)."""
+    if (away := devices.reason(path)) is not None:
+        return away
     if found is None:
         return "its claude is not running: Send resumes it"
     if not own(found.place.card):
@@ -162,7 +166,7 @@ def done(session_id: str) -> MutationResult:
     if api.find(session_id) is None:
         return _refused(f"No session {session_id}.", session_id)
     found = lives().get(session_id)
-    if found is not None and found.state == "busy":  # kuhy, 2026-12-16: Done only once it thinks about nothing
+    if "busy" in (devices.elsewhere().get(session_id), found.state if found is not None else None):  # kuhy, 2026-12-16: Done only once it thinks about nothing
         return _refused("Claude is still working: Done waits until it stops.", session_id)
     if found is not None and own(found.place.card) and found.place.card is not None:
         host.kill(found.place.card)

@@ -9,6 +9,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
+import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 
 /// The grid cell of one session.
@@ -48,6 +49,7 @@ class SessionTile extends StatelessWidget {
       label: [
         session.shownTitle,
         session.project,
+        ?session.device,
         statusName(session.status),
         markName(session.mark),
         if (session.continues != null) ?spoken['continues'],
@@ -127,6 +129,10 @@ class SessionTile extends StatelessWidget {
                     ),
                     ..._turn(),
                     const Spacer(),
+                    if (session.device case final device?) ...[
+                      DeviceGlyph(device),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
                     if (selected)
                       const Icon(
                         Icons.check_box,

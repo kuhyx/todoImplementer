@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.credits import route
 from todoimpl.runner.oneshot import spend as oneshot_spend
-from todoimpl.sessions import live
+from todoimpl.sessions import devices
 from todoimpl.usage import forecast, history, hold, oauth
 from todoimpl.usage.autonomy import autonomy_summary
 from todoimpl.usage.cost import session_costs
@@ -94,7 +94,7 @@ def _forecast(root: Path, week: dict[str, Any] | None, now: float) -> dict[str, 
     """Return where the weekly window goes until its reset (`usage/forecast.py`)."""
     if week is None:
         return None
-    busy = sum(state == "busy" for state in live.running().values())
+    busy = sum(state == "busy" for state in devices.running().values())
     return forecast.forecast(history.load(root), week["resets_at"], now, busy, history.typical_busy(root))
 
 

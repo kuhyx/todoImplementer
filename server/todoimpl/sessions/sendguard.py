@@ -10,6 +10,7 @@ the route never disagree. In order:
   starts; in his own terminal the board takes it over into its tmux (`takeover.py`, kuhy 2026-12-19: "i dont care
   that session started or is running in terminator"), once it does nothing: while it works, "Claude is working in
   Terminator on the PC: Send takes it over once it stops"; its folder must still be there;
+- it is on another device (`devices.py`): "it is on your laptop kuchynet: go on there";
 - its cwd is gone: "its folder <path> no longer exists";
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
 - a phone or page turn already runs in it: "a turn is already running";
@@ -31,7 +32,7 @@ from todoimpl.credits import route
 from todoimpl.tokens_api import paths
 from todoimpl.usage.limits import limit_state
 
-from . import live, phonestore, takeover, where
+from . import devices, live, phonestore, takeover, where
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -131,6 +132,8 @@ def reason(session: Session, ctx: Context, gone_on: str | None) -> str | None:
     own = ctx.rows.get(session.id)
     if own is not None and own.get("state") == phonestore.RUNNING:
         return RUNNING  # its own phone or page turn, before anything it could be mistaken for
+    if (away := devices.reason(session.path)) is not None:
+        return away
     if session.id in ctx.live:
         if (why := held(ctx.places.get(session.id), ctx.pids.get(session.id))) is not None:
             return why

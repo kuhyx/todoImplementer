@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from todoimpl.sessions import api, markstore
-from todoimpl.sessions.lookup import known_sessions, plural
+from todoimpl.sessions.lookup import here, plural
 from todoimpl.sessions.mark import write_marks
 from todoimpl.sessions.result import MutationResult
 from todoimpl.tokens_api import paths
@@ -138,7 +138,7 @@ def _drop_marks(session_ids: set[str]) -> MutationResult | None:
 def apply(runner: CommandRunner, body: object) -> MutationResult:
     """Move known, idle sessions to today's trash directory."""
     del runner
-    sessions = known_sessions(body)
+    sessions = here(body)
     if isinstance(sessions, MutationResult):
         return sessions
     day = time.strftime("%Y-%m-%d", time.localtime(now()))

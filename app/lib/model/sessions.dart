@@ -83,6 +83,7 @@ class Session {
     this.continues,
     this.continuedBy,
     this.model,
+    this.device,
     this.sendOk = false,
     this.sendReason = '',
     this.stopOk = false,
@@ -110,6 +111,7 @@ class Session {
     continues: _ref(objOr(j, 'continues')),
     continuedBy: _ref(objOr(j, 'continued_by')),
     model: strOr(j, 'model'),
+    device: strOr(j, 'device'),
     sendOk: flag(j, 'send_ok'),
     sendReason: str(j, 'send_reason'),
     stopOk: flag(j, 'stop_ok'),
@@ -177,6 +179,9 @@ class Session {
 
   /// The model of the last reply: the read-only chip (a send runs on it).
   final String? model;
+
+  /// The other device it is on ("laptop kuchynet", "phone"); null: this PC.
+  final String? device;
 
   /// The server says a send would start a turn now (never computed here).
   final bool sendOk;

@@ -34,6 +34,7 @@ KEYS = {
     "send_ok",
     "send_reason",
     "stop_ok",
+    "device",
     "turn",
     "waiting",
 }

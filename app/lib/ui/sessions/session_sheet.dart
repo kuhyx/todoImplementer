@@ -246,7 +246,9 @@ class _SessionSheetState extends State<SessionSheet> {
                       sessionButton(
                         'resume',
                         Icons.terminal,
-                        live ? () => _run(SessionVerb.resume) : null,
+                        live && s.device == null
+                            ? () => _run(SessionVerb.resume)
+                            : null,
                       ),
                     sessionButton(
                       'copy',

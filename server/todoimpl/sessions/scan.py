@@ -107,20 +107,26 @@ class Scanner:
                 del self._kept[path]
 
     def scan(
-        self, projects: Path, keep: frozenset[str] = frozenset(), *, lazy: bool = False
+        self,
+        projects: Path,
+        keep: frozenset[str] = frozenset(),
+        *,
+        lazy: bool = False,
+        more: tuple[Path, ...] = (),
     ) -> tuple[dict[str, parse.Session], int]:
         """Return interactive sessions by id (and the `keep` ids, headless too), and how many files were examined.
 
         A session id that appears in two project directories (a moved repo)
         keeps the most recently written transcript. `lazy` may be `WALK_EVERY` s
-        behind on a transcript nobody wrote to for `RECENT` s.
+        behind on a transcript nobody wrote to for `RECENT` s. `more` names the projects dirs mirrored
+        from the other devices (`devices.py`).
         """
         with self._lock:
             self._load()
             found: dict[str, parse.Session] = {}
             seen: set[str] = set()
             cache = self._cache
-            for path, key in self._transcripts(projects, lazy=lazy):
+            for path, key in self._transcripts(projects, more, lazy=lazy):
                 seen.add(path)
                 if keep and path[path.rfind("/") + 1 : -len(_SUFFIX)] in keep:
                     session = self._read_kept(path, key)
@@ -141,7 +147,9 @@ class Scanner:
             self._save()
             return found, len(seen)
 
-    def _transcripts(self, projects: Path, *, lazy: bool) -> list[tuple[str, _CacheKey]]:
+    def _transcripts(
+        self, projects: Path, more: tuple[Path, ...] = (), *, lazy: bool
+    ) -> list[tuple[str, _CacheKey]]:
         """List ``(path, (mtime_ns, size))`` for every top-level transcript (call with the lock held)."""
         now = time.monotonic()
         walked = self._walked
@@ -150,7 +158,7 @@ class Scanner:
             self._walked = (projects, now)
         old, self._folders = {} if full else self._folders, {}
         recent_ns = time.time_ns() - int(RECENT * 1e9)
-        for folder in _dirs(projects):
+        for folder in [found for place in (projects, *more) for found in _dirs(place)]:
             # One unreadable or vanishing project dir skips that dir, not the scan.
             try:
                 changed = os.stat(folder).st_mtime_ns  # noqa: PTH116 - before the listing: a file added later shows

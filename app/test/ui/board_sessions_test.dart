@@ -10,6 +10,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/board/session_card_tile.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 
 import '../support/fakes.dart';
@@ -17,7 +18,11 @@ import '../support/session_fakes.dart';
 
 const _id = 'aaaaaaaa-0000-4000-8000-000000000001';
 
-Json _session({String column = 'needs_you', String kind = 'needs'}) => {
+Json _session({
+  String column = 'needs_you',
+  String kind = 'needs',
+  String? device,
+}) => {
   'attach_command': null,
   'column': column,
   'current': 'All pushed.',
@@ -30,6 +35,7 @@ Json _session({String column = 'needs_you', String kind = 'needs'}) => {
   'resume_command': 'claude --resume $_id',
   'send_reason': null,
   'terminal': 'Terminator',
+  'device': device,
   'title': 'alpha',
   'updated': 1,
 };
@@ -44,6 +50,27 @@ Json _board() => boardJson(
 Finder _sessionCard() => find.byKey(const ValueKey('session-card-$_id'));
 
 void main() {
+  testWidgets('a session of another device shows it, not a terminal', (
+    tester,
+  ) async {
+    Future<void> show(String? device) => tester.pumpWidget(
+      MaterialApp(
+        home: SessionCardTile(
+          session: BoardSession.fromJson(_session(device: device)),
+          onOpen: () {},
+        ),
+      ),
+    );
+    await show('laptop kuchynet');
+    expect(find.byIcon(Icons.laptop), findsOneWidget);
+    expect(find.byTooltip('laptop kuchynet'), findsOneWidget);
+    expect(find.byIcon(Icons.terminal), findsNothing);
+    await show('phone');
+    expect(find.byIcon(Icons.smartphone), findsOneWidget);
+    await show(null);
+    expect(find.byIcon(Icons.terminal), findsOneWidget);
+  });
+
   test('a repo filter hides it (it has no note); search reads its words', () {
     final board = Board.fromJson(_board());
     List<BoardSession> needs(ViewState s) => buildView(

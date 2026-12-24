@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import runpush
 from todoimpl.credits import marks
-from todoimpl.sessions import live
+from todoimpl.sessions import devices
 from todoimpl.usage import history, hold, oauth
 
 from . import limits
@@ -68,7 +68,7 @@ class LimitProbe:
             if (week := probe.seven_day) is not None:  # the weekly reserve (T2533)
                 hold.apply_probe(self.root, week.utilization, week.resets_at, now)
                 history.record(self.root, week, now)
-                history.note_busy(self.root, sum(s == "busy" for s in live.running().values()), now)
+                history.note_busy(self.root, sum(s == "busy" for s in devices.running().values()), now)
                 runpush.observe(week.utilization, week.resets_at, now)  # a push ends at its goal
             if limits.active_until(self.root, now) is not None:
                 blocked = probe.blocked_until(now)

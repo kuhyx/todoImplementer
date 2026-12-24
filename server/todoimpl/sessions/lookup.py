@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from todoimpl.sessions import api
+from todoimpl.sessions import api, devices
 from todoimpl.sessions.result import MutationResult
 
 if TYPE_CHECKING:
@@ -90,6 +90,15 @@ def known_sessions(body: object) -> list[Session] | MutationResult:
     if bad:
         return _refuse_bad(bad)
     return list(sessions.values())
+
+
+def here(body: object) -> list[Session] | MutationResult:
+    """Return the sessions a request names, or the refusal: one of another device cannot be acted on from here."""
+    found = known_sessions(body)
+    if isinstance(found, MutationResult):
+        return found
+    away = next((why for s in found if (why := devices.reason(s.path)) is not None), None)
+    return found if away is None else MutationResult.refusal(f"Nothing done: {away}.", stderr=away)
 
 
 def plural(count: int, noun: str = "session") -> str:

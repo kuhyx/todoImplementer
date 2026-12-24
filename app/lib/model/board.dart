@@ -178,6 +178,7 @@ class BoardSession {
     this.current = '',
     this.project = '',
     this.terminal,
+    this.device,
     this.updated,
   });
 
@@ -190,6 +191,7 @@ class BoardSession {
     current: str(j, 'current'),
     project: str(j, 'project'),
     terminal: strOr(j, 'terminal'),
+    device: strOr(j, 'device'),
     updated: intOr(j, 'updated'),
   );
 
@@ -213,6 +215,9 @@ class BoardSession {
 
   /// Where its claude runs now ("Terminator", "tmux"); null: not running.
   final String? terminal;
+
+  /// The other device it is on ("laptop kuchynet", "phone"); null: this PC.
+  final String? device;
 
   /// Epoch seconds of its last write.
   final int? updated;
