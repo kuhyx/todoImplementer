@@ -1,4 +1,4 @@
-"""`python -m todoimpl.errors.close`: a terminal session closes its own finished tickets (no Ship since 08427c9)."""
+"""`python -m todoimpl.errors.close`: a terminal session closes its own finished tickets (no Ship since a4dee20)."""
 
 from __future__ import annotations
 

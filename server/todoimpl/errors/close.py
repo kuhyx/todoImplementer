@@ -1,6 +1,6 @@
 """A terminal session closes its own finished tickets: `python -m todoimpl.errors.close <card> <name>...`.
 
-Every card is a terminal session since 08427c9 (DOCS-term.md), so the board no longer ticks an umbrella child
+Every card is a terminal session since a4dee20 (DOCS-term.md), so the board no longer ticks an umbrella child
 or closes a ticket's section when its fix ships: a finished ticket stayed open until kuhy clicked Done, and
 its error stayed a `ticket` (`shipmark.py`). The session runs this once a ticket is fixed, pushed and
 deployed. A name is one of:

@@ -1,6 +1,6 @@
 """Done manually on a ticket card: an umbrella's open boxes are ticked, the closed tickets' errors ship.
 
-Since 08427c9 nothing else marked them: the umbrella kept every box open and its errors stayed `ticket`.
+Since a4dee20 nothing else marked them: the umbrella kept every box open and its errors stayed `ticket`.
 """
 
 from __future__ import annotations

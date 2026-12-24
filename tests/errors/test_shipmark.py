@@ -1,4 +1,4 @@
-"""Closed tickets mark their errors shipped with no Ship (08427c9 dropped `appfix.shipped`, its only caller)."""
+"""Closed tickets mark their errors shipped with no Ship (a4dee20 dropped `appfix.shipped`, its only caller)."""
 
 from __future__ import annotations
 

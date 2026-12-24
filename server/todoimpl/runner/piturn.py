@@ -1,6 +1,6 @@
 """A board turn on the free models through pi, the free harness (kuhy, 2026-11-29, T2624).
 
-`claude-free` (Claude Code pointed at OmniRoute) is gone (utils 241f84c); pi speaks OpenAI-style to OmniRoute,
+`claude-free` (Claude Code pointed at OmniRoute) is gone (utils b2cade5); pi speaks OpenAI-style to OmniRoute,
 and `freegate.harness` picks this script unless `$TODOIMPL_FREE_CLAUDE` (a test seam) names another binary.
 The free route (`freeroute.py`) and the umbrella's `freeworker.py` still build their `claude` argv and run
 this script in its place: `python piturn.py <claude args>`. It runs `pi --mode rpc` on OmniRoute's

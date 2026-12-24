@@ -298,7 +298,7 @@ wheels = [
 [[package]]
 name = "crdt-sync"
 version = "0.11.1"
-source = { git = "https://github.com/kuhyx/utils?subdirectory=crdt-sync&rev=crdt-sync-v0.11.1#317448062419e3faf48aee8a50452c5572d244f9" }
+source = { git = "https://github.com/kuhyx/utils?subdirectory=crdt-sync&rev=crdt-sync-v0.11.1#49a26e71ce8ec6a3508e986f5e6e6c8b32f585a4" }
 dependencies = [
     { name = "argon2-cffi" },
     { name = "pynacl" },
@@ -1018,7 +1018,7 @@ wheels = [
 [[package]]
 name = "rtdb-relay"
 version = "0.2.3"
-source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.4#e3ef35a05088d33f5e0a0a09fa1c23674faf4f2c" }
+source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.4#b274b88836b8fc02577becbc3b7242641f2711f8" }
 dependencies = [
     { name = "crdt-sync" },
     { name = "httpx" },

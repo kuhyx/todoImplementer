@@ -91,7 +91,7 @@ def test_t2492_queue_waits_do_not_eat_a_sharded_checks_budget(
     world: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The lock wait is outside a check's timeout (run_capped); a shared deadline let each step's queue wait
-    # cut the next step's budget, so a busy board killed a late shard after about 1 s (4913964).
+    # cut the next step's budget, so a busy board killed a late shard after about 1 s (497d580).
     (tmp_path / "Makefile").write_text(SHARDED, encoding="utf-8")
     budgets: list[float] = []
 

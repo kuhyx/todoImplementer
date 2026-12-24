@@ -1,6 +1,6 @@
 """Tickets closed without a Ship are marked shipped: a Done manually click, a session's own close (`close.py`).
 
-Since every card is a terminal session (08427c9, Step 3 cut 3) the board ships nothing, and the Ship hook that
+Since every card is a terminal session (a4dee20, Step 3 cut 3) the board ships nothing, and the Ship hook that
 marked a closed ticket's error shipped (`runner/appfix.shipped`) went with it. Its entries stayed `ticket` for
 ever: `settle` never told the source, never set `fixed_build`, so no regression could reopen them, and an
 error still open at its source was filed again once its note closed (DOCS-errors.md, "After a Ship").

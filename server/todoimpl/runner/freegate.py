@@ -75,7 +75,7 @@ def _key() -> str:
 def worker() -> str | None:
     """Return `$TODOIMPL_FREE_CLAUDE`: a binary that takes Claude's argv on the free models; None if unset.
 
-    `claude-free` once filled this from PATH or ~/.local/bin; it is gone (utils 241f84c, 2026-12-19), so pi is
+    `claude-free` once filled this from PATH or ~/.local/bin; it is gone (utils b2cade5, 2026-12-19), so pi is
     the harness and this override is only a seam (the tests point it at a fake `claude`).
     """
     return os.environ.get("TODOIMPL_FREE_CLAUDE") or None

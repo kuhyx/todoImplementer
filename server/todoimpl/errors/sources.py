@@ -118,7 +118,7 @@ def _contract(file: Path) -> Source:
     """Return the source of one shared-ingest file: resolved by `app-errors resolve <app> <signature>`.
 
     kartka retired its own tools/errors (kartka e9a020f) for this ingest, so its old default source has no
-    resolve tool left; without a hook here a shipped fix was never resolved at the source (51440b5 follow-up).
+    resolve tool left; without a hook here a shipped fix was never resolved at the source (5f6b432 follow-up).
     """
     tool = shutil.which("app-errors")
     resolve = (tool, "resolve", file.stem, "{signature}") if tool else ()
