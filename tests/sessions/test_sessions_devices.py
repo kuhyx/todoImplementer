@@ -16,6 +16,7 @@ from todoimpl import night
 from todoimpl.board import sessioncards
 from todoimpl.board.state import run_root
 from todoimpl.http import device_push
+from todoimpl.http import sessions as http_sessions
 from todoimpl.http.device_gate import Admission, Gate
 from todoimpl.sessions import api, devices, live, lookup, phonestore, phoneturn, remote, sendguard, termsession, where
 from todoimpl.sessions.result import MutationResult, to_payload
@@ -30,6 +31,7 @@ def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api, "SCANNER", api.Scanner())
     monkeypatch.setattr(api, "projects_dir", lambda: tmp_path / "projects")
     monkeypatch.setattr(live, "processes", lambda *_: {})
+    monkeypatch.setattr(remote, "SENT", {})
     monkeypatch.setenv("TODOIMPL_SSH_CONFIG", str(tmp_path / "none"))  # no device answers on ssh
 
 
@@ -191,3 +193,25 @@ def test_the_route_wants_its_own_key_and_works_at_night(
     assert device_push.handle(headers, lambda _: body).status == 200
     assert device_push.handle(headers | {device_push.KEY_HEADER: "other"}, lambda _: body).status == 403
     assert device_push.handle(headers, lambda _: b"junk").status == 400
+
+
+def test_the_open_sheet_waits_for_the_laptops_answer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T2695. The copy here is old right after a send: "no turn runs" ended the app's poll, the answer never showed."""
+
+    def running() -> bool:
+        return json.loads(http_sessions.transcript_page(SID, "").body)["running"]
+
+    _ssh(tmp_path, monkeypatch, said=json.dumps(to_payload(MutationResult(ok=True, refused=False, summary="Sent."))))
+    _push(TALK)
+    assert not running()
+    assert termsession.send(SID, "more").ok
+    assert running()
+    resumed = _line("assistant", "No response requested.", stop_reason="stop_sequence")
+    _push(resumed, at=len(TALK))
+    assert running()  # the resume's own line is no answer
+    answer = _line("assistant", "done", stop_reason="end_turn")
+    _push(answer, at=len(TALK) + len(resumed))
+    assert not running()
+    assert termsession.send(SID, "again").ok
+    monkeypatch.setattr(remote, "AWAIT_S", 0)  # a device that went silent is not asked for ever
+    assert not running()

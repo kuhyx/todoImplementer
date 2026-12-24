@@ -18,6 +18,7 @@ import base64
 import binascii
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -38,6 +39,9 @@ CONNECT_S: Final = 25  # ssh counts the key exchange too; a closed lid is named 
 ANSWER_S: Final = 120.0  # the login, the device's scan, a claude that takes 15 s to stop, tmux
 BYTES_PER_S: Final = 500_000  # attachments go up at least this fast
 COMMAND: Final = "cd ~/src/todoImplementer/server && exec ../.venv/bin/python -m todoimpl.sessions.remote"
+AWAIT_S: Final = 600.0  # an answer that is not here by then is not waited for
+ANSWERED: Final = re.compile(rb'"stop_reason":\s*"end_turn"')
+SENT: Final[dict[str, tuple[float, int]]] = {}  # session id: when a prompt went, the size of its mirror before
 LOCK = threading.Lock()  # two sends into one session, one after the other: the second is a paste
 
 # The device's own tmux server for these sessions. Its `todoimpl-tmux.service` starts only while that PC runs the
@@ -83,6 +87,7 @@ def send(session: Session, text: str, images: tuple[noteimages.Ref, ...] = ()) -
     argv = ["ssh", "-T", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={CONNECT_S}", host, COMMAND]
     limit = CONNECT_S + ANSWER_S + len(body) / BYTES_PER_S
     with LOCK:
+        size = Path(session.path).stat().st_size
         try:
             done = subprocess.run(argv, input=body, capture_output=True, timeout=limit, check=False)  # noqa: S603 - fixed argv
         except subprocess.TimeoutExpired:
@@ -92,8 +97,24 @@ def send(session: Session, text: str, images: tuple[noteimages.Ref, ...] = ()) -
             return MutationResult(False, False, "Could not start ssh.", stderr=str(exc), session=session.id)
     result = _answer(done, device, session.id)
     if result.ok:
+        SENT[session.id] = (time.monotonic(), size)
         noteimages.release(pictures)
     return result
+
+
+def awaited(session_id: str, mirror: Path) -> bool:
+    """Whether a prompt went to another device and the answer is not in the mirror yet: an open sheet reads on."""
+    sent = SENT.get(session_id)
+    if sent is None:
+        return False
+    at, size = sent
+    if time.monotonic() - at < AWAIT_S:
+        with mirror.open("rb") as lines:
+            lines.seek(size)
+            if ANSWERED.search(lines.read()) is None:
+                return True
+    SENT.pop(session_id, None)
+    return False
 
 
 def _away_server() -> None:

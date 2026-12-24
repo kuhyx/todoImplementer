@@ -22,7 +22,7 @@ from urllib.parse import parse_qs
 
 from todoimpl import modelpick
 from todoimpl.newtask import noteimages
-from todoimpl.sessions import api, phonestore, phoneturn, router, termsession, transcript
+from todoimpl.sessions import api, phonestore, phoneturn, remote, router, termsession, transcript
 from todoimpl.sessions.handoff import NOT_STARTED, STARTED
 from todoimpl.sessions.result import to_payload
 
@@ -261,7 +261,8 @@ def transcript_page(session_id: str, query: str) -> Reply:
     row = rows.get(session_id)
     running = (row is not None and row["state"] == phonestore.RUNNING) or api.live_state(session_id) == "busy"
     # `fresh` reads as running, so an open sheet reads on: "deleted, or never written" stayed on it for good
-    return json_reply({"id": session_id, **found, "running": running or fresh})
+    running = running or fresh or (path is not None and remote.awaited(session_id, path))
+    return json_reply({"id": session_id, **found, "running": running})
 
 
 def handle_post(host: Host, found: re.Match[str], raw: bytes) -> Reply:

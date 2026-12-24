@@ -55,6 +55,8 @@ kuhy wants to send a prompt to each session on each device (2026-12-24).
 - A slow link can take 45 seconds to send one back.
 - So the board waits 25 seconds to get in, then 120 more.
 - When the device sends nothing back, the board tells kuhy.
+- After a send, the app reads the session until the device sends its lines.
+- After 10 minutes, the app stops the wait.
 - The board drops `laptop-` from the name to get the `ssh` host.
 - The file `~/.ssh/config` must list that host.
 - The board blocks `Send` for a phone, since it has no such host.
