@@ -65,18 +65,18 @@ class Scanner:
         self._full_at = self._walked_at = float("-inf")
         self._gone = False  # a file left since the caches were last swept
 
-    def _load(self) -> None:
-        if not self._loaded and self._store is not None:
+    def _load(self, store: Path | None) -> None:
+        if not self._loaded and store is not None:
             self._loaded = True
-            self._cache = scanstore.load(self._store()) | self._cache
+            self._cache = scanstore.load(store) | self._cache
 
-    def _save(self) -> None:
+    def _save(self, store: Path | None) -> None:
         now = time.monotonic()
-        if self._store is None or not self._dirty or now - self._saved_at < scanstore.SAVE_EVERY:
+        if store is None or not self._dirty or now - self._saved_at < scanstore.SAVE_EVERY:
             return
         self._saved_at, self._dirty = now, False
         try:
-            scanstore.save(self._store(), self._cache)
+            scanstore.save(store, self._cache)
         except OSError:
             self._dirty = True  # a full or read-only disk: the memory cache still serves
 
@@ -143,7 +143,9 @@ class Scanner:
         from the other devices (`devices.py`).
         """
         with self._lock:
-            self._load()
+            # Named before the scan: one that outlived its test wrote to the real HOME.
+            store = self._store() if self._store is not None else None
+            self._load(store)
             self._look(projects, more, lazy=lazy, hot=(*hot, *keep))
             if keep != self._keep:
                 self._keep = keep
@@ -159,7 +161,7 @@ class Scanner:
                         found[session.id] = session
             if self._gone or not lazy:
                 self._sweep()
-            self._save()
+            self._save(store)
             return found, sum(len(folder.files) for folder in self._folders.values())
 
     def _sessions(self, files: dict[str, _CacheKey], keep: frozenset[str]) -> list[parse.Session]:

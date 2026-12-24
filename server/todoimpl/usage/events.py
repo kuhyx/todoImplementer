@@ -85,9 +85,25 @@ def keep(root: Path) -> None:
         atomic.write_text(root / STORE, json.dumps(rows, separators=(",", ":")), durable=False)
 
 
+_LISTED: dict[Path, tuple[int, list[Path]]] = {}  # run dir -> (its mtime_ns, its streams)
+SETTLED_NS = 2_000_000_000  # a dir written to this recently may get another file within the same clock tick
+
+
 def stream_files(run_dir: Path) -> list[Path]:
-    """Stream files of one run, name-sorted (plan before implement is not implied)."""
-    return sorted(run_dir.glob("*.stream.jsonl"))
+    """Stream files of one run, name-sorted (plan before implement is not implied).
+
+    A dir's own time moves when a file comes or goes, so a dir at rest is listed once.
+    """
+    try:
+        changed = run_dir.stat().st_mtime_ns
+    except OSError:
+        return []
+    hit = _LISTED.get(run_dir)
+    if hit is None or hit[0] != changed:
+        hit = (changed, sorted(run_dir.glob("*.stream.jsonl")))
+        if time.time_ns() - changed > SETTLED_NS:
+            _LISTED[run_dir] = hit
+    return list(hit[1])
 
 
 def iter_events(path: Path, needle: bytes = b"") -> Iterator[dict[str, Any]]:

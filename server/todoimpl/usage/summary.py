@@ -34,21 +34,23 @@ def _window(raw: object) -> dict[str, Any] | None:
 
 
 def _fold_rate_limits(streams: list[Path]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Latest known value per window and for overage, oldest stream (by mtime) first.
+    """Latest known value per window and for overage, newest stream (by mtime) first.
 
-    Events omit parts of the picture, so each window keeps its own latest valid value.
+    Events omit parts of the picture, so each window keeps its own latest valid value; once each has one, the
+    older streams have nothing to add and are not looked at.
     """
     windows: dict[str, Any] = dict.fromkeys(WINDOWS)
-    overage: dict[str, Any] = {"status": "unknown", "using": False}
-    for stream in sorted(streams, key=lambda p: (p.stat().st_mtime, p.name)):
-        file_windows, status, using = per_file("rate", stream, _file_rate_limits)
+    status: str | None = None
+    using: bool | None = None
+    for stream in sorted(streams, key=lambda p: (p.stat().st_mtime, p.name), reverse=True):
+        file_windows, file_status, file_using = per_file("rate", stream, _file_rate_limits)
         for key in WINDOWS:
-            windows[key] = file_windows[key] or windows[key]
-        if status is not None:
-            overage["status"] = status
-        if using is not None:
-            overage["using"] = using
-    return windows, overage
+            windows[key] = windows[key] or file_windows[key]
+        status = file_status if status is None else status
+        using = file_using if using is None else using
+        if all(windows.values()) and status is not None and using is not None:
+            break
+    return windows, {"status": "unknown" if status is None else status, "using": bool(using)}
 
 
 def _file_rate_limits(stream: Path) -> tuple[dict[str, Any], str | None, bool | None]:
