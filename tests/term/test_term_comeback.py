@@ -16,7 +16,7 @@ from todoimpl.board import state as store
 from todoimpl.board.card import current_line
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status
-from todoimpl.term import capped, deliver, host, inputbox, keys, revive, status, watch
+from todoimpl.term import capped, deliver, host, inputbox, keys, lastturn, revive, watch
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -216,4 +216,4 @@ def test_a_real_pane_ended_by_sigterm_is_a_dead_one(tmp_path: Path, monkeypatch:
         assert not host.alive("c-0")
     finally:
         host.run("kill-server")
-    assert status.open_turn(None) is False
+    assert lastturn.open_turn(None) is False

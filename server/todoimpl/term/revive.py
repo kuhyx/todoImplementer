@@ -30,7 +30,7 @@ from todoimpl.atomic import write_text
 from todoimpl.board import autorun
 from todoimpl.board import state as store
 
-from . import capped, held, host, status
+from . import capped, held, host, lastturn, status
 from .driver import STAGE, resume
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ def cut(term: dict[str, Any]) -> bool:
 
 def _stopped(extra: dict[str, Any], term: dict[str, Any]) -> bool:
     """Say whether the overseer stopped the session's last turn: its transcript has no end, yet it rests."""
-    return autorun.stopped(extra, status.last_write(term.get("transcript")))
+    return autorun.stopped(extra, lastturn.last_write(term.get("transcript")))
 
 
 def midway(extra: dict[str, Any], term: dict[str, Any]) -> bool:
@@ -74,13 +74,13 @@ def midway(extra: dict[str, Any], term: dict[str, Any]) -> bool:
 
     A Stop is no proof of rest: a Stop hook may have sent it on (5fdd2bf6-0, 2026-12-24), or its builds ran.
     """
-    if _stopped(extra, term):
+    if _stopped(extra, term) or lastturn.declined(term.get("transcript")):
         return False
     view = extra.get(VIEW)
     seen = view if isinstance(view, dict) else {}
     if seen.get("kind") == CUT:
         return bool(seen.get("midway"))
-    return seen.get("kind") == "working" or cut(term) or status.open_turn(term.get("transcript"))
+    return seen.get("kind") == "working" or cut(term) or lastturn.open_turn(term.get("transcript"))
 
 
 def _comebacks(term: dict[str, Any], now: float) -> list[float]:

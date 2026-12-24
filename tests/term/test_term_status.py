@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from todoimpl.term import driver, host, needs, status
+from todoimpl.term import driver, host, lastturn, needs, status
 
 HOOK = str(Path(status.__file__).parent / "hooks" / "ti_status.py")
 NOW = 1_797_000_000.0
@@ -121,6 +121,37 @@ def test_a_permission_prompt_needs_him(tmp_path: Path) -> None:
     }
     run = _session(tmp_path, [_user("do it"), _reply("running")], notification=note)
     assert status.read(run, alive=True, now=NOW).kind == "permission"
+
+
+def _no(*, prompt: bool) -> list[dict[str, Any]]:
+    """What 2.1.358 writes when a running call stops: by No at a permission prompt, or by Escape (2026-12-24)."""
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash"}]}}
+    refused = {"type": "tool_result", "tool_use_id": "t1", "content": "The user doesn't want to proceed"}
+    return [
+        _user("do it"),
+        call,
+        *([{"type": "declined-call", "call": {"id": "t1", "name": "Bash"}}] if prompt else []),
+        {"type": "user", "message": {"role": "user", "content": [refused]}},
+        {"type": "user", "message": {"content": [{"type": "text", "text": lastturn.INTERRUPTED}]}},
+        {"type": "last-prompt"},
+    ]
+
+
+def test_2ed6252f_his_no_to_a_command_leaves_claude_waiting_for_him(tmp_path: Path) -> None:
+    run = _session(tmp_path, _no(prompt=True))
+    view = status.read(run, alive=True, now=NOW)
+    assert (view.kind, view.text) == ("needs", status.DECLINED)
+    assert lastturn.declined(view.transcript) and not lastturn.open_turn(view.transcript)
+
+
+def test_a_message_after_his_no_is_a_new_turn(tmp_path: Path) -> None:
+    run = _session(tmp_path, [*_no(prompt=True), _user("use ls instead")])
+    assert status.read(run, alive=True, now=NOW).kind == "working"
+
+
+def test_escape_stays_the_overseers_to_read(tmp_path: Path) -> None:
+    run = _session(tmp_path, _no(prompt=False))
+    assert status.read(run, alive=True, now=NOW).kind == "working"
 
 
 def test_the_plan_limit(tmp_path: Path) -> None:

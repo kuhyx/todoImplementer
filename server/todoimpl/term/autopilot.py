@@ -39,7 +39,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.runner import oneshot
 from todoimpl.usage import hold
 
-from . import keys, runon, status
+from . import keys, lastturn, runon
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -204,7 +204,7 @@ class Autopilot:
         now, kind, rec = self._clock(), term_kind(st), autorun.record(st.extra)
         view = st.extra.get(TERM)
         transcript = view.get("transcript") if isinstance(view, dict) else None
-        wrote, halted = status.last_write(transcript), bool(rec.get("halted"))
+        wrote, halted = lastturn.last_write(transcript), bool(rec.get("halted"))
         if halted and (kind in autorun.RESTS or not autorun.stopped(st.extra, wrote)):  # it ended, or a new one began
             halted, rec = False, {**rec, "halted": None, "asked": None}
             self._mark(card.id, autorun.KEY, rec)
@@ -266,7 +266,7 @@ class Autopilot:
         new = {"at": now, "open": count, "fruitless": fruitless + 1, "said": said, "kuhy": None}
         new["next"] = now + backoff(fruitless + 1)
         try:
-            text = self._decide(brief(self.root, card, kind, status.last_reply(transcript), said)).strip()
+            text = self._decide(brief(self.root, card, kind, lastturn.last_reply(transcript), said)).strip()
         except OverseerError as exc:
             log.warning("autopilot: no message for %s: %s", card.id, exc)
             self._mark(card.id, autorun.KEY, {**new, "error": str(exc)[:300]})

@@ -28,6 +28,8 @@ This page shows how the card lets you say Yes or No.
 - The board then reads the card once more and drops the buttons.
 - If you send a message, the board hits No.
 - Then `claude` reads your message at once.
+- If you hit No and send no message, `claude` ends its turn.
+- The card then says that `claude` needs your word.
 - If the pane has no plain Yes and No, the card shows no buttons.
 - The pane can cut off the top of a long command.
 - Then the card puts `…` at the top.

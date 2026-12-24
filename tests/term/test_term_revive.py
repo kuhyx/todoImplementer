@@ -9,7 +9,7 @@ import pytest
 from todoimpl.board import autorun
 from todoimpl.board import state as store
 from todoimpl.board.state import RunState
-from todoimpl.term import host, revive
+from todoimpl.term import host, lastturn, revive
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,6 +55,15 @@ def test_a_turn_the_cap_stopped_stays_stopped_after_a_reboot(tmp_path: Path, sta
     assert started == [("aaaaaaaa-0", f"claude --resume {SID}")]
     st = store.load(tmp_path / "aaaaaaaa-0")
     assert st is not None and st.extra[autorun.KEY] == {"halted": 500.0}
+
+
+def test_a_turn_his_no_stopped_is_not_told_to_carry_on(
+    tmp_path: Path, started: list, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _card(tmp_path, "aaaaaaaa-0", prompt_at=30.0)
+    monkeypatch.setattr(lastturn, "declined", lambda _transcript: True)
+    assert revive.revive(tmp_path, lambda *_a: None, 500.0) == ["aaaaaaaa-0"]
+    assert started == [("aaaaaaaa-0", f"claude --resume {SID}")]
 
 
 def test_a_live_pane_a_quit_claude_or_another_stage_stay_as_they_are(
