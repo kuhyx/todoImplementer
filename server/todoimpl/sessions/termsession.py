@@ -20,11 +20,13 @@ from typing import TYPE_CHECKING
 from todoimpl.board.state import run_root
 from todoimpl.term import host, keys, opener, shellpane
 
-from . import api, devices, live, mark, markstore, phonestore, sendguard, takeover, where
+from . import api, devices, live, mark, markstore, phonestore, phoneturn, remote, sendguard, takeover, where
 from .chain import Chains
 from .result import MutationResult
 
 if TYPE_CHECKING:
+    from todoimpl.newtask import noteimages
+
     from .parse import Session
 
 LOCK = threading.Lock()
@@ -66,8 +68,8 @@ def lives() -> dict[str, Live]:
 
 def send_reason(session: Session, found: Live | None, gone_on: str | None) -> str | None:
     """Return why Send cannot go into the session now, None when it can (a paste, or a resume in tmux)."""
-    if (away := devices.reason(session.path)) is not None:
-        return away
+    if devices.of(session.path) is not None:
+        return sendguard.away_reason(session, gone_on)
     if found is not None and own(found.place.card):
         return None
     if found is not None and (why := takeover.blocker(found.pid, found.place.terminal)) is not None:
@@ -104,13 +106,23 @@ def _unmark(session_id: str) -> None:
         mark.write_marks(path, marks)
 
 
-def send(session_id: str, text: str) -> MutationResult:
-    """Type `text` into the session as kuhy would: a paste into its board pane, or a resume in a new one."""
+def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) -> MutationResult:
+    """Type `text` into the session as kuhy would: a paste into its board pane, or a resume in a new one.
+
+    A session of another device takes it there (`remote.py`). Raises noteimages.ImageError on a bad image.
+    """
+    sessions = api.scan_all()
+    session = sessions.get(session_id)
+    if session is None:
+        return _refused(f"No session {session_id}.", session_id)
+    if devices.of(session.path) is not None:
+        result = remote.send(session, text, images)
+        if result.ok:
+            _unmark(session_id)
+        return result
+    if images:
+        text, _ = phoneturn.prompt_of(text, images, phoneturn.run_dir_of(session_id))
     with LOCK:
-        sessions = api.scan_all()
-        session = sessions.get(session_id)
-        if session is None:
-            return _refused(f"No session {session_id}.", session_id)
         found = lives().get(session_id)
         continued = Chains(sessions).continued_by(session_id)
         reason = send_reason(session, found, continued["title"] if continued else None)

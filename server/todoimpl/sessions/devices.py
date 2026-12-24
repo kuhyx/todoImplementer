@@ -65,9 +65,44 @@ def of(path: str) -> str | None:
 
 
 def reason(path: str) -> str | None:
-    """Return why the board cannot act in the session of this transcript, None for one of this PC."""
+    """Return why the board cannot open, move or delete the session of this transcript, None for one of this PC."""
     device = of(path)
     return None if device is None else f"it is on your {device}: go on there"
+
+
+def _aliases(config: Path) -> frozenset[str]:
+    """Return the host names an ssh config lists."""
+    try:
+        lines = config.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    words = [line.split() for line in lines]
+    return frozenset(name for w in words if w and w[0].lower() == "host" for name in w[1:])
+
+
+_HOSTS: dict[tuple[str, int], frozenset[str]] = {}  # the last read of the ssh config, by its mtime
+
+
+def ssh_host(path: str) -> str | None:
+    """Return the ssh host the device of this transcript answers on, None for this PC, a phone or an unknown host."""
+    name = (of(path) or "").replace(" ", "-", 1)
+    kind, _, host = name.partition("-")
+    if kind not in {"laptop", "pc"} or not host or not NAME.fullmatch(name):
+        return None
+    config = Path(os.environ.get("TODOIMPL_SSH_CONFIG") or Path.home() / ".ssh" / "config")
+    try:
+        stamp = (str(config), config.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if stamp not in _HOSTS:
+        _HOSTS.clear()
+        _HOSTS[stamp] = _aliases(config)
+    return host if host in _HOSTS.get(stamp, ()) else None
+
+
+def send_reason(path: str) -> str | None:
+    """Return why no prompt can go into the session of this transcript, None when one can (`remote.py`)."""
+    return None if ssh_host(path) is not None else reason(path)
 
 
 def running() -> dict[str, str]:

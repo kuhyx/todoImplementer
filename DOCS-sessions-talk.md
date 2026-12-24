@@ -54,6 +54,7 @@ the same routes, so the two stay in step.
   - The old terminal gets a line naming the attach command. A Terminator window opens on it on his display, as Open
     does (not for ssh, nor in the night lockdown). From then on Send is a paste, Open shows it, and it survives a reboot.
   - With no pid known it is only named: "it runs in <terminal> on the PC: type there".
+- `sessions/remote.py` sends the text to a session on a device (`DOCS-sessions-devices.md`).
 - **Guard** (`sessions/sendguard.py`). The list's `send_ok`/`send_reason` and the route ask the same guard, in order:
   a live claude outside the board's tmux that works now (above; one in a board pane passes at once, as a paste
   starts no turn), "its folder <path> no longer exists", "it went on in <continuation title>" (the row

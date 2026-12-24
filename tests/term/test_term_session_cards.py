@@ -149,10 +149,10 @@ def test_term_routes_check_their_bodies_exactly(monkeypatch: pytest.MonkeyPatch)
     from todoimpl.http import sessions as route  # noqa: PLC0415 - the route module, only here
     from todoimpl.sessions.result import MutationResult  # noqa: PLC0415
 
-    calls: list[tuple[str, str]] = []
+    calls: list[tuple[Any, ...]] = []
 
     def answer(name: str) -> Any:
-        def run(sid: str, *rest: str) -> MutationResult:
+        def run(sid: str, *rest: Any) -> MutationResult:
             calls.append((name, sid, *rest))
             return MutationResult(ok=True, refused=False, summary="ok", session=sid)
 
@@ -168,7 +168,7 @@ def test_term_routes_check_their_bodies_exactly(monkeypatch: pytest.MonkeyPatch)
     assert isinstance(route._term("term", {"id": SID, "text": "go on"}), dict)
     assert isinstance(route._term("open", {"id": SID}), dict)
     assert isinstance(route._term("end", {"id": SID}), dict)
-    assert calls == [("send", SID, "go on"), ("open", SID), ("end", SID)]
+    assert calls == [("send", SID, "go on", ()), ("open", SID), ("end", SID)]  # (): no images
     assert route.POST_PATH.fullmatch("/api/sessions/term")
 
 

@@ -15,7 +15,8 @@ launch, so two sends can never both pass the cap.
 
 A session whose interactive claude runs in a pane of the board's tmux (a card's `ti-<card>`, or `ti-s-<id8>`)
 starts no turn: the text is typed into that pane as kuhy types (`term/keys.send`: a paste, then Enter; mid-turn
-Claude Code queues it), so the app talks to it as to any other session (kuhy, 2026-12-14).
+Claude Code queues it), so the app talks to it as to any other session (kuhy, 2026-12-14). A session of another
+device takes the text there (`remote.py`).
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from todoimpl.runner import claude, launch, orphans, policy
 from todoimpl.runner.files import NeedsYouError
 from todoimpl.term import keys
 
-from . import api, live, mark, markstore, phonestore, sendguard, takeover, where
+from . import api, devices, live, mark, markstore, phonestore, remote, sendguard, takeover, where
 from .chain import Chains
 from .result import MutationResult
 
@@ -136,12 +137,14 @@ def _refused(reason: str, session_id: str | None) -> MutationResult:
 
 
 def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) -> MutationResult:
-    """Send `text` into a listed session as a new turn, unless the guard refuses."""
+    """Send `text` into a listed session as a new turn, unless the guard refuses; another device's takes it there."""
+    sessions = api.scan_all()
+    session = sessions.get(session_id)
+    if session is None:
+        return _refused(f"No session {session_id}.", session_id)
+    if devices.of(session.path) is not None:
+        return _send_away(session, text, images)
     with LOCK:
-        sessions = api.scan_all()
-        session = sessions.get(session_id)
-        if session is None:
-            return _refused(f"No session {session_id}.", session_id)
         ctx = sendguard.context(live.running())
         continued = Chains(sessions).continued_by(session_id)
         reason = sendguard.reason(session, ctx, continued["title"] if continued else None)
@@ -155,6 +158,23 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
         return _run(
             session_id, session.cwd, text, images, _model(session, ctx.rows.get(session_id)), new=False
         )
+
+
+def _send_away(session: Session, text: str, images: tuple[noteimages.Ref, ...]) -> MutationResult:
+    """Send into a session of another device (`remote.py`); a refusal marks its tile, as for one of this PC."""
+    try:
+        result = remote.send(session, text, images)
+    except noteimages.ImageError as exc:
+        return MutationResult(False, False, str(exc), session=session.id)
+    row = phonestore.load().get(session.id)
+    if not result.ok:
+        _note_refused(session.id, result.summary, row)
+        return result
+    if row is not None and row.get("state") == phonestore.FAILED:  # an old refusal no longer marks its tile
+        row.update(state=phonestore.ENDED, reason=None, seen=True)
+        phonestore.put(session.id, row)
+    _unmark(session.id)
+    return result
 
 
 def _type(

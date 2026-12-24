@@ -10,7 +10,8 @@ the route never disagree. In order:
   starts; in his own terminal the board takes it over into its tmux (`takeover.py`, kuhy 2026-12-19: "i dont care
   that session started or is running in terminator"), once it does nothing: while it works, "Claude is working in
   Terminator on the PC: Send takes it over once it stops"; its folder must still be there;
-- it is on another device (`devices.py`): "it is on your laptop kuchynet: go on there";
+- it is on another device: the send goes there over ssh (`remote.py`), and the device's own answer is relayed;
+  one with no ssh host is "it is on your phone: go on there";
 - its cwd is gone: "its folder <path> no longer exists";
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
 - a phone or page turn already runs in it: "a turn is already running";
@@ -127,13 +128,20 @@ def folder_reason(cwd: str) -> str | None:
     return f"its folder {cwd or '(none)'} no longer exists"
 
 
+def away_reason(session: Session, gone_on: str | None) -> str | None:
+    """Return why no send can go to a session of another device; what only the device knows, it says itself."""
+    if (away := devices.send_reason(session.path)) is not None:
+        return away
+    return f"it went on in {gone_on}" if gone_on is not None else None
+
+
 def reason(session: Session, ctx: Context, gone_on: str | None) -> str | None:
     """Return why a send into `session` is refused now, None when it may go (`gone_on`: continuation title)."""
     own = ctx.rows.get(session.id)
     if own is not None and own.get("state") == phonestore.RUNNING:
         return RUNNING  # its own phone or page turn, before anything it could be mistaken for
-    if (away := devices.reason(session.path)) is not None:
-        return away
+    if devices.of(session.path) is not None:
+        return away_reason(session, gone_on if session.id not in ctx.live else None)
     if session.id in ctx.live:
         if (why := held(ctx.places.get(session.id), ctx.pids.get(session.id))) is not None:
             return why
