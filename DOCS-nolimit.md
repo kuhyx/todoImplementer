@@ -146,7 +146,7 @@ kuhy wants no checks on GitHub (2026-12-24).
 So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
 `nolimit-nightly.timer` starts the run at 23:30.
 
-- The run tests three repos at once.
+- The run puts 24 repos in line at once.
 - The build queue still caps how much runs at one time.
 - It shares its folders with the free runs.
 - Each repo has a lock (`worktree.exclusive`). It keeps the two runs out of the same folder.
