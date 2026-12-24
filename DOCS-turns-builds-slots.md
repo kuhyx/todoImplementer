@@ -95,6 +95,11 @@ So these jobs now have their own line and four slots.
   A script that starts a process takes a build slot.
   A script with a `package:` line takes a build slot.
 - It takes `smoke.py` of `site_app`.
+- It takes `flutter test` on one named test file, also with `fvm`.
+  One file took `0.8` to `1.3 GB` on 2026-12-24.
+  Three files took more than `2 GB`, so they take a build slot.
+  A folder, all tests or a new flag takes a slot too.
+- It takes `dart compile kernel mcp/todo_mcp.dart -o` and one file.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.
 - `buildlock.sh --queue` marks these jobs with `small`.

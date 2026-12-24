@@ -147,16 +147,42 @@ dart_parts() {
 	sed -nE "s/^(import|export|part) +['\"]([^:'\"]+)['\"].*/\\2/p" "$1"
 }
 
-# small_tool TOOL ARGS...: true for short tools that compile nothing, in any repo: `flutter gen-l10n`, `dart run
-# coverage:format_coverage` and site_app's smoke.py (one page in one headless browser). A repo's coverage run
-# asked for a slot three times, for gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
+# small_test ARGS...: true for `flutter test` on one named test file. Measured in the queue, one file peaked at
+# 0.8-1.3 GB; three files took over 2 GB and whole suites up to 7 GB (2026-12-24). No file, a folder, a second
+# file, integration_test and an unknown flag wait as before.
+small_test() {
+	local word file files=0
+	while (($#)); do
+		word="$1"
+		shift
+		case "$word" in
+		--no-pub | --coverage) ;;
+		--reporter=* | --timeout=* | --concurrency=* | --plain-name=* | --name=*) ;;
+		--reporter | -r | --timeout | --concurrency | -j | --plain-name | --name) shift || return 1 ;;
+		-*) return 1 ;;
+		*)
+			file="${word%%\?*}"
+			[[ "$file" == *_test.dart && "$file" != *integration_test* && -f "$file" ]] || return 1
+			files=$((files + 1))
+			;;
+		esac
+	done
+	((files == 1))
+}
+
+# small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, `flutter gen-l10n`, `dart run
+# coverage:format_coverage`, site_app's smoke.py (one page in one headless browser) and todo's MCP kernel (one
+# exact `dart compile`, 0.2 GB). A repo's coverage run asked for a slot three times, for gen-l10n, the tests and
+# format_coverage, each behind ~50 jobs (2026-12-24).
 small_tool() {
 	[[ "${1##*/}" == fvm ]] && shift
 	local tool="${1##*/}"
 	case "$tool ${2:-}" in
 	"flutter gen-l10n") return 0 ;;
+	"flutter test") small_test "${@:3}" ;;
 	"dart run") [[ "${3:-}" == coverage:format_coverage ]] || small_dart "${3:-}" ;;
 	"dart "*.dart) small_dart "$2" ;;
+	"dart compile") [[ $# == 6 && "${*:3:3}" == "kernel mcp/todo_mcp.dart -o" ]] ;;
 	"uv run")
 		shift 2
 		while [[ "${1:-}" =~ ^(-q|--quiet|-s|--script|--no-project|--offline)$ ]]; do shift; done

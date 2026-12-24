@@ -70,6 +70,7 @@ def _pin(room: int) -> None:
         ("fvm", "flutter", "gen-l10n"),
         ("dart", "run", "coverage:format_coverage", "--lcov", "--in=coverage"),
         ("uv", "run", "-q", "--script", "/src/utils/site_app/smoke.py", "http://127.0.0.1:1/"),
+        ("dart", "compile", "kernel", "mcp/todo_mcp.dart", "-o", "build/todo_mcp.dill"),
     ],
 )
 @pytest.mark.usefixtures("full")
@@ -100,6 +101,7 @@ def test_a_small_job_waits_for_memory_beside_a_build(base: Path, env: dict[str, 
         ("pnpm", "test"),  # no package.json here
         ("flutter", "test"),
         ("dart", "run", "tool/coverage.dart"),
+        ("dart", "compile", "exe", "mcp/todo_mcp.dart", "-o", "x"),
         ("uv", "run", "--script", "tool/shots.py"),
         ("uv", "run", "python", "smoke.py"),
     ],
@@ -148,6 +150,57 @@ def test_a_dart_script_that_does_more_waits_for_a_build_slot(env: dict[str, str]
         subprocess.run(
             ["dart", f"../tool/{name}.dart"], cwd=tools, env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL
         )
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Path:
+    """A Flutter app with two test files and one device test."""
+    repo = tmp_path / "app"
+    for name in ("test/a_test.dart", "test/b_test.dart", "integration_test/c_test.dart", "build/one_test/0.dart"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("")
+    return repo
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "flutter test test/a_test.dart",
+        "fvm flutter test --no-pub --coverage --reporter=failures-only test/a_test.dart",
+        "flutter test -j 4 -r compact --timeout 60s test/a_test.dart --plain-name sliders",
+        "flutter test test/a_test.dart?name=x",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_a_flutter_test_of_one_file_takes_no_build_slot(env: dict[str, str], app: Path, line: str) -> None:
+    _pin(8000)
+    subprocess.run(line.split(), env=env, cwd=app, check=True, timeout=10)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "flutter test --coverage",
+        "flutter test test",
+        "flutter test test/a_test.dart test/b_test.dart",
+        "flutter test test/missing_test.dart",
+        "flutter test integration_test/c_test.dart",
+        "flutter test build/one_test/0.dart",
+        "flutter test --platform chrome test/a_test.dart",
+    ],
+)
+@pytest.mark.usefixtures("full")
+def test_any_other_flutter_test_still_waits_for_a_build_slot(env: dict[str, str], app: Path, line: str) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(line.split(), env=env, cwd=app, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+
+
+@pytest.mark.usefixtures("full")
+def test_a_test_name_with_spaces_is_read_as_one_value(env: dict[str, str], app: Path) -> None:
+    _pin(8000)
+    argv = ["flutter", "test", "--timeout=60s", "test/a_test.dart", "--plain-name", "Piosenki fits the screen"]
+    subprocess.run(argv, env=env, cwd=app, check=True, timeout=10)
 
 
 @pytest.fixture
