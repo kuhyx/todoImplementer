@@ -144,6 +144,15 @@ def alive(card: str) -> bool:
     return done.returncode == 0 and done.stdout.strip() == "0"
 
 
+def died(card: str) -> float | None:
+    """Return when the pane's `claude` exited (epoch); None while it runs or when the card has no session."""
+    done = run("display-message", "-p", "-t", pane(card), "#{pane_dead} #{pane_dead_time}")
+    dead, _, at = done.stdout.strip().partition(" ")
+    if done.returncode != 0 or dead != "1":
+        return None
+    return float(at) if at.isdigit() else 0.0
+
+
 def sessions() -> list[str]:
     """Return the cards that have a session on the board's socket."""
     done = run("list-sessions", "-F", "#{session_name}")

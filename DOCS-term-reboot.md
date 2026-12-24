@@ -15,6 +15,32 @@ Board cards run in `tmux -L todoimpl` (DOCS-term.md); a reboot ends that server 
     An idle session just resumes.
   - The card's log says "The PC restarted: its terminal session resumed".
 
+## The board brings back a dead session
+
+The watch calls `killed` and `comeback` in `term/revive.py`.
+
+- On `2026-12-24` at `11:38` the cards hit the RAM cap of `todoimpl.slice`.
+  - The `OOM killer` shot a build and a fake phone.
+  - Each one shared a `tmux` scope with a card.
+  - With `OOMPolicy=stop`, `systemd` then shot the rest of that scope, `claude` too.
+  - Four cards at work then showed `the session ended: Send resumes it`.
+  - He saw that they had not (`21b9c44a-0`).
+- Now the board starts such a session again `15 s` past its death.
+  - The card stays in `Working` and its line gives the time.
+  - The board waits `60 s` for the next start in that hour, then `300 s`.
+  - Past three starts, the card shows him why the board gave up.
+  - A session at work gets a note to check its work and go on.
+  - A session at rest gets no note.
+  - The watch keeps the last state it read, and `working` means at work.
+  - A last turn with no end means the same.
+  - A `Stop` does not prove rest: a hook may send the session on.
+- The board does not start a session that he quit.
+  - Then `term.json` has `prompt_input_exit` as its `end_reason`, plus an `ended_at`.
+  - An old session may have left that `end_reason`, so the board needs both.
+- `Cancel` and `Done` end the `tmux` session, so the board finds no dead pane.
+- A `Send` starts a dead session at once.
+  - While the board starts one, it holds his text till the box is up.
+
 ## His own sessions
 
 - His terminal `claude` runs in the board's tmux too (kuhy, 2026-12-19). His zsh wrapper

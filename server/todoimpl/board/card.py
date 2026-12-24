@@ -30,6 +30,7 @@ from .status import (
     column,
     compute,
     term_kind,
+    term_line,
     term_text,
 )
 from .types import Limit, fmt_when, shown_title
@@ -98,7 +99,7 @@ def current_line(  # noqa: PLR0911 - one return per status
 def _finished(run: RunState) -> str:
     """Return the last line of a resting session's reply; an ended one says Send resumes it."""
     if term_kind(run) == "ended":
-        return "the session ended: Send resumes it"
+        return term_line(run) or "the session ended: Send resumes it"
     lines = [line.strip() for line in term_text(run).splitlines() if line.strip()]
     return f"says done: {lines[-1][:300]}" if lines else "says done"
 
@@ -106,7 +107,9 @@ def _finished(run: RunState) -> str:
 def _working(run: RunState) -> str:
     """Return the stage line; a run waiting to retry says when and why."""
     if run.stage == TERM_STAGE:
-        return _overseen(run) if term_kind(run) in autorun.RESTS else "working in its terminal session"
+        if term_kind(run) in autorun.RESTS:
+            return _overseen(run)
+        return term_line(run) or "working in its terminal session"
     if run.stage == "paused_retry":
         at = time.strftime("%H:%M", time.localtime(run.resume_at or 0))
         return f"retrying at {at}: {run.extra.get('retry_reason', 'a failed turn')}"

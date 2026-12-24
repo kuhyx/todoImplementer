@@ -1,7 +1,8 @@
 """What a card's terminal session does now, read from its transcript and `term.json` (DOCS-term.md).
 
 Kinds, the first that fits wins:
-- `ended`: the session's `claude` exited (the pane is dead); Send resumes it.
+- `ended`: the session's `claude` exited (the pane is dead); Send resumes it. One that something killed is
+  `cut` instead (`term/revive.py`, added by the watch): it resumes by itself.
 - `blocked`: `STARTUP` s after the start no hook has run: Claude Code waits at a dialog of its own (trust,
   login, an API key) that nobody in the pane answers; the text is what the pane shows (7d988c9f-0 sat 5 h
   as Working at "trust this folder?"). So does a session that ended with nothing new in the pane `STARTUP` s
@@ -273,6 +274,15 @@ def last_reply(transcript: str | None, limit: int = 6000) -> str:
     except OSError:
         return ""
     return reply[-limit:]
+
+
+def open_turn(transcript: str | None) -> bool:
+    """Say whether the transcript ends inside a turn: no end came after the last prompt."""
+    path = Path(transcript) if isinstance(transcript, str) else None
+    try:
+        return path is not None and path.is_file() and _once(path, _turn)[0] == "working"
+    except OSError:
+        return False
 
 
 def last_write(transcript: str | None) -> float:

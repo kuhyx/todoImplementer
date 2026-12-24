@@ -49,5 +49,7 @@ def due(run_dir: Path, card: str, now: float) -> bool:
     term = status.read_term(run_dir)
     if capped.pending(term.get("session_id"), now=now):
         return False
-    fresh = now - float(term.get("started_at") or 0) < BOX_WAIT
+    back = term.get("revived")  # revive.REVIVED: brought back after a kill, its SessionStart may still come
+    since = max([float(term.get("started_at") or 0), *(back if isinstance(back, list) else [])])
+    fresh = now - since < BOX_WAIT
     return not (fresh and host.alive(card)) or inputbox.ready(card)

@@ -158,6 +158,12 @@ def term_text(run: RunState) -> str:
     return str(view.get("text") or "") if isinstance(view, dict) else ""
 
 
+def term_line(run: RunState) -> str:
+    """Return the card's line of a session something killed (`term/revive.py`); "" for every other."""
+    view = run.extra.get(TERM)
+    return str(view.get("line") or "") if isinstance(view, dict) else ""
+
+
 def _resting(run: RunState, live: bool) -> Status | None:
     """Return NEEDS_YOU when the run waits on kuhy, or WAITING_PHONE_UPDATE when only the phone is missing."""
     if not _needs_you(run, live):

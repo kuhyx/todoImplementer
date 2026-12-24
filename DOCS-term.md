@@ -151,6 +151,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | Kind | When | Card state |
 |---|---|---|
 | ended | the `claude` in the pane has quit | Says done (Needs you) |
+| cut | a kill: it resumes by itself (DOCS-term-reboot.md) | Working |
 | blocked | no hook ran 30 s after a fresh start: a dialog of Claude Code's holds it; the text is the pane | Needs you |
 | blocked | the session ended (`ended_at`), its pane still runs a `claude`, and no `SessionStart` came in 30 s: the next one waits at a dialog (8c36dae9-0 read "says done" at "Trust this repository?", 2026-12-24) | Needs you |
 | lost | no transcript of the session is left, 30 s after its start: the board cannot tell what it does and says so; the text is the pane | Needs you |
@@ -183,7 +184,6 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
   - It pings the phone like any Needs you card.
   - The app draws it with the flag, never the Done check (`cardStatusIcon`).
 - A heading that hands him work, such as "**Manual steps (only one):**", brings the lines under it.
-  - So the card shows the step itself, not only the heading.
 - Its card line shows the last line that Claude wrote.
 
 ## Every card in one format

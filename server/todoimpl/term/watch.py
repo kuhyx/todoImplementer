@@ -1,8 +1,8 @@
 """Keep each terminal card's status in its run state (`extra["term"]`), every `EVERY` seconds (DOCS-term.md).
 
 `board/status.compute` maps it to the card's one status. A change is published on the card's bus, so the page
-and the phone refresh. The watcher itself never starts, stops or types into a session; it only hands over what
-kuhy sent during a handoff (`deliver.flush`).
+and the phone refresh. The watcher never stops a session. It starts one only when something killed it
+(`revive.comeback`), and types only what kuhy sent during a handoff or such a comeback (`deliver.flush`).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.board import state as store
 
-from . import deliver, held, host, status
+from . import deliver, held, host, revive, status
 from .driver import STAGE
 
 if TYPE_CHECKING:
@@ -44,6 +44,8 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
     run_dir = root / card
     view = status.read(run_dir, alive=host.alive(card), now=now, screen=lambda: host.screen(card)).as_dict()
     seen = store.peek(run_dir)
+    if view["kind"] == "ended":
+        view |= revive.killed(run_dir, card, now, seen.extra.get(KEY) if seen is not None else None)
     if seen is not None and seen.stage == STAGE and seen.extra.get(KEY) == view:
         return False
     with lock or threading.Lock():
@@ -74,6 +76,7 @@ def start(root: Path, clock: Callable[[], float], publish: Callable[[str, dict[s
             for card in cards(root):
                 try:
                     refresh(root, card, clock(), publish, lock)
+                    revive.comeback(root, card, clock(), publish, lock)
                     hand_over(root, card, clock())
                 except Exception:
                     log.exception("term watch of %s failed", card)

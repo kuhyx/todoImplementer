@@ -47,7 +47,7 @@ def test_an_idle_card_resumes_and_one_cut_mid_turn_is_told_to_carry_on(tmp_path:
 def test_a_live_pane_a_quit_claude_or_another_stage_stay_as_they_are(
     tmp_path: Path, started: list, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _card(tmp_path, "aaaaaaaa-0", end_reason="prompt_input_exit")  # he quit it himself
+    _card(tmp_path, "aaaaaaaa-0", end_reason="prompt_input_exit", ended_at=5.0)  # he quit it himself
     _card(tmp_path, "bbbbbbbb-0", stage="done")  # Done ended the stage
     _card(tmp_path, "cccccccc-0")  # a deploy: tmux kept its session
     monkeypatch.setattr(host, "exists", lambda card: card == "cccccccc-0")

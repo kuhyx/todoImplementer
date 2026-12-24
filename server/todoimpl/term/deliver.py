@@ -1,14 +1,16 @@
 """How a message kuhy sends reaches a card's session: typed into its pane, or as the prompt that resumes it.
 
-A session the context cap ended takes neither while its continuation is on the way: the message is held and
-the watch gives it to the new session (`held.py`).
+A session the context cap ended takes neither while its continuation is on the way, nor does one the board just
+brought back after a kill until its input box is up: the message is held and the watch gives it to the new
+session (`held.py`).
 """
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
-from . import capped, driver, held, host, keys, runon, shellpane, status
+from . import capped, driver, held, host, keys, revive, runon, shellpane, status
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,8 +24,12 @@ def deliver(st: RunState, run_dir: Path, card: str, text: str) -> None:
     Raises RuntimeError when tmux refuses or no session exists.
     """
     with held.LOCK:
-        if capped.pending(status.read_term(run_dir).get("session_id")) or held.texts(run_dir):
+        pending = capped.pending(status.read_term(run_dir).get("session_id"))
+        if pending or held.texts(run_dir) or revive.starting(run_dir, card, time.time()):
             held.add(run_dir, text)  # after one that waits already, so they arrive in his order
+            return
+        if not host.alive(card):  # under the lock: the watch may bring a killed session back right now
+            _now(st, run_dir, card, text)
             return
     _now(st, run_dir, card, text)
 
