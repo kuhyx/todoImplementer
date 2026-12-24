@@ -18,6 +18,7 @@ from typing import Any
 
 STEP = 1800.0
 HOUR = 3600.0
+GRID = 600.0
 LOOK_BACK = int(21 * 24 * HOUR / STEP)
 HALF_LIFE = 7 * 24 * HOUR / STEP
 FADE = 24  # steps until the pace of now counts about a third
@@ -81,10 +82,12 @@ def forecast(
 
     `busy` is the number of sessions at work now, `typical` the usual number (None: not known, not counted).
     `points` hold `used` with its likely range `low`..`high`; `hits_at`, `hits_early` and `hits_late` say when each
-    of them reaches the limit, None when the reset comes first.
+    of them reaches the limit, None when the reset comes first. The line starts at the last full `GRID` s, so an
+    answer asked for again soon is the same one and costs the page nothing.
     """
     if not rows or end <= now or rows[-1]["used"] >= 1:
         return None
+    now = max(now - now % GRID, min(now, rows[-1]["at"]))
     burn = _burn(rows, now)
     if len(burn) < 24 * HOUR / STEP:
         return None

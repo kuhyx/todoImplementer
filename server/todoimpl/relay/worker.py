@@ -58,8 +58,8 @@ def sources(router: Router) -> dict[str, Source]:
     def read(path: str) -> Source:
         kept = getattr(router, "kept", {}).get(path)
         if kept is not None:  # never the last server's stored board: a ping compares two boards of this one
-            return lambda: bridge.data_of(kept.built())
-        return lambda: bridge.data_of(bridge.send(router, kinds.Call("GET", path)))
+            return kept.built
+        return lambda: bridge.send(router, kinds.Call("GET", path))
 
     return {name: read(path) for name, path in SNAP_PATHS.items()}
 

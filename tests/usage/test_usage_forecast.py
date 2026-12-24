@@ -61,3 +61,9 @@ def test_the_usual_number_of_sessions_needs_a_day(tmp_path: Path) -> None:
     assert history.typical_busy(tmp_path) is None
     history.note_busy(tmp_path, 4, NOON + DAY)
     assert history.typical_busy(tmp_path) == 4
+
+
+def test_an_answer_asked_for_again_soon_is_the_same_one() -> None:
+    rows = _days(0.01)
+    assert forecast(rows, NOON + 2 * DAY, NOON + 1) == forecast(rows, NOON + 2 * DAY, NOON + 500)
+    assert forecast(rows, NOON + 2 * DAY, NOON + 1) != forecast(rows, NOON + 2 * DAY, NOON + 700)

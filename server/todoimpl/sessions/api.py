@@ -126,8 +126,10 @@ class _View:
 def _view(*, lazy: bool = False) -> _View:
     """Scan, settle each status by whether its claude still runs, then lay the phone and page turns over it."""
     rows = phonestore.settle()
-    sessions, scanned = SCANNER.scan(projects_dir(), frozenset(rows), lazy=lazy, more=devices.projects())
     running = devices.running()
+    sessions, scanned = SCANNER.scan(
+        projects_dir(), frozenset(rows), lazy=lazy, more=devices.projects(), hot=running
+    )
     settled = live.settle(sessions, running)
     return _View(_with_turns(settled, rows, running), scanned, running, rows)
 
@@ -271,7 +273,7 @@ def _ordered(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def listing(runner: CommandRunner) -> dict[str, Any]:
     """Return the whole session list with the scan's cost (the GET body); `runner` asks git for repos."""
     started = time.perf_counter()
-    view = _view()
+    view = _view(lazy=True)
     marks = read_marks(marks_path())
     chains = Chains(view.sessions)
     ctx = sendguard.context(view.live, view.rows)
@@ -305,7 +307,7 @@ def board_sessions() -> tuple[list[Session], list[Session], Chains]:
     newer one continues (`cont-auto-` chains): the chain shows once, as its newest session (kuhy, 2026-12-15:
     "I cannot find yesterday's done cs2 session"; a done session used to leave the board altogether).
     """
-    view = _view(lazy=True)  # each second, for the relay and the page
+    view = _view(lazy=True)  # each few seconds, for the relay and the page
     marks = read_marks(marks_path())
     chains = Chains(view.sessions)
     shown: list[Session] = []

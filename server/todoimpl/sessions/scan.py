@@ -2,9 +2,12 @@
 
 The cache key is ``(mtime_ns, size)`` per path, so a warm scan costs one
 ``stat`` per file and nothing else. The live scanner keeps its cache in a file
-across restarts (``scanstore.py``). The board asks every second, so its scan is `lazy`:
-between two full walks (`WALK_EVERY` s) it looks only at folders that gained or lost a
-file and at transcripts written in the last `RECENT` s. Only top-level ``*.jsonl`` files count:
+across restarts (``scanstore.py``). The board and the list ask every few seconds, so their scan is `lazy`: it
+looks at every folder's own time, at the transcripts written in the last `FRESH` s and at those of the `hot`
+sessions (a claude runs them, or a phone turn does: nobody else writes to an old one). The ones of the last
+`RECENT` s are looked at each `WALK_EVERY` s, all of them each `FULL_EVERY` s. The sessions of a folder nothing
+changed in are kept too: with 11,900 transcripts in 1,540 folders this took a quarter of the server's CPU
+(kuhy, 2026-12-24: "as little ram and cpu as needed"). Only top-level ``*.jsonl`` files count:
 the ``<uuid>/`` subdirectories beside them hold subagent transcripts, which
 are not sessions anyone resumes. A headless transcript is read only when its id is
 one a phone or page turn started (`keep`, from `phonestore.py`); that parse is
@@ -16,18 +19,30 @@ from __future__ import annotations
 import os
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.sessions import parse, scanstore
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 _CacheKey = tuple[int, int]
-WALK_EVERY = 10.0  # a lazy scan sees a write to an older transcript at most this late
+FRESH = 3 * 3600.0
+WALK_EVERY = 10.0  # a lazy scan sees a write to a transcript of the last `RECENT` s at most this late
 RECENT = 2 * 86_400.0
+FULL_EVERY = 60.0  # and one to an older transcript
 _SUFFIX = ".jsonl"
+
+
+@dataclass(slots=True)
+class _Folder:
+    """One project folder as the last look saw it; `sessions` is None once a file in it changed."""
+
+    changed: int  # its own mtime_ns: moves when a file comes or goes
+    files: dict[str, _CacheKey]
+    sessions: list[parse.Session] | None = None
 
 
 class Scanner:
@@ -43,9 +58,12 @@ class Scanner:
         self._loaded = store is None
         self._dirty = False
         self._saved_at = float("-inf")
-        # The last walk: folder -> (its mtime_ns, its transcripts), of the projects dir it was made in.
-        self._folders: dict[str, tuple[int, dict[str, _CacheKey]]] = {}
-        self._walked: tuple[Path, float] | None = None
+        self._folders: dict[str, _Folder] = {}
+        self._where: dict[str, set[str]] = {}  # session id -> the folders it was seen in
+        self._keep: frozenset[str] = frozenset()  # of the last scan
+        self._projects: Path | None = None  # the projects dir the folders are of
+        self._full_at = self._walked_at = float("-inf")
+        self._gone = False  # a file left since the caches were last swept
 
     def _load(self) -> None:
         if not self._loaded and self._store is not None:
@@ -105,6 +123,8 @@ class Scanner:
                 del self._cache[path]
             for path in [p for p in self._kept if Path(p).stem in session_ids]:
                 del self._kept[path]
+            for folder in {f for sid in session_ids for f in self._where.get(sid, ())}:
+                self._folders.pop(folder, None)  # listed again by the next scan
 
     def scan(
         self,
@@ -113,67 +133,120 @@ class Scanner:
         *,
         lazy: bool = False,
         more: tuple[Path, ...] = (),
+        hot: Iterable[str] = (),
     ) -> tuple[dict[str, parse.Session], int]:
         """Return interactive sessions by id (and the `keep` ids, headless too), and how many files were examined.
 
         A session id that appears in two project directories (a moved repo)
-        keeps the most recently written transcript. `lazy` may be `WALK_EVERY` s
-        behind on a transcript nobody wrote to for `RECENT` s. `more` names the projects dirs mirrored
+        keeps the most recently written transcript. `lazy` may be `FULL_EVERY` s
+        behind on an old transcript of no `hot` session. `more` names the projects dirs mirrored
         from the other devices (`devices.py`).
         """
         with self._lock:
             self._load()
+            self._look(projects, more, lazy=lazy, hot=(*hot, *keep))
+            if keep != self._keep:
+                self._keep = keep
+                for folder in self._folders.values():
+                    folder.sessions = None
             found: dict[str, parse.Session] = {}
-            seen: set[str] = set()
-            cache = self._cache
-            for path, key in self._transcripts(projects, more, lazy=lazy):
-                seen.add(path)
-                if keep and path[path.rfind("/") + 1 : -len(_SUFFIX)] in keep:
-                    session = self._read_kept(path, key)
-                elif (hit := cache.get(path)) is not None and hit[0] == key:
-                    session = hit[1]
-                else:
-                    session = self._read(path, key)
-                if session is None:
-                    continue
-                previous = found.get(session.id)
-                if previous is None or previous.mtime_ns < session.mtime_ns:
-                    found[session.id] = session
-            for gone in self._cache.keys() - seen:
-                del self._cache[gone]
-                self._dirty = True
-            for gone in self._kept.keys() - seen:
-                del self._kept[gone]
+            for folder in self._folders.values():
+                if folder.sessions is None:
+                    folder.sessions = self._sessions(folder.files, keep)
+                for session in folder.sessions:
+                    previous = found.get(session.id)
+                    if previous is None or previous.mtime_ns < session.mtime_ns:
+                        found[session.id] = session
+            if self._gone or not lazy:
+                self._sweep()
             self._save()
-            return found, len(seen)
+            return found, sum(len(folder.files) for folder in self._folders.values())
 
-    def _transcripts(
-        self, projects: Path, more: tuple[Path, ...] = (), *, lazy: bool
-    ) -> list[tuple[str, _CacheKey]]:
-        """List ``(path, (mtime_ns, size))`` for every top-level transcript (call with the lock held)."""
+    def _sessions(self, files: dict[str, _CacheKey], keep: frozenset[str]) -> list[parse.Session]:
+        """Return the sessions of one folder's transcripts, from the caches where the file did not change."""
+        out = []
+        for path, key in files.items():
+            if keep and _id(path) in keep:
+                session = self._read_kept(path, key)
+            else:
+                session = self._read(path, key)
+            if session is not None:
+                out.append(session)
+        return out
+
+    def _sweep(self) -> None:
+        """Drop the cached reads of files that left."""
+        seen = {path for folder in self._folders.values() for path in folder.files}
+        for gone in self._cache.keys() - seen:
+            del self._cache[gone]
+            self._dirty = True
+        for gone in self._kept.keys() - seen:
+            del self._kept[gone]
+        self._gone = False
+
+    def _look(
+        self, projects: Path, more: tuple[Path, ...] = (), *, lazy: bool, hot: Iterable[str] = ()
+    ) -> None:
+        """Bring `_folders` up to what is on the disk (call with the lock held)."""
         now = time.monotonic()
-        walked = self._walked
-        full = not lazy or walked is None or walked[0] != projects or now - walked[1] >= WALK_EVERY
+        full = not lazy or self._projects != projects or now - self._full_at >= FULL_EVERY
+        since = FRESH
         if full:
-            self._walked = (projects, now)
-        old, self._folders = {} if full else self._folders, {}
-        recent_ns = time.time_ns() - int(RECENT * 1e9)
-        for folder in [found for place in (projects, *more) for found in _dirs(place)]:
+            self._projects, self._full_at, self._walked_at, self._gone = projects, now, now, True
+        elif now - self._walked_at >= WALK_EVERY:
+            self._walked_at, since = now, RECENT
+        old, self._folders = self._folders, {}
+        for path in [found for place in (projects, *more) for found in _dirs(place)]:
             # One unreadable or vanishing project dir skips that dir, not the scan.
             try:
-                changed = os.stat(folder).st_mtime_ns  # noqa: PTH116 - before the listing: a file added later shows
-                last = old.get(folder)
-                if last is None or last[0] != changed:
-                    self._folders[folder] = (changed, _files(folder))
-                    continue
-                for path, key in last[1].items():
-                    if key[0] >= recent_ns:
-                        st = os.stat(path)  # noqa: PTH116
-                        last[1][path] = (st.st_mtime_ns, st.st_size)
-                self._folders[folder] = last
+                changed = os.stat(path).st_mtime_ns  # noqa: PTH116 - before the listing: a file added later shows
+                last = old.get(path)
+                if full or last is None or last.changed != changed:
+                    self._folders[path] = self._listed(path, changed, last)
+                else:
+                    self._folders[path] = last
             except OSError:
-                continue
-        return [pair for _, files in self._folders.values() for pair in files.items()]
+                self._gone = True
+        self._gone = self._gone or len(old.keys() - self._folders.keys()) > 0
+        if not full:
+            self._restat(time.time_ns() - int(since * 1e9), hot)
+
+    def _listed(self, path: str, changed: int, last: _Folder | None) -> _Folder:
+        """List one folder; its sessions stay when its files are the ones of the last look."""
+        files = _files(path)
+        if last is not None and last.files == files:
+            last.changed = changed
+            return last
+        for name in files.keys() - (last.files.keys() if last is not None else ()):
+            self._where.setdefault(_id(name), set()).add(path)
+        self._gone = True
+        return _Folder(changed, files)
+
+    def _restat(self, since_ns: int, hot: Iterable[str]) -> None:
+        """Look at the transcripts written after `since_ns` and at those of the `hot` sessions."""
+        for folder in self._folders.values():
+            for path, key in folder.files.items():
+                if key[0] >= since_ns:
+                    _stat(folder, path)
+        for sid in hot:
+            for place in self._where.get(sid, ()):
+                folder, path = self._folders.get(place), f"{place}/{sid}{_SUFFIX}"
+                if folder is not None and path in folder.files:
+                    _stat(folder, path)
+
+
+def _id(path: str) -> str:
+    return path[path.rfind("/") + 1 : -len(_SUFFIX)]
+
+
+def _stat(folder: _Folder, path: str) -> None:
+    """Take over the file's version now; a file that just left goes with the folder's next listing."""
+    try:
+        st = os.stat(path)  # noqa: PTH116
+    except OSError:
+        return
+    if (key := (st.st_mtime_ns, st.st_size)) != folder.files[path]:
+        folder.files[path], folder.sessions = key, None
 
 
 def _dirs(projects: Path) -> list[str]:

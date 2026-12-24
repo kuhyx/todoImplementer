@@ -8,13 +8,35 @@ tutor's rules apply.
 
 ## Running it (code: `server/todoimpl/relay/`)
 
-The worker is a thread beside the HTTP server, started by `serve()` only when `TODOIMPL_RELAY=1` (tests never set
-it; the systemd unit needs `Environment=TODOIMPL_RELAY=1`). It needs crdt-sync's `~/.config/crdt-sync/firebase.json`,
-this app's own Firebase session `~/.config/todoImplementer/firebase_auth.json` (seed it once with crdt-sync's
-`python3 -m tool.seed_session --client-id ... --client-secret ... --app todoImplementer`) and the passphrase in
-`~/.config/crdt-sync/password`. Missing any of them, it serves nothing, the board banner (`alert` kind `relay`)
-names the cause, and it retries after 5 s, 15 s, then every 60 s. Snap nodes are polled: board every 1 s,
-sessions 5 s, usage and merges 10 s; when no phone has sent a request for 10 minutes, 4 times slower. The FCM pinger plugs into `Publisher(on_board=...)` and `notify_test`.
+The HTTP server runs `worker.py` in a thread.
+`serve()` starts it only when it finds `TODOIMPL_RELAY=1`.
+No test sets this value. `todoimplementer.service` sets it.
+`worker.py` needs three files:
+
+- `~/.config/crdt-sync/firebase.json`
+- `~/.config/todoImplementer/firebase_auth.json`
+- `~/.config/crdt-sync/password`
+
+This command of `crdt-sync` makes the second file:
+`python3 -m tool.seed_session --client-id ... --client-secret ... --app todoImplementer`
+
+If one file is not there, the board shows the cause (`alert` kind `relay`).
+`worker.py` waits 5 seconds and tries again.
+Then it waits 15 seconds. After that it waits one minute each time.
+
+`publisher.py` reads each node again and again:
+
+| Node | A phone asked in the last 10 minutes | No phone asked |
+|---|---|---|
+| `snap/board` | 1 s | 4 s |
+| `snap/sessions` | 5 s | 600 s |
+| `snap/usage`, `snap/merges` | 10 s | 600 s |
+
+The app sends `snapshot_refresh` when it starts.
+This makes `publisher.py` read all four nodes at once.
+It writes a node only when the node is new.
+`pinger.py` gets each new board from `Publisher(on_board=...)`.
+The app tests a message with `notify_test`.
 
 Live checks of a slot build (`phone_deploy.sh --slot`, `SYNC_NAMESPACE=sandbox/slotN`) run a scratch server with
 `TODOIMPL_RELAY_NAMESPACE=sandbox/slotN` (anything else outside `sandbox/<lowercase>` is refused): every path, the

@@ -1,7 +1,9 @@
 """Sealed snapshot nodes: snap/{board,usage,sessions,merges}, each exactly its GET body, then rev bumped.
 
-The worker reads each node from the Router on its own interval and writes it only when the JSON changed. The
-interval is short while a phone is looking (`touch`: it sent a request, as the app does when it starts). A
+The worker reads each node from the Router on its own interval and writes it only when its content tag changed
+(`http/pack.py`): an answer that stayed the same is not even decoded. The interval is short while a phone is
+looking (`touch`: it sent a request, as the app does when it starts); with none looking only the board, which the
+notifications come from, is read often, for the app asks for all of them when it starts (`refresh_all`). A
 client streams the clear `rev` counters and GETs a snap node when its counter moves. After a board write the
 `on_board` seam sees the old and the new board (the FCM pinger hooks in there,
 DOCS-native-app-relay-fcm.md "Notifications").
@@ -10,11 +12,13 @@ DOCS-native-app-relay-fcm.md "Notifications").
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from typing import TYPE_CHECKING, Any, Final
 
+from todoimpl.http.pack import content_tag, tag_of
+
+from . import bridge
 from .layout import META, NODES
 
 if TYPE_CHECKING:
@@ -22,17 +26,16 @@ if TYPE_CHECKING:
 
     from rtdb_relay.rtdb import Rtdb
 
-    type Source = Callable[[], dict[str, Any]]
+    from todoimpl.http.reply import Reply
+
+    type Source = Callable[[], Reply]
     type OnBoard = Callable[[dict[str, Any] | None, dict[str, Any]], Awaitable[None]]
 
 log = logging.getLogger("todoimpl.relay")
 INTERVALS: Final = {"board": 1.0, "usage": 10.0, "sessions": 5.0, "merges": 10.0}
 # With no phone or page open, over half of the server's CPU built nodes nobody read (kuhy, 2026-12-23).
-IDLE_INTERVALS: Final = {"board": 4.0, "usage": 40.0, "sessions": 20.0, "merges": 40.0}
+IDLE_INTERVALS: Final = {"board": 4.0, "usage": 600.0, "sessions": 600.0, "merges": 600.0}
 WATCHED_S: Final = 600.0  # a phone counts as looking this long after its last request
-# Fields that differ in every build of the same content. With them in the comparison each round sealed and sent
-# 225 KB of board and 2.5 MB of sessions that nobody had changed (kuhy, 2026-12-24).
-VOLATILE: Final = frozenset({"generated_at", "scan_ms", "scanned"})
 TICK: Final = 0.25  # no node is written more often than this
 
 
@@ -51,7 +54,7 @@ class Publisher:
         """Publish the nodes of `sources` (a subset of NODES) through `rtdb`."""
         self._rtdb, self._sources, self._on_board = rtdb, sources, on_board
         self._sleep, self._clock = sleep, clock
-        self._text: dict[str, str] = {}
+        self._tags: dict[str, str] = {}
         self._board: dict[str, Any] | None = None
         self.rev = dict.fromkeys(NODES, 0)
         self._lock = asyncio.Lock()
@@ -71,22 +74,24 @@ class Publisher:
                     self.rev[name] = value
         await self._rtdb.put("meta", META)
 
-    async def publish(self, name: str, *, force: bool = False) -> bool:
-        """Write snap/<name> when it changed (always when `force`); True when it was written."""
+    async def publish(self, name: str) -> bool:
+        """Write snap/<name> when it changed; True when it was written."""
         try:
-            value = await asyncio.to_thread(self._sources[name])
+            reply = await asyncio.to_thread(self._sources[name])
+            tag = tag_of(reply) or content_tag(reply.body)
+            if self._tags.get(name) == tag:
+                return False
+            value = await asyncio.to_thread(bridge.data_of, reply)
         except Exception as exc:  # noqa: BLE001 - one failing source must not stop the others
             log.warning("relay: cannot read %s: %s", name, exc)
             return False
-        told = {key: held for key, held in value.items() if key not in VOLATILE}
-        text = json.dumps(told, sort_keys=True, separators=(",", ":"))
         async with self._lock:
-            if not force and self._text.get(name) == text:
+            if self._tags.get(name) == tag:  # a refresh that came in meanwhile wrote it
                 return False
             await self._rtdb.put(f"snap/{name}", value)
             self.rev[name] += 1
             await self._rtdb.patch("rev", {name: self.rev[name]})
-            self._text[name] = text
+            self._tags[name] = tag
         if name == "board":
             previous, self._board = self._board, value
             if self._on_board is not None:
@@ -94,9 +99,9 @@ class Publisher:
         return True
 
     async def refresh_all(self) -> None:
-        """Republish every node (the `snapshot_refresh` kind: pull to refresh, first start)."""
+        """Read every node now and write the changed ones (the `snapshot_refresh` kind: pull to refresh, app start)."""
         for name in self._sources:
-            await self.publish(name, force=True)
+            await self.publish(name)
 
     def _intervals(self, now: float) -> Mapping[str, float]:
         looking = self._touched is not None and now - self._touched < WATCHED_S
