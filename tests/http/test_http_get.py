@@ -41,7 +41,9 @@ def test_version_matches_contract(live: Live) -> None:
 def test_board_task_usage_match_contracts(live: Live) -> None:
     board = call(live.port, "GET", "/api/board")
     validate("board", board.json())
-    assert board.headers["cache-control"] == "no-store"
+    assert board.headers["cache-control"] == "private, no-cache"  # asked each time, a 304 when unchanged
+    held = call(live.port, "GET", "/api/board", headers={"If-None-Match": board.headers["etag"]})
+    assert held.status == 304
     validate("task", call(live.port, "GET", f"/api/task/{live.backend.task_id}").json())
     validate("usage", call(live.port, "GET", "/api/usage").json())
     validate("plan-weeks", call(live.port, "GET", "/api/tokens/plan-weeks").json())

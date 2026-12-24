@@ -14,6 +14,7 @@ import time
 from typing import TYPE_CHECKING
 
 from todoimpl.todo_mcp.items import split_items
+from todoimpl.todo_mcp.model import is_absent
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
@@ -48,6 +49,7 @@ LABELS = frozenset(
 SHORT = 80
 PER_ROUND = 6  # notes fetched per refresh: a first start with 40 stale run dirs must not stall the board
 RETRY = 600.0  # seconds before a note that could not be fetched is asked for again
+GONE = 7200.0  # the same for a note the todo app says it does not have
 _SENTENCE = re.compile(r"(?<=[.!?])\s")
 
 
@@ -106,7 +108,7 @@ class RunTitles:
             except Exception as exc:  # noqa: BLE001 - a missing note must not stop the board's refresh
                 log.warning("run title: note %s not fetched: %s", note, exc)
                 with self._lock:
-                    self._retry[note] = now + RETRY
+                    self._retry[note] = now + (GONE if is_absent(exc) else RETRY)
                 continue
             items = split_items(task)
             with self._lock:

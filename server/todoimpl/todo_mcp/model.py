@@ -17,6 +17,11 @@ class UnreachableError(TodoError):
     """The todo MCP did not answer (timeout, refused, or errors while it was already failing); retry later."""
 
 
+def is_absent(error: Exception) -> bool:
+    """Say whether the todo app answered that it has no such note: asking again soon cannot help."""
+    return isinstance(error, TodoError) and "no live note with id" in str(error)
+
+
 def upstream_text(text: str) -> str:
     """Prefix a todo failure with its source, unless it already names the todo MCP ("not answering")."""
     return text if text.startswith("todo MCP") else f"todo MCP: {text}"

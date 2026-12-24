@@ -110,7 +110,7 @@ def test_get_lists_manual_sessions_in_the_contract_shape(live: Live, home: Path)
         (OTHER, "done", 4),
     ]
     assert HEADLESS not in {row["id"] for row in rows}
-    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "private, no-cache"
 
 
 def test_get_needs_no_token(live: Live, home: Path) -> None:

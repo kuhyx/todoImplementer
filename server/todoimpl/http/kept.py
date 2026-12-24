@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import atomic
 
+from .pack import tag_of, tagged
 from .reply import Reply, json_reply
 
 if TYPE_CHECKING:
@@ -54,7 +55,7 @@ class Kept:
             body = json.loads(self._store.read_bytes())
             if self._version is not None and "build" in body:
                 body["build"] = self._version
-            return json_reply(body)
+            return tagged(json_reply(body))
         return None
 
     def wrote(self) -> None:
@@ -91,8 +92,10 @@ class Kept:
             threading.Thread(target=self._run, name="kept-build", daemon=True).start()
 
     def _run(self) -> None:
-        reply = self._build()
+        reply = tagged(self._build())
         with self._cond:
+            if self._reply is not None and tag_of(reply) is not None and tag_of(reply) == tag_of(self._reply):
+                reply = self._reply  # the same content: a client that holds it gets a 304, nothing is packed again
             self._reply, self._seen = reply, self._running or 0
             self._running = None
             self._done += 1

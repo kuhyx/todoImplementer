@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.merge.store import MergeStore
-from todoimpl.todo_mcp.model import BODY_TTL, TodoError
+from todoimpl.todo_mcp.model import BODY_TTL, TodoError, is_absent
 
 from .note import is_umbrella
 
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.service")
 OPEN = ("todo", "in progress")
+ABSENT_FOR = 600.0  # seconds: a deleted note was asked for on every refresh, 9 times a minute (2026-12-24)
+_absent: dict[str, float] = {}  # note id -> when it may be asked for again
 
 
 def path() -> Path:
@@ -47,11 +50,13 @@ def notes(client: TodoClient, root: Path, listed: set[str]) -> list[Task]:
     """Return the open registered umbrella notes that `list_tasks` did not return (`listed` = their id8s)."""
     found = []
     for note_id in ids(root):
-        if note_id[:8] in listed:
+        if note_id[:8] in listed or _absent.get(note_id, 0.0) > time.monotonic():
             continue
         try:
             task = client.get_task(note_id[:8], max_age=BODY_TTL)
         except TodoError as exc:
+            if is_absent(exc):
+                _absent[note_id] = time.monotonic() + ABSENT_FOR
             log.warning("registered umbrella %s not fetched: %s", note_id, exc)
             continue
         if task.status in OPEN and is_umbrella(task.body):

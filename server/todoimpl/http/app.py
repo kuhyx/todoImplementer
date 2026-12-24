@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
-from . import device_push, peer, upload
+from . import device_push, pack, peer, upload
 from .auth import DEFAULT_ORIGINS, kept_token, new_token
 from .device_gate import Admission, Gate
 from .reply import Reply, unchanged
@@ -81,7 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(reply, SseReply):
             self._sse(reply)
         else:
-            self._send(gate.renew(unchanged(reply, self.headers.get("If-None-Match")), access))
+            fresh = unchanged(reply, self.headers.get("If-None-Match"))
+            self._send(gate.renew(pack.packed(fresh, self.headers.get("Accept-Encoding")), access))
 
     def _post(self) -> None:
         if (access := self._admit()) is None:

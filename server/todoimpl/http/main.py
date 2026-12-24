@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from todoimpl import modelfeed
+from todoimpl import memory, modelfeed
 from todoimpl.board.state import run_root
 from todoimpl.relay import worker as relay
 from todoimpl.runner import buildlock, disktmp
@@ -107,6 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if (why := sandboxguard.refusal()) is not None:
         print(f"todoimpl: refusing to start: {why}", file=sys.stderr)
         return 2
+    memory.tune()  # before the first thread: each would bring its own arena
     # `kill -USR2 <pid>` writes every thread's stack to the journal: a busy thread is found without ptrace,
     # which kuhy's PC refuses to non-root (yama ptrace_scope=1), so py-spy cannot attach.
     with contextlib.suppress(OSError, ValueError):  # a closed fd 2 skips it

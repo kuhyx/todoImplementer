@@ -30,6 +30,9 @@ INTERVALS: Final = {"board": 1.0, "usage": 10.0, "sessions": 5.0, "merges": 10.0
 # With no phone or page open, over half of the server's CPU built nodes nobody read (kuhy, 2026-12-23).
 IDLE_INTERVALS: Final = {"board": 4.0, "usage": 40.0, "sessions": 20.0, "merges": 40.0}
 WATCHED_S: Final = 600.0  # a phone counts as looking this long after its last request
+# Fields that differ in every build of the same content. With them in the comparison each round sealed and sent
+# 225 KB of board and 2.5 MB of sessions that nobody had changed (kuhy, 2026-12-24).
+VOLATILE: Final = frozenset({"generated_at", "scan_ms", "scanned"})
 TICK: Final = 0.25  # no node is written more often than this
 
 
@@ -75,7 +78,8 @@ class Publisher:
         except Exception as exc:  # noqa: BLE001 - one failing source must not stop the others
             log.warning("relay: cannot read %s: %s", name, exc)
             return False
-        text = json.dumps(value, sort_keys=True, separators=(",", ":"))
+        told = {key: held for key, held in value.items() if key not in VOLATILE}
+        text = json.dumps(told, sort_keys=True, separators=(",", ":"))
         async with self._lock:
             if not force and self._text.get(name) == text:
                 return False
