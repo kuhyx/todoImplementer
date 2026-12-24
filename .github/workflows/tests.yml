@@ -4,7 +4,7 @@ name: Tests
 # few seconds; this is the full check.
 on:
   push:
-    branches: [main, todo/072e36aa]
+    branches: [main]
     paths-ignore: ["app/**", "**/*.md"]
   pull_request:
     paths-ignore: ["app/**", "**/*.md"]
