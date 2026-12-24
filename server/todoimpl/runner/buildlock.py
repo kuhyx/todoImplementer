@@ -76,6 +76,10 @@ GRADLE_JVM = "-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCa
 TUNING = {
     "GRADLE_OPTS": f'-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs="{GRADLE_JVM}"',
     "CARGO_BUILD_JOBS": "4",
+    # ImageMagick may take all RAM by default: a sheet of 700 screenshots took 12 GB outside the queue and got
+    # killed, twice (2026-12-24). More than this goes to files in TMPDIR. `montage -limit` comes too late.
+    "MAGICK_MEMORY_LIMIT": "1GiB",
+    "MAGICK_MAP_LIMIT": "4GiB",
 }
 # A card's build waits at most this many seconds per call for its turn (buildlock.sh CAP, stall-buildlock):
 # then it exits 75, prints its place and who holds the slots; the same command run again keeps the place.

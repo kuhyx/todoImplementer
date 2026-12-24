@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 from runnerfakes import executable
 from todoimpl.runner import buildlock
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
+# gate_cap.sh's slice: the wrapper runs the tool as it is there (in_gate); the night run has these
+under_lock = pytest.mark.skipif(
+    "/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="a capped git hook skips the queue"
+)
 # A fake tool: logs its argv, whether it holds the build lock, and its niceness.
 PROBE = (
     '#!/bin/bash\nprintf "%s|held=%s|nice=%s\\n" "$*" "${TODOIMPL_BUILD_LOCK_HELD:-0}" "$(nice)"'
@@ -41,6 +43,7 @@ def _run(probe: tuple[Path, Path], *argv: str) -> str:
     return log.read_text().strip()
 
 
+@under_lock
 def test_t2488_fvm_flutter_runs_under_the_build_lock(probe: tuple[Path, Path]) -> None:
     assert (probe[0] / "fvm").exists()
     assert "held=1" in _run(probe, "fvm", "flutter", "build", "apk")
@@ -105,10 +108,12 @@ def test_38ffe144_other_packages_keep_one_engine_per_file(
     assert FAST not in _run(probe, "flutter", "test")
 
 
+@under_lock
 def test_t2490_a_build_runs_at_the_lowest_priority(probe: tuple[Path, Path]) -> None:
     assert _run(probe, "cargo", "build").endswith("|nice=19")
 
 
+@under_lock
 def test_t2497_a_build_lands_on_nice_19_from_a_negative_shim_niceness(probe: tuple[Path, Path]) -> None:
     # ananicy-cpp renices every bash, the shim too, to -4, and `nice -n 19` then started the build at 15.
     log = probe[1]
@@ -119,6 +124,7 @@ def test_t2497_a_build_lands_on_nice_19_from_a_negative_shim_niceness(probe: tup
     assert -20 + step >= 19  # the lowest niceness a shim can have still ends at 19
 
 
+@under_lock
 def test_t2498_a_suite_run_under_the_lock_still_probes_unlocked(
     probe: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -133,9 +139,12 @@ def test_gradle_reads_the_tuning_as_three_properties_with_room_for_r8() -> None:
     props = dict(word.removeprefix("-D").split("=", 1) for word in words)
     assert set(props) == {"org.gradle.daemon", "org.gradle.workers.max", "org.gradle.jvmargs"}
     flags = props["org.gradle.jvmargs"].split()
-    assert {"-Xmx3g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=256m"} == set(flags)
+    assert {"-Xmx3g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=256m"} == set(
+        flags
+    )
 
 
+@under_lock
 @pytest.mark.parametrize("own", [False, True])
 def test_a_card_opened_before_a_deploy_builds_with_the_new_gradle_flags(tmp_path: Path, own: bool) -> None:
     """9b61aed5: its environment is from its start, 69 s for a 42 s build; flags a caller chose itself stay."""
@@ -143,8 +152,21 @@ def test_a_card_opened_before_a_deploy_builds_with_the_new_gradle_flags(tmp_path
     fakebin, out = tmp_path / "fakebin", tmp_path / "opts"
     fakebin.mkdir()
     executable(fakebin / "flutter", f'#!/bin/bash\nprintf %s "$GRADLE_OPTS" > {out}\n')
-    old = "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx" + ("6g" if own else "3g")
+    old = "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx" + (
+        "6g" if own else "3g"
+    )
     env = {**os.environ, "PATH": f"{shims}:{fakebin}:/usr/bin:/bin", "GRADLE_OPTS": old}
     env.pop("TODOIMPL_BUILD_LOCK_HELD", None)
     subprocess.run([str(shims / "flutter"), "build", "apk"], env=env, check=True, timeout=20)
     assert out.read_text(encoding="utf-8") == (old if own else buildlock.TUNING["GRADLE_OPTS"])
+
+
+@pytest.mark.skipif(shutil.which("magick") is None, reason="needs ImageMagick")
+def test_a_card_gives_imagemagick_one_gb_of_ram() -> None:
+    """2026-12-24: without a limit one sheet of 700 screenshots took 12 GB of the cards' 18."""
+    env = {**os.environ, **buildlock.turn_env("c-0")}
+    done = subprocess.run(
+        ["magick", "-list", "resource"], env=env, capture_output=True, text=True, check=True, timeout=20
+    )
+    limits = dict(line.strip().split(": ", 1) for line in done.stdout.splitlines() if ": " in line)
+    assert (limits["Memory"], limits["Map"]) == ("1GiB", "4GiB")

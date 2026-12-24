@@ -90,4 +90,7 @@
 - `GRADLE_OPTS` beats `~/.gradle/gradle.properties`.
 - It cuts the `kartka` build from `50 s` to `42 s`.
 - `CARGO_BUILD_JOBS=4` gives `cargo` four jobs.
+- `MAGICK_MEMORY_LIMIT` gives `magick` `1 GB` of RAM.
+- With no limit, one run took `12 GB`.
+- `MAGICK_MAP_LIMIT` lets it use `4 GB` of disk next.
 - The board sets no `MAKEFLAGS`, since `make` runs one job.
