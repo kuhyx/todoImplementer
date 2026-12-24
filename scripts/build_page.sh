@@ -26,7 +26,11 @@ if [[ -z "${FORCE:-}" && -f build/web/main.dart.js && "$(cat "$stamp" 2>/dev/nul
 	exit 0
 fi
 rm -f "$stamp"
+start=$EPOCHSECONDS
 
 # canvaskit comes from this server, not from Google's CDN: the page also opens with no internet.
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
-printf '%s\n' "$key" >"$stamp"
+# Only a page this build wrote is stamped.
+if (($(stat -c %Y build/web/main.dart.js 2>/dev/null || echo 0) >= start)); then
+	printf '%s\n' "$key" >"$stamp"
+fi
