@@ -36,6 +36,9 @@ class _FakeLocalCopy implements LocalCopy {
   @override
   Future<void> saveSnapshot(String name, Json node) async =>
       _store['snap.$name'] = node;
+
+  @override
+  Future<void> flush() async {}
 }
 
 void main() {
@@ -64,6 +67,7 @@ void main() {
         send: fakeSend,
         read: () => throw StateError('offline'),
         moves: () => movesCtrl.stream,
+        gap: Duration.zero,
         local: local,
       );
 
@@ -88,6 +92,7 @@ void main() {
           'agent': {'ok': 5, 'busy': 1, 'failed': 0},
         },
         moves: () => movesCtrl.stream,
+        gap: Duration.zero,
         local: local,
       );
 
@@ -117,6 +122,7 @@ void main() {
           };
         },
         moves: () => movesCtrl.stream,
+        gap: Duration.zero,
         local: local,
       );
 

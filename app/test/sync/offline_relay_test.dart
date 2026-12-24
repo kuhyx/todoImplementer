@@ -169,6 +169,34 @@ void main() {
     expect(relay.cachedDetail('c1'), isNotNull);
   });
 
+  testWidgets('changed details come in one round a minute, four at a time', (
+    tester,
+  ) async {
+    final inner = _Slow();
+    final relay = OfflineRelay(
+      inner,
+      PrefsLocalCopy(prefs),
+      clock: tester.binding.clock.now,
+    );
+    final sub = relay.boards().listen((_) {});
+    List<Json> cards(int updated) => [
+      for (var i = 0; i < 6; i++) card('c$i', updated: updated),
+    ];
+    inner.push(boardJson(cards(1)));
+    await tester.pump();
+    expect(inner.waiting, hasLength(kPrefetchWidth));
+    await inner.answerAll(tester);
+    expect(inner.sent, hasLength(6));
+    // A change during the gap waits for the next round, board or no board.
+    inner.push(boardJson(cards(2)));
+    await tester.pump(const Duration(seconds: 59));
+    expect(inner.sent, hasLength(6));
+    await tester.pump(const Duration(seconds: 1));
+    await inner.answerAll(tester);
+    expect(inner.sent, hasLength(12));
+    await sub.cancel();
+  });
+
   test('[T2603] a full disk never fails a live answer', () async {
     final inner = FakeRelay()..outcomes['task_detail'] = const RelayOk({});
     final relay = OfflineRelay(inner, _FullDisk());
@@ -188,6 +216,31 @@ class _Flaky extends FakeRelay {
   Stream<Board> boards() {
     live.add(StreamController<Board>());
     return live.last.stream;
+  }
+}
+
+/// A relay that answers `task_detail` only when told to.
+class _Slow extends FakeRelay {
+  final waiting = <Completer<RelayOutcome>>[];
+
+  @override
+  Future<RelayOutcome> send(
+    String kind,
+    Json body, {
+    Duration? timeout,
+    String? rid,
+  }) {
+    if (kind != 'task_detail') return super.send(kind, body, rid: rid);
+    sent.add((kind, body));
+    waiting.add(Completer());
+    return waiting.last.future;
+  }
+
+  Future<void> answerAll(WidgetTester tester) async {
+    while (waiting.isNotEmpty) {
+      waiting.removeAt(0).complete(const RelayOk({'n': 1}));
+      await tester.pump();
+    }
   }
 }
 
@@ -221,4 +274,7 @@ class _FullDisk implements LocalCopy {
   @override
   Future<void> saveSnapshot(String name, Json node) async =>
       throw StateError('quota');
+
+  @override
+  Future<void> flush() async {}
 }

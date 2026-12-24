@@ -1,9 +1,9 @@
 /// Offline-first around any [BoardRelay] (T2603): the kept board shows
 /// before the first read and stays when the network drops (the live stream
-/// reconnects with backoff), every board sync stores the details of the
-/// cards that changed (one request at a time, a running card at most once
-/// per [kPrefetchGap], so the PC worker and mobile data are spared), and
-/// every `task_detail` answer is kept, so a drawer opens at once.
+/// reconnects with backoff), the details of the cards that changed are
+/// stored in one short round per [kPrefetchGap] (a request per change kept
+/// the phone's radio awake: 18 a minute, 2026-12-24), and every
+/// `task_detail` answer is kept, so a drawer opens at once.
 library;
 
 import 'dart:async';
@@ -18,8 +18,11 @@ import 'package:todo_implementer/sync/outbox.dart';
 /// How long one prefetch waits for the PC worker's answer.
 const kPrefetchPatience = Duration(seconds: 15);
 
-/// The least time between two prefetches of one card.
+/// The least time between two prefetch rounds.
 const kPrefetchGap = Duration(seconds: 60);
+
+/// Requests one round keeps in flight: the PC worker serves four reads at once.
+const kPrefetchWidth = 4;
 
 /// The first reconnect wait after the live board stream fails; it doubles
 /// up to [kRetryMax] and resets with the next board.
@@ -70,12 +73,14 @@ class OfflineRelay implements BoardRelay {
   /// Each card's `updated` on the newest board.
   final _updated = <String, int?>{};
 
-  /// When each card was last prefetched.
-  final _fetchedAt = <String, DateTime>{};
+  /// When the last prefetch round began.
+  DateTime? _roundAt;
 
-  final _queue = Queue<String>();
-  String? _inFlight;
-  bool _draining = false;
+  /// Starts the next round for the cards that changed during the gap: the
+  /// board may stay quiet after it.
+  Timer? _nextRound;
+
+  bool _fetching = false;
 
   @override
   Stream<Board> boards() {
@@ -131,6 +136,7 @@ class OfflineRelay implements BoardRelay {
       onCancel: () {
         _reshow = null;
         retry?.cancel();
+        _nextRound?.cancel();
         unawaited(back?.cancel());
         return sub?.cancel();
       },
@@ -148,32 +154,44 @@ class OfflineRelay implements BoardRelay {
     });
   }
 
+  bool _stale(TaskCard task) => task.updated == null
+      ? local.detail(task.id) == null
+      : local.stamp(task.id) != task.updated;
+
+  /// Fetches the details that changed, all of them in one round.
   void _prefetch(Board board) {
-    final now = _clock();
     for (final task in board.tasks) {
       _updated[task.id] = task.updated;
-      final kept = local.stamp(task.id);
-      final stale = task.updated == null
-          ? local.detail(task.id) == null
-          : kept != task.updated;
-      final last = _fetchedAt[task.id];
-      final recent = last != null && now.difference(last) < kPrefetchGap;
-      final waiting = _queue.contains(task.id) || _inFlight == task.id;
-      if (stale && !recent && !waiting) _queue.add(task.id);
     }
-    unawaited(_drain());
+    _nextRound?.cancel();
+    final now = _clock();
+    final last = _roundAt;
+    final since = last == null ? kPrefetchGap : now.difference(last);
+    if (since < kPrefetchGap || _fetching) {
+      final wait = since < kPrefetchGap ? kPrefetchGap - since : kPrefetchGap;
+      _nextRound = Timer(wait, () => _prefetch(board));
+      return;
+    }
+    final cards = Queue.of(board.tasks.where(_stale).map((t) => t.id));
+    if (cards.isEmpty) return;
+    _roundAt = now;
+    unawaited(_round(cards));
   }
 
-  Future<void> _drain() async {
-    if (_draining) return;
-    _draining = true;
-    while (_queue.isNotEmpty) {
-      final card = _inFlight = _queue.removeFirst();
-      _fetchedAt[card] = _clock();
-      await send('task_detail', {'card': card}, timeout: kPrefetchPatience);
+  Future<void> _round(Queue<String> cards) async {
+    _fetching = true;
+    Future<void> lane() async {
+      while (cards.isNotEmpty) {
+        final body = {'card': cards.removeFirst()};
+        await send('task_detail', body, timeout: kPrefetchPatience);
+      }
     }
-    _inFlight = null;
-    _draining = false;
+
+    try {
+      await [for (var i = 0; i < kPrefetchWidth; i++) lane()].wait;
+    } finally {
+      _fetching = false;
+    }
   }
 
   /// Runs one write to the kept copy; a full disk (the web build's

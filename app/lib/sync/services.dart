@@ -1,6 +1,8 @@
 /// Everything the app talks to, built once per start.
 library;
 
+import 'dart:async';
+
 import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
@@ -120,6 +122,7 @@ class AppServices {
       await SharedPreferences.getInstance(),
       mirror: backup.writeOutbox,
     );
+    AppLifecycleListener(onHide: () => unawaited(local.flush()));
     final drafts = newTaskDrafts;
     await backup.attach(local, switch (drafts) {
       final RawDrafts raw => raw,

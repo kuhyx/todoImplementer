@@ -71,10 +71,14 @@ On 2026-12-16 the node held 19,492 rids, since no code dropped them.
 The huge node broke the stream, so the phone got no card text.
 In use, the phone sent 410 asks in one hour.
 
-Publishing: the worker writes a `snap` node when its JSON changes, at most every 250 ms per node, then bumps
-`rev`. The app streams `rev` and `presence/workers`; it GETs a `snap` node
-when its counter moves (the live feed mirror, `watch/{dev}` and `live/{card}`, went in 2026-12: the phone's card sheet
-shows the card's session transcript instead). Offline-first (T2603, `app/lib/sync/offline_relay.dart`): the app keeps the last `snap/board`, `snap/sessions`, `snap/usage`, and every card's `task_detail` on disk (2 MB budget, oldest out), prefetches the details of cards whose `updated` moved on each board sync, one request at a time, and shows the kept copy before the live answer. The live board stream reconnects with backoff (2 s doubling to 60 s), so an offline error never blanks the kept board; a running card is prefetched at most once a minute. A `new_task` or `task_send` whose PUT failed (`offline`, never `timeout`) goes to an on-disk outbox, shows as an unsent card at once and is sent in order on the next board sync (T2604, `app/lib/sync/outbox.dart`). An entry with no id, or one whose id is no ULID (a restored backup's), gets a fresh ULID before it is sent: the worker never claims any other rid, so such a head waited unanswered for good, and since `rev` stays closed while a request is in flight, no list moved until a relaunch (c519e970-2). A `snapshot_refresh` request republishes every node (pull to refresh, first start).
+`Publishing`: the server writes a `snap` node when its data is new.
+It then adds one to the `rev` of that node.
+It leaves at least `250 ms` from one write of a node to the next.
+The app streams `rev` and `presence/workers`.
+It reads a `snap` node when the `rev` of that node moves.
+A `snapshot_refresh` makes the server write each node once more.
+The app sends it when you pull the list down.
+`DOCS-native-app-relay-phone.md` tells what the phone keeps and how it saves its charge.
 
 ## Sealing
 

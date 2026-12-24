@@ -22,7 +22,7 @@ void main() {
   var putFails = false;
   var drops = 0;
 
-  RtdbBoardRelay relay() => RtdbBoardRelay(
+  RtdbBoardRelay relay({Duration gap = Duration.zero}) => RtdbBoardRelay(
     client: RtdbClient(
       layout: kTodoImplLayout,
       databaseUrl: _db,
@@ -44,6 +44,7 @@ void main() {
     dev: 'dev1',
     watch: (rid) => (watches[rid] = StreamController<Object?>()).stream,
     moves: () => moves.stream,
+    gap: gap,
     clock: () => DateTime.fromMillisecondsSinceEpoch(1000),
   );
 
@@ -130,6 +131,32 @@ void main() {
     tree.remove(fullPath('snap/board'));
     moves.add(2);
     await pumpEventQueue();
+    expect(seen, ['a', 'b']);
+    unawaited(sub.cancel());
+  });
+
+  test('a write shows its board before the gap is over', () async {
+    final path = fullPath('snap/board');
+    tree[path] = boardJson([card('a')]);
+    final r = relay(gap: const Duration(minutes: 1));
+    final seen = <String>[];
+    final sub = r.boards().listen((b) => seen.add(b.tasks.single.id));
+    await pumpEventQueue();
+    tree[path] = boardJson([card('b')]);
+    Future<void> answer(String kind) async {
+      final out = r.send(kind, const {'card': 'c'});
+      await pumpEventQueue();
+      watches.values.last.add({
+        'result': {'ok': true, 'at': 1},
+      });
+      await out;
+      await pumpEventQueue();
+    }
+
+    moves.add(1);
+    await answer('task_detail');
+    expect(seen, ['a']);
+    await answer('task_ship');
     expect(seen, ['a', 'b']);
     unawaited(sub.cancel());
   });

@@ -147,6 +147,7 @@ void main() {
       },
       read: () async => reads.removeAt(0),
       moves: () => moves.stream,
+      gap: Duration.zero,
     );
     final got = <Object?>[];
     final sub = relay.usage().listen(got.add);
