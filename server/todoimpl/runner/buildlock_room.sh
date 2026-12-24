@@ -263,10 +263,17 @@ ahead_grows() {
 	if [[ "${1#* }" != held\ * ]]; then
 		if ((SMALL)); then echo "$SMALL_GROWS"; else grown "$1"; fi
 	elif ((SMALL)); then
-		if [[ "${1##* since }" > "$young" ]]; then echo "$SMALL_GROWS"; else echo 0; fi
+		if [[ "${1##* since }" > "$young" ]]; then small_left "${1%% *}" && echo "$LEFT"; else echo 0; fi
 	else
 		held_grows "$1"
 	fi
+}
+
+# small_left PID: set LEFT to the MB a young small job may still take: SMALL_GROWS less what its processes hold
+# now, which the free memory already lacks. Counted flat, four of them held 6 GB back and build slots stood empty.
+small_left() {
+	took "$1"
+	LEFT=$((SMALL_GROWS > TOOK ? SMALL_GROWS - TOOK : 0))
 }
 
 # other_lane: add to wait_turn's `need` what the other lane's young jobs may still take (an older build too would
@@ -282,6 +289,11 @@ other_lane() {
 		[[ "${line#* }" == held\ * && -d "/proc/${line%% *}" ]] || continue
 		((SMALL)) && busy=1
 		[[ "${line##* since }" > "$young" ]] || continue
-		if ((SMALL)); then need=$((need + $(grown "$line"))); else need=$((need + SMALL_GROWS)); fi
+		if ((SMALL)); then
+			need=$((need + $(grown "$line")))
+		else
+			small_left "${line%% *}"
+			need=$((need + LEFT))
+		fi
 	done
 }

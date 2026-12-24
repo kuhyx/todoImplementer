@@ -109,4 +109,6 @@ So these jobs now have their own line and four slots.
   It never takes a `--remote` run.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.
+  The queue takes off the RAM the job holds.
+  The free RAM counts that RAM already.
 - `buildlock.sh --queue` marks these jobs with `small`.

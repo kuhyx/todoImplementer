@@ -244,3 +244,19 @@ def test_an_expired_parked_place_is_removed(base: Path, env: dict[str, str]) -> 
         os.utime(path, (0, 0))
         assert _build(env, *argv).wait(timeout=15) == 0
         assert not path.exists()
+
+
+def test_a_young_small_job_counts_less_what_it_already_holds(base: Path, env: dict[str, str], in_parts: int) -> None:
+    """Counted flat, four young small jobs held 6 GB back that the free memory already lacked."""
+    used = buildroom.took(in_parts)[0]
+    small = base / "small.queue"
+    small.mkdir(parents=True, exist_ok=True)
+    path = small / f"{1:012d}"
+    path.write_text(f"{in_parts} held card-s (pnpm run lint) since {time.strftime(buildqueue.SINCE)}\n")
+    with _ticket(base, 1, "held", "make"):  # it may still take 3000, the build asks 3000
+        _pin(6000 + 1500 - used - 50)
+        build = _build(env, "cmake", "B")
+        time.sleep(0.8)
+        assert build.poll() is None
+        _pin(6000 + 1500 - used + 50)
+        assert build.wait(timeout=15) == 0
