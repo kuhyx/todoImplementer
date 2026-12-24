@@ -1,6 +1,6 @@
 """A free build slot is not enough: a build beside another one waits until memory holds it (2026-12-24).
 
-One `flutter test` takes up to 10 GB, so three slots took more than the board's 18 GB and the kernel killed
+One `flutter test` takes up to 8.6 GB, so three slots took more than the board's 18 GB and the kernel killed
 the cards' processes 2,788 times. The wrapper (`wait_turn`) and the board's own checks (`_short`) both look.
 """
 
@@ -57,6 +57,8 @@ def _ticket(base: Path, seq: int, state: str, command: str, since: str = "") -> 
 @pytest.fixture
 def env(base: Path, tmp_path: Path) -> dict[str, str]:
     """Return the environment of a card whose `cmake` and `flutter` go through the wrapper."""
+    if "/gatecap.slice/" in Path("/proc/self/cgroup").read_text():
+        pytest.skip("a capped git hook skips the queue")  # CI and a plain run do these
     shims = buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
@@ -121,7 +123,7 @@ def test_a_board_check_waits_for_memory_beside_another_build_then_goes(base: Pat
         ("make", "held", "make", LONG_AGO, 3000),
         ("make", "held", "make", "", 6000),
         ("make", "wait", "make", LONG_AGO, 6000),
-        ("make", "held", "/opt/flutter/bin/flutter --no-color test", "", 13000),
+        ("make", "held", "/opt/flutter/bin/flutter --no-color test", "", 11000),
         ("cd app && flutter test", "held", "flutter build apk", LONG_AGO, 5000),
         ("flutter build apk --dart-define=test", "held", "flutter tester", "", 6000),
     ],
@@ -158,3 +160,25 @@ def test_the_wrapper_and_the_board_see_the_same_room(monkeypatch: pytest.MonkeyP
         return shell > 0 and abs(shell - flutter_parts.room()) < 300
 
     _until(near, "the same room in both")
+
+
+def test_a_parked_place_another_process_looks_at_is_no_live_build(base: Path, env: dict[str, str]) -> None:
+    _pin(0)  # a live build ahead would make this one wait for memory
+    with _ticket(base, 1, "parked", "cmake") as place:  # the flock: a waiter's probe
+        old = time.time() - buildqueue.HOLD - 1
+        os.utime(place.name, (old, old))
+        assert _build(env, "cmake", "B").wait(timeout=15) == 0
+        wrapper = base / buildlock.WRAPPER
+        said = subprocess.run([wrapper, "--queue"], env=env, capture_output=True, text=True, timeout=20, check=True)
+        assert "card-1" not in said.stdout
+        assert [t.card for t in buildqueue.listing(base)] == []
+        assert Path(place.name).exists()
+
+
+def test_an_expired_parked_place_is_removed(base: Path, env: dict[str, str]) -> None:
+    for seq, argv in ((1, ["cmake", "B"]), (2, [str(base / buildlock.WRAPPER), "--queue"])):
+        path = base / buildqueue.QUEUE / f"{seq:012d}"
+        path.write_text(f"1 parked card-1 (cmake) since {LONG_AGO}\n")
+        os.utime(path, (0, 0))
+        assert _build(env, *argv).wait(timeout=15) == 0
+        assert not path.exists()

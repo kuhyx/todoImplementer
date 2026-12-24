@@ -153,7 +153,8 @@ def listing(base: Path) -> list[Ticket]:
             try:
                 fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                live.append(_parse(path))
+                if (found := _parse(path)).state != "parked":  # else another process only looks at the place
+                    live.append(found)
             else:
                 _settle(path, fh)
     return live
@@ -227,7 +228,7 @@ def _short(mine: Path, ahead: list[Path]) -> bool:
     need = 5000 if TESTS.search(_parse(mine).command) else 3000
     for found in live:
         if found.state == "wait" or found.since > young:
-            need += 10000 if TESTS.search(found.command) else 3000
+            need += 8000 if TESTS.search(found.command) else 3000
     own = Path("/proc/self/cgroup").read_text(encoding="utf-8").partition("0::")[2]
     manager = own.partition(".service/")[0]  # the user's systemd: a check runs in the slice below it
     return flutter_parts.room(f"{manager}.service/{PARENT}") < need

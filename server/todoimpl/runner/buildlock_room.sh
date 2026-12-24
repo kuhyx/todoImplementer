@@ -38,5 +38,5 @@ is_tests() {
 
 # grown LINE: print the MB a ticket's build may still take.
 grown() {
-	if is_tests "$1"; then echo 10000; else echo 3000; fi
+	if is_tests "$1"; then echo 8000; else echo 3000; fi
 }

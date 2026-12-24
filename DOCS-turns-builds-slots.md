@@ -25,8 +25,11 @@ So a build now needs a free slot and free RAM.
   It needs `3 GB`. A `flutter test` needs `5 GB`.
 - A young build takes more RAM for `25 s`.
   The next build leaves `3 GB` free for it.
-  It leaves `10 GB` free for a young `flutter test`.
+  It leaves `8 GB` free for a young `flutter test`.
   It leaves the same for each build in line in front of it.
+  A check on 2026-12-24 saw 23 test runs.
+  19 of 20 runs use less than `6.6 GB`.
+  The top run takes `8.6 GB`.
 - The PC tells the board its free RAM.
   The board's own cap can leave less. Then the build counts that.
 - A card checks the RAM once more each `2 s`.
@@ -52,3 +55,5 @@ Most cards made the next call in `15 s`. Some cards took `60 s`.
   The line then ranks this place as `high`.
   So its card gets the next free slot.
 - The PC never runs a fourth build for a late card.
+- Each card in the line reads each place.
+  This short read does not turn an old place into a build.

@@ -284,14 +284,19 @@ wait_turn() {
 			{ exec {fd}<"$f"; } 2>/dev/null || continue
 			line=""
 			read -r line <&"$fd" || true
-			if "$FLOCK" -n "$fd"; then
-				if [[ "$line" == *" board" ]]; then
-					skip+="$n "
-				elif parked_ticket "$f" "$line"; then
+			if [[ "${line#* }" == parked\ * ]]; then # judged by its line: another waiter's probe may hold its flock
+				if parked_ticket "$f" "$line"; then
 					card_rank "$line" # a parked place counts for HOLD s: then it keeps only its number
 					parked_ticket "$f" "$line" "$HOLD" &&
 						{ ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; } && ahead=$((ahead + 1))
-				else
+				elif "$FLOCK" -n "$fd"; then
+					rm -f "$f"
+				fi
+			elif "$FLOCK" -n "$fd"; then
+				read -r line <"$f" || true # it may have parked since we read it
+				if [[ "$line" == *" board" ]]; then
+					skip+="$n "
+				elif [[ "${line#* }" != parked\ * ]]; then
 					rm -f "$f"
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
@@ -334,11 +339,13 @@ drop_ticket() {
 
 # live_ticket: true when any ticket's owner is alive (waiting or building).
 live_ticket() {
-	local f fd
+	local f fd line
 	for f in "$QUEUE"/[0-9]*; do
 		[[ -e "$f" ]] || continue
 		{ exec {fd}<"$f"; } 2>/dev/null || continue
-		if ! "$FLOCK" -n "$fd"; then
+		line=""
+		read -r line <&"$fd" || true # a parked place is nobody's live ticket, locked or not
+		if [[ "${line#* }" != parked\ * ]] && ! "$FLOCK" -n "$fd"; then
 			exec {fd}<&-
 			return 0
 		fi
@@ -352,9 +359,13 @@ show_queue() {
 	for f in "$QUEUE"/[0-9]*; do
 		[[ -e "$f" ]] || continue
 		{ exec {fd}<"$f"; } 2>/dev/null || continue
-		if "$FLOCK" -n "$fd"; then
-			read -r line <&"$fd" || true
-			[[ "$line" == *" board" ]] || parked_ticket "$f" "$line" || rm -f "$f"
+		line=""
+		read -r line <&"$fd" || true
+		if [[ "${line#* }" == parked\ * ]]; then
+			parked_ticket "$f" "$line" || ! "$FLOCK" -n "$fd" || rm -f "$f"
+		elif "$FLOCK" -n "$fd"; then
+			read -r line <"$f" || true
+			[[ "$line" == *" board" || "${line#* }" == parked\ * ]] || rm -f "$f"
 		else
 			read -r line <"$f" || true
 			n=$((n + 1))
