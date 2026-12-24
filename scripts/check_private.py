@@ -69,7 +69,7 @@ class CleanFiles:
     """The hashes of file contents that held no denylisted value, kept between runs."""
 
     def __init__(self, root: Path) -> None:
-        """Load the hashes found with this script and denylist: the file name says which, so no others mix in."""
+        """Load the hashes found with this script and denylist; the file name says which."""
         git_dir = subprocess.run(  # noqa: S603 - fixed argv, no shell
             ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],  # noqa: S607
             check=True,
