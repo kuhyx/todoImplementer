@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
+import 'package:todo_implementer/sync/pace.dart';
 
 /// What the usage page needs from the relay.
 abstract interface class UsageRelay {
@@ -60,6 +61,9 @@ Json _cut(Json data) {
   return {...out, '_tables': meta};
 }
 
+/// The least time between two reads of the usage node.
+const kUsageGap = Duration(seconds: 3);
+
 /// Sends one request (production: `BoardRelay.send`).
 typedef Send = Future<RelayOutcome> Function(String kind, Json body);
 
@@ -77,6 +81,7 @@ class RtdbUsageRelay implements UsageRelay {
     required this.read,
     required this.moves,
     this.local,
+    this.gap = kUsageGap,
   });
 
   /// Request sender.
@@ -87,6 +92,9 @@ class RtdbUsageRelay implements UsageRelay {
 
   /// Emits when `rev/usage` moves.
   final Stream<int> Function() moves;
+
+  /// The least time between two reads.
+  final Duration gap;
 
   /// Optional local copy for offline snapshots.
   final LocalCopy? local;
@@ -113,31 +121,11 @@ class RtdbUsageRelay implements UsageRelay {
       yield kept;
     }
 
-    var last = kept;
-    try {
-      final first = await _fetch();
-      if (first != null) {
-        if (first != last) yield first;
-        last = first;
-        await _save(first);
-      }
-    } on Object {
-      // Swallow fetch error; kept page (if any) stays and stream re-reads
-      // on next moves event.
-    }
-    await for (final _ in moves()) {
-      try {
-        final next = await _fetch();
-        if (next != null) {
-          if (next != last) yield next;
-          last = next;
-          await _save(next);
-        }
-      } on Object {
-        // Swallow fetch error; kept page (if any) stays and stream re-reads
-        // on next moves event.
-      }
-    }
+    yield* Pace(gap).each(moves(), (_) async {
+      final next = await _fetch();
+      if (next != null) await _save(next);
+      return next;
+    });
   }
 
   static String _name(String path, String query) => 'tokens:$path?$query';

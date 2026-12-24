@@ -9,7 +9,9 @@ import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/pace.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
 typedef RequestWatch = Stream<Object?> Function(String rid);
@@ -22,6 +24,9 @@ typedef RevMoves = Stream<int> Function(String key);
 
 Stream<int> _still(String _) => const Stream.empty();
 
+/// The least time between two board reads (the PC page's own pace, T2692).
+const kBoardGap = Duration(seconds: 3);
+
 /// Board relay over Firebase RTDB.
 class RtdbBoardRelay implements BoardRelay {
   /// Creates the relay for this install's device [dev].
@@ -32,7 +37,9 @@ class RtdbBoardRelay implements BoardRelay {
     required this.moves,
     RevMoves? revOf,
     DateTime Function()? clock,
+    Duration gap = kBoardGap,
   }) : revOf = revOf ?? _still,
+       _pace = Pace(gap),
        _clock = clock ?? DateTime.now;
 
   /// Wires the relay to one shared stream, as the app runs it.
@@ -69,6 +76,8 @@ class RtdbBoardRelay implements BoardRelay {
 
   final DateTime Function() _clock;
 
+  final Pace _pace;
+
   Future<Board?> _fetch() async {
     final node = await client.get(fullPath('snap/board'));
     return node is Json ? Board.fromJson(node) : null;
@@ -77,11 +86,9 @@ class RtdbBoardRelay implements BoardRelay {
   @override
   Stream<Board> boards() async* {
     // First start: ask the worker to republish every node, then show what
-    // is there now; later boards arrive with each `rev/board` move.
+    // is there now; later boards arrive with the `rev/board` moves.
     unawaited(send('snapshot_refresh', const {}));
-    final first = await _fetch();
-    if (first != null) yield first;
-    await for (final _ in moves()) {
+    await for (final _ in _pace.reads(moves())) {
       final next = await _fetch();
       if (next != null) yield next;
     }
@@ -128,7 +135,10 @@ class RtdbBoardRelay implements BoardRelay {
       final answer = timeout == null
           ? result.future
           : result.future.timeout(timeout);
-      return outcomeOf(await answer);
+      final out = outcomeOf(await answer);
+      // What a write changed shows with the very next move.
+      if (callOf(kind, body)?.method == 'POST') _pace.hurry();
+      return out;
     } on TimeoutException {
       return RelayFailed(
         code: 'timeout',

@@ -376,4 +376,7 @@ class _FakeLocalCopy implements LocalCopy {
 
   @override
   Future<void> saveOutbox(List<Json> items) async {}
+
+  @override
+  Future<void> flush() async {}
 }
