@@ -34,6 +34,7 @@ FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 11
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
+WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file; the wrapper reads it too
 CGROUPS = Path("/sys/fs/cgroup")
@@ -55,7 +56,7 @@ ALONE = re.compile(
     r"""^@(?:TestOn(?!\(\s*['"]vm['"]\s*\))|Skip|Tags|Timeout|OnPlatform|Retry)\b|matchesGoldenFile""", re.MULTILINE
 )
 END = re.compile(
-    r"^\d+:\d\d (?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "
+    r"^(?:\d+:\d\d )?(?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "  # (the failures-only reporter shows no time)
     r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
 )
 
@@ -89,15 +90,16 @@ def _slow_files() -> int:
     return int(asked[1]) if asked else 0
 
 
-def _share(files: list[Path], parts: int, *, slow: bool = False) -> list[list[Path]]:
+def _share(files: list[Path], parts: int) -> list[list[Path]]:
     """Deal the files into parts that take about as long as each other, each part in path order.
 
-    A part runs one file at a time, so its real waits add up, and a widget test can only wait inside `runAsync`.
-    Dealt in turn, diet-guard's parts ran 18, 37, 24 and 20 s; by the `runAsync` calls in each file 25, 28, 23, 23.
-    `slow` files compute more than they wait. By those calls, tutor's ran 2, 19, 36 and 38 s; by size 28 s at most.
+    A part runs one file at a time. A long file has more to compute, and a widget test can only wait in real time
+    inside `runAsync`: one such call takes as long as `WAIT_BYTES` of test code. In the measured runs of kartka,
+    todo-app, diet-guard and tutor (2026-12-24) the longest part then took 1.14 times its fair share on average
+    and 1.25 at worst; by the size alone 1.22 and 1.51, by those calls alone 1.33 and 1.82.
     """
     texts = {f: f.read_text(encoding="utf-8") for f in files}
-    weights = {f: len(text) if slow else 1 + 10 * text.count("runAsync(") for f, text in texts.items()}
+    weights = {f: len(text) + WAIT_BYTES * text.count("runAsync(") for f, text in texts.items()}
     dealt: list[list[Path]] = [[] for _ in range(parts)]
     loads = [0] * parts
     for file in sorted(files, key=lambda f: (-weights[f], f)):
@@ -258,7 +260,7 @@ def main(command: list[str]) -> int:
         signal.signal(number, stop)
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         outs = [Path(tmp) / str(part) for part in range(parts)]
-        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts, slow=slow > 0), strict=True):
+        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts), strict=True):
             share = [str(f) for f in dealt]
             if coverage:  # (the last path wins)
                 share = [f"--coverage-path={out}.info", str(_bundle(dealt) or dealt[0])]

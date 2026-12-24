@@ -31,7 +31,8 @@ for path in [a.partition("=")[2] for a in sys.argv if a.startswith("--coverage-p
 print("00:01 +1: ran" + (" a failure [E]" if bad else ""))
 # The compact reporter names the skipped ones: "All other tests passed!", padded to the terminal's width.
 good = "All other tests passed!   " if "--reporter=compact" in sys.argv else "All tests passed!"
-print(f"00:02 +{{len(files) - bad}} ~1{{' -1' if bad else ''}}: " + ("Some tests failed." if bad else good))
+at = "" if "--reporter=failures-only" in sys.argv else "00:02 "
+print(f"{{at}}+{{len(files) - bad}} ~1{{' -1' if bad else ''}}: " + ("Some tests failed." if bad else good))
 sys.exit(bad)
 """
 
@@ -71,15 +72,16 @@ def _run(package: Path, *argv: str) -> tuple[subprocess.CompletedProcess[str], l
     return done, [json.loads(line) for line in log.read_text().splitlines()]
 
 
-def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package: Path) -> None:
+@pytest.mark.parametrize("reporter", ["--reporter=compact", "--reporter=failures-only"])
+def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package: Path, reporter: str) -> None:
     _files(package, 2 * flutter_parts.FILES_PER_PART)
-    done, runs = _run(package, "flutter", "test", "--reporter=compact")
+    done, runs = _run(package, "flutter", "test", reporter)
     assert done.returncode == 0
     assert len(runs) == 2
     assert sorted(f for r in runs for f in r["files"]) == sorted(
         str(f.relative_to(package)) for f in package.rglob("*_test.dart")
     )
-    assert all({"--experimental-faster-testing", "--reporter=compact"} <= set(r["argv"]) for r in runs)
+    assert all({"--experimental-faster-testing", reporter} <= set(r["argv"]) for r in runs)
     dirs = sorted((r["settings"].get("build-dir", ""), r["settings"].get("enable-web")) for r in runs)
     assert dirs == [("", None), ("build/part1", True)]
     assert f"+{2 * flutter_parts.FILES_PER_PART} ~2: All tests passed!" in done.stdout
@@ -121,17 +123,14 @@ def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_pat
     assert all(part == sorted(part) for part in dealt)
 
 
-def test_ee631500_slow_files_are_dealt_by_their_size(tmp_path: Path) -> None:
-    # tutor's four parts took 2, 19, 36 and 38 s with pictures in every test: few of its files wait, all compute.
+def test_ee631500_long_files_are_spread_even_when_one_file_waits(tmp_path: Path) -> None:
+    # By the `runAsync` calls alone, todo-app's three parts took 6, 28 and 32 s: few of its files wait, all compute.
     files = [tmp_path / f"a{n}_test.dart" for n in range(9)]
     for n, file in enumerate(files):
         file.write_text("await tester.runAsync(f);" if n == 0 else "expect(1, 1);\n" * (200 if n < 3 else 50))
-    waits, slow = (
-        [sorted(int(f.name[1]) for f in part) for part in flutter_parts._share(files, 2, slow=slow)]
-        for slow in (False, True)
-    )
-    assert waits == [[0], [1, 2, 3, 4, 5, 6, 7, 8]]
-    assert [sum(200 if n in {1, 2} else 50 for n in part if n) for part in slow] == [350, 350]
+    dealt = [sorted(int(f.name[1]) for f in part) for part in flutter_parts._share(files, 2)]
+    # The one wait weighs as much as 145 of these lines, so its part gets two short files less.
+    assert [sum({0: 145, 1: 200, 2: 200}.get(n, 50) for n in part) for part in dealt] == [445, 400]
 
 
 def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None:
