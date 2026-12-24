@@ -13,6 +13,9 @@ from .status import TERM, TERM_STAGE, term_kind, term_text
 if TYPE_CHECKING:
     from .state import RunState
 
+# term/status.py: his No at a permission prompt ended the turn. No reply says so, so an open sheet must.
+DECLINED = "You said No to a command, and Claude stopped there. Tell it what to do instead."
+
 PHONE_TEXT = "Plug in the Pixel: the app passed on the emulator and the install is staged"
 
 STUCK = {  # term/status.py kinds the board cannot read further: why, before what the terminal shows
@@ -101,7 +104,7 @@ def _term(run: RunState) -> Needs:
             return Needs("claude_question", why, "questions", 1, unseen=True)
         why = f"Allow this command? A message, or 2 minutes with no answer, means no. {text}".strip()
         return Needs("permission", why, "permission", 1, view.get("command"), unseen=True)
-    return Needs("claude_action", text or NO_REPLY, "action", 3)
+    return Needs("claude_action", text or NO_REPLY, "action", 3, unseen=text == DECLINED)
 
 
 def _red_checks(run: RunState) -> str:

@@ -7,7 +7,7 @@ from board_helpers import NOW, Note, ctx, run
 from contract_lib import validate
 from todoimpl.board import board
 from todoimpl.board.card import build_card, partial_of
-from todoimpl.board.needs import needs
+from todoimpl.board.needs import DECLINED, needs
 from todoimpl.board.state import RunState, SpecQuestion
 from todoimpl.runner.stream import last_tag_line
 
@@ -21,6 +21,14 @@ def test_t1100_claude_action_shows_the_last_a_line() -> None:
     assert (got.kind, got.category, got.effort) == ("claude_action", "action", 3)
     asked = needs(run(last_tag="Q", extra={"last_reply": "**Q:** which name?"}))
     assert (asked.text, asked.category, asked.effort) == ("which name?", "questions", 1)
+
+
+def test_21b9c44a_an_open_sheet_says_that_his_no_stopped_claude() -> None:
+    def shown(text: str) -> dict[str, object]:
+        return needs(run(stage="term", extra={"term": {"kind": "needs", "text": text}})).to_dict()
+
+    assert shown(DECLINED)["unseen"] is True  # no reply in the transcript holds it
+    assert "unseen" not in shown("run this for me")  # the sheet already shows the reply that says it
 
 
 def test_last_tag_line_forms() -> None:

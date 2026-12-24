@@ -17,10 +17,10 @@ Kinds, the first that fits wins:
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
   With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`.
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
-- `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still shows
-  the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
-- `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`), or his No at a permission prompt ended
-  it: Claude stops there and waits for his word (seen on 2.1.358, 2026-12-24).
+- `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still
+  shows the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
+- `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`), or his No at a permission prompt
+  ended it: Claude stops there and waits for his word (seen on 2.1.358, 2026-12-24).
 - `finished`: the turn ended with nothing for him.
 """
 
@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl.board.needs import DECLINED
 from todoimpl.tokens_api import paths
 
 from . import asking, capped, lastturn, needs
@@ -43,7 +44,6 @@ FILE = "term.json"
 FRESH = 10.0
 TEXT = 1500
 COMMAND = 4000  # a permission prompt's command: he reads it before he allows it
-DECLINED = "You said No to a command, and Claude stopped there. Tell it what to do instead."
 STARTUP = 30.0  # seconds a fresh session may take to reach its SessionStart hook
 # Claude Code's footer while background agents, shells or monitors of the session still run. Not `← N agents`:
 # that is the agent switcher, on every pane while any other session runs, idle ones too (kuhy, 2026-12-22,
@@ -106,6 +106,21 @@ def _newest(cwd: Path) -> Path | None:
     return max(times, key=times.__getitem__, default=None)
 
 
+def _prompt(term: dict[str, Any], mtime: float, screen: Callable[[], str] | None) -> View | None:
+    """Return the permission prompt the session waits at, or None; `mtime` = its last transcript write."""
+    note = term.get("notification") or {}
+    if note.get("type") != "permission_prompt" or float(note.get("at") or 0) < mtime - 1:
+        return None
+    sid, path = term.get("session_id"), term.get("transcript")
+    pane = screen() if screen is not None else None
+    if pane is not None and (ask := asking.read(pane)) is not None:
+        command = ask.command if len(ask.command) <= COMMAND else f"{ask.command[:COMMAND]}…"
+        return View("permission", ask.reason[:TEXT], sid, path, command, ask.id)
+    if pane is None or asking.other(pane):
+        return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
+    return None
+
+
 def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | None = None) -> View:
     """Return what the card's session does now; `alive` = its tmux pane still runs `claude`.
 
@@ -124,13 +139,8 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("working", "", sid, path)  # just started: no SessionStart yet
     mtime = transcript.stat().st_mtime
     state, reply = lastturn.once(transcript, lastturn.turn)
-    note = term.get("notification") or {}
-    if note.get("type") == "permission_prompt" and float(note.get("at") or 0) >= mtime - 1:
-        pane = screen() if screen is not None else None
-        if pane is not None and (ask := asking.read(pane)) is not None:
-            return View("permission", ask.reason[:TEXT], sid, path, ask.command if len(ask.command) <= COMMAND else f"{ask.command[:COMMAND]}…", ask.id)
-        if pane is None or asking.other(pane):
-            return View("permission", str(note.get("message") or "")[:TEXT], sid, path)
+    if (prompt := _prompt(term, mtime, screen)) is not None:
+        return prompt
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
     quiet = now - mtime
