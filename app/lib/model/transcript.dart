@@ -108,6 +108,37 @@ class TranscriptEntry {
   );
 }
 
+/// How far the running turn is.
+typedef TurnSteps = ({
+  /// Tool calls since the prompt.
+  int steps,
+
+  /// The tool that runs right now, null between two.
+  String? tool,
+
+  /// When the prompt was written.
+  DateTime? since,
+
+  /// Whether the prompt is among the entries; else the turn is longer.
+  bool whole,
+});
+
+/// The turn at the end of [entries]: nobody knows how many steps it will
+/// take, only how many it took.
+TurnSteps turnSteps(List<TranscriptEntry> entries) {
+  final prompt = entries.lastIndexWhere((e) => e.kind == EntryKind.prompt);
+  final turn = entries.sublist(prompt < 0 ? 0 : prompt);
+  final last = turn.lastOrNull;
+  return (
+    steps: turn.where((e) => e.kind == EntryKind.tool).length,
+    tool: last?.kind == EntryKind.tool && last?.output == null
+        ? last?.name
+        : null,
+    since: DateTime.tryParse(turn.firstOrNull?.ts ?? ''),
+    whole: prompt >= 0,
+  );
+}
+
 /// One page (`$defs/transcript`).
 @immutable
 class TranscriptPage {

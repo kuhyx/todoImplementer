@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 import 'package:todo_implementer/ui/sort_row.dart';
 
@@ -71,7 +72,7 @@ Future<void> _openSheet(WidgetTester tester, String id) async {
 void main() {
   testWidgets('waits for the PC with a loader', (tester) async {
     await _pump(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
   });
 
   for (final keyboard in [0.0, 300.0]) {
@@ -218,7 +219,7 @@ void main() {
     relay.gate = Completer();
     await tester.tap(find.byKey(const Key('session-unmark')));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
     relay.gate!.complete();
     await tester.pumpAndSettle();
     expect(relay.acts.first.$2, {

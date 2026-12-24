@@ -10,6 +10,8 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// Thumbnail edge in logical pixels.
 const double kThumb = 72;
@@ -100,9 +102,9 @@ class NoteThumb extends StatefulWidget {
 }
 
 class _ThumbState extends State<NoteThumb> {
-  late final Future<Uint8List?> _bytes = loadNoteImage(
-    widget.relay,
-    widget.image,
+  final _load = LoadSteps();
+  late final Future<Uint8List?> _bytes = _load.run(
+    () => loadNoteImage(widget.relay, widget.image),
   );
 
   Future<void> _open(Uint8List bytes) => showDialog<void>(
@@ -130,7 +132,7 @@ class _ThumbState extends State<NoteThumb> {
       builder: (_, snap) {
         final bytes = snap.data;
         if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(child: LoadRing(_load, size: AppSpacing.xl));
         }
         if (bytes == null) {
           return const Icon(

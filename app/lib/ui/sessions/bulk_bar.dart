@@ -8,7 +8,9 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 
@@ -18,7 +20,7 @@ class BulkBar extends StatelessWidget {
   const new({
     required this.ids,
     required this.commands,
-    required this.busy,
+    required this.load,
     required this.moveBlock,
     required this.outcome,
     required this.onRun,
@@ -33,8 +35,8 @@ class BulkBar extends StatelessWidget {
   /// Their resume commands, one per line.
   final String commands;
 
-  /// A request is in flight.
-  final bool busy;
+  /// The request in flight, null when none is.
+  final LoadSteps? load;
 
   /// The server's reason the first selected session cannot move to the
   /// board, or null when every one can.
@@ -54,7 +56,7 @@ class BulkBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final live = !busy && ids.isNotEmpty;
+    final live = load == null && ids.isNotEmpty;
     final wide = MediaQuery.sizeOf(context).width >= desktopWidth;
     final tooMany = ids.length > maxResume;
     final last = outcome;
@@ -109,13 +111,7 @@ class BulkBar extends StatelessWidget {
             ),
             sessionButton('select-all', Icons.select_all, onSelectAll),
             sessionButton('clear', Icons.close, onClear),
-            if (busy)
-              SizedBox.square(
-                dimension: AppSpacing.lg,
-                child: CircularProgressIndicator(
-                  semanticsLabel: spoken['wait'],
-                ),
-              ),
+            if (load case final load?) LoadRing(load, size: AppSpacing.lg),
             if (last != null)
               outcomeGlyph(last, key: const Key('bulk-outcome')),
             const SizedBox(width: AppSpacing.sm),

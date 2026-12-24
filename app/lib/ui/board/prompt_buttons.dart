@@ -6,7 +6,9 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// The prompt [card] offers to answer, by its id; null without one.
 String? promptOf(TaskCard card) =>
@@ -29,11 +31,15 @@ class PromptButtons extends StatefulWidget {
 
 class _PromptButtonsState extends State<PromptButtons> {
   String? _busy;
+  LoadSteps _load = LoadSteps();
 
   Future<void> _run(CardAction a) async {
-    setState(() => _busy = a.id);
+    setState(() {
+      _busy = a.id;
+      _load = LoadSteps();
+    });
     try {
-      await widget.onRun(a);
+      await _load.run(() => widget.onRun(a));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -43,13 +49,7 @@ class _PromptButtonsState extends State<PromptButtons> {
     final onPressed = _busy == null ? () => _run(a) : null;
     final key = Key('prompt-${a.id}');
     final child = _busy == a.id
-        ? SizedBox.square(
-            dimension: AppSpacing.md + AppSpacing.xs,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              semanticsLabel: a.id == 'allow' ? 'Allowing' : 'Denying',
-            ),
-          )
+        ? LoadRing(_load)
         : Text(a.id == 'allow' ? 'Allow' : 'Deny');
     return a.id == 'allow'
         ? FilledButton(key: key, onPressed: onPressed, child: child)
@@ -67,7 +67,12 @@ class _PromptButtonsState extends State<PromptButtons> {
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Wrap(
         spacing: AppSpacing.sm,
-        children: [for (final a in offered) _button(a)],
+        runSpacing: AppSpacing.xs,
+        children: [
+          for (final a in offered) _button(a),
+          if (_busy != null)
+            LoadProgress(_load, what: _busy == 'allow' ? 'Allow' : 'Deny'),
+        ],
       ),
     );
   }

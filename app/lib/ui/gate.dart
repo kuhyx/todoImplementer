@@ -14,6 +14,7 @@ import 'package:rtdb_relay/rtdb_relay.dart' show SignInOutcome;
 import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
@@ -21,6 +22,7 @@ import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/gateway/gateway_page.dart';
 import 'package:todo_implementer/ui/issues/issues_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 import 'package:todo_implementer/ui/track/track_page.dart';
 import 'package:todo_implementer/ui/usage/usage_page.dart';
@@ -47,7 +49,12 @@ class AppGate extends StatefulWidget {
 }
 
 class _AppGateState extends State<AppGate> {
-  late Future<bool> _session = widget.services.auth!.hasSession();
+  final _sessionLoad = LoadSteps(last: const []);
+  late Future<bool> _session = _sessionLoad.run(() async {
+    LoadSteps.current?.track(Steps.session);
+    return await widget.services.auth!.hasSession();
+  });
+  LoadSteps _keyLoad = LoadSteps(last: const []);
   late Future<bool> _open = _unlock();
   Object? _signInError;
   bool _busy = false;
@@ -89,8 +96,12 @@ class _AppGateState extends State<AppGate> {
   /// Unlocks the key; an Exception is an unreachable server, not a wrong
   /// key, so it schedules a retry instead of showing the lock.
   Future<bool> _unlock() async {
+    if (_keyLoad.isFinished) _keyLoad = LoadSteps(last: const []);
     try {
-      return await widget.services.gate!.unlock();
+      return await _keyLoad.run(() async {
+        final track = LoadSteps.current!.track(Steps.unlock);
+        return await track.run(widget.services.gate!.unlock);
+      });
     } on Exception {
       _unreachable = true;
       _keyRetry ??= Timer(_keyWait, _retryUnreachable);
@@ -169,14 +180,14 @@ class _AppGateState extends State<AppGate> {
       future: _session,
       builder: (context, session) {
         if (session.connectionState != ConnectionState.done) {
-          return const _Loading();
+          return _Loading(_sessionLoad);
         }
         if (!(session.data ?? false)) return _signInView();
         return FutureBuilder<bool>(
           future: _open,
           builder: (context, open) {
             if (open.connectionState != ConnectionState.done) {
-              return const _Loading();
+              return _Loading(_keyLoad);
             }
             if ((open.data ?? false) || _unreachable) {
               return _shell();
@@ -305,9 +316,11 @@ class _AppGateState extends State<AppGate> {
 }
 
 class _Loading extends StatelessWidget {
-  const new();
+  const new(this.steps);
+
+  final LoadSteps steps;
 
   @override
   Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+      Scaffold(body: Center(child: LoadProgress(steps)));
 }

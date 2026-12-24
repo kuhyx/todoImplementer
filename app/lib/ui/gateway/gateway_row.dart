@@ -4,7 +4,9 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// How the last press on a row went.
@@ -33,7 +35,7 @@ class GatewayRow extends StatefulWidget {
   /// Creates the row.
   const new({
     required this.conn,
-    required this.busy,
+    required this.load,
     required this.waiting,
     required this.outcome,
     required this.onOpen,
@@ -48,8 +50,11 @@ class GatewayRow extends StatefulWidget {
   /// The `connections` entry.
   final Json conn;
 
+  /// The press that runs, null when none does.
+  final LoadSteps? load;
+
   /// A press is running.
-  final bool busy;
+  bool get busy => load != null;
 
   /// The sign-in that waits for his approval, if one does.
   final Json? waiting;
@@ -168,10 +173,12 @@ class _GatewayRowState extends State<GatewayRow> {
               widget.onDashboard,
             ),
           _button('test', Icons.refresh, 'Test $name again', widget.onTest),
-          if (widget.busy || widget.waiting != null)
-            const SizedBox.square(
-              dimension: AppSpacing.md,
-              child: CircularProgressIndicator(strokeWidth: 2),
+          if (widget.load case final load?)
+            LoadProgress(load)
+          else if (widget.waiting != null)
+            const Icon(
+              Icons.hourglass_top,
+              semanticLabel: 'Waiting for the approval',
             ),
           if (widget.outcome case final out?)
             tapTip(

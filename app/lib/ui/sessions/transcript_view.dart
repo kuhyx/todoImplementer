@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show failureNote;
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -73,9 +74,10 @@ class _TranscriptViewState extends State<TranscriptView> {
       if (!feed.loaded) {
         final head = switch (feed.failure) {
           final f? => failureNote(f, key: const Key('transcript-failure')),
-          null => CircularProgressIndicator(
+          null => LoadProgress(
+            feed.first,
             key: const Key('transcript-wait'),
-            semanticsLabel: spoken['wait'],
+            what: 'the transcript',
           ),
         };
         final sent = feed.sent;
@@ -112,7 +114,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         itemCount: count,
         itemBuilder: (context, index) {
-          if (index < working) return _working();
+          if (index < working) return _Working(turnSteps(entries));
           final i = index - working;
           if (i < unsent.length) {
             return _unsent(unsent.length - 1 - i, unsent);
@@ -129,21 +131,6 @@ class _TranscriptViewState extends State<TranscriptView> {
         },
       );
     },
-  );
-
-  Widget _working() => Padding(
-    key: const Key('transcript-working'),
-    padding: const EdgeInsets.all(AppSpacing.sm),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox.square(
-        dimension: AppSpacing.md,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: spoken['working'],
-        ),
-      ),
-    ),
   );
 
   Widget _unsent(int n, List<String> unsent) => Padding(
@@ -349,13 +336,60 @@ class _OlderState extends State<_Older> {
     key: const Key('transcript-older'),
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      child: SizedBox.square(
-        dimension: AppSpacing.md,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: spoken['older'],
-        ),
-      ),
+      child: switch (widget.feed.olderLoad) {
+        final load? => LoadProgress(load, what: 'older messages'),
+        null => const SizedBox(height: AppSpacing.md),
+      },
+    ),
+  );
+}
+
+/// Claude's turn goes on. Nobody knows how many steps it will take, so there is
+/// no bar: the step it is at, the tool that runs and the time since the prompt.
+class _Working extends StatefulWidget {
+  const new(this.turn);
+
+  final TurnSteps turn;
+
+  @override
+  State<_Working> createState() => _WorkingState();
+}
+
+class _WorkingState extends State<_Working> {
+  final DateTime _seen = DateTime.now();
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  String get _words {
+    final (:steps, :tool, :since, :whole) = widget.turn;
+    final time = loadTime(DateTime.now().difference(since ?? _seen));
+    return [
+      'Claude is working',
+      if (steps > 0) whole ? 'step $steps' : 'over $steps steps',
+      ?tool,
+      whole ? time : 'over $time',
+    ].join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('transcript-working'),
+    padding: const EdgeInsets.all(AppSpacing.sm),
+    child: Text(
+      _words,
+      semanticsLabel: spoken['working'],
+      style: Theme.of(context).textTheme.bodySmall,
     ),
   );
 }

@@ -13,16 +13,19 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
+import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// The width from which every column shows at once, its tab as its head.
@@ -78,9 +81,12 @@ class BoardPage extends StatefulWidget {
 }
 
 class _BoardPageState extends State<BoardPage> {
-  late final Stream<Board> _boards = widget.relay.boards().map(
-    (b) => _live.value = b,
-  );
+  /// The wait for the first board.
+  final _wait = LoadSteps();
+
+  late final Stream<Board> _boards = _wait
+      .follow(widget.relay.boards())
+      .map((b) => _live.value = b);
 
   /// The board as last read, for the sheet that is open.
   final _live = ValueNotifier<Board?>(null);
@@ -213,11 +219,7 @@ class _BoardPageState extends State<BoardPage> {
     builder: (context, snap) {
       final read = snap.data;
       if (read == null) {
-        return const Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: 'Waiting for the PC',
-          ),
-        );
+        return Center(child: LoadProgress(_wait, what: 'the board'));
       }
       _openWanted(read);
       // a tap the PC's board shows as Done is no longer drawn by hand

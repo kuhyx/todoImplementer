@@ -106,6 +106,9 @@ class ImageAttach extends ChangeNotifier {
   /// The bytes of every item, item N being `[Image #N]` or `[File #N]`.
   List<Uint8List> get images => List.unmodifiable(_images);
 
+  /// How many items [upload] still has to send.
+  int get unsent => _ids.where((id) => id == null).length;
+
   /// Each item's file name, null for an image (drawn as a thumbnail).
   List<String?> get names => List.unmodifiable(_names);
 

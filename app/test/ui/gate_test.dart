@@ -14,6 +14,7 @@ import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 
 import '../support/fakes.dart';
@@ -244,11 +245,11 @@ void main() {
     pixel6a(tester);
     final services = Completer<AppServices>();
     await tester.pumpWidget(TodoImplementerApp(services: services.future));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
     services.complete(_services(auth: _Auth()..session = true));
     await tester.pump();
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.byType(LoadProgress), findsWidgets);
     await _settle(tester);
     expect(find.byType(BoardPage), findsOneWidget);
   });

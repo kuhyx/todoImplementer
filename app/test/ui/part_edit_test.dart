@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 import '../support/fakes.dart';
 
@@ -133,12 +134,7 @@ void main() {
     await tester.tap(_key('part-save-aaaa1111-0'));
     await tester.pump();
     expect(_name(tester, 'aaaa1111-0'), 'New title');
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is CircularProgressIndicator && w.value == null,
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(LoadProgress), findsOneWidget);
     relay.gate!.complete();
     await tester.pumpAndSettle();
     expect(relay.sent.last.$1, 'task_part_edit');

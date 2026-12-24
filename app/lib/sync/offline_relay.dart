@@ -12,6 +12,7 @@ import 'dart:collection';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/outbox.dart';
 
@@ -106,10 +107,10 @@ class OfflineRelay implements BoardRelay {
           _live = true;
           wait = retryAfter;
           unawaited(_keep(() => local.saveBoard(board.raw)));
-          _prefetch(board);
+          LoadSteps.aside(() => _prefetch(board));
           out.add(_withQueued(board.raw) ?? board);
           // The bare relay: an offline resend must not queue itself again.
-          unawaited(_outbox.drain(inner.send));
+          unawaited(LoadSteps.aside(() => _outbox.drain(inner.send)));
         },
         onError: (Object _) {},
         onDone: again,
@@ -129,7 +130,9 @@ class OfflineRelay implements BoardRelay {
         _reshow = reshow;
         back = restored?.listen((_) {
           reshow();
-          if (_live) unawaited(_outbox.drain(inner.send));
+          if (_live) {
+            unawaited(LoadSteps.aside(() => _outbox.drain(inner.send)));
+          }
         });
         connect();
       },

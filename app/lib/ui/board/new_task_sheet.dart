@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
@@ -19,6 +20,7 @@ import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/new_task_text.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 
 export 'package:todo_implementer/ui/board/new_task_text.dart';
@@ -56,7 +58,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   late RepoScope? _scope = widget.repo == null ? null : RepoScope.some;
   late final Set<String> _picked = {?widget.repo};
   late bool _open = widget.repo == null;
-  bool _busy = false;
+  LoadSteps? _load;
   RelayFailed? _failure;
   late final _draft = DraftKeeper(
     _body,
@@ -111,10 +113,16 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   };
 
   Future<void> _submit() async {
+    // Each image, then the task in each repo.
+    final load = LoadSteps(requests: _images.unsent + _targets().length);
     setState(() {
-      _busy = true;
+      _load = load;
       _failure = null;
     });
+    await load.run(_add);
+  }
+
+  Future<void> _add() async {
     final (title, body) = splitNote(_body.text);
     final (images, failed) = await _images.upload(
       (kind, b) => widget.relay.send(kind, b),
@@ -132,7 +140,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       if (out is RelayFailed) {
         widget.onError(out);
         setState(() {
-          _busy = false;
+          _load = null;
           _failure = out;
         });
         return;
@@ -144,7 +152,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       if (!mounted) return;
       widget.onError(failed);
       return setState(() {
-        _busy = false;
+        _load = null;
         _failure = failed;
       });
     }
@@ -161,19 +169,18 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       IconButton.filled(
         key: const Key('nt-send'),
         onPressed: ok ? _submit : null,
-        icon: _busy
-            ? const SizedBox.square(
-                dimension: AppSpacing.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.add_task, semanticLabel: 'Add'),
+        icon: switch (_load) {
+          final load? => LoadRing(load),
+          null => const Icon(Icons.add_task, semanticLabel: 'Add'),
+        },
       ),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
-    final ok = newTaskValid(_body.text) && _targets().isNotEmpty && !_busy;
+    final ok =
+        newTaskValid(_body.text) && _targets().isNotEmpty && _load == null;
     return Scaffold(
       appBar: AppBar(
         leading: const CloseButton(),
@@ -232,6 +239,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
             ),
             if (_failure case final failure?) failureWords(failure),
             // The demo's prompts are text: no pictures to attach there.
+            if (_load case final load?) LoadProgress(load, what: 'the task'),
             if (siteApp)
               Align(alignment: Alignment.centerRight, child: _send(ok))
             else

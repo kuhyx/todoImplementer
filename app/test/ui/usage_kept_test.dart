@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/usage/usage_page.dart';
 
 import '../support/fakes.dart';
@@ -51,7 +52,8 @@ void main() {
       };
     await _open(tester, relay);
     expect(find.text(r'$12.50'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // The only wait on the page is the refresh of what it already shows.
+    expect(find.byType(LoadProgress), findsOneWidget);
     expect(find.byKey(_refreshing), findsOneWidget);
     expect(find.bySemanticsLabel('Age'), findsOneWidget);
     relay.hold!.complete();

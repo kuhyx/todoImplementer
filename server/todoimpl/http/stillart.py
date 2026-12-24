@@ -55,9 +55,6 @@ text-overflow:ellipsis;flex:none}
 #still nav span{flex:1;display:flex}
 #still nav svg{box-sizing:content-box;padding:4px 20px;margin:24px auto;border-radius:16px}
 #still nav span:first-child svg{background:#463e3a;color:#b8862e}
-#still:after{content:"";position:absolute;inset:0 auto auto 0;height:3px;width:30%;background:#b8862e;opacity:0;
-animation:still 1.2s 1s infinite}
-@keyframes still{0%{opacity:1;transform:translateX(-100%)}to{opacity:1;transform:translateX(433%)}}
 """.replace("\n", "")
 
 # Places the tiles as `FitGrid` does: as many rows as fit at 0.6 of a tile's width, stretched to fill the page.

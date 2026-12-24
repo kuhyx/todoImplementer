@@ -14,7 +14,9 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
+import 'package:todo_implementer/sync/rtdb_board_relay.dart' show readNode;
 
 /// Every new `snap/sessions`, the current one first on listen.
 typedef SessionsFeed = Stream<SessionList> Function();
@@ -47,7 +49,7 @@ SessionsFeed rtdbSessionsFeed({
     while (stale && out.hasListener && !out.isPaused) {
       stale = false;
       try {
-        final node = await client.get(fullPath('snap/sessions'));
+        final node = await readNode(client, fullPath('snap/sessions'));
         if (node is Json && out.hasListener) {
           out.add(SessionList.fromJson(node));
           await local?.saveSnapshot('sessions', node).catchError((_) {});
@@ -251,7 +253,9 @@ String sentKey(String text) {
 /// does NOT show what I send").
 class TranscriptFeed extends ChangeNotifier {
   /// Creates the feed; nothing is read before [open].
-  new(this.id, this.send, {this.every = kTranscriptPoll});
+  /// [first] is a wait already under way (the card's), which it then ends.
+  new(this.id, this.send, {this.every = kTranscriptPoll, LoadSteps? first})
+    : first = first ?? LoadSteps();
 
   /// The session.
   final String id;
@@ -277,8 +281,14 @@ class TranscriptFeed extends ChangeNotifier {
   /// A turn runs: the poll goes on.
   bool running = false;
 
+  /// The wait for the first page.
+  LoadSteps first;
+
+  /// The wait for an older page, null while none is read.
+  LoadSteps? olderLoad;
+
   /// An older page is being read.
-  bool loadingOlder = false;
+  bool get loadingOlder => olderLoad != null;
 
   /// Messages sent from the sheet that no prompt read since holds yet,
   /// oldest first.
@@ -311,7 +321,10 @@ class TranscriptFeed extends ChangeNotifier {
 
   /// Reads the newest page and polls while its turn runs.
   Future<void> open() async {
-    final page = await _read(const {});
+    if (first.isFinished) first = LoadSteps(); // asked again after a failure
+    final page = identical(LoadSteps.current, first)
+        ? await _read(const {})
+        : await first.run(() => _read(const {}));
     if (page == null) return;
     _arrived(page.entries);
     entries = foldEntries(const [], page.entries);
@@ -327,10 +340,10 @@ class TranscriptFeed extends ChangeNotifier {
   /// Reads the page before the oldest one loaded (scrolling up).
   Future<void> older() async {
     if (!loaded || !more || loadingOlder || _closed) return;
-    loadingOlder = true;
+    final load = olderLoad = LoadSteps();
     notifyListeners();
-    final page = await _read({'before': _start});
-    loadingOlder = false;
+    final page = await load.run(() => _read({'before': _start}));
+    olderLoad = null;
     if (page == null) return;
     entries = foldEntries(page.entries, entries);
     _start = page.start;

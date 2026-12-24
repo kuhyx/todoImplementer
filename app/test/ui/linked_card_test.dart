@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 import '../support/fakes.dart';
 import '../support/session_fakes.dart';
@@ -109,7 +110,7 @@ void main() {
     expect(tester.binding.sendFramesToEngine, isFalse);
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.binding.sendFramesToEngine, isTrue);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
   });
 
   testWidgets("the server's still board stays longer than a loader's wait", (

@@ -10,9 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/open_url.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/gateway/gateway_row.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// How often a sign-in that waits for his approval is asked about.
 const kSigninPoll = Duration(seconds: 3);
@@ -47,7 +49,7 @@ class _GatewayPageState extends State<GatewayPage> {
   String _dashboard = '';
   RelayFailed? _failed;
   Timer? _timer;
-  final Set<String> _busy = {};
+  final Map<String, LoadSteps> _busy = {};
 
   /// Sign-ins waiting for his approval, by connection id.
   final Map<String, Json> _signins = {};
@@ -65,8 +67,11 @@ class _GatewayPageState extends State<GatewayPage> {
     super.dispose();
   }
 
+  LoadSteps _wait = LoadSteps();
+
   Future<void> _read() async {
-    final out = await widget.ask(const HttpCall.read(_list));
+    if (_wait.isFinished) _wait = LoadSteps();
+    final out = await _wait.run(() => widget.ask(const HttpCall.read(_list)));
     if (!mounted) return;
     setState(() {
       switch (out) {
@@ -97,11 +102,12 @@ class _GatewayPageState extends State<GatewayPage> {
 
   /// Runs one press on [id]: its row is busy until the answer.
   Future<RelayOutcome> _press(String id, String verb, Json body) async {
+    final load = LoadSteps();
     setState(() {
-      _busy.add(id);
+      _busy[id] = load;
       _outcomes.remove(id);
     });
-    final out = await _post(id, verb, body);
+    final out = await load.run(() => _post(id, verb, body));
     if (mounted) {
       setState(() {
         _busy.remove(id);
@@ -196,7 +202,7 @@ class _GatewayPageState extends State<GatewayPage> {
     return GatewayRow(
       key: Key('gw-$id'),
       conn: conn,
-      busy: _busy.contains(id),
+      load: _busy[id],
       waiting: _signins[id],
       outcome: _outcomes[id],
       onOpen: widget.open,
@@ -227,9 +233,7 @@ class _GatewayPageState extends State<GatewayPage> {
       ],
     ),
     body: switch (_rows) {
-      null when _failed == null => const Center(
-        child: CircularProgressIndicator(),
-      ),
+      null when _failed == null => Center(child: LoadProgress(_wait)),
       final rows => ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [

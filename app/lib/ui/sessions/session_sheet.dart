@@ -18,9 +18,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/session_buttons.dart';
 import 'package:todo_implementer/ui/sessions/session_compose.dart';
 import 'package:todo_implementer/ui/sessions/session_details.dart';
@@ -82,9 +84,9 @@ class SessionSheet extends StatefulWidget {
 }
 
 class _SessionSheetState extends State<SessionSheet> {
-  bool _busy = false;
+  LoadSteps? _load;
   bool _copied = false;
-  bool _talking = false;
+  LoadSteps? _talking;
   bool _sent = false;
 
   /// The panel over the bar is open.
@@ -153,31 +155,35 @@ class _SessionSheetState extends State<SessionSheet> {
   }
 
   Future<void> _run(SessionVerb verb, {bool unmark = false}) async {
+    final load = LoadSteps();
     setState(() {
-      _busy = true;
+      _load = load;
       _outcome = null;
     });
-    final out = await widget.perform(verb, [widget.session.id], unmark: unmark);
+    final out = await load.run(
+      () => widget.perform(verb, [widget.session.id], unmark: unmark),
+    );
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _load = null;
       _outcome = out;
     });
   }
 
   Future<void> _talk(String kind, Json body, {String? prompt}) async {
+    final load = LoadSteps();
     setState(() {
-      _talking = true;
+      _talking = load;
       _outcome = null;
     });
-    final out = await widget.call(kind, body);
+    final out = await load.run(() => widget.call(kind, body));
     final gone =
         kind == kSessionSend &&
         (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued);
     if (gone) await _draft.sent();
     if (!mounted) return;
     setState(() {
-      _talking = false;
+      _talking = null;
       _outcome = out;
       if (gone) {
         _text.clear();
@@ -212,7 +218,7 @@ class _SessionSheetState extends State<SessionSheet> {
     final size = MediaQuery.sizeOf(context);
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final wide = size.width >= desktopWidth;
-    final live = !_busy;
+    final live = _load == null;
     final outcome = _outcome;
     return SafeArea(
       child: Padding(
@@ -286,23 +292,21 @@ class _SessionSheetState extends State<SessionSheet> {
                     ),
                   ],
                 ),
+              if (_talking ?? _load case final load?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: LoadProgress(load, what: 'the session'),
+                ),
               SessionCompose(
                 session: s,
                 text: _text,
                 images: _images,
-                busy: _talking,
+                load: _talking,
                 sent: _sent,
                 onSend: () => unawaited(_send()),
                 onStop: () =>
                     unawaited(_talk(kSessionStop, stopBody(widget.session.id))),
                 tail: [
-                  if (_busy)
-                    SizedBox.square(
-                      dimension: AppSpacing.lg,
-                      child: CircularProgressIndicator(
-                        semanticsLabel: spoken['wait'],
-                      ),
-                    ),
                   if (outcome != null)
                     outcomeGlyph(outcome, key: const Key('session-outcome')),
                   MoreButton(

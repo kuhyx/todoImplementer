@@ -5,6 +5,7 @@ import 'package:todo_implementer/shell/error_tile.dart';
 import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/site/site_shell.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
@@ -23,12 +24,14 @@ void main() {
   }
   final page = pageEnv;
   if (page?.path == '/') firstPicture.hold(still: page!.still);
+  final start = LoadSteps(last: const []);
   runApp(
     TodoImplementerApp(
+      start: start,
       address: bar == null ? null : PageAddress(bar),
       nightLock: page == null,
       services: page == null
-          ? AppServices.open(FirebaseConfig.compiled)
+          ? start.run(() => AppServices.open(FirebaseConfig.compiled))
           : Future.value(AppServices.page(page)),
     ),
   );

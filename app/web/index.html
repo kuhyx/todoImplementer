@@ -18,8 +18,58 @@
 
   <title>todoImplementer</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(360px,90vw);
+      padding:8px 12px;border-radius:12px;font:12px/17px Roboto,sans-serif;background:#f3eeeb;color:#4f4540;
+      pointer-events:none;opacity:0;animation:load 0s .4s forwards}
+    #still~#load{top:auto;bottom:88px;transform:translate(-50%);animation-delay:1s}
+    #load p{margin:0;display:flex;justify-content:space-between}
+    #load i{display:block;height:4px;margin:4px 0;border-radius:2px;background:#d6ccc6}
+    #load b{display:block;height:100%;width:0;border-radius:2px;background:#8a5f12}
+    @media(prefers-color-scheme:dark){body{background:#211d1b}#load,#still~#load{background:#38312e;color:#eceae9}#load i{background:#5a4f4a}
+      #load b{background:#e0a63c}}
+    @keyframes load{to{opacity:1}}
+  </style>
 </head>
 <body>
+  <div id="load" role="status"><p><span></span><span></span></p><i><b></b></i><p></p></div>
+  <script>
+    // How far the page is before the app draws, in the look of `lib/ui/load_progress.dart`: a step is done when the
+    // browser has its file, the last one with the app's first picture.
+    (() => {
+      const box = document.getElementById('load'), [count, time] = box.querySelectorAll('span');
+      const left = new Map([
+        ['/flutter_bootstrap.js', 'Getting the starter'],
+        ['/main.dart.js', 'Downloading the app'],
+        ['/canvaskit.wasm', 'Downloading the drawing engine'],
+        ...(document.querySelector('meta[name="todoimpl-csrf"]') ? [['/api/board', 'Reading the board']] : []),
+        ['', 'Starting the app'],
+      ]);
+      const total = left.size;
+      const draw = () => {
+        const done = total - left.size;
+        count.textContent = `Step ${done + 1} of ${total}`;
+        time.textContent = `${Math.floor(performance.now() / 1000)} s`;
+        box.querySelector('b').style.width = `${(100 * done) / total}%`;
+        box.lastChild.textContent = left.values().next().value;
+      };
+      const seen = new PerformanceObserver((list) => {
+        for (const {name} of list.getEntries()) {
+          const path = new URL(name).pathname;
+          for (const file of left.keys()) if (file && path.endsWith(file)) left.delete(file);
+        }
+        draw();
+      });
+      seen.observe({type: 'resource', buffered: true});
+      const tick = setInterval(draw, 1000);
+      addEventListener('flutter-first-frame', () => {
+        seen.disconnect();
+        clearInterval(tick);
+        box.remove();
+      }, {once: true});
+      draw();
+    })();
+  </script>
   <script>
     // Reads what the page opens with while the engine loads: the board, and for `#task=<id>` the card and its
     // session's transcript. `lib/sync/early_client.dart` takes each answer once; what nobody took in 10 s is

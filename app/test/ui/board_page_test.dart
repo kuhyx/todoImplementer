@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 import '../support/fakes.dart';
 
@@ -67,7 +68,7 @@ void main() {
 
   testWidgets('waits for the PC with a loader', (tester) async {
     await _pump(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
   });
 
   for (final keyboard in [0.0, 300.0]) {

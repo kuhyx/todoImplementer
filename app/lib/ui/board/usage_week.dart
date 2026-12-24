@@ -11,7 +11,9 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/usage_week_painter.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 const double _week = 7 * 86400.0;
@@ -80,10 +82,13 @@ class _UsageWeekState extends State<UsageWeek> {
     unawaited(_read());
   }
 
+  LoadSteps _load = LoadSteps();
+
   Future<void> _read() async {
     final read = widget.older;
     if (read == null) return;
-    final out = await read();
+    _load = LoadSteps();
+    final out = await _load.run(read);
     if (!mounted) return;
     setState(() {
       switch (out) {
@@ -179,12 +184,11 @@ class _UsageWeekState extends State<UsageWeek> {
           icon: const Icon(Icons.refresh, color: AppPalette.danger),
         )
       else if (_all == null)
-        Semantics(
-          label: 'Reading the older weeks from the PC',
-          child: const SizedBox.square(
-            key: Key('usage-week-loading'),
-            dimension: AppSpacing.md,
-            child: CircularProgressIndicator(strokeWidth: 2),
+        Flexible(
+          child: LoadProgress(
+            _load,
+            key: const Key('usage-week-loading'),
+            what: 'the older weeks',
           ),
         )
       else ...[

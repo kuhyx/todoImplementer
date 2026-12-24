@@ -11,6 +11,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/pace.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
@@ -23,6 +24,17 @@ typedef BoardMoves = Stream<int> Function();
 typedef RevMoves = Stream<int> Function(String key);
 
 Stream<int> _still(String _) => const Stream.empty();
+
+/// Reads and opens the node at [path], step by step for the wait around it.
+Future<Object?> readNode(RtdbClient client, String path) async {
+  final track = LoadSteps.current?.track(Steps.phoneRead);
+  if (track == null) return await client.get(path);
+  try {
+    return await track.run(() => client.get(path));
+  } finally {
+    track.done();
+  }
+}
 
 /// The least time between two board reads (the PC page's own pace, T2692).
 const kBoardGap = Duration(seconds: 3);
@@ -79,7 +91,7 @@ class RtdbBoardRelay implements BoardRelay {
   final Pace _pace;
 
   Future<Board?> _fetch() async {
-    final node = await client.get(fullPath('snap/board'));
+    final node = await readNode(client, fullPath('snap/board'));
     return node is Json ? Board.fromJson(node) : null;
   }
 
@@ -87,7 +99,7 @@ class RtdbBoardRelay implements BoardRelay {
   Stream<Board> boards() async* {
     // First start: ask the worker to republish every node, then show what
     // is there now; later boards arrive with the `rev/board` moves.
-    unawaited(send('snapshot_refresh', const {}));
+    unawaited(LoadSteps.aside(() => send('snapshot_refresh', const {})));
     await for (final _ in _pace.reads(moves())) {
       final next = await _fetch();
       if (next != null) yield next;
@@ -95,7 +107,7 @@ class RtdbBoardRelay implements BoardRelay {
   }
 
   Future<List<MergeSuggestion>> _fetchMerges() async {
-    final node = await client.get(fullPath('snap/merges'));
+    final node = await readNode(client, fullPath('snap/merges'));
     return node is Json ? mergesOf(node) : const [];
   }
 
@@ -120,18 +132,29 @@ class RtdbBoardRelay implements BoardRelay {
     final now = _clock();
     rid ??= ulid(now: now);
     final result = Completer<Json>();
+    final track = LoadSteps.current?.track(Steps.phoneRequest);
     final sub = watch(rid).listen((node) {
-      final r = node is Json ? objOr(node, 'result') : null;
-      if (r != null && !result.isCompleted) result.complete(r);
+      if (node is! Json) return;
+      final r = objOr(node, 'result');
+      if (r != null) {
+        track?.done();
+        if (!result.isCompleted) result.complete(r);
+      } else if (node['claim'] != null) {
+        track?.at(LoadStep.work);
+      } else if (node['req'] != null) {
+        track?.at(LoadStep.claim);
+      }
+    });
+    Future<Object?> put() => client.put(fullPath('requests/$rid/req'), {
+      'kind': kind,
+      'dev': dev,
+      'created': {'.sv': 'timestamp'},
+      'sent_at': now.millisecondsSinceEpoch,
+      'body': body,
     });
     try {
-      await client.put(fullPath('requests/$rid/req'), {
-        'kind': kind,
-        'dev': dev,
-        'created': {'.sv': 'timestamp'},
-        'sent_at': now.millisecondsSinceEpoch,
-        'body': body,
-      });
+      await (track == null ? put() : track.run(put));
+      track?.at(LoadStep.claim);
       final answer = timeout == null
           ? result.future
           : result.future.timeout(timeout);
@@ -149,6 +172,7 @@ class RtdbBoardRelay implements BoardRelay {
       // `on Object`: transport Errors and Exceptions both reach the user.
       return RelayFailed(code: 'offline', error: '$error', retry: true);
     } finally {
+      track?.done();
       await sub.cancel();
     }
   }

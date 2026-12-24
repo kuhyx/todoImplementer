@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/model/transcript.dart';
@@ -194,6 +195,32 @@ void main() {
       visibleSessions(all, const SessionQuery(q: 'cont-auto'), sessionsNow),
       hasLength(1),
     );
+  });
+
+  test('a running turn counts its tools since the last prompt', () {
+    List<TranscriptEntry> read(List<Json> rows) =>
+        rows.map(TranscriptEntry.fromJson).toList();
+    final rows = [
+      entryJson('tool', id: 't0', name: 'Read', output: 'x'),
+      entryJson('prompt', text: 'go'),
+      entryJson('tool', id: 't1', name: 'Edit', output: 'ok'),
+      entryJson('reply', text: 'now the tests'),
+      entryJson('tool', id: 't2', name: 'Bash'),
+    ];
+    final since = DateTime.utc(2026, 12, 8, 10);
+    expect(turnSteps(read(rows)), (
+      steps: 2,
+      tool: 'Bash',
+      since: since,
+      whole: true,
+    ));
+    expect(turnSteps(read(rows.sublist(2, 4))), (
+      steps: 1,
+      tool: null,
+      since: since,
+      whole: false,
+    ));
+    expect(turnSteps(const []).steps, 0);
   });
 
   test('a transcript page parses; a result fills its tool row', () {

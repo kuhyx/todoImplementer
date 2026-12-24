@@ -12,12 +12,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/repo_chooser.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
@@ -68,7 +70,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
   String? _repo;
   String? _model;
   bool _open = true;
-  bool _busy = false;
+  LoadSteps? _load;
   SessionOutcome? _outcome;
 
   @override
@@ -100,19 +102,22 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
     if (repo == null || text.isEmpty) {
       return await HapticFeedback.heavyImpact();
     }
+    final load = LoadSteps();
     setState(() {
-      _busy = true;
+      _load = load;
       _outcome = null;
     });
-    final out = await widget.call(
-      kSessionNew,
-      newBody(repo, _picked, text, _images.inline()),
+    final out = await load.run(
+      () => widget.call(
+        kSessionNew,
+        newBody(repo, _picked, text, _images.inline()),
+      ),
     );
     final gone = out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued;
     if (gone) await _draft.finish();
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _load = null;
       _outcome = out;
     });
     if (gone) await Navigator.of(context).maybePop();
@@ -125,12 +130,10 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
       IconButton.filled(
         key: const Key('ns-send'),
         onPressed: ok ? _submit : null,
-        icon: _busy
-            ? const SizedBox.square(
-                dimension: AppSpacing.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Icon(Icons.send, semanticLabel: spoken['new']),
+        icon: switch (_load) {
+          final load? => LoadRing(load),
+          null => Icon(Icons.send, semanticLabel: spoken['new']),
+        },
       ),
     ],
   );
@@ -138,7 +141,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
   @override
   Widget build(BuildContext context) {
     final repo = _repo;
-    final ok = repo != null && _text.text.trim().isNotEmpty && !_busy;
+    final ok = repo != null && _text.text.trim().isNotEmpty && _load == null;
     final choices = modelChoices(_board);
     return Scaffold(
       appBar: AppBar(
@@ -203,6 +206,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
                 ),
               ),
             ),
+            if (_load case final load?) LoadProgress(load, what: 'the session'),
             ImageStrip(attach: _images, prefix: 'ns', trailing: _send(ok)),
           ],
         ),

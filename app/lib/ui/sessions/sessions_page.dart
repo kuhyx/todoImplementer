@@ -15,8 +15,10 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
 import 'package:todo_implementer/ui/sessions/new_session_sheet.dart';
@@ -66,7 +68,10 @@ class _SessionsPageState extends State<SessionsPage> {
   bool _shown = true;
   SessionQuery _query = const SessionQuery();
   Set<String> _selected = {};
-  bool _busy = false;
+  LoadSteps? _load;
+
+  /// The wait for the first list.
+  final _wait = LoadSteps();
   SessionOutcome? _bulk;
   final List<SessionOutcome> _errors = [];
 
@@ -77,7 +82,7 @@ class _SessionsPageState extends State<SessionsPage> {
   @override
   void initState() {
     super.initState();
-    _sub = widget.feed().listen((l) => _list.value = l);
+    _sub = _wait.follow(widget.feed()).listen((l) => _list.value = l);
     widget.jump?.addListener(_follow);
     _list.addListener(_follow);
     _follow();
@@ -127,7 +132,9 @@ class _SessionsPageState extends State<SessionsPage> {
       if (out.kind != OutcomeKind.queued) _failing = out.kind != OutcomeKind.ok;
     });
     if (out.kind == OutcomeKind.ok) {
-      unawaited(widget.relay.send('snapshot_refresh', const {}));
+      unawaited(
+        LoadSteps.aside(() => widget.relay.send('snapshot_refresh', const {})),
+      );
     }
     return out;
   }
@@ -149,7 +156,9 @@ class _SessionsPageState extends State<SessionsPage> {
       if (out.kind != OutcomeKind.queued) _failing = out.kind != OutcomeKind.ok;
     });
     if (out.kind == OutcomeKind.ok && verb != SessionVerb.resume) {
-      unawaited(widget.relay.send('snapshot_refresh', const {}));
+      unawaited(
+        LoadSteps.aside(() => widget.relay.send('snapshot_refresh', const {})),
+      );
     }
     return out;
   }
@@ -159,14 +168,15 @@ class _SessionsPageState extends State<SessionsPage> {
     List<String> ids, {
     bool unmark = false,
   }) async {
+    final load = LoadSteps();
     setState(() {
-      _busy = true;
+      _load = load;
       _bulk = null;
     });
-    final out = await _perform(verb, ids, unmark: unmark);
+    final out = await load.run(() => _perform(verb, ids, unmark: unmark));
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _load = null;
       _bulk = out;
       if (out.kind == OutcomeKind.ok && verb != SessionVerb.resume) {
         _selected = {};
@@ -218,9 +228,7 @@ class _SessionsPageState extends State<SessionsPage> {
     valueListenable: _list,
     builder: (context, list, _) {
       if (list == null) {
-        return Center(
-          child: CircularProgressIndicator(semanticsLabel: spoken['wait']),
-        );
+        return Center(child: LoadProgress(_wait, what: 'the sessions'));
       }
       final now = widget.clock();
       final items = visibleSessions(list.sessions, _query, now);
@@ -242,6 +250,7 @@ class _SessionsPageState extends State<SessionsPage> {
               onNew: () => unawaited(_new()),
             ),
             if (_errors.isNotEmpty || _unsentNew() > 0) _errorRow(),
+            if (_load case final load?) LoadProgress(load),
             if (showBulk)
               BulkBar(
                 ids: ids,
@@ -249,7 +258,7 @@ class _SessionsPageState extends State<SessionsPage> {
                   for (final s in items)
                     if (ids.contains(s.id)) s.resumeCommand,
                 ].join('\n'),
-                busy: _busy,
+                load: _load,
                 moveBlock: _moveBlock(items, ids),
                 outcome: _bulk,
                 onRun: (verb, {unmark = false}) =>

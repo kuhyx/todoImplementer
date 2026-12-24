@@ -27,10 +27,12 @@ import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
 import 'package:todo_implementer/ui/board/card_feed.dart';
 import 'package:todo_implementer/ui/board/card_head.dart';
+import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/card_picks.dart';
 import 'package:todo_implementer/ui/board/done_when_row.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
@@ -42,28 +44,6 @@ import 'package:todo_implementer/ui/board/prompt_buttons.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/track/track_page.dart';
-
-/// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
-String kindOf(String actionId) => 'task_${actionId.replaceAll('-', '_')}';
-
-/// The `task_detail` wait (T2314): a dead worker shows the failure glyph.
-const kDetailPatience = Duration(seconds: 15);
-
-/// Actions drawn in their own place (the message box's send, the pickers)
-/// or not at all (`open` is a window on the PC: no relay kind; the spec
-/// answers form went with the old drawer, as on the web; `done-when` is
-/// its own field).
-const _placed = {
-  'model',
-  'effort',
-  'priority',
-  'open',
-  'send',
-  'spec-answers',
-  'done-when',
-  'allow',
-  'deny',
-};
 
 /// The sheet body for [card].
 class CardSheet extends StatefulWidget {
@@ -109,6 +89,9 @@ class _CardSheetState extends State<CardSheet> {
   TranscriptFeed? _feed;
   RelayFailed? _failure;
 
+  /// The wait for the detail, then for the transcript of its session.
+  final _wait = LoadSteps(requests: 2);
+
   /// The slim sheet's panel is open.
   bool _more = false;
 
@@ -137,7 +120,7 @@ class _CardSheetState extends State<CardSheet> {
   void initState() {
     super.initState();
     widget.live?.addListener(_moved);
-    unawaited(_load());
+    unawaited(_wait.run(_load));
     unawaited(_draft.start((d) => _message.text = d.text));
   }
 
@@ -175,8 +158,8 @@ class _CardSheetState extends State<CardSheet> {
         setState(() {
           _detail = detail;
           if (objOr(data, 'card') != null) _fresh = detail.card;
-          _follow(detail.sessionId);
         });
+        await _follow(detail.sessionId);
         if (_feed == null) firstPicture.show(); // the note is all there is
       case final RelayFailed f:
         setState(() => _failure = f);
@@ -185,12 +168,22 @@ class _CardSheetState extends State<CardSheet> {
   }
 
   /// Shows session [id]'s transcript; a new id swaps the feed.
-  void _follow(String? id) {
-    if (id == null || _feed?.id == id) return;
+  Future<void> _follow(String? id) async {
+    final swaps = id != null && _feed?.id != id;
+    final wait = LoadSteps.current;
+    final first = identical(wait, _wait);
+    if (first) wait!.more(swaps ? 1 : 0);
+    if (!swaps) return;
     _feed?.dispose();
-    final feed = TranscriptFeed(id, widget.relay.send);
-    _feed = feed;
-    unawaited(feed.open().whenComplete(firstPicture.show));
+    final feed = TranscriptFeed(
+      id,
+      widget.relay.send,
+      first: first ? wait : null,
+    );
+    setState(() => _feed = feed);
+    final open = feed.open().whenComplete(firstPicture.show);
+    // The card's own wait goes on to the transcript; a tap's does not.
+    await (first ? open : Future<void>.value());
   }
 
   Future<RelayOutcome> _send(String kind, Json args, {Duration? timeout}) =>
@@ -219,6 +212,7 @@ class _CardSheetState extends State<CardSheet> {
       case 'done-when':
         await _saveDone(a);
       case 'allow' || 'deny':
+        LoadSteps.current?.more(2); // the answer, then the card again
         final out = await _send(kindOf(a.id), {'ask': a.value ?? ''});
         if (out is RelayFailed) await _settle(out);
         if (mounted) await _load(); // the sheet stays: Claude goes on in it
@@ -244,7 +238,9 @@ class _CardSheetState extends State<CardSheet> {
   /// Sends the message; the sheet stays and reads the turn.
   Future<void> _sendMessage(CardAction a) async {
     final text = _message.text.trim();
-    if (text.isEmpty) return await HapticFeedback.heavyImpact();
+    if (text.isEmpty) return unawaited(HapticFeedback.heavyImpact());
+    // Each image, the message, then the card again.
+    LoadSteps.current?.more(_images.unsent + 2);
     final (images, failed) = await _images.upload(
       (kind, body) => widget.relay.send(kind, body),
     );
@@ -266,7 +262,7 @@ class _CardSheetState extends State<CardSheet> {
   /// Start, which waited for it, goes; the sheet stays open to press it.
   Future<void> _saveDone(CardAction a) async {
     final text = _doneWhen.text.trim();
-    if (text.isEmpty) return await HapticFeedback.heavyImpact();
+    if (text.isEmpty) return unawaited(HapticFeedback.heavyImpact());
     final out = await _send(kindOf(a.id), {'text': text});
     if (out is RelayFailed) return await _settle(out);
     if (!mounted) return;
@@ -296,7 +292,7 @@ class _CardSheetState extends State<CardSheet> {
         ActionBar(
           actions: [
             for (final a in card.actions)
-              if (!_placed.contains(a.id)) a,
+              if (!kPlaced.contains(a.id)) a,
           ],
           onRun: _run,
           onRefused: _refused,
@@ -350,49 +346,45 @@ class _CardSheetState extends State<CardSheet> {
                   feed: _feed,
                   relay: widget.relay,
                   all: head,
+                  wait: _wait,
                   failed: failure != null,
                   onChanged: _load,
                 ),
               ),
               if (failure != null) failureWords(failure),
               if (offers['send'] case final send?) ...[
-                if (panel)
-                  for (final (i, pick)
-                      in _picks
-                          .chips(offers['model'], offers['effort'])
-                          .indexed)
-                    SingleChildScrollView(
-                      key: ValueKey('sheet-pickers-$i'),
-                      scrollDirection: Axis.horizontal,
-                      child: pick,
-                    ),
+                if (panel) ..._picks.lines(offers['model'], offers['effort']),
                 if (slim && panel) actions,
-                ImageStrip(
+                ActionLine(
                   // keyed: the box keeps its focus as the rows above change
                   key: const Key('sheet-strip'),
-                  attach: _images,
-                  prefix: 'sheet',
-                  onSend: send.enabled ? () => _run(send) : null,
-                  field: TextField(
-                    key: const Key('send-text'),
-                    controller: _message,
-                    contentInsertionConfiguration: _images.paste,
-                    minLines: 1,
-                    maxLines: 5,
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (slim) ?glyph,
-                      ActionBar(actions: [send], onRun: _run),
-                      if (slim)
-                        MoreButton(
-                          prefix: 'sheet',
-                          open: _more,
-                          alert: card.needs?.text ?? '',
-                          onTap: () => setState(() => _more = !_more),
-                        ),
-                    ],
+                  action: send,
+                  onRun: _run,
+                  row: (button, run) => ImageStrip(
+                    attach: _images,
+                    prefix: 'sheet',
+                    onSend: run,
+                    field: TextField(
+                      key: const Key('send-text'),
+                      controller: _message,
+                      contentInsertionConfiguration: _images.paste,
+                      minLines: 1,
+                      maxLines: 5,
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (slim) ?glyph,
+                        button,
+                        if (slim)
+                          MoreButton(
+                            prefix: 'sheet',
+                            open: _more,
+                            alert: card.needs?.text ?? '',
+                            onTap: () => setState(() => _more = !_more),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ] else ...[

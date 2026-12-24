@@ -7,52 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
-import 'package:todo_implementer/ui/board/card_sheet.dart';
-import 'package:todo_implementer/ui/board/done_when_row.dart';
+import 'package:todo_implementer/ui/board/card_kinds.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
+import '../support/card_sheet_open.dart';
 import '../support/fakes.dart';
 import '../support/session_fakes.dart';
-
-void _sent((String, Json) got, String kind, Json body) {
-  expect(got.$1, kind);
-  expect(got.$2, body);
-}
-
-Json _needs(String category, {String? command}) => {
-  'kind': 'spec_questions',
-  'text': 'needs it',
-  'category': category,
-  'effort': 1,
-  'command': ?command,
-};
-
-/// Pumps a board with one card [c] in Needs you and opens its sheet; the
-/// sheet reads [detail] (an empty answer by default).
-Future<FakeRelay> _open(WidgetTester tester, Json c, {Json? detail}) async {
-  pixel6a(tester);
-  final relay = FakeRelay();
-  if (detail != null) relay.outcomes['task_detail'] = RelayOk(detail);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: buildDarkTheme(),
-      home: Scaffold(body: BoardPage(relay: relay)),
-    ),
-  );
-  relay.push(boardJson([c]));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(ValueKey('card-${c['id']}')));
-  await tester.pumpAndSettle();
-  return relay;
-}
-
-Json _card(List<Json> actions, {Json? needs}) => card(
-  'c1',
-  column: 'needs_you',
-  status: 'needs_you',
-  needs: needs ?? _needs('action'),
-  actions: actions,
-);
 
 void main() {
   test('kind of an action id', () {
@@ -61,16 +22,16 @@ void main() {
   });
 
   testWidgets('start sends no args and closes on success', (tester) async {
-    final relay = await _open(tester, _card([action('start')]));
+    final relay = await openCardSheet(tester, needsCard([action('start')]));
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await tester.pumpAndSettle();
-    _sent(relay.acts.single, 'task_start', {'card': 'c1', 'args': {}});
+    expectSent(relay.acts.single, 'task_start', {'card': 'c1', 'args': {}});
     expect(find.byKey(const ValueKey('action-start')), findsNothing);
   });
 
   testWidgets('a card with a session shows its transcript, as a session '
       'sheet does', (tester) async {
-    final c = _card([action('send')]);
+    final c = needsCard([action('send')]);
     final relay = FakeRelay();
     relay.outcomes['session_transcript'] = RelayOk(
       pageJson('s1', [entryJson('reply', text: 'all green')]),
@@ -99,11 +60,11 @@ void main() {
   });
 
   testWidgets('[0a14297a] a Needs you card says why, in words', (tester) async {
-    await _open(
+    await openCardSheet(
       tester,
-      _card(
+      needsCard(
         [action('start')],
-        needs: {..._needs('action'), 'text': 'start: still not code: x'},
+        needs: {...needsJson('action'), 'text': 'start: still not code: x'},
       ),
       detail: {'session_id': null, 'body': 'the note'},
     );
@@ -119,11 +80,11 @@ void main() {
   });
 
   testWidgets('[T1680] a permission block shows its command', (tester) async {
-    await _open(
+    await openCardSheet(
       tester,
-      _card(
+      needsCard(
         [action('go')],
-        needs: {..._needs('permission'), 'command': 'chmod u+w /etc/x'},
+        needs: {...needsJson('permission'), 'command': 'chmod u+w /etc/x'},
       ),
       detail: {'session_id': null, 'body': 'the note'},
     );
@@ -132,16 +93,16 @@ void main() {
 
   testWidgets('[2ed6252f] a permission prompt shows its command with Allow and '
       'Deny, and goes once answered', (tester) async {
-    Json asks(String id) => _card(
+    Json asks(String id) => needsCard(
       [action('send'), action('allow', value: id), action('deny', value: id)],
       needs: {
-        ..._needs('permission'),
+        ...needsJson('permission'),
         'command': 'rm -rf build',
         'unseen': true,
       },
     );
-    final calm = _card([action('send')]);
-    final relay = await _open(
+    final calm = needsCard([action('send')]);
+    final relay = await openCardSheet(
       tester,
       calm,
       detail: {'session_id': 's1', 'body': '', 'card': calm},
@@ -177,8 +138,8 @@ void main() {
 
   testWidgets('[2ed6252f] the open sheet says that his No stopped Claude once '
       'the board knows', (tester) async {
-    final calm = _card([action('send')]);
-    final relay = await _open(
+    final calm = needsCard([action('send')]);
+    final relay = await openCardSheet(
       tester,
       calm,
       detail: {'session_id': 's1', 'body': '', 'card': calm},
@@ -186,9 +147,9 @@ void main() {
     expect(find.byKey(const Key('sheet-needs')), findsNothing);
 
     // no prompt before or after: only the reason the card waits is new
-    final stopped = _card(
+    final stopped = needsCard(
       [action('send')],
-      needs: {..._needs('action'), 'text': 'You said No', 'unseen': true},
+      needs: {...needsJson('action'), 'text': 'You said No', 'unseen': true},
     );
     relay.outcomes['task_detail'] = RelayOk({
       'session_id': 's1',
@@ -207,9 +168,9 @@ void main() {
   });
 
   testWidgets('a card with no session yet shows its note', (tester) async {
-    final relay = await _open(
+    final relay = await openCardSheet(
       tester,
-      _card([action('start')]),
+      needsCard([action('start')]),
       detail: {'session_id': null, 'body': 'the note'},
     );
     expect(find.text('the note'), findsOneWidget);
@@ -230,7 +191,7 @@ void main() {
     );
     relay.push(
       boardJson([
-        _card([action('start')]),
+        needsCard([action('start')]),
       ]),
     );
     await tester.pump();
@@ -258,7 +219,7 @@ void main() {
     );
     relay.push(
       boardJson([
-        _card([action('start')]),
+        needsCard([action('start')]),
       ]),
     );
     await tester.pumpAndSettle();
@@ -271,22 +232,25 @@ void main() {
   testWidgets('start without the option sends no args; spinner while busy', (
     tester,
   ) async {
-    final relay = await _open(tester, _card([action('start'), action('go')]));
+    final relay = await openCardSheet(
+      tester,
+      needsCard([action('start'), action('go')]),
+    );
     relay.gate = Completer<void>();
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await tester.pump();
-    // The board's usage rings are determinate indicators too (T2348).
-    final spinner = find.byWidgetPredicate(
-      (w) => w is CircularProgressIndicator && w.value == null,
-    );
-    expect(spinner, findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
+    expect(find.byType(LoadRing), findsOneWidget); // in the pressed button
     relay.gate!.complete();
     await tester.pumpAndSettle();
     expect(relay.acts.single.$2['args'], <String, dynamic>{});
   });
 
   testWidgets('confirm actions fire on hold only', (tester) async {
-    final relay = await _open(tester, _card([action('ship', confirm: true)]));
+    final relay = await openCardSheet(
+      tester,
+      needsCard([action('ship', confirm: true)]),
+    );
     await tester.tap(find.byKey(const ValueKey('action-ship')));
     await tester.pump();
     expect(relay.acts, isEmpty);
@@ -296,12 +260,12 @@ void main() {
   });
 
   testWidgets('a refusal shows its glyph and stays open', (tester) async {
-    final relay = await _open(
+    final relay = await openCardSheet(
       tester,
-      _card([
+      needsCard([
         action('cancel'),
         action('rerun', enabled: false),
-      ], needs: _needs('permission', command: 'grant me')),
+      ], needs: needsJson('permission', command: 'grant me')),
     );
     relay.outcomes['task_cancel'] = const RelayFailed(
       code: 'disabled',
@@ -328,9 +292,12 @@ void main() {
         return null;
       },
     );
-    final relay = await _open(
+    final relay = await openCardSheet(
       tester,
-      _card([action('copy-resume', value: 'claude -r x'), action('copy-fix')]),
+      needsCard([
+        action('copy-resume', value: 'claude -r x'),
+        action('copy-fix'),
+      ]),
     );
     await tester.tap(find.byKey(const ValueKey('action-copy-resume')));
     await tester.pumpAndSettle();
@@ -342,112 +309,16 @@ void main() {
   });
 
   testWidgets('send needs text, then sends it', (tester) async {
-    final relay = await _open(tester, _card([action('send')]));
+    final relay = await openCardSheet(tester, needsCard([action('send')]));
     await tester.tap(find.byKey(const ValueKey('action-send')));
     await tester.pump();
     expect(relay.acts, isEmpty);
     await tester.enterText(find.byKey(const Key('send-text')), ' hi ');
     await tester.tap(find.byKey(const ValueKey('action-send')));
     await tester.pumpAndSettle();
-    _sent(relay.acts.single, 'task_send', {
+    expectSent(relay.acts.single, 'task_send', {
       'card': 'c1',
       'args': {'text': 'hi'},
-    });
-  });
-
-  testWidgets('[56478566] done when needs text, sends it and stays open', (
-    tester,
-  ) async {
-    final relay = await _open(
-      tester,
-      _card([action('start', enabled: false), action('done-when')]),
-    );
-    await tester.tap(find.byKey(const ValueKey('action-done-when')));
-    await tester.pump();
-    expect(relay.acts, isEmpty);
-    await tester.enterText(
-      find.byKey(const Key('done-when-text')),
-      ' it works ',
-    );
-    await tester.tap(find.byKey(const ValueKey('action-done-when')));
-    await tester.pumpAndSettle();
-    _sent(relay.acts.single, 'task_done_when', {
-      'card': 'c1',
-      'args': {'text': 'it works'},
-    });
-    expect(find.byKey(const ValueKey('action-start')), findsOneWidget);
-  });
-
-  testWidgets('a refused start says why and goes to the done when input', (
-    tester,
-  ) async {
-    // kuhy, 2026-12-20: "did NOT inform me about it and worst yet did not
-    // just give me the input to fill with done when"
-    await _open(
-      tester,
-      _card([action('start', enabled: false), action('done-when')]),
-    );
-    expect(find.text(doneWhy), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('action-start')));
-    await tester.pump();
-    final field = tester.widget<TextField>(
-      find.byKey(const Key('done-when-text')),
-    );
-    expect(field.focusNode!.hasFocus, isTrue);
-    await tester.pump(const Duration(seconds: 9)); // the reason's tooltip goes
-  });
-
-  testWidgets('[b5c887e4] the effort row beside a refused start sends '
-      'task_effort', (tester) async {
-    final effort = {
-      ...action('effort', value: 'high'),
-      'choices': [
-        {'id': 'high', 'label': 'high', 'note': 'default'},
-        {'id': 'max', 'label': 'max'},
-      ],
-    };
-    final relay = await _open(
-      tester,
-      _card([action('start', enabled: false), effort]),
-    );
-    await tester.tap(find.byKey(const ValueKey('effort-max')));
-    await tester.pumpAndSettle();
-    _sent(relay.acts.single, 'task_effort', {
-      'card': 'c1',
-      'args': {'effort': 'max'},
-    });
-  });
-
-  testWidgets('a running card sets its effort and model beside the message '
-      'box', (tester) async {
-    // kuhy, 2026-12-22: "i am not able to set effort level in todo
-    // implementrr mobile app"
-    final effort = {
-      ...action('effort', value: 'high'),
-      'choices': [
-        {'id': 'high', 'label': 'high', 'note': 'default'},
-        {'id': 'max', 'label': 'max'},
-      ],
-    };
-    final model = {
-      ...action('model', value: 'claude-opus-5-5'),
-      'choices': [
-        {'id': 'claude-opus-5-5', 'label': 'Opus 5.5'},
-        {'id': 'claude-haiku-5-5', 'label': 'Haiku 5.5'},
-      ],
-    };
-    final relay = await _open(tester, _card([action('send'), model, effort]));
-    expect(find.byKey(const ValueKey('sheet-pickers-1')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('model-claude-haiku-5-5')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('send-text')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('effort-max')));
-    await tester.pumpAndSettle();
-    _sent(relay.acts.single, 'task_effort', {
-      'card': 'c1',
-      'args': {'effort': 'max'},
     });
   });
 }

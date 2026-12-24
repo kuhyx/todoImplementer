@@ -9,7 +9,9 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// Runs one action; the bar shows a spinner on it until the future ends.
 typedef ActionTap = Future<void> Function(CardAction action);
@@ -40,11 +42,15 @@ class ActionBar extends StatefulWidget {
 
 class _ActionBarState extends State<ActionBar> {
   String? _busy;
+  LoadSteps _load = LoadSteps();
 
   Future<void> _run(CardAction a) async {
-    setState(() => _busy = a.id);
+    setState(() {
+      _busy = a.id;
+      _load = LoadSteps();
+    });
     try {
-      await widget.onRun(a);
+      await _load.run(() => widget.onRun(a));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -58,26 +64,91 @@ class _ActionBarState extends State<ActionBar> {
       for (final a in widget.actions)
         _ActionButton(
           action: a,
-          busy: _busy == a.id,
+          load: _busy == a.id ? _load : null,
           locked: _busy != null,
           onRun: () => _run(a),
           onRefused: widget.onRefused,
         ),
+      if (_busy != null) LoadProgress(_load),
     ],
   );
+}
+
+/// One action whose button stands in a row with a field: the row has no room
+/// for the wait's words, so they go on a line of their own above it.
+class ActionLine extends StatefulWidget {
+  /// Creates the row that [row] builds around the button of [action].
+  const new({
+    required this.action,
+    required this.onRun,
+    required this.row,
+    super.key,
+  });
+
+  /// The server's action.
+  final CardAction action;
+
+  /// Runs it.
+  final ActionTap onRun;
+
+  /// The row, given the button and what a tap on it does (null while it may
+  /// not run), for the keyboard's send.
+  final Widget Function(Widget button, VoidCallback? run) row;
+
+  @override
+  State<ActionLine> createState() => _ActionLineState();
+}
+
+class _ActionLineState extends State<ActionLine> {
+  LoadSteps? _load;
+
+  Future<void> _run() async {
+    final load = LoadSteps();
+    setState(() => _load = load);
+    try {
+      await load.run(() => widget.onRun(widget.action));
+    } finally {
+      if (mounted) setState(() => _load = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final load = _load;
+    final button = _ActionButton(
+      action: widget.action,
+      load: load,
+      locked: load != null,
+      onRun: _run,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (load != null) LoadProgress(load),
+        KeyedSubtree(
+          // keyed: the field keeps its focus as the line above comes and goes
+          key: const ValueKey('action-row'),
+          child: widget.row(
+            button,
+            widget.action.enabled && load == null ? _run : null,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ActionButton extends StatelessWidget {
   const new({
     required this.action,
-    required this.busy,
+    required this.load,
     required this.locked,
     required this.onRun,
     this.onRefused,
   });
 
   final CardAction action;
-  final bool busy;
+  final LoadSteps? load;
   final bool locked;
   final VoidCallback onRun;
   final void Function(CardAction action)? onRefused;
@@ -86,12 +157,10 @@ class _ActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = action;
     final live = a.enabled && !locked;
-    final icon = busy
-        ? const SizedBox.square(
-            dimension: AppSpacing.md + AppSpacing.xs,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : Icon(actionIcon(a.id));
+    final icon = switch (load) {
+      final load? => LoadRing(load),
+      null => Icon(actionIcon(a.id)),
+    };
     final button = IconButton(
       key: ValueKey('action-${a.id}'),
       // A disabled one's tooltip is its reason, shown on a tap (below).

@@ -11,7 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/filter_sheet.dart';
 import 'package:todo_implementer/ui/usage/freshness.dart';
@@ -58,6 +60,7 @@ class _UsagePageState extends State<UsagePage> {
   List<UsageBlock>? _blocks;
   Object? _error;
   bool _busy = true;
+  LoadSteps _wait = LoadSteps();
 
   /// The build time (epoch seconds) of what is shown, when the PC said it.
   double? _asOf;
@@ -100,6 +103,7 @@ class _UsagePageState extends State<UsagePage> {
     _again?.cancel();
     setState(() {
       _busy = true;
+      _wait = LoadSteps();
       _error = null;
       if (!keep) {
         _blocks = null;
@@ -107,7 +111,8 @@ class _UsagePageState extends State<UsagePage> {
         _kept = false;
       }
     });
-    unawaited(_fill(++_load, keep: keep, reask: reask));
+    final load = ++_load;
+    unawaited(_wait.run(() => _fill(load, keep: keep, reask: reask)));
   }
 
   Future<void> _fill(
@@ -261,7 +266,7 @@ class _UsagePageState extends State<UsagePage> {
         _bar(),
         Expanded(
           child: Freshness(
-            busy: _busy && _blocks != null,
+            load: _busy && _blocks != null ? _wait : null,
             kept: _kept,
             asOf: _asOf,
             error: _blocks == null ? null : _error,
@@ -280,9 +285,7 @@ class _UsagePageState extends State<UsagePage> {
         return UsageError(error: e, retry: _reload);
       }
       return Center(
-        child: CircularProgressIndicator(
-          semanticsLabel: 'Waiting for ${viewGlyphs[_route.view]!.$2}',
-        ),
+        child: LoadProgress(_wait, what: viewGlyphs[_route.view]!.$2),
       );
     }
     return BlockPager(

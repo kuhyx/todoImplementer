@@ -34,25 +34,29 @@ class DoneWhenRow extends StatelessWidget {
   final ActionTap onRun;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: TextField(
-          key: const Key('done-when-text'),
-          controller: text,
-          focusNode: focus,
-          minLines: 1,
-          maxLines: 3,
-          // kuhy, 2026-12-20: a bare flag field did not say why Start waits,
-          // nor that this is what it waits for.
-          decoration: InputDecoration(
-            prefixIcon: Icon(actionIcon(action.id)),
-            labelText: doneWhy,
-            hintText: 'e.g. the page shows the new menu',
+  Widget build(BuildContext context) => ActionLine(
+    action: action,
+    onRun: onRun,
+    row: (button, _) => Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const Key('done-when-text'),
+            controller: text,
+            focusNode: focus,
+            minLines: 1,
+            maxLines: 3,
+            // kuhy, 2026-12-20: a bare flag field did not say why Start waits,
+            // nor that this is what it waits for.
+            decoration: InputDecoration(
+              prefixIcon: Icon(actionIcon(action.id)),
+              labelText: doneWhy,
+              hintText: 'e.g. the page shows the new menu',
+            ),
           ),
         ),
-      ),
-      ActionBar(actions: [action], onRun: onRun),
-    ],
+        button,
+      ],
+    ),
   );
 }

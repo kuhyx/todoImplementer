@@ -7,8 +7,10 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/detail.dart';
 import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
 /// The middle of the sheet.
@@ -17,6 +19,7 @@ class CardFeed extends StatelessWidget {
   const new({
     required this.card,
     required this.detail,
+    required this.wait,
     required this.feed,
     required this.relay,
     required this.all,
@@ -40,6 +43,9 @@ class CardFeed extends StatelessWidget {
   /// Shows every row of the transcript, not only Claude's words.
   final bool all;
 
+  /// The wait for the detail, and for the transcript after it.
+  final LoadSteps wait;
+
   /// The detail did not come: nothing to wait for.
   final bool failed;
 
@@ -56,9 +62,7 @@ class CardFeed extends StatelessWidget {
     if (detail == null) {
       return failed
           ? const SizedBox.shrink()
-          : const Center(
-              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
-            );
+          : Center(child: LoadProgress(wait, what: 'the card'));
     }
     return SingleChildScrollView(
       child: Column(

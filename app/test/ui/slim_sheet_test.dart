@@ -202,6 +202,7 @@ void main() {
     }
     expect(find.text('the older words'), findsOne);
     expect(_key('transcript-working'), findsOne);
+    expect(find.textContaining('Claude is working'), findsOne);
     expect(find.byKey(const ValueKey('tool-t1')), findsNothing);
     feed.dispose();
   });

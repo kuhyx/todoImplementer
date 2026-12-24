@@ -47,8 +47,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - **Restarting or deploying the server (`scripts/deploy.sh`) is always safe while sessions run**: turns are their
   own systemd units and the new server adopts them on start (DOCS-spec-selfheal.md, "Turns outlive the server").
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
-  succeed and a disabled one carries its reason. A change shows within 100 ms; a wait of 1 s or more shows a loader
-  naming what it waits on.
+  succeed and a disabled one carries its reason. A change shows within 100 ms; a wait of 1 s or more shows
+  `LoadProgress`: the bar, the step that runs, how many steps, the time so far (`DOCS-page-load.md`).
 - Markdown: only `README.md`, `CLAUDE*.md`, `DOCS*.md`. Tasks live in the todo app, never in a TODO file.
 - Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
   plus `httpx`, `crdt-sync`, `rtdb_relay` and `cryptography` (FCM token signing) for the relay worker (kuhy,

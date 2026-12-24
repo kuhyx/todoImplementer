@@ -5,6 +5,8 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/format.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// An answer older than this shows its age.
 const kShownOld = Duration(seconds: 120);
@@ -20,7 +22,7 @@ class Freshness extends StatelessWidget {
   /// Creates the marks.
   const new({
     required this.child,
-    required this.busy,
+    required this.load,
     required this.kept,
     required this.asOf,
     required this.error,
@@ -31,8 +33,8 @@ class Freshness extends StatelessWidget {
   /// The content.
   final Widget child;
 
-  /// Whether an answer is on its way.
-  final bool busy;
+  /// The answer on its way, null when none is.
+  final LoadSteps? load;
 
   /// Whether the content is the copy kept on this device.
   final bool kept;
@@ -57,15 +59,20 @@ class Freshness extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         child,
-        if (busy)
-          const Positioned(
+        if (load case final load?)
+          Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: LinearProgressIndicator(
-              key: ValueKey('usage-refreshing'),
-              minHeight: 2,
-              semanticsLabel: 'Refreshing',
+            child: ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: Center(
+                child: LoadProgress(
+                  load,
+                  key: const ValueKey('usage-refreshing'),
+                  what: 'newer numbers',
+                ),
+              ),
             ),
           ),
         if (old || error != null)

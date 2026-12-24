@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 
 import '../support/fakes.dart';
@@ -93,7 +94,7 @@ void main() {
     relay.gate = Completer();
     await tester.tap(_bulk('unmark'));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoadProgress), findsOneWidget);
     relay.gate!.complete();
     await tester.pumpAndSettle();
     expect(relay.sent.last.$2, {

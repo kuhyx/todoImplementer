@@ -14,8 +14,10 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_files.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 
 /// Where a picked image comes from.
@@ -238,18 +240,18 @@ class _ImageStripState extends State<ImageStrip> {
     ),
   );
 
+  /// The files being read, null while none are.
+  LoadSteps? _reading;
+
   Widget _state() {
     final problem = widget.attach.problem;
     if (_busy || widget.attach.busy) {
-      return SizedBox.square(
+      return LoadRing(
+        _reading ??= LoadSteps(requests: 0, last: const [LoadStep.readFiles]),
         key: Key('${widget.prefix}-image-busy'),
-        dimension: AppSpacing.md,
-        child: const CircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: 'Adding images',
-        ),
       );
     }
+    _reading = null;
     if (problem == null) return const SizedBox.shrink();
     return Icon(
       problemGlyph(problem).$1,

@@ -14,6 +14,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 
 /// How often each node is read while the page is in view. A write reads again
@@ -106,15 +107,15 @@ class HttpRelay implements BoardRelay, UsageRelay {
       final took = Stopwatch()..start();
       final holds = held && tag != '"0"' && failed == 0;
       try {
-        final reply = await client
-            .get(
-              base.resolve(target),
-              headers: {
-                'If-None-Match': tag,
-                'Prefer': holds ? 'delta, wait=${kHold.inSeconds}' : 'delta',
-              },
-            )
-            .timeout(kReadPatience);
+        final reply = await _stepped(
+          () => client.get(
+            base.resolve(target),
+            headers: {
+              'If-None-Match': tag,
+              'Prefer': holds ? 'delta, wait=${kHold.inSeconds}' : 'delta',
+            },
+          ),
+        ).timeout(kReadPatience);
         failed = 0;
         online.value = true;
         build.value = reply.headers['x-todoimpl-build'] ?? build.value;
@@ -270,12 +271,26 @@ class HttpRelay implements BoardRelay, UsageRelay {
     write: false,
   );
 
+  /// Sends [ask], step by step for the wait around it.
+  Future<http.Response> _stepped(Future<http.Response> Function() ask) async {
+    final track = LoadSteps.current?.track(Steps.pageRequest);
+    if (track == null) return await ask();
+    try {
+      final reply = await track.run(ask);
+      track.at(LoadStep.open);
+      return reply;
+    } finally {
+      // Read and shown in the same go: the page's own step comes next.
+      scheduleMicrotask(track.done);
+    }
+  }
+
   Future<RelayOutcome> _outcome(
     Future<http.Response> Function() ask, {
     required bool write,
   }) async {
     try {
-      final reply = await ask();
+      final reply = await _stepped(ask);
       if (write) refresh();
       return replyOutcome(reply);
     } on Object catch (error) {

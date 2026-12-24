@@ -13,9 +13,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
-import 'package:todo_implementer/ui/board/card_sheet.dart' show kDetailPatience;
+import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/part_draft.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// Under a draft whose part was changed elsewhere after it was begun.
 const kPartMoved =
@@ -53,6 +55,7 @@ class PartEditsState extends State<PartEdits> {
   final _named = <String, String>{}; // the server's title for a saved one
   String? _open;
   String? _busy;
+  LoadSteps _load = LoadSteps();
   RelayFailed? _failure;
   PartText _from = (title: '', body: ''); // the open part's own text
   bool _moved = false; // it changed after the shown draft was begun
@@ -87,11 +90,14 @@ class PartEditsState extends State<PartEdits> {
   Future<void> _edit(RepoPart p) async {
     setState(() {
       _busy = p.id;
+      _load = LoadSteps();
       _failure = null;
     });
-    final out = await widget.relay.send('task_detail', {
-      'card': widget.card.id,
-    }, timeout: kDetailPatience);
+    final out = await _load.run(
+      () => widget.relay.send('task_detail', {
+        'card': widget.card.id,
+      }, timeout: kDetailPatience),
+    );
     final draft = await loadPartDraft(widget.card.id, p.id);
     if (!mounted) return;
     setState(() => _busy = null);
@@ -124,14 +130,17 @@ class PartEditsState extends State<PartEdits> {
     if (title.isEmpty) return await HapticFeedback.heavyImpact();
     setState(() {
       _busy = p.id;
+      _load = LoadSteps();
       _failure = null;
       _shown[p.id] = title;
       _named.remove(p.id);
     });
-    final out = await widget.relay.send('task_part_edit', {
-      'card': widget.card.id,
-      'args': {'part': p.id, 'title': title, 'body': _body.text},
-    });
+    final out = await _load.run(
+      () => widget.relay.send('task_part_edit', {
+        'card': widget.card.id,
+        'args': {'part': p.id, 'title': title, 'body': _body.text},
+      }),
+    );
     // also when the sheet is closed by now
     if (out is RelayOk) await dropPartDraft(widget.card.id, p.id);
     if (!mounted) return;
@@ -159,10 +168,7 @@ class PartEditsState extends State<PartEdits> {
 
   Widget _pencil(RepoPart p) {
     if (_busy == p.id) {
-      return const SizedBox.square(
-        dimension: AppSpacing.md + AppSpacing.xs,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
+      return LoadRing(_load);
     }
     final button = IconButton(
       key: ValueKey('part-edit-${p.id}'),
@@ -250,6 +256,7 @@ class PartEditsState extends State<PartEdits> {
               _pencil(p),
             ],
           ),
+          if (_busy == p.id) LoadProgress(_load, what: 'the part'),
           if (_open == p.id) _editor(p),
         ],
         if (failure != null)

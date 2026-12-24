@@ -14,12 +14,14 @@ import 'package:todo_implementer/sync/early_client.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/login_mirror_startup.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/step_client.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
@@ -55,7 +57,7 @@ class AppServices {
   /// HTTP API, no Google session and no key to unlock.
   factory page(PageEnv page, {http.Client? client, Uri? base}) {
     final relay = HttpRelay(
-      client: client ?? EarlyClient(http.Client(), takeEarly),
+      client: StepClient(client ?? EarlyClient(http.Client(), takeEarly)),
       base: base ?? Uri.base,
       csrf: page.csrf,
     );
@@ -81,10 +83,12 @@ class AppServices {
     FirebaseConfig config, {
     FirebaseCredentialStore? store,
   }) async {
+    final start = LoadSteps.current?.track(Steps.start);
     // Restore the sync login a reinstall lost (crdt_sync_flutter 0.10.0), and
     // ask for all-files access once when the mirror is unavailable.
     await restoreSyncLogin();
 
+    start?.at(LoadStep.device);
     final dev = await deviceId();
 
     final auth = RelayAuth(
@@ -95,7 +99,11 @@ class AppServices {
     final client = RtdbClient(
       layout: kTodoImplLayout,
       databaseUrl: config.databaseUrl,
-      idToken: auth.idToken,
+      idToken: () {
+        LoadTrack.current?.at(LoadStep.signIn);
+        return auth.idToken();
+      },
+      httpClient: StepClient(http.Client()),
       sealRequired: true,
     );
     // One listen for every page: board, sessions and usage share the
@@ -117,6 +125,7 @@ class AppServices {
     // The outbox and the add-task draft also live in the uninstall backup
     // (ac034412-0): a reinstall merges them back before the relay reads the
     // queue.
+    start?.at(LoadStep.kept);
     final backup = sdcardBackup;
     final local = PrefsLocalCopy(
       await SharedPreferences.getInstance(),
@@ -124,10 +133,12 @@ class AppServices {
     );
     AppLifecycleListener(onHide: () => unawaited(local.flush()));
     final drafts = newTaskDrafts;
+    start?.at(LoadStep.unsent);
     await backup.attach(local, switch (drafts) {
       final RawDrafts raw => raw,
       _ => null,
     });
+    start?.done();
     final relay = OfflineRelay(live, local, restored: backup.restored);
     return AppServices(
       config: config,
@@ -141,7 +152,7 @@ class AppServices {
       ),
       usage: RtdbUsageRelay(
         send: relay.send,
-        read: () => client.get(fullPath('snap/usage')),
+        read: () => readNode(client, fullPath('snap/usage')),
         moves: () => rev.changesOf('usage'),
         local: local,
       ),

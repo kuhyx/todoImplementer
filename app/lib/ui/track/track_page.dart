@@ -7,9 +7,11 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/issues/issues_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/track/track_parts.dart';
 
 /// How often the view reads the run again.
@@ -64,10 +66,15 @@ class _TrackPageState extends State<TrackPage> {
   }
 
   /// The next read waits for this one's answer: a slow link never piles up.
+  LoadSteps _wait = LoadSteps();
+
   Future<void> _read() async {
-    final out = await widget.relay.send('umbrella', {
-      'card': widget.card,
-    }, timeout: kTrackTimeout);
+    if (_wait.isFinished) _wait = LoadSteps();
+    final out = await _wait.run(
+      () => widget.relay.send('umbrella', {
+        'card': widget.card,
+      }, timeout: kTrackTimeout),
+    );
     if (!mounted) return;
     setState(() {
       switch (out) {
@@ -111,7 +118,7 @@ class _TrackPageState extends State<TrackPage> {
       body: track == null
           ? Center(
               child: switch (_failed) {
-                null => const CircularProgressIndicator(),
+                null => LoadProgress(_wait),
                 final f => failureWords(f),
               },
             )
@@ -150,13 +157,18 @@ class _TrackPageState extends State<TrackPage> {
 }
 
 class _LogView extends StatelessWidget {
-  new({required BoardRelay relay, required String card, required String log})
-    : _reply = relay.send('umbrella_log', {
-        'card': card,
-        'log': log,
-      }, timeout: kTrackTimeout);
+  new({required this.relay, required this.card, required this.log});
 
-  final Future<RelayOutcome> _reply;
+  final BoardRelay relay;
+  final String card;
+  final String log;
+  final _load = LoadSteps();
+  late final Future<RelayOutcome> _reply = _load.run(
+    () => relay.send('umbrella_log', {
+      'card': card,
+      'log': log,
+    }, timeout: kTrackTimeout),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -164,7 +176,7 @@ class _LogView extends StatelessWidget {
     body: FutureBuilder<RelayOutcome>(
       future: _reply,
       builder: (context, reply) => switch (reply.data) {
-        null => const Center(child: CircularProgressIndicator()),
+        null => Center(child: LoadProgress(_load, what: 'the log')),
         RelayOk(:final data) => SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(str(data, 'text')),

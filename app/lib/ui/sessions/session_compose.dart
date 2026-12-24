@@ -8,9 +8,11 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 
 /// The read-only chip of [model] (no picker: a send runs on it).
@@ -35,7 +37,7 @@ class SessionCompose extends StatelessWidget {
     required this.session,
     required this.text,
     required this.images,
-    required this.busy,
+    required this.load,
     required this.onSend,
     required this.onStop,
     this.sent = false,
@@ -52,8 +54,11 @@ class SessionCompose extends StatelessWidget {
   /// Its images.
   final ImageAttach images;
 
+  /// The send or stop on its way, null when none is.
+  final LoadSteps? load;
+
   /// A send or stop is on its way.
-  final bool busy;
+  bool get busy => load != null;
 
   /// A send went out and the list has not caught up yet: send stays off.
   final bool sent;
@@ -67,10 +72,10 @@ class SessionCompose extends StatelessWidget {
   /// Stops the running turn.
   final VoidCallback onStop;
 
-  Widget _spinner() => const SizedBox.square(
-    dimension: AppSpacing.md,
-    child: CircularProgressIndicator(strokeWidth: 2),
-  );
+  Widget _icon(IconData still) => switch (load) {
+    final load? => LoadRing(load),
+    null => Icon(still),
+  };
 
   Widget _trailing() {
     final s = session;
@@ -84,7 +89,7 @@ class SessionCompose extends StatelessWidget {
           tooltip: sessionTooltip('stop'),
           color: AppPalette.danger,
           onPressed: busy ? null : onStop,
-          icon: busy ? _spinner() : const Icon(Icons.stop),
+          icon: _icon(Icons.stop),
         ),
       );
     }
@@ -93,7 +98,7 @@ class SessionCompose extends StatelessWidget {
       key: const Key('session-send'),
       tooltip: live ? sessionTooltip('send') : null,
       onPressed: live ? onSend : null,
-      icon: busy ? _spinner() : const Icon(Icons.send),
+      icon: _icon(Icons.send),
     );
     final reason = s.sendOk ? '' : s.sendReason;
     return Semantics(

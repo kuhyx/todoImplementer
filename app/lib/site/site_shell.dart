@@ -10,15 +10,19 @@ import 'package:material_ui/material_ui.dart'
     as mui
     show DefaultMaterialLocalizations;
 import 'package:todo_implementer/site/site_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 
 /// Root widget of the demo.
 class SiteShell extends StatelessWidget {
   /// Creates the root over [relay].
-  const new({required this.relay, super.key});
+  new({required this.relay, super.key});
 
   /// The browser's board.
   final Future<SiteRelay> relay;
+
+  final _load = LoadSteps(last: const [LoadStep.kept], requests: 0);
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -48,7 +52,7 @@ class SiteShell extends StatelessWidget {
                 ),
               ),
             ),
-            null => const Center(child: CircularProgressIndicator()),
+            null => Center(child: LoadProgress(_load, what: 'the demo')),
           },
         ),
       ),

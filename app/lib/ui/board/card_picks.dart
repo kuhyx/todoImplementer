@@ -85,6 +85,16 @@ class CardPicks {
       ),
   ];
 
+  /// [chips] as one line each that slides sideways, for a slim sheet.
+  List<Widget> lines(CardAction? model, CardAction? effort) => [
+    for (final (i, pick) in chips(model, effort).indexed)
+      SingleChildScrollView(
+        key: ValueKey('sheet-pickers-$i'),
+        scrollDirection: Axis.horizontal,
+        child: pick,
+      ),
+  ];
+
   /// The priority chips when [offer]ed.
   Widget? priority(CardAction? offer) =>
       priorityRow(offer, _priority, _pickPriority);

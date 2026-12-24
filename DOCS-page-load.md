@@ -23,6 +23,31 @@ page stayed on its loader. Warm, a page took 1.3 to 1.5 s and a card link 2.1 to
 - **Nothing is drawn twice.** The first picture is the board, or the card a link names with its session read, not a loader,
   the board and an empty card before it (`app/lib/ui/board/first_picture.dart`). After 0.4 s without it the loader shows.
 
+## Each wait shows its steps
+
+kuhy wants a bar with steps and the time (2026-12-24).
+
+- `LoadProgress` draws the bar and the text.
+  `LoadRing` draws it as a ring in a button.
+- A page does its work in `LoadSteps.run`.
+  `LoadSteps` holds the steps of one wait.
+- The code marks a step when it runs.
+  The code does not guess a step from the time.
+- A call to the PC has `6` steps.
+  A read has `5` steps.
+  A call to the PC page has `4` steps.
+- Each part of a big file moves the bar too.
+- A page first adds its next calls with `LoadSteps.more`.
+  So the bar keeps its place.
+- `LoadSteps.aside` runs work that no one waits for.
+  The bar skips that work.
+- A Claude turn has no known end.
+  So its line shows the step, the tool and the time, but no bar.
+- `app/web/index.html` shows the same bar before the app runs.
+  The page draws the bar after `0.4 s`.
+  A page with a first view of the board draws it after `1 s`.
+- `load_progress_test.dart` stops a page that draws its own ring or bar.
+
 ## The page holds a first view of the board
 
 The server sends the first `14 KB` at once.
@@ -31,7 +56,7 @@ The app needs `2.6 MB`.
 So `http/still.py` draws the board in the page.
 You see your cards before the app loads.
 
-- The page and the view need less than `14 KB`.
+- The page and the view need less than `14 KB`. The bare page takes `2.2 KB`.
 - The view drops cards until it fits `BUDGET`.
 - The view must match the app.
   A change to `card_tile.dart`, `board_view.dart` or `fit_grid.dart` needs a change to `still.py`.

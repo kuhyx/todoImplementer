@@ -9,8 +9,10 @@ import 'package:todo_implementer/model/issues.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// How often the page reads the log again.
@@ -77,10 +79,15 @@ class _IssuesPageState extends State<IssuesPage> {
     super.dispose();
   }
 
+  LoadSteps _wait = LoadSteps();
+
   Future<void> _read() async {
-    final out = await widget.relay.send('task_issues', {
-      'card': widget.task,
-    }, timeout: kIssuesTimeout);
+    if (_wait.isFinished) _wait = LoadSteps();
+    final out = await _wait.run(
+      () => widget.relay.send('task_issues', {
+        'card': widget.task,
+      }, timeout: kIssuesTimeout),
+    );
     if (!mounted) return;
     setState(() {
       switch (out) {
@@ -185,9 +192,7 @@ class _IssuesPageState extends State<IssuesPage> {
       ],
     ),
     body: switch (_issues) {
-      null when _failed == null => const Center(
-        child: CircularProgressIndicator(),
-      ),
+      null when _failed == null => Center(child: LoadProgress(_wait)),
       null => Center(child: failureWords(_failed!)),
       [] => const Center(
         child: Icon(
