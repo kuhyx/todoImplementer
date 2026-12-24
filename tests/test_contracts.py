@@ -94,6 +94,7 @@ def test_board_has_five_columns() -> None:
         ("ship", {}),
         ("cancel", {}),
         ("credits_fallback", {"enabled": False}),
+        ("run_override", {"model": "claude-opus-5-6", "effort": "default", "hours": 0.5}),
         ("go", {}),
         ("rerun", {}),
         ("lesson_approve", {"lesson_id": "l1"}),

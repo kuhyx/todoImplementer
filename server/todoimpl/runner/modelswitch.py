@@ -19,11 +19,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import effortpick, modelpick
+from todoimpl import modelpick, runoverride
 from todoimpl.board import state as store
 from todoimpl.term import driver as term_driver
 from todoimpl.term import host as term_host
 from todoimpl.term import keys as term_keys
+from todoimpl.term import runon as term_runon
 from todoimpl.term import shellpane as term_shellpane
 from todoimpl.term import status as term_status
 
@@ -89,7 +90,7 @@ def pick(sched: Scheduler, card: str, model: str, note: str = "") -> None:
         else:
             _rerun(sched, card, st, model, note)
     if term:
-        _term_pick(sched, card, model, note)
+        _term_pick(sched, card, st, note)
 
 
 def _rerun(sched: Scheduler, card: str, st: RunState, model: str, note: str) -> None:
@@ -110,15 +111,21 @@ def _rerun(sched: Scheduler, card: str, st: RunState, model: str, note: str) -> 
     sched.save(card, st)
 
 
-def _term_pick(sched: Scheduler, card: str, model: str, note: str) -> None:
-    """Switch a terminal card's live session to `model`; an ended one starts on its pin at the next Send."""
+def _term_pick(sched: Scheduler, card: str, st: RunState, note: str) -> None:
+    """Switch a terminal card's live session to the pick; an ended one starts on its pin at the next Send.
+
+    `default` is kuhy's temporary default while one is on (`runoverride`).
+    """
     from .scheduler import RunnerError  # noqa: PLC0415 - scheduler imports this module
 
     try:
         if term_host.alive(card) and not term_status.read_term(sched.root / card):
             _restart_fresh(sched, card)
         elif term_host.alive(card) and not term_shellpane.held(card):  # held: the next Send resumes on the pin
-            term_keys.model(card, model)
+            run_dir = sched.root / card
+            model, effort = runoverride.runs_on(st)[0], term_runon.given(st, run_dir)[1]
+            term_keys.model(card, term_runon.model_word(run_dir, model))
+            term_runon.note(run_dir, model, effort)
     except RuntimeError as exc:
         raise RunnerError(str(exc), "conflict") from exc
     if note:
@@ -137,8 +144,9 @@ def _restart_fresh(sched: Scheduler, card: str) -> None:
     if st is None or not prompt.is_file():
         return
     term_host.kill(card)
-    line = term_host.claude_line(prompt, model=term_driver.pinned(st), effort=effortpick.pinned(st),
-                                 system=term_driver.system_file(run_dir))  # fmt: skip
+    model, effort = runoverride.runs_on(st)
+    line = term_host.claude_line(prompt, model=model, effort=effort, system=term_driver.system_file(run_dir))
+    term_runon.started(run_dir, model, effort)
     term_host.start(card, term_driver.cwd_of(st, run_dir), run_dir, line)
 
 

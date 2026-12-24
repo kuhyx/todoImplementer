@@ -6,6 +6,7 @@ from typing import Any
 from todoimpl.board.card import Context
 from todoimpl.board.state import RunState
 from todoimpl.board.types import Credits, Limit
+from todoimpl.runoverride import OFF, Override
 
 NOW = 1_793_880_000.0
 STAGES = (
@@ -51,6 +52,7 @@ def ctx(
     live: tuple[str, ...] = (),
     limit: Limit | None = None,
     missing: str | None = None,
+    usual: Override = OFF,
 ) -> Context:
     """Return a card context; `missing` makes every repo look absent from disk with that display path."""
     return Context(
@@ -58,6 +60,7 @@ def ctx(
         limit=limit or Limit(),
         now=NOW,
         repo_missing=lambda repo: missing if repo else None,
+        usual=usual,
     )
 
 

@@ -6,7 +6,7 @@ import shlex
 import time
 from typing import TYPE_CHECKING
 
-from todoimpl import effortpick, modelpick
+from todoimpl import effortpick, modelpick, runoverride
 from todoimpl.runner.freeok import may_go_free
 from todoimpl.term import opener
 from todoimpl.term.effort import effort_of
@@ -81,10 +81,12 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     now: float | None = None,
     pin: str | None = None,
     effort: str | None = None,
+    usual: runoverride.Override = runoverride.OFF,
 ) -> list[Action]:
     """Return the buttons of a card in display order, each enabled only if it can succeed now.
 
     `pin` is the model kuhy picked before Start (`runner/prepin.py`), `effort` the level (`effortpick`).
+    `usual` is his temporary default for every card (`runoverride`): an unpinned card's pickers press it.
     """
     clock = time.time() if now is None else now
     parts = [p.body for p in getattr(task, "parts", ()) if p.actionable]  # T2622: tickets live in parts
@@ -99,8 +101,8 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
         why = DONE_WHY.get(status)  # one tap, no hold or second click (kuhy, 2026-12-22, 21b9c44a-0)
         out.append(Action("done-manually", "Done manually", why is None, why))
     if run is not None and status not in DONE:
-        out += _session(run, status) + _model(run, status)
-    out += _prestart(out, run, status, pin, effort) + prioaction.action(task, status)
+        out += _session(run, status) + _model(run, status, usual)
+    out += _prestart(out, run, status, pin, effort, usual) + prioaction.action(task, status)
     if run is not None and run.lesson and run.lesson.get("state") == "drafted":
         out.append(Action("lesson-approve", "Approve lesson"))
     return out
@@ -192,31 +194,32 @@ def _session(run: RunState, status: Status) -> list[Action]:
     return out
 
 
-def current_model(run: RunState) -> str | None:
-    """Return the picker id of kuhy's pin, else of the model the latest turn ran on (None before any turn)."""
-    model = run.extra.get(modelpick.PIN) or run.extra.get("last_model")
+def current_model(run: RunState, usual: str | None = None) -> str | None:
+    """Return the picker id of kuhy's pin, else of his temporary default, else of the latest turn's model."""
+    model = run.extra.get(modelpick.PIN) or usual or run.extra.get("last_model")
     return modelpick.resolve(model) if isinstance(model, str) and model else None
 
 
-def _model(run: RunState, status: Status) -> list[Action]:
+def _model(run: RunState, status: Status, usual: runoverride.Override) -> list[Action]:
     """Return the model and effort pickers (modelswitch): they press what the card runs on; a pick switches it."""
     if run.stage in FINAL_STAGES or status == Status.YOURS:
         return []
     why = "shipping is in progress" if status == Status.SHIPPING else None
-    value = current_model(run) or modelpick.default_model()
-    model = Action("model", "Model", why is None, why, value=value, choices=tuple(modelpick.choices()))
-    return [model, _effort(effortpick.pinned(run), value, why)]
+    value = current_model(run, usual.model) or modelpick.default_model()
+    choices = tuple(modelpick.choices(usual.model))
+    model = Action("model", "Model", why is None, why, value=value, choices=choices)
+    return [model, _effort(effortpick.pinned(run), value, usual.effort, why)]
 
 
-def _effort(pinned: str | None, model: str, why: str | None = None) -> Action:
-    """Return the effort picker: the pinned level, else the one his settings give `model` (b5c887e4-0)."""
-    usual = effort_of(model)
+def _effort(pinned: str | None, model: str, override: str | None, why: str | None = None) -> Action:
+    """Return the effort picker: the pinned level, else his temporary default, else what his settings give `model`."""
+    usual = override or effort_of(model)
     value = pinned or (usual if usual in effortpick.LEVELS else effortpick.FALLBACK)
     return Action("effort", "Effort", why is None, why, value=value, choices=tuple(effortpick.choices(usual)))
 
 
 def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str | None,
-              effort: str | None) -> list[Action]:  # fmt: skip
+              effort: str | None, usual: runoverride.Override) -> list[Action]:  # fmt: skip
     """Return the pickers beside Start or Restart: a pick only saves what Start runs on.
 
     They show while Start is refused too (a usage limit, a missing done line): kuhy saw the bar's "Model: done"
@@ -227,8 +230,8 @@ def _prestart(out: list[Action], run: RunState | None, status: Status, pin: str 
         return []
     saved = run.extra.get(modelpick.PIN) if run is not None else None
     value = modelpick.resolve(saved if isinstance(saved, str) and saved else pin or modelpick.default_model())
-    model = Action("model", "Model", value=value, choices=tuple(modelpick.choices()))
-    return [model, _effort(effortpick.pinned(run) or effort, value)]
+    model = Action("model", "Model", value=value, choices=tuple(modelpick.choices(usual.model)))
+    return [model, _effort(effortpick.pinned(run) or effort, value, usual.effort)]
 
 
 def _resume(run: RunState) -> Action:

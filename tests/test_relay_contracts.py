@@ -28,6 +28,8 @@ GOOD_REQUESTS = [
     req("task_part_edit", {"card": CARD, "args": {"part": "aaaa1111-0", "title": "t", "body": ""}}),
     req("merge_dismiss", {"group": "0123456789ab", "args": {}}),
     req("credits_fallback", {"args": {"enabled": False}}),
+    req("run_override", {"args": {"model": "default", "effort": "low", "hours": None}}),
+    req("run_override", {"args": {"model": "default", "effort": "low"}}),  # no end, as the phone sends it
     req("task_detail", {"card": CARD}),
     req("task_shot", {"card": CARD, "name": "shots/a.png"}),
     req("umbrella_log", {"card": CARD, "log": "3"}),
@@ -41,6 +43,7 @@ BAD_REQUESTS = [
     req("task_start", {"args": {}}),  # no card
     req("task_start", {"card": "nope", "args": {}}),
     req("credits_fallback", {"args": {"enabled": "yes"}}),
+    req("run_override", {"args": {"model": "default"}}),  # no effort
     req("task_send", {"card": CARD, "args": {}}),  # args pinned to requests.schema.json#/$defs/send
     req("ask_answer", {"card": CARD, "args": {"option": "a"}}),
     req("task_part_edit", {"card": CARD, "args": {"part": "aaaa1111-0", "title": "a\nb", "body": ""}}),

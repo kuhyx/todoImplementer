@@ -1,10 +1,13 @@
 // T2583: the card sheet changes a card's priority, and Start asks first
 // while a higher-priority card waits in Backlog.
+import 'dart:async';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/board/priority_picker.dart';
 
@@ -64,6 +67,31 @@ void main() {
       'card': 'c1',
       'args': {'priority': 'high'},
     });
+  });
+
+  testWidgets('a tapped level is selected before the answer and the sheet '
+      'stays; a refusal puts it back', (tester) async {
+    final relay = await _open(tester, [_picker()]);
+    final answer = Completer<void>();
+    relay.gate = answer;
+    await tester.tap(find.byKey(const ValueKey('priority-high')));
+    await tester.pump();
+    expect(_chip(tester, 'high').selected, isTrue); // no answer yet
+    expect(_chip(tester, 'medium').selected, isFalse);
+    relay.gate = null;
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(_chip(tester, 'high').selected, isTrue);
+    // read again, for Start's `waits`
+    expect(relay.sent.where((s) => s.$1 == 'task_detail').length, 2);
+    relay.scripts['task_priority'] = [
+      const RelayFailed(code: 'x', error: 'refused'),
+    ];
+    await tester.tap(find.byKey(const ValueKey('priority-low')));
+    await tester.pumpAndSettle();
+    expect(_chip(tester, 'high').selected, isTrue);
+    expect(_chip(tester, 'low').selected, isFalse);
+    expect(find.byKey(const Key('sheet-failure')), findsOneWidget);
   });
 
   testWidgets('[T2583] a disabled picker sends nothing', (tester) async {

@@ -60,6 +60,7 @@
       "required": ["kind", "text", "until"],
       "additionalProperties": false
     },
+    "run_override": {"$ref": "#/$defs/run_override"},
     "api_key": {
       "type": "object",
       "description": "Status of the Claude Console API key, worded by the server (omitted until the first check ran). The page shows a banner with `text` when level is warn (amber) or error (red) and nothing when ok.",
@@ -76,6 +77,25 @@
   "required": ["build", "generated_at", "slots", "limit", "columns", "repos", "tasks"],
   "additionalProperties": false,
   "$defs": {
+    "run_override": {
+      "type": "object",
+      "description": "kuhy's temporary default for every card without a pick of its own, automatic ones too (POST /api/settings/run-override). model and effort null: that half is as usual; both null: it is off. until: the epoch it ends by itself, null while it is off or lasts until he turns it off. models and efforts: what he can pick. Omitted by a board that predates it.",
+      "properties": {
+        "model": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", null]},
+        "until": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        "models": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/override_choice"}},
+        "efforts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/override_choice"}}
+      },
+      "required": ["model", "effort", "until", "models", "efforts"],
+      "additionalProperties": false
+    },
+    "override_choice": {
+      "type": "object",
+      "properties": {"id": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1}},
+      "required": ["id", "label"],
+      "additionalProperties": false
+    },
     "session_card": {
       "type": "object",
       "description": "One of kuhy's sessions. kind: working (its claude is busy; Running), needs (the turn ended and hands him work), finished (ended saying it is done; his to check, then Done or \"yes we are done\"); both sit in Needs you. done: one he closed in the last days, in Done. terminal: where its claude runs (tmux = the board's own), null when it is not running. send_reason / open_reason: why Send / Open cannot act now, null when they can.",

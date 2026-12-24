@@ -78,6 +78,7 @@ belongs to the browser device gate and goes away with it.
 
 `task_send` also gets `newtask.MAX_BODY` (40 MB), since its `images` may carry inline bytes ("Images" below).
 | `credits_fallback` | `POST /api/settings/credits-fallback` | `{args}`; args = `$defs/credits_fallback` |
+| `run_override` | `POST /api/settings/run-override` | `{args}`; args = `$defs/run_override` (no `hours`: no end) |
 | `merge_merge`, `merge_dismiss` | `POST /api/merge/<group>/<merge or dismiss>` | `{group, args: {}}` |
 | `session_resume`, `session_mark`, `session_delete`, `session_handoff` | `POST /api/sessions/<verb>` | `{args}`; args = `sessions.schema.json#/$defs/<verb>_body` |
 

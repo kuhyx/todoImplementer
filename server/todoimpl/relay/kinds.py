@@ -104,6 +104,7 @@ ROUTED: Final[dict[str, Kind]] = {
     ),
     "new_task": _args(newtask.PATH),
     "credits_fallback": _args(settings.PATH),
+    "run_override": _args(settings.OVERRIDE_PATH),
     **{f"merge_{v}": _merge(v) for v in ("merge", "dismiss")},
     **{f"session_{v}": _session(v) for v in SESSION_VERBS},
     **READS,

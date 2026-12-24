@@ -1,4 +1,4 @@
-"""POSTs of no card: the credits toggle (`settings`) and the OmniRoute reconnect panel (`gateway`, T2636)."""
+"""POSTs of no card: global settings (`settings`), and the OmniRoute reconnect panel (`gateway`, T2636)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ def route(path: str, backend: Backend, raw: bytes) -> Callable[[], Reply] | None
     """Return the handler for a board-wide POST path, None for any other path."""
     if path == settings.PATH:
         return lambda: settings.handle(backend, raw)
+    if path == settings.OVERRIDE_PATH:
+        return lambda: settings.handle_override(backend, raw)
     if found := gateway.POST_PATH.fullmatch(path):
         return lambda: gateway.handle_post(found, raw)
     return None

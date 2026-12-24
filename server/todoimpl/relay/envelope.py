@@ -60,7 +60,7 @@ def _shape(kind: str) -> tuple[frozenset[str], dict[str, Any]]:
         "session_transcript": (frozenset({"id"}), {}),  # before/after optional: `_transcript_problem`
     }
     shapes["merge_dismiss"] = shapes["merge_merge"]
-    return shapes.get(kind, (frozenset({"args"}), {}))  # new_task, credits_fallback, session_*
+    return shapes.get(kind, (frozenset({"args"}), {}))  # new_task, credits_fallback, run_override, session_*
 
 
 def _empty(value: object) -> bool:

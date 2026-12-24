@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:todo_implementer/model/card_parts.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/repo_part.dart';
+import 'package:todo_implementer/model/run_override.dart';
 
 export 'package:todo_implementer/model/card_parts.dart';
 export 'package:todo_implementer/model/repo_part.dart';
@@ -237,6 +238,7 @@ class Board {
     this.alert,
     this.apiKeyLevel = 'ok',
     this.apiKeyText,
+    this.runOverride,
     this.raw = const {},
   });
 
@@ -264,6 +266,10 @@ class Board {
       alert: strOr(objOr(j, 'alert') ?? const {}, 'text'),
       apiKeyLevel: key == null ? 'ok' : str(key, 'level', 'ok'),
       apiKeyText: key == null ? null : strOr(key, 'text'),
+      runOverride: switch (objOr(j, 'run_override')) {
+        final o? => RunOverride.fromJson(o),
+        null => null,
+      },
       raw: j,
     );
   }
@@ -291,6 +297,10 @@ class Board {
 
   /// A Claude plan limit is active.
   final bool limitActive;
+
+  /// The temporary default model and effort of every card; null on a board
+  /// that predates it (no button).
+  final RunOverride? runOverride;
 
   /// The free API credits fallback setting.
   final bool creditsEnabled;

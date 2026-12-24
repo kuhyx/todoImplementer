@@ -91,9 +91,8 @@ def test_merge_errors_become_backend_errors(rig: Rig) -> None:
     rig.fake.fail_method("tools/call", None)
     rig.sections("kuhyx/a", [("Both", "")])  # the proposed title is now taken
     shown = looked(service)["suggestions"][0]
-    with pytest.raises(BackendError) as err2:
-        service.merge(shown["id"])
-    assert err2.value.code == "conflict"
+    assert service.merge(shown["id"])["ok"]
+    assert "Both (2)" in rig.open_titles("kuhyx/a")
 
 
 def test_the_default_spawn_runs_the_job_on_a_thread() -> None:

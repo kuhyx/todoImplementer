@@ -1,7 +1,7 @@
 /// The strip over the board: health glyphs (stale board, overage alert, API
 /// key, plan limit), running slots, the plan and credits rings beside the
-/// free-credits switch, copy-errors and
-/// refresh; then the search field and the repo and sort pickers. Every
+/// temporary default model's button (`override_sheet.dart`) and the
+/// free-credits switch, copy-errors and refresh; then the search field and the repo and sort pickers. Every
 /// server sentence is screen-reader text only (textgate).
 library;
 
@@ -12,6 +12,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/ui/board/free_chips.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/board/override_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_gauges.dart';
 
 /// Status glyphs and global switches.
@@ -21,6 +22,7 @@ class StatusStrip extends StatelessWidget {
     required this.board,
     required this.errors,
     required this.onCredits,
+    required this.onOverride,
     required this.onRefresh,
     required this.onCopyErrors,
     this.usage,
@@ -42,6 +44,9 @@ class StatusStrip extends StatelessWidget {
 
   /// Turns the credits fallback on or off.
   final ValueChanged<bool> onCredits;
+
+  /// Sets the temporary default model and effort of every card.
+  final OverridePick onOverride;
 
   /// Asks the worker to republish.
   final VoidCallback onRefresh;
@@ -84,6 +89,8 @@ class StatusStrip extends StatelessWidget {
         if (onGateway case final open?)
           GatewayButton(usage: usage, onTap: open),
         UsageGauges(board: b, usage: usage),
+        if (b.runOverride case final now?)
+          OverrideButton(value: now, onPick: onOverride),
         Switch(
           key: const Key('credits'),
           value: b.creditsEnabled,

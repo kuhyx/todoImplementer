@@ -122,12 +122,48 @@ def test_a_whole_note_member_is_closed_in_place(rig: Rig) -> None:
     assert set(result.closed) == set(ids)
 
 
-def test_a_title_already_open_in_the_repo_is_a_conflict(rig: Rig) -> None:
-    ids = rig.sections(REPO, [("A", ""), ("B", ""), ("Text-free sweep", "")])
-    with pytest.raises(MergeError) as err:
-        merge(rig, ids[:2])
-    assert err.value.code == "conflict"
-    assert rig.open_titles(REPO) == ["A", "B", "Text-free sweep"]
+def test_a_title_already_open_in_the_repo_gets_a_number(rig: Rig) -> None:
+    ids = rig.sections(REPO, [("A", ""), ("B", ""), ("Text-free sweep", ""), ("Text-free sweep (2)", "")])
+    result = merge(rig, ids[:2])
+    assert rig.open_titles(REPO) == ["Text-free sweep", "Text-free sweep (2)", "Text-free sweep (3)"]
+    assert result.new_id == f"{ids[0][:8]}-2"  # found again by the title it got, not the one that was taken
+
+
+def test_a_group_named_after_its_own_first_member_merges(rig: Rig) -> None:
+    """A note split by its headings: Haiku names the group after part 0, and it failed on every retry."""
+    ids = rig.sections(REPO, [("Replace 26 apps", "why"), ("what", "w"), ("must", "m")])
+    result = merge(rig, ids, "Replace 26 apps")
+    assert (result.new_id, result.removed) == (f"{ids[0][:8]}-0", tuple(ids))
+    assert rig.open_titles(REPO) == ["Replace 26 apps (2)"]
+    text = note_text(rig, ids[0])
+    assert all(part in text for part in ("Replace 26 apps\n\nwhy", "what\n\nw", "must\n\nm"))
+
+
+def test_a_rerun_after_an_unrecorded_add_takes_that_card(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A crash (or a lost answer) between add_task and merge.json: the retry must not add a second card."""
+    ids = rig.sections(REPO, [("Sweep", "why"), ("what", "w")])
+
+    def crash(*_args: object) -> None:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("todoimpl.merge.store.MergeStore.update", crash)
+        with pytest.raises(OSError, match="disk full"):
+            merge(rig, ids, "Sweep")
+    rig.cache.refresh()
+    result = merge(rig, ids, "Sweep")
+    assert rig.open_titles(REPO) == ["Sweep (2)"]
+    assert result.new_id == f"{ids[0][:8]}-0"
+
+
+def test_a_long_or_multiline_title_stays_one_line_within_the_limit(rig: Rig) -> None:
+    long = "x" * 250
+    ids = rig.sections(REPO, [("A", ""), ("B", ""), ("x" * 200, "taken")])
+    merge(rig, ids[:2], long)
+    assert rig.open_titles(REPO) == ["x" * 200, "x" * 196 + " (2)"]
+    more = rig.sections("kuhyx/b", [("C", ""), ("D", "")])
+    merge(rig, more, "two\nlines")
+    assert rig.open_titles("kuhyx/b") == ["two lines"]
 
 
 @pytest.mark.parametrize("stage", ["implement", "gate", "paused_retry", "shipping"])

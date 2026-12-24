@@ -139,29 +139,18 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('2 notes')), findsOneWidget);
   });
 
-  testWidgets('merge strip: dismiss taps, merge long-presses, refusals', (
+  testWidgets('a waiting merge group draws nothing: the board merges it', (
     tester,
   ) async {
     final relay = await _pump(tester);
-    expect(find.byKey(const Key('merge-strip')), findsNothing);
     relay.mergesOut.add(
       mergesOf({
         'suggestions': [mergeJson('abcdefabcdef')],
       }),
     );
     await _settle(tester);
-    expect(find.byKey(const Key('merge-strip')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('action-dismiss')));
-    await _settle(tester);
-    relay.outcomes['merge_merge'] = const RelayFailed(
-      code: 'disabled',
-      error: 'no',
-    );
-    await tester.longPress(find.byKey(const ValueKey('action-merge')));
-    await _settle(tester);
-    expect(_kinds(relay), ['merge_dismiss', 'merge_merge']);
-    expect(relay.sent.first.$2['group'], 'abcdefabcdef');
-    expect(find.byKey(const Key('board-failure')), findsOneWidget);
+    expect(find.text('Combined abcdefabcdef'), findsNothing);
+    expect(find.byIcon(Icons.merge), findsNothing);
   });
 
   testWidgets('new task: filtered repo prefilled, sends, refusal shows', (

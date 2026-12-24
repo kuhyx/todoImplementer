@@ -115,6 +115,10 @@ class Backend(Protocol):
         """Store the global free-credits fallback setting; return the contract's `credits` object."""
         ...
 
+    def set_run_override(self, *, model: str, effort: str, hours: float | None) -> dict[str, Any]:
+        """Store the temporary default model and effort of every card; return the board's `run_override`."""
+        ...
+
     def go(self, id8: str) -> None:
         """Go click on a permission block: run its one-line command, rerun on exit 0."""
         ...

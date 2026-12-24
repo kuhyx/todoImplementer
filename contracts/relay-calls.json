@@ -360,6 +360,21 @@
   }
  },
  {
+  "kind": "run_override",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/settings/run-override",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
   "kind": "merge_merge",
   "body": {
    "card": "T 1/a",

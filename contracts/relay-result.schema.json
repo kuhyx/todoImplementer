@@ -45,7 +45,7 @@
         {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/result"},
         {"$ref": "https://todoimplementer.local/contracts/merge.schema.json#/$defs/response"},
         {"$ref": "#/$defs/shot_data"},
-        {"type": "object", "description": "credits_fallback, umbrella, umbrella_log, task_issues, tokens: the route's own body (umbrella.schema.json, tokens-*.schema.json)."}
+        {"type": "object", "description": "credits_fallback, run_override, umbrella, umbrella_log, task_issues, tokens: the route's own body (umbrella.schema.json, tokens-*.schema.json)."}
       ]
     },
     "action_data": {

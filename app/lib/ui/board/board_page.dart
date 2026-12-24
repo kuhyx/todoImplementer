@@ -20,7 +20,6 @@ import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
-import 'package:todo_implementer/ui/board/merge_strip.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 
@@ -230,13 +229,20 @@ class _BoardPageState extends State<BoardPage> {
                   onCredits: (on) => _global('credits_fallback', {
                     'args': {'enabled': on},
                   }),
+                  onOverride: (model, effort, hours) =>
+                      _global('run_override', {
+                        'args': {
+                          'model': model,
+                          'effort': effort,
+                          'hours': ?hours, // RTDB would drop a null
+                        },
+                      }),
                   onRefresh: () => _global('snapshot_refresh', const {}),
                   onCopyErrors: _copyErrors,
                 ),
             BackupBanner(backup: widget.backup ?? sdcardBackup),
             if (last != null)
               failureNote(last, key: const Key('board-failure')),
-            MergeStrip(relay: widget.relay, onError: _record),
             Toolbar(
               board: board,
               state: _state,

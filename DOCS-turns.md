@@ -70,6 +70,8 @@ Both pickers show beside a refused Start too (a usage limit, a missing done line
 enabled Start, so the bar kept only the last click's note ("Model: done"). Only MANUAL WORK cards have none. A pick's
 note now names what it set ("Effort: max").
 
+A **temporary default** for ALL cards can replace his settings' one for some hours: DOCS-turns-override.md.
+
 - Names: the newest of each family (below), with or without `claude` and the version ("fable", "rerun on opus",
   "use sonnet 5.6", "on haiku"); a version of the newest's major at or below it ("opus 5.5" with 5.6 out) names the
   newest; `default` drops the pin. A note with any other words or version is an ordinary note, except one that

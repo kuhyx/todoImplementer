@@ -88,6 +88,10 @@ HttpCall? callOf(String kind, Json body) {
       '/api/settings/credits-fallback',
       args,
     ),
+    _ when kind == 'run_override' => HttpCall.write(
+      '/api/settings/run-override',
+      args,
+    ),
     'task' => HttpCall.write('/api/task/${_seg(body, 'card')}/$verb', args),
     'ask' when _askVerbs.contains(verb) => HttpCall.write(
       '/api/task/${_seg(body, 'card')}/ask/$verb',

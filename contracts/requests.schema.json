@@ -121,6 +121,17 @@
       "required": ["enabled"],
       "additionalProperties": false
     },
+    "run_override": {
+      "type": "object",
+      "description": "POST /api/settings/run-override (not task-scoped, 4789e9db-0): the model and effort every card without a pick of its own runs on, automatic ones too, for `hours` (null or left out: until he turns it off; the phone leaves it out, RTDB keeps no null). `default` leaves that half as usual; `default` for both turns it off.",
+      "properties": {
+        "model": {"type": "string", "minLength": 1, "description": "A model id of the board's `run_override.models`, or `default`."},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "default"]},
+        "hours": {"anyOf": [{"type": "number", "exclusiveMinimum": 0, "maximum": 8760}, {"type": "null"}]}
+      },
+      "required": ["model", "effort"],
+      "additionalProperties": false
+    },
     "new_task": {
       "type": "object",
       "description": "POST /api/new-task (not task-scoped): kuhy's own task. The server writes the images (`[Image #N]` above each link, T2321) and moves the staged files (POST /api/upload, at most 500 MB together) to a fresh dufs folder, appends a `## title` section linking them to the repo's open note (or a new note), then presses Start on the repo card. With no `repo` (the phone's none) the todo CLI adds a repo-less note by kuhy that triage routes, and nothing is started (T2347). The request may be up to 40 MB.",

@@ -60,6 +60,7 @@ Future<void> _pump(WidgetTester tester, Board board, {Json? usage}) async {
           usage: usage,
           errors: 0,
           onCredits: (_) {},
+          onOverride: (_, _, _) {},
           onRefresh: () {},
           onCopyErrors: () {},
         ),

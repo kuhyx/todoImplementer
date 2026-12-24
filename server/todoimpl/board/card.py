@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import modelpick
+from todoimpl import modelpick, runoverride
 from todoimpl.errors.marks import TOKENOPT, is_tokenopt_run, signatures
 from todoimpl.newtask import imagelinks
 from todoimpl.repotask import lane, ticketmodel
@@ -56,6 +56,7 @@ class Context:
     activity: Callable[[str], float | None] = lambda _id: None  # a card's last real activity (T2404)
     pin: Callable[[str], str | None] = lambda _id: None  # the model picked before Start (T2478)
     effort: Callable[[str], str | None] = lambda _id: None  # the effort picked before Start (b5c887e4-0)
+    usual: runoverride.Override = runoverride.OFF  # kuhy's temporary default for every card (4789e9db-0)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
 
 
@@ -186,7 +187,7 @@ def pinned(run: RunState | None) -> str | None:
 def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, Any]:
     """Return the task_card object for one note."""
     tid = task.id
-    pin = ctx.pin(tid) or ticketmodel.for_card(task)  # app tickets run on Sonnet (T2582)
+    pin = ctx.pin(tid) or ctx.usual.model or ticketmodel.for_card(task)  # app tickets run on Sonnet (T2582)
     if cycle_end(task, run):  # parts are left: the next cycle; its pin is the one Start runs on
         pin, run = pinned(run) or pin, None
     live = tid in ctx.live
@@ -205,6 +206,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         now=ctx.now,
         pin=pin,
         effort=ctx.effort(tid),
+        usual=ctx.usual,
     )
     card = {
         "id": tid,

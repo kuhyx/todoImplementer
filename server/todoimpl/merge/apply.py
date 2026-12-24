@@ -27,6 +27,7 @@ OPEN = ("todo", "in progress")
 UPSTREAM = "upstream_unavailable"
 MIN_MEMBERS = 2
 ID8 = 8
+MAX_TITLE = 200  # contracts/requests.schema.json: a longer title could not be edited on the board
 
 
 class MergeError(Exception):
@@ -88,19 +89,44 @@ def _locate(client: TodoClient, repo: str, title: str) -> str | None:
     return None
 
 
-def _create_in_repo(client: TodoClient, repo: str, title: str, cards: list[CardTask]) -> str:
-    """Append the combined card to the repo's note; return its card id."""
-    if _locate(client, repo, title) is not None:
-        msg = f"{repo} already has an open note titled {title!r}"
-        raise MergeError(msg, "conflict")
+def _free_title(client: TodoClient, repo: str, title: str, body: str) -> tuple[str, str | None]:
+    """Return the combined card's title, and its card id when an earlier run already added it.
+
+    The card is found again by its title, so a title an open card of the repo has gets ` (2)`, ` (3)`...;
+    often a member holds it (a note split by its own headings, whose first part Haiku names the group after),
+    and refusing failed that merge on every retry. An open card with that title and this very body is our own
+    add whose answer was lost or never recorded: it is taken, not added again. One line, MAX_TITLE at most.
+    """
+    taken: dict[str, dict[str, str]] = {}
+    for note in client.list_tasks(repo=repo, full=True):
+        for card in card_tasks(note):
+            if card.status != "done":
+                taken.setdefault(card.title, {})[card.body.strip()] = card.id
+    base = " ".join(title.split())[:MAX_TITLE].rstrip()
+    free, n = base, 1
+    while free in taken:
+        if (made := taken[free].get(body.strip())) is not None:
+            return free, made
+        n += 1
+        suffix = f" ({n})"
+        free = base[: MAX_TITLE - len(suffix)].rstrip() + suffix
+    return free, None
+
+
+def _create_in_repo(client: TodoClient, repo: str, title: str, cards: list[CardTask]) -> tuple[str, str]:
+    """Append the combined card to the repo's note (once); return its card id and the title it got."""
+    body = combined_body(cards)
+    name, made = _free_title(client, repo, title, body)
+    if made is not None:
+        return made, name
     rank = {name: i for i, name in enumerate(PRIORITIES)}
     top = max((card.priority for card in cards), key=lambda p: rank.get(p, 1))
-    client.add_task(repo, title, combined_body(cards), priority=top)
-    found = _locate(client, repo, title)
+    client.add_task(repo, name, body, priority=top)
+    found = _locate(client, repo, name)
     if found is None:
-        msg = f"the combined note {title!r} was added but not found"
+        msg = f"the combined note {name!r} was added but not found"
         raise MergeError(msg, "internal")
-    return found
+    return found, name
 
 
 def _verify_umbrella(client: TodoClient, new_id: str) -> None:
@@ -149,11 +175,12 @@ def apply_merge(  # noqa: PLR0913, PLR0917 - the collaborators, all injectable
     kind = "repo" if len(repos) == 1 else "umbrella"
     repo = next(iter(repos))
     if ref is None:
+        name = title.strip()
         if kind == "repo":
-            made = _create_in_repo(client, repo, title.strip(), cards)
+            made, name = _create_in_repo(client, repo, name, cards)
         else:
-            made = create_umbrella(umbrella_text(title.strip(), cards))[:ID8]
-        fresh: dict[str, Any] = {"id": made, "titles": {card.id: card.title for card in cards}}
+            made = create_umbrella(umbrella_text(name, cards))[:ID8]
+        fresh: dict[str, Any] = {"id": made, "title": name, "titles": {card.id: card.title for card in cards}}
         store.update(lambda state: state.created.update({fp: fresh}))
         ref = fresh
     if kind == "umbrella":
@@ -161,7 +188,7 @@ def apply_merge(  # noqa: PLR0913, PLR0917 - the collaborators, all injectable
     removed, rest, finished = remove_members(client, root, todo)
     new_id = ref["id"]
     if kind == "repo":  # cutting sections out of the repo's note may have renumbered the new card
-        new_id = _locate(client, repo, title.strip()) or new_id
+        new_id = _locate(client, repo, ref.get("title", title.strip())) or new_id
         ref = {**ref, "id": new_id}
         store.update(lambda state: state.created.update({fp: ref}))
     evidence = f"merged into {new_id}"

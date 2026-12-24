@@ -60,14 +60,80 @@ def test_a_nested_session_writes_nothing(tmp_path: Path, monkeypatch: pytest.Mon
     assert not (tmp_path / status.FILE).exists()
 
 
-def test_the_cards_next_event_takes_its_file_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_cards_next_event_takes_back_a_file_whose_transcript_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(ti_status, "own", lambda _chain, _tmux: True)
     (tmp_path / status.FILE).write_text(json.dumps({"session_id": "nested", "transcript": "/gone.jsonl"}))
-    _hook(tmp_path, monkeypatch, {"hook_event_name": "SessionEnd", "session_id": "old", "transcript_path": "/o"})
-    assert status.read_term(tmp_path)["session_id"] == "nested"  # an end may follow the next session's start
-    _hook(tmp_path, monkeypatch, {"hook_event_name": "Stop", "session_id": "mine", "transcript_path": "/m.jsonl"})
+    mine = tmp_path / "m.jsonl"
+    stop = {"hook_event_name": "Stop", "session_id": "mine", "transcript_path": str(mine)}
+    _hook(tmp_path, monkeypatch, stop)
+    assert status.read_term(tmp_path)["session_id"] == "nested"  # no transcript of its own either
+    mine.touch()
+    _hook(tmp_path, monkeypatch, stop)
     data = status.read_term(tmp_path)
-    assert (data["session_id"], data["transcript"]) == ("mine", "/m.jsonl")
+    assert (data["session_id"], data["transcript"]) == ("mine", str(mine))
+
+
+def _event(run_dir: Path, sid: str, kind: str, **extra: object) -> dict[str, object]:
+    path = str(run_dir / f"{sid}.jsonl")
+    return {"hook_event_name": kind, "session_id": sid, "transcript_path": path, **extra}
+
+
+LATE = [
+    ("Notification", {"notification_type": "idle_prompt", "message": "Claude is waiting for your input"}),
+    ("Stop", {"last_assistant_message": "old words"}),
+    ("UserPromptSubmit", {"prompt": "yes we are done"}),
+    ("UserPromptSubmit", {"prompt": "go on"}),
+    ("SessionEnd", {"reason": "other"}),
+]
+
+
+@pytest.mark.parametrize("written", [True, False])
+def test_ba5c3ff1_the_claude_that_handed_off_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, written: bool
+) -> None:
+    """2026-12-24: its idle notification, 60 s after the handoff, took the card back to "says done".
+
+    `written`: whether the new session's transcript is on disk yet; it is not needed in the first seconds.
+    """
+    monkeypatch.setattr(ti_status, "own", lambda _chain, _tmux: True)
+    now = [NOW]
+    monkeypatch.setattr(ti_status.time, "time", lambda: now[0])
+    (tmp_path / "old.jsonl").touch()
+    _hook(tmp_path, monkeypatch, _event(tmp_path, "old", "SessionStart", source="startup"))
+    _hook(tmp_path, monkeypatch, _event(tmp_path, "old", "UserPromptSubmit", prompt="blocked at 150k"))
+    _hook(tmp_path, monkeypatch, _event(tmp_path, "new", "SessionStart", source="startup"))
+    if written:
+        (tmp_path / "new.jsonl").touch()
+    _hook(tmp_path, monkeypatch, _event(tmp_path, "new", "UserPromptSubmit", prompt="continue"))
+    file = tmp_path / status.FILE
+    before = file.read_text(encoding="utf-8")
+    os.utime(file, (NOW, NOW))
+    now[0] = NOW + (60 if written else 5)
+    for kind, extra in LATE:
+        _hook(tmp_path, monkeypatch, _event(tmp_path, "old", kind, **extra))
+    assert file.read_text(encoding="utf-8") == before
+    assert file.stat().st_mtime == NOW  # not even rewritten
+    assert json.loads(before)["session_id"] == "new"
+
+
+@pytest.mark.parametrize("source", ["resume", "clear", "compact", "startup"])
+def test_a_session_start_changes_the_cards_session(tmp_path: Path, source: str) -> None:
+    data = ti_status.update({}, _event(tmp_path, "a", "SessionStart", source="startup"), NOW)
+    ti_status.update(data, _event(tmp_path, "a", "SessionEnd", reason=source), NOW + 1)
+    ti_status.update(data, _event(tmp_path, "b", "SessionStart", source=source), NOW + 2)
+    assert (data["session_id"], data["source"]) == ("b", source)
+    assert "ended_at" not in data
+
+
+def test_an_unknown_session_is_taken_from_any_event(tmp_path: Path) -> None:
+    data = ti_status.update({"stop_at": NOW}, _event(tmp_path, "a", "SessionEnd", reason="other"), NOW)
+    assert (data["session_id"], data["transcript"]) == ("a", str(tmp_path / "a.jsonl"))
+
+
+def test_the_hook_waits_as_long_for_a_transcript_as_the_board_does() -> None:
+    assert ti_status.STARTUP == status.STARTUP
 
 
 def _gone(run_dir: Path, **term: object) -> None:

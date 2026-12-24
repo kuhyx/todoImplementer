@@ -132,6 +132,11 @@ class FakeBackend:
         self.calls.append(("set_credits_fallback", str(enabled)))
         return Credits(enabled=enabled, state="ready" if enabled else "off", text="fake").to_dict()
 
+    def set_run_override(self, *, model: str, effort: str, hours: float | None) -> dict[str, Any]:
+        self.calls.append(("set_run_override", f"{model} {effort} {hours}"))
+        choice = [{"id": "m", "label": "M"}]
+        return {"model": None, "effort": None, "until": None, "models": choice, "efforts": choice}
+
     def go(self, id8: str) -> None:
         self._record("go", id8)
 

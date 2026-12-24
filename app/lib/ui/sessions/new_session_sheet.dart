@@ -180,7 +180,10 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
                 value: _picked,
                 choices: choices,
               ),
-              onPick: (id) async => setState(() => _model = id),
+              onPick: (id) async {
+                setState(() => _model = id);
+                return true;
+              },
             ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(

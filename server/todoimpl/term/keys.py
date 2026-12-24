@@ -104,6 +104,12 @@ def settings_path() -> Path:
     return (Path(root) if root else Path.home() / ".claude") / "settings.json"
 
 
+def default_model() -> str | None:
+    """Return the model his settings give a new session, None when they name none."""
+    found = _model(_read(settings_path()))
+    return found if isinstance(found, str) and found else None
+
+
 def _read(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

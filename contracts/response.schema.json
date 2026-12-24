@@ -25,6 +25,16 @@
     },
     {
       "type": "object",
+      "description": "POST /api/settings/run-override: the board's fresh run_override.",
+      "properties": {
+        "ok": {"const": true},
+        "run_override": {"$ref": "https://todoimplementer.local/contracts/board.schema.json#/$defs/run_override"}
+      },
+      "required": ["ok", "run_override"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
       "description": "POST /api/new-task: the note that got the section, whether Start ran (false: the card is already at work or cannot start; its actions say why), and the repo's card (absent for a repo-less note, which triage files: T2347).",
       "properties": {
         "ok": {"const": true},

@@ -78,7 +78,7 @@ Permission blocks heal themselves: `DOCS-spec-selfheal.md`.
 ## Endpoints
 
 GET `/version`, `/pair`, `/api/board`, `/api/task/<item-id>`, `/api/usage`, `/api/live?id=<item-id>` (SSE); POST
-`/api/task/<item-id>/{start,spec-answers,spec-ok,send,ship,close,cancel,lesson-approve,go,rerun,wont,done-manually}`, `/api/settings/credits-fallback`, `/api/pair`. Shapes: `version`, `pair`, `board`,
+`/api/task/<item-id>/{start,spec-answers,spec-ok,send,ship,close,cancel,lesson-approve,go,rerun,wont,done-manually}`, `/api/settings/credits-fallback`, `/api/settings/run-override`, `/api/pair`. Shapes: `version`, `pair`, `board`,
 `task`, `usage`, `live`, `requests` (one def per POST), `response` (all POSTs). Cross-file refs use each schema's
 `$id` (`https://todoimplementer.local/contracts/<file>`); load every file into one registry
 (`scripts/contract_lib.py` in Python, `ajv.addSchema` in web). POSTs need `X-Todoimpl-Token` and a same-origin

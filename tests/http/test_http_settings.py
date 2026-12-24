@@ -50,3 +50,37 @@ def test_toggle_refuses_a_bad_body(live: Live, body: Any) -> None:
 def test_toggle_refuses_an_empty_body(live: Live) -> None:
     r = call(live.port, "POST", "/api/settings/credits-fallback", None, live.post_headers())
     assert r.status == 400
+
+
+OVERRIDE = "/api/settings/run-override"
+
+
+def test_4789e9db_the_temporary_default_is_stored_and_answered(live: Live) -> None:
+    body = {"model": "claude-opus-5-6", "effort": "default", "hours": 4}
+    r = call(live.port, "POST", OVERRIDE, body, live.post_headers())
+    assert r.status == 200, r.body
+    validate("response", r.json())
+    validate("requests", body, "run_override")
+    assert live.backend.calls == [("set_run_override", "claude-opus-5-6 default 4")]
+
+
+def test_4789e9db_no_hours_means_no_end(live: Live) -> None:
+    body = {"model": "default", "effort": "low"}  # what the phone sends: RTDB keeps no null
+    assert call(live.port, "POST", OVERRIDE, body, live.post_headers()).status == 200
+    assert live.backend.calls == [("set_run_override", "default low None")]
+
+
+@pytest.mark.parametrize(
+    "change", [{"model": "gpt-5"}, {"effort": "huge"}, {"hours": 0}, {"hours": "4"}, {"hours": True}, {"x": 1}]
+)
+def test_4789e9db_a_bad_temporary_default_is_refused(live: Live, change: dict[str, Any]) -> None:
+    body = {"model": "default", "effort": "low", "hours": None, **change}
+    r = call(live.port, "POST", OVERRIDE, body, live.post_headers())
+    assert r.status == 400
+    assert live.backend.calls == []
+
+
+def test_4789e9db_the_temporary_default_needs_origin_and_token(live: Live) -> None:
+    headers = {**live.post_headers(), "Origin": "https://evil.example"}
+    body = {"model": "default", "effort": "low", "hours": None}
+    assert call(live.port, "POST", OVERRIDE, body, headers).status == 403

@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from todoimpl import effortpick, modelpick
+from todoimpl import runoverride
 from todoimpl.apikey.store import read_key
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
@@ -21,7 +21,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
 from todoimpl.runner import worktree
 
-from . import appstore, capped, creditrepl, cutover, host
+from . import appstore, capped, creditrepl, cutover, host, runon
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -134,14 +134,6 @@ class TermDriver:
         self.ctx.publish({"type": "stage", "stage": st.stage})
 
 
-def pinned(st: RunState) -> str | None:
-    """Return the model kuhy picked for the card; None = his own default, as in the terminal."""
-    pin = st.extra.get(modelpick.PIN)
-    if not isinstance(pin, str) or not pin or pin == modelpick.DEFAULT:
-        return None
-    return modelpick.resolve(pin)  # an old pin (claude-opus-5-5) runs its family's newest
-
-
 def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None, resume: str | None = None,
                  text: str | None = None) -> str:  # fmt: skip
     """Return what the card's session runs: the credit REPL while the free credits have room, else `claude`.
@@ -149,17 +141,20 @@ def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None
     kuhy (2026-12-20): cards spent none of the free API credits while the daily allowance held the plan. The
     credits pay only for the Agent SDK, so a session on them is `term/creditrepl.py`, which hands itself to
     `claude --resume` on the plan at the cap. `st.extra["route"]` says which one the session started on.
+    Its model and effort: kuhy's picks for the card, else his temporary default (`runoverride`), else no flag.
     """
     root, extra = run_dir.parent, system_file(run_dir)
+    model, effort = runoverride.runs_on(st)
     python = sdk.python()
     if python is not None and read_key() is not None and route.choose(root, time.time()).route == route.CREDITS:
         st.extra["route"] = route.CREDITS
+        runon.started(run_dir, model, effort, repl=True)
         return creditrepl.line(python=python, root=root, card=st.task_id, run_dir=run_dir,
-                               prompt_file=prompt_file, resume=resume, text=text, pin=pinned(st),
-                               effort=effortpick.pinned(st), system=extra)  # fmt: skip
+                               prompt_file=prompt_file, resume=resume, text=text, pin=model,
+                               effort=effort, system=extra)  # fmt: skip
     st.extra["route"] = route.PLAN
-    return host.claude_line(prompt_file, model=pinned(st), resume=resume, text=text, effort=effortpick.pinned(st),
-                            system=extra)  # fmt: skip
+    runon.started(run_dir, model, effort)
+    return host.claude_line(prompt_file, model=model, resume=resume, text=text, effort=effort, system=extra)
 
 
 def resume(st: RunState, run_dir: Path, session_id: str, text: str | None) -> None:

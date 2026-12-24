@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import effortpick
+from todoimpl import effortpick, runoverride
 from todoimpl.apikey.keystatus import board_field
 from todoimpl.board import sessioncards
 from todoimpl.board.board import build_board, build_task, repo_checker
@@ -34,6 +34,7 @@ from todoimpl.usage.interventions import record
 
 from . import dropping, livefeed, notes, permission, priorities, shots, tracking
 from .settings import credits_fallback as _credits_fallback
+from .settings import run_override as _run_override
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -120,6 +121,7 @@ class ServiceBackend:
             activity=partial(card_activity, self.root),
             pin=partial(prepin.read_card, self.root),
             effort=partial(effortpick.read_card, self.root),
+            usual=runoverride.read(now),
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
         )
 
@@ -154,6 +156,7 @@ class ServiceBackend:
         ctx = self._context()  # once per board: each umbrella run built its own (limit, credits, checks)
         extended = {key: self._with_extras(run, lambda: ctx, skills=False) for key, run in runs.items()}
         board = build_board(tasks, extended, ctx, self.build, self.known_repos())  # type: ignore[arg-type]
+        board["run_override"] = runoverride.view(ctx.now)  # his temporary default for every card
         board["sessions"] = sessioncards.cards()  # kuhy's own sessions, in the same columns (DOCS-term.md)
         if snap.error:  # stale cards plus a banner, never an empty board that looks healthy
             board["error"] = {"code": UPSTREAM, "message": upstream_text(snap.error)}
@@ -188,6 +191,7 @@ class ServiceBackend:
     done_manually = dropping.done_manually  # Done manually click (T2064)
     priority = priorities.set_priority  # Priority pick (T2583)
     set_credits_fallback = _credits_fallback  # POST /api/settings/credits-fallback
+    set_run_override = _run_override  # POST /api/settings/run-override
 
     subscribe = livefeed.subscribe  # GET /api/live: this cycle's activity, then the live events
     floor = livefeed.floor  # the newest activity seq of an earlier cycle: the phone feed drops it (T2479)

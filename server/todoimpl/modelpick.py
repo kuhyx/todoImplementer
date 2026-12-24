@@ -139,7 +139,10 @@ def resolve(name: str) -> str:
     return next((m.id for m in models() if name == m.id or flat == m.family), name)
 
 
-def choices() -> list[dict[str, str]]:
-    """Return the picker's choices (action.schema `choices`): every model; the default one carries a note."""
-    default = default_model()
+def choices(usual: str | None = None) -> list[dict[str, str]]:
+    """Return the picker's choices (action.schema `choices`): every model; the default one carries a note.
+
+    `usual`: kuhy's temporary default (`runoverride`), which has the note while it is on.
+    """
+    default = usual or default_model()
     return [{"id": m.id, "label": m.label} | ({"note": "default"} if m.id == default else {}) for m in models()]

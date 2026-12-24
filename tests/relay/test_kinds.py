@@ -25,7 +25,7 @@ def schema_kinds() -> set[str]:
 
 def test_the_allowlist_is_the_contracts() -> None:
     assert set(kinds.ALL) == schema_kinds()
-    assert len(kinds.ALL) == len(set(kinds.ALL)) == 44
+    assert len(kinds.ALL) == len(set(kinds.ALL)) == 45
 
 
 def test_lanes() -> None:
@@ -39,7 +39,7 @@ def test_lanes() -> None:
 def test_each_write_kind_posts_to_a_real_route(kind: str) -> None:
     call = kinds.ROUTED[kind].call(bodies(CARD)[kind])
     assert call.method == "POST"
-    assert call.target in {newtask.PATH, settings.PATH} or any(r.fullmatch(call.target) for r in POST_ROUTES)
+    assert call.target in {newtask.PATH, settings.PATH, settings.OVERRIDE_PATH} or any(r.fullmatch(call.target) for r in POST_ROUTES)
 
 
 def test_tokens_and_logs_keep_their_parts_in_place() -> None:

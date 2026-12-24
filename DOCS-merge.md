@@ -2,9 +2,9 @@
 
 Many open items ask for the same kind of work ("Make <app> text-free (textgate-rework)" in dozens of repos, or two
 notes for one thing). Haiku suggests groups of them and the board merges each valid group into one note by itself
-(T2406, kuhy 2026-11-20): no click, no strip on the web page, no page needed. Contract: `contracts/merge.schema.json`.
-Code: `server/todoimpl/merge/` (`auto.py` is the loop), `server/todoimpl/http/merge.py`. The phone app still reads
-the endpoints below (it shows a strip only while a group waits).
+(T2406, kuhy 2026-11-20): no click, no strip on the web page or the phone, no page needed. Contract: `contracts/merge.schema.json`.
+Code: `server/todoimpl/merge/` (`auto.py` is the loop), `server/todoimpl/http/merge.py`. The endpoints below stay;
+neither page shows the groups.
 
 ## Automatic merge (`merge/auto.py`)
 
@@ -14,7 +14,7 @@ merges each stored group through `MergeService.merge()`, the same `merge/apply.p
 classifies or merges.
 
 - A group with a member that has a live run waits: it is asked again next tick, never dropped, no backoff.
-- A failed merge (todo MCP down, title taken, other merge running) is logged and retried after 60 s, doubling to
+- A failed merge (todo MCP down, other merge running) is logged and retried after 60 s, doubling to
   1 h; a success or a group that left the suggestions clears its delay. A restart resets the delays.
 - A dismissed group stays dismissed (`merge.json`, `dismissed`).
 - After each merge the list is read again: a cut renumbers the section ids behind it.
@@ -26,6 +26,9 @@ classifies or merges.
 A member is a card (note section) id `<note id8>-<index>`, as everywhere (DOCS-spec.md, "Cards are items"). A note
 without sections is one item. Candidates: open (`todo` / `in progress`), with a repo, title not `MANUAL WORK REQUIRED:`, not an error ticket (the errors loop puts each where its route says, T2623, T2641, `DOCS-errors.md`). A note with no repo can be named
 by hand (CLI) next to members of one repo; it joins that repo (T2093).
+
+Members may all be sections of one note. That is wanted: a repo's shared note holds unrelated tasks, so duplicates
+sit side by side in it, and a task whose own `## ` headings split it into several cards is put back into one.
 
 ## Suggestions
 
@@ -50,11 +53,11 @@ by hand (CLI) next to members of one repo; it joins that repo (T2093).
 
 ## Endpoints (not task-scoped; Origin and `X-Todoimpl-Token` checked like every POST)
 
-- GET `/api/merges` (a plain read; the phone app's strip): `{suggestions: [{id, title, reason, members: [{id, title, repo}], actions: [merge, dismiss]}]}`,
+- GET `/api/merges` (a plain read): `{suggestions: [{id, title, reason, members: [{id, title, repo}], actions: [merge, dismiss]}]}`,
   biggest group first. `merge` is disabled, with its reason, while a member has a live run.
 - POST `/api/merge/<group>/merge` and `/api/merge/<group>/dismiss`, empty body. Answer
   `{ok: true, new_id, suggestions}` (`new_id` null for dismiss) or the usual `{ok: false, error}`: 404 unknown group,
-  409 `disabled` (live run) or `conflict` (title taken, another merge running), 502 `upstream_unavailable`.
+  409 `disabled` (live run) or `conflict` (another merge running), 502 `upstream_unavailable`.
 - Served only when the backend has a `merge_service` attribute (`ServiceBackend` gets it in `build_backend`).
 
 ## What a merge does (`merge/apply.py`, one code path for the click and the CLI)
@@ -66,8 +69,11 @@ by hand (CLI) next to members of one repo; it joins that repo (T2093).
    member's full text (title, blank line, body) under a `### <id>` heading. Level 3 on purpose: a `## ` line inside it
    would split the new card (`todo_mcp/items.py`). The id is the note id8, or the card id when two members are
    sections of one note. A `done_check:` line of a member is renamed `member done_check:` so the new card does not run
-   one member's check; a note-level check not in the body is kept as such a line. An open card with the proposed
-   title in that repo is a conflict (the MCP's add is idempotent by title and would reuse it).
+   one member's check; a note-level check not in the body is kept as such a line. The new card is found again
+   by its title, so a title an open card of the repo already has gets ` (2)`, ` (3)`... (often a member holds it:
+   a note split by its own headings, whose first part names the group). The title is one line of at most 200
+   characters, the number included. An open card with that title and exactly the combined body is this merge's own
+   earlier add (its answer was lost, or the server stopped before writing `merge.json`): it is taken, not added again.
 3. Members in several repos: an umbrella note with no repo, created by the todo app's own CLI because the MCP's
    `add_task` needs a repo (`merge/umbrella.py`: `$TODOIMPL_TODO_NOTE`, default `dart run bin/todo_note.dart` in
    `$TODOIMPL_TODO_APP`, default `~/src/todo`, `--text <note> --by claude`). Exact format:
@@ -83,7 +89,7 @@ Tier: cheap        (any member cheap-tier: a Tier line or a text-free (textgate-
 
    The note is fetched back from the todo app before any member is closed (fail closed). It has no repo, so the MCP
    list does not show it; the umbrella runner and kuhy's todo app do.
-4. The new id and the member titles are written to `merge.json` (`created`) BEFORE any member is touched (for an
+4. The new id, the title given and the member titles are written to `merge.json` (`created`) BEFORE any member is touched (for an
    umbrella right after the CLI returns, then it is fetched back: a todo app that has not synced yet fails the merge
    but a rerun does not make a second umbrella).
 5. Members leave the board (`merge/remove.py`). A member section is CUT out of its source note with `update_task`
@@ -106,8 +112,8 @@ note's text and changes nothing. Exit 1 with the reason on a refusal. Uses `$TOD
 
 ## UI
 
-None on the web page (T2407). The phone app's `merge_strip.dart` shows a card only while a group waits (live run,
-failed merge); removing it from the app is open work.
+None, on the web page (T2407) or in the phone app: a waiting group (live run, failed merge) draws nothing and merges
+by itself; failures are in the server's journal (`todoimpl.merge.auto`).
 
 ## Tests
 

@@ -41,6 +41,7 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "ask_reject": {"card": card, "args": {"ask": "shot"}},
         "new_task": {"args": {"text": "x"}},  # refused by the route the same way on both sides
         "credits_fallback": {"args": {"enabled": True}},
+        "run_override": {"args": {"model": "claude-opus-5-6", "effort": "max", "hours": 4}},
         "merge_merge": {"group": GROUP, "args": {}},
         "merge_dismiss": {"group": GROUP, "args": {}},
         "session_resume": {"args": {}},

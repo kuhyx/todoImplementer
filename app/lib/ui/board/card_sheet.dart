@@ -29,15 +29,14 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/action_bar.dart';
 import 'package:todo_implementer/ui/board/card_head.dart';
+import 'package:todo_implementer/ui/board/card_picks.dart';
 import 'package:todo_implementer/ui/board/done_when_row.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
-import 'package:todo_implementer/ui/board/model_picker.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/note_images.dart';
-import 'package:todo_implementer/ui/board/priority_picker.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
@@ -111,6 +110,19 @@ class _CardSheetState extends State<CardSheet> {
   TaskCard? _fresh;
 
   TaskCard get _card => _fresh ?? widget.card;
+
+  /// The model, effort and priority taps: kept here, as closing the slim
+  /// sheet's panel drops the pickers and the card may not carry the pick yet.
+  late final _picks = CardPicks(
+    send: _send,
+    onError: (out) => widget.onError(out),
+    draw: (out) {
+      if (mounted) setState(() => _failure = out);
+    },
+    onPriority: () {
+      if (mounted) unawaited(_load());
+    },
+  );
 
   @override
   void initState() {
@@ -234,23 +246,6 @@ class _CardSheetState extends State<CardSheet> {
     await _load();
   }
 
-  /// The model and effort chips: [model] and [effort] pickers when offered.
-  List<Widget> _pickers(CardAction? model, CardAction? effort) => [
-    if (model != null)
-      ModelPicker(
-        action: model,
-        onPick: (id) async =>
-            await _settle(await _send('task_model', {'model': id})),
-      ),
-    if (effort != null)
-      ModelPicker(
-        action: effort,
-        prefix: 'effort',
-        onPick: (id) async =>
-            await _settle(await _send('task_effort', {'effort': id})),
-      ),
-  ];
-
   /// The transcript, or the note (and its images) while there is no session.
   Widget _feedView(TaskCard card, {required bool all}) {
     final detail = _detail;
@@ -351,7 +346,7 @@ class _CardSheetState extends State<CardSheet> {
               if (failure != null) failureWords(failure),
               if (offers['send'] case final send?) ...[
                 if (panel)
-                  for (final (i, pick) in _pickers(
+                  for (final (i, pick) in _picks.chips(
                     offers['model'],
                     offers['effort'],
                   ).indexed)
@@ -397,10 +392,8 @@ class _CardSheetState extends State<CardSheet> {
                     focus: _doneFocus,
                     onRun: _run,
                   ),
-                ..._pickers(offers['model'], offers['effort']),
-                ?priorityRow(offers['priority'], (p) async {
-                  await _settle(await _send('task_priority', {'priority': p}));
-                }),
+                ..._picks.chips(offers['model'], offers['effort']),
+                ?_picks.priority(offers['priority']),
               ],
               if (!slim) ...[const SizedBox(height: AppSpacing.sm), actions],
             ],

@@ -7,6 +7,9 @@ nothing, never blocks, and any error exits 0 (fail open). Standard library only:
 
 A `claude` the card's session starts (a live test) inherits `TODOIMPL_RUN_DIR`: its events are not the card's
 (`own`). c37edd04-0 showed a deleted test session, "working" with nothing in its sheet, for 9 h (2026-12-23).
+
+Only a SessionStart changes the card's session: the `claude` that handed off stays alive, and its events
+are not the card's either (`stale`).
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ DONE = re.compile(r"^\W*yes\W+we(?:'re|\W+are)\W+done\W*$", re.IGNORECASE)  # te
 
 ENV_FILE = "term-env.sh"  # the build queue's env, for a session opened before `term/host.py` gave it one
 SOCKET = "todoimpl"  # term/host.py SOCKET: the tmux server every card's session runs under
+STARTUP = 30.0  # term/status.py STARTUP: a session this old with no transcript has lost it
 
 
 def above(pid: int, proc: Path = Path("/proc")) -> list[tuple[int, str]]:
@@ -57,8 +61,29 @@ def own(chain: list[tuple[int, str]], tmux: str | None) -> bool:
     return Path(socket).name == SOCKET and server in {str(pid) for pid, _ in chain}
 
 
+def stale(data: dict[str, Any], event: dict[str, Any], now: float) -> bool:
+    """Say whether the event is of another session than the card's, which only a SessionStart changes.
+
+    The `claude` that handed off stays alive: its idle notification, 60 s on, put the card back on its
+    settled transcript, "says done" while the new session worked (ba5c3ff1-0, 2026-12-24). The one way
+    round: the card's transcript is gone (a test session's, deleted) and the event's is there. A new
+    session's may not be written yet, hence `STARTUP`.
+    """
+    sid, current = event.get("session_id"), data.get("session_id")
+    if event.get("hook_event_name") == "SessionStart" or not sid or not current or sid == current:
+        return False
+    lost = (
+        now - float(data.get("started_at") or 0) > STARTUP
+        and not Path(str(data.get("transcript"))).is_file()
+        and Path(str(event.get("transcript_path"))).is_file()
+    )
+    return not lost
+
+
 def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str, Any]:
     """Return `data` with one hook event folded in."""
+    if stale(data, event, now):
+        return data
     kind = event.get("hook_event_name")
     if kind == "SessionStart":  # every in-place 150k handoff starts a new session id here
         data.update(
@@ -81,10 +106,7 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
         data["notification"] = {"type": event.get("notification_type"), "message": message, "at": now}
     elif kind == "SessionEnd":
         data.update(ended_at=now, end_reason=event.get("reason"))
-    if event.get("session_id") and kind == "SessionEnd":  # may come after the next session's start
-        data.setdefault("session_id", event.get("session_id"))
-        data.setdefault("transcript", event.get("transcript_path"))
-    elif event.get("session_id") and event.get("transcript_path"):
+    if event.get("session_id") and event.get("transcript_path"):  # the card's session, or none was known
         data.update(session_id=event.get("session_id"), transcript=event.get("transcript_path"))
     return data
 
@@ -118,7 +140,10 @@ def main() -> int:
             data = json.loads(path.read_text(encoding="utf-8"))
         except OSError, ValueError:
             data = {}
-        data = update(data if isinstance(data, dict) else {}, event, time.time())
+        data = data if isinstance(data, dict) else {}
+        before = dict(data)
+        if update(data, event, time.time()) == before:
+            return 0  # no write: it could land over a SessionStart's that came since the read
         tmp = path.with_name(f".{FILE}.{os.getpid()}")
         tmp.write_text(json.dumps(data), encoding="utf-8")
         tmp.replace(path)

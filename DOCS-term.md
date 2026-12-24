@@ -134,6 +134,11 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 - The hook `term/hooks/ti_status.py` sits in `~/.claude/settings.json`.
 - It runs on five hook events: `SessionStart`, `UserPromptSubmit`, `Stop`, `Notification`, `SessionEnd`.
 - It writes `<run>/term.json`: the session id, the transcript path, the last stop and the last ask.
+- Only a `SessionStart` (a start, a resume, `/clear`, a handoff) changes the session it names.
+  - A handoff in the same pane leaves the old `claude` alive. No event of it changes the file (`stale`).
+  - ba5c3ff1-0: its idle notification, 60 s on, took the card back to the old transcript. "Says done" showed in Needs you while the new session worked (2026-12-24).
+  - One exception: the named transcript is gone 30 s after the start. Then an event of a session whose transcript is there takes over.
+  - A file hijacked before this fix stays so until the next `SessionStart`.
 - His own sessions lack `TODOIMPL_RUN_DIR`, so the shell skips the hook there.
 - A `claude` that the card's session starts (a live test) inherits that variable, so the hook also looks at the processes above it (`own`) and ignores a nested one.
   - c37edd04-0 followed a deleted test session: Working with an empty sheet for 9 h (2026-12-23).

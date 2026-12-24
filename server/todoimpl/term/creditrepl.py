@@ -28,10 +28,12 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from todoimpl import runoverride
 from todoimpl.apikey.store import read_key
+from todoimpl.board import state as store
 from todoimpl.credits import errors, ledger, live, marks, pacing, route, setting
 
-from . import creditdrain
+from . import creditdrain, runon
 from .creditio import PASTE_OFF, PASTE_ON, RESULT_CHARS, Keys, Meter, result_line, tool_line
 from .creditline import MODULE, line, may_start, plan_argv  # noqa: F401 - their old home
 
@@ -100,8 +102,13 @@ class Repl:
         self.write(f"\n[{why}: handing this session to claude on the plan]\n")
         prompt = None if self.session else (Path(self.ns.prompt_file) if self.ns.prompt_file else None)
         system = Path(self.ns.system_file) if getattr(self.ns, "system_file", None) else None
-        self.handoff = plan_argv(resume=self.session, text=text, prompt_file=prompt, pin=self.ns.pin,
-                                 effort=self.effort, system=system)  # fmt: skip
+        pin, effort = self.ns.pin, self.effort
+        run_dir = Path(self.ns.run_dir)
+        if (st := store.load(run_dir)) is not None:  # not the launch's: kuhy's temporary default may be over
+            pin, effort = runoverride.runs_on(st)
+            runon.started(run_dir, pin, effort)
+        self.handoff = plan_argv(resume=self.session, text=text, prompt_file=prompt, pin=pin, effort=effort,
+                                 system=system)  # fmt: skip
 
     async def turn(self, prompt: str) -> bool:
         """Run one message as a turn; False when the session moves to the plan."""
