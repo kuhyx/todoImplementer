@@ -343,7 +343,9 @@ class _CardSheetState extends State<CardSheet> {
                   card: card,
                   relay: widget.relay,
                   onError: widget.onError,
-                ),
+                )
+              else if (CardWhy.slim(card))
+                CardWhy(card: card),
               const SizedBox(height: AppSpacing.sm),
               Expanded(child: _feedView(card, all: head)),
               if (failure != null) failureWords(failure),

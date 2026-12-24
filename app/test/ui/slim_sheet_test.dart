@@ -15,7 +15,20 @@ import '../support/session_fakes.dart';
 
 Finder _key(String k) => find.byKey(Key(k));
 
-Future<FakeRelay> _open(WidgetTester tester, {RelayOutcome? detail}) async {
+const Json _needs = {
+  'kind': 'x',
+  'text': 'needs it',
+  'category': 'action',
+  'effort': 1,
+};
+
+Future<FakeRelay> _open(
+  WidgetTester tester, {
+  RelayOutcome? detail,
+  String status = 'backlog',
+  String? current,
+  Json? needs = _needs,
+}) async {
   pixel6a(tester);
   final c = card(
     'c1',
@@ -30,8 +43,10 @@ Future<FakeRelay> _open(WidgetTester tester, {RelayOutcome? detail}) async {
         ],
       },
     ],
-    needs: {'kind': 'x', 'text': 'needs it', 'category': 'action', 'effort': 1},
+    status: status,
+    needs: needs,
   );
+  if (current != null) c['current'] = current;
   final relay = FakeRelay()
     ..outcomes['task_detail'] =
         detail ?? RelayOk({'card': c, 'session_id': 's1', 'body': 'the note'})
@@ -75,6 +90,42 @@ void main() {
     ]) {
       expect(tester.getCenter(f).dy, moreOrLessEquals(y, epsilon: 1));
     }
+  });
+
+  testWidgets('[21b9c44a] a finished card says it is his to check, over '
+      "Claude's words", (tester) async {
+    await _open(
+      tester,
+      status: 'finished',
+      current: 'says done: all green',
+      needs: null,
+    );
+    expect(find.text('says done: check it'), findsOne);
+    expect(find.text('all green'), findsOne);
+    expect(find.text('do it'), findsNothing); // still slim
+  });
+
+  testWidgets('[21b9c44a] a finished card whose session ended says Send '
+      'resumes it', (tester) async {
+    const ended = 'the session ended: Send resumes it';
+    await _open(tester, status: 'finished', current: ended, needs: null);
+    expect(
+      find.descendant(of: _key('sheet-needs'), matching: find.text(ended)),
+      findsOne,
+    );
+  });
+
+  testWidgets('[21b9c44a] a card stuck at a dialog says so without a tap', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      status: 'needs_you',
+      needs: {..._needs, 'text': 'stuck: Trust this?', 'unseen': true},
+    );
+    expect(_key('sheet-needs'), findsOne);
+    expect(find.text('stuck: Trust this?'), findsOne);
+    expect(find.text('do it'), findsNothing); // still slim
   });
 
   testWidgets('more opens chips and actions, show all brings the rest back, '

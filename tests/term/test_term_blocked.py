@@ -60,6 +60,7 @@ def test_a_blocked_card_needs_him_and_says_why() -> None:
     assert compute(card, run, live=False, limit_until=None) == Status.NEEDS_YOU
     assert "stuck at a prompt" in needs(run).text
     assert "No, exit" in needs(run).text
+    assert needs(run).to_dict()["unseen"] is True  # no transcript holds it: the slim sheet shows it
 
 
 def _git(*args: str, cwd: Path) -> None:

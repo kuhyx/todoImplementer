@@ -102,6 +102,7 @@ class Needs {
     required this.effort,
     this.command,
     this.links = const [],
+    this.unseen = false,
   });
 
   /// Parses it.
@@ -112,6 +113,7 @@ class Needs {
     effort: intOr(j, 'effort') ?? 1,
     command: strOr(j, 'command'),
     links: strs(j, 'links'),
+    unseen: j['unseen'] == true,
   );
 
   /// `spec_questions`, `run_failed`, ...
@@ -125,6 +127,10 @@ class Needs {
 
   /// Answers or clicks still needed.
   final int effort;
+
+  /// Its text is not in the session's transcript (a dialog in the terminal),
+  /// so a slim sheet shows it too.
+  final bool unseen;
 
   /// permission: the one-line grant command.
   final String? command;

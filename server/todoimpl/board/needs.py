@@ -31,6 +31,7 @@ class Needs:
     effort: int = 3
     command: str | None = None
     links: tuple[str, ...] = ()
+    unseen: bool = False  # not in the session's transcript, so the app's slim sheet says it too (21b9c44a-0)
 
     def to_dict(self) -> dict[str, object]:
         """Return the contract object (`command` only for a permission block that has a one-liner)."""
@@ -44,6 +45,8 @@ class Needs:
             out["command"] = self.command
         if self.links:
             out["links"] = list(self.links)
+        if self.unseen:
+            out["unseen"] = True
         return out
 
 
@@ -86,14 +89,18 @@ def _term(run: RunState) -> Needs:
     """Needs of a terminal session: a permission prompt, or the work its last reply hands kuhy."""
     text = term_text(run)
     if ask := autorun.kuhy(run.extra):  # the automatic note's overseer found one thing only he can do
-        return Needs("claude_action", f"The overseer: {ask}", "action", 3)
+        return Needs("claude_action", f"The overseer: {ask}", "action", 3, unseen=True)
     if (kind := term_kind(run)) in STUCK:
         last = text.splitlines()[-6:]
         shown = " / ".join(last) if last else "see the terminal"
-        return Needs("claude_action", f"{STUCK[kind]} (Open in terminal): {shown}", "action", 1)
+        return Needs("claude_action", f"{STUCK[kind]} (Open in terminal): {shown}", "action", 1, unseen=True)
     if term_kind(run) == "permission":
         return Needs(
-            "claude_question", f"Claude asks for permission: {text or 'see the terminal'}", "questions", 1
+            "claude_question",
+            f"Claude asks for permission: {text or 'see the terminal'}",
+            "questions",
+            1,
+            unseen=True,
         )
     return Needs("claude_action", text or NO_REPLY, "action", 3)
 

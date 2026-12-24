@@ -1,5 +1,6 @@
 /// The top of a card's sheet: title, meta line, why it needs kuhy, and its
-/// parts. A slim sheet leaves it out until show all (`card_sheet.dart`).
+/// parts. A slim sheet leaves it out until show all (`card_sheet.dart`), but
+/// for the why that Claude's words do not say ([CardWhy.slim]).
 library;
 
 import 'package:design_system/design_system.dart';
@@ -9,6 +10,60 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/part_edit.dart';
+
+/// Why the card waits for kuhy, in words under the meta line (kuhy,
+/// 2026-12-22: "i ckick start ... and comes back to this status no messgae no
+/// eerrror"; a Start the server took and then failed, "start: still not code:
+/// ...", sat on the card as a bare glyph), or that its session says it is
+/// done, which is his to check (21b9c44a-0, 2026-12-24: "when i open it it
+/// does not have any question or anyhting"). Empty on any other card.
+class CardWhy extends StatelessWidget {
+  /// Creates the line.
+  const new({required this.card, super.key});
+
+  /// The card.
+  final TaskCard card;
+
+  /// The slim sheet shows the line too: Claude's words there do not say it.
+  static bool slim(TaskCard card) =>
+      card.status == 'finished' || (card.needs?.unseen ?? false);
+
+  /// The line; the server's own when the session ended ("Send resumes it").
+  static String _text(TaskCard card) {
+    if (card.status != 'finished') return card.needs?.text ?? '';
+    return card.current.startsWith('the session ended')
+        ? card.current
+        : 'says done: check it';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _text(card);
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(
+            text,
+            key: const Key('sheet-needs'),
+            maxLines: 4,
+            style: TextStyle(color: statusColor(card.status)),
+          ),
+          // T1680: what Go would run, before he presses it
+          if (card.needs?.command case final command?)
+            SelectableText(
+              command,
+              key: const Key('sheet-command'),
+              maxLines: 4,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The head of [card]'s sheet.
 class CardHead extends StatelessWidget {
@@ -48,37 +103,6 @@ class CardHead extends StatelessWidget {
     );
   }
 
-  /// Why the card needs kuhy, in words under the meta line (kuhy, 2026-12-22:
-  /// "i ckick start ... and comes back to this status no messgae no eerrror";
-  /// a Start the server took and then failed, "start: still not code: ...",
-  /// sat on the card as a bare glyph). Null outside Needs you.
-  Widget? _needLine(TaskCard card) {
-    final text = card.needs?.text ?? '';
-    if (text.isEmpty) return null;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SelectableText(
-            text,
-            key: const Key('sheet-needs'),
-            maxLines: 4,
-            style: const TextStyle(color: AppPalette.warning),
-          ),
-          // T1680: what Go would run, before he presses it
-          if (card.needs?.command case final command?)
-            SelectableText(
-              command,
-              key: const Key('sheet-command'),
-              maxLines: 4,
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,7 +110,7 @@ class CardHead extends StatelessWidget {
       Text(card.title, style: Theme.of(context).textTheme.titleMedium),
       // T2477: the model shows in one place, its picker below
       _meta(card),
-      ?_needLine(card),
+      CardWhy(card: card),
       if (card.parts.isNotEmpty)
         ConstrainedBox(
           // the parts and their pens (856c0f0a) above the feed
