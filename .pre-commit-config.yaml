@@ -1,5 +1,7 @@
 # Pre-commit hooks. All local: they are plain scripts already on this machine.
 default_install_hook_types: [pre-commit, commit-msg]
+# A hook without its own stages runs at the commit only, not again for the message or after it.
+default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
