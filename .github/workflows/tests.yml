@@ -25,12 +25,15 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       TODOIMPL_TEST_SHARD: ${{ matrix.shard }}/8
+      # The tests refuse any write under HOME; uv's Python would write its caches there.
+      UV_PYTHON_INSTALL_DIR: /opt/uv-python
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - run: sudo install -d -o "$USER" /opt/uv-python
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: sudo apt-get install -y -q --no-install-recommends tmux
+      - run: sudo apt-get install -y -q --no-install-recommends tmux zsh
       - run: uv run --frozen pytest -n 4 --dist worksteal -q
