@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/usage_week_painter.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 const double _week = 7 * 86400.0;
 
@@ -152,6 +153,7 @@ class _UsageWeekState extends State<UsageWeek> {
                   start: start,
                   end: end,
                   now: widget.now,
+                  scheme: Theme.of(context).colorScheme,
                   forecast: live ? widget.forecast : null,
                 ),
               ),
@@ -197,7 +199,7 @@ class _UsageWeekState extends State<UsageWeek> {
             fit: BoxFit.scaleDown,
             child: Text(
               '${_day(start)} – ${_day(end)}',
-              style: const TextStyle(color: AppPalette.mutedOnDark),
+              style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
             ),
           ),
         ),
@@ -207,7 +209,7 @@ class _UsageWeekState extends State<UsageWeek> {
           onPressed: !_whole && _back > 0 ? () => _step(-1) : null,
           icon: const Icon(Icons.chevron_right),
         ),
-        IconButton(
+        (_whole ? IconButton.filled : IconButton.new)(
           key: const Key('usage-week-whole'),
           tooltip: 'All weeks',
           isSelected: _whole,

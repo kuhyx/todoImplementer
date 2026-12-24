@@ -108,6 +108,7 @@ class _ThumbState extends State<NoteThumb> {
   Future<void> _open(Uint8List bytes) => showDialog<void>(
     context: context,
     builder: (ctx) => Dialog.fullscreen(
+      // one-look: the full-screen photo viewer stays dark behind the picture
       backgroundColor: AppPalette.ink,
       child: GestureDetector(
         onTap: () => Navigator.of(ctx).pop(),
@@ -152,9 +153,10 @@ class _ThumbState extends State<NoteThumb> {
             child: thumb,
           );
         }
-        return InkWell(
+        return AppCard(
           key: ValueKey('note-image-${widget.image.path}'),
           onTap: () => _open(bytes),
+          padding: EdgeInsets.zero,
           child: thumb,
         );
       },

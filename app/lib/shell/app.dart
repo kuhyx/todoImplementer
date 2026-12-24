@@ -32,7 +32,8 @@ class TodoImplementerApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'todoImplementer', // the browser tab's name
-      theme: buildDarkTheme(),
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
       navigatorObservers: [?address],
       builder: (context, child) {
         final app = child ?? const SizedBox();

@@ -27,7 +27,9 @@ Future<List<String>> _columns(
     csrf: 'x',
   );
   final seen = <String>[];
-  final sub = relay.boards().listen((Board b) => seen.add(b.tasks.first.column));
+  final sub = relay.boards().listen(
+    (Board b) => seen.add(b.tasks.first.column),
+  );
   for (var i = 0; i < 60; i++) {
     await tester.pump(const Duration(seconds: 1));
   }

@@ -92,7 +92,7 @@ class _ActionButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : Icon(actionIcon(a.id));
-    final button = IconButton.filledTonal(
+    final button = IconButton(
       key: ValueKey('action-${a.id}'),
       // A disabled one's tooltip is its reason, shown on a tap (below).
       tooltip: a.enabled ? actionTooltip(a.id) : null,
@@ -112,7 +112,6 @@ class _ActionButton extends StatelessWidget {
               key: ValueKey('action-reason-${a.id}'),
               onTap: onRefused == null ? null : () => onRefused!(a),
               Badge(
-                backgroundColor: AppPalette.danger,
                 label: const Icon(Icons.block, size: AppSpacing.sm + 2),
                 child: button,
               ),

@@ -22,7 +22,7 @@ Widget sessionButton(
   label: label ?? spoken[id],
   button: true,
   excludeSemantics: true,
-  child: IconButton.filledTonal(
+  child: IconButton(
     key: Key('session-$id'),
     color: color,
     onPressed: onPressed,

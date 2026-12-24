@@ -52,21 +52,16 @@ class _BackupBannerState extends State<BackupBanner>
     valueListenable: widget.backup.missing,
     builder: (context, missing, _) => !missing
         ? const SizedBox.shrink()
-        : Material(
+        : AppBanner(
+            kBackupBannerText,
             key: const Key('backup-banner'),
-            color: AppPalette.danger.withValues(alpha: 0.15),
-            child: InkWell(
-              onTap: () => unawaited(widget.backup.ask()),
-              child: const Padding(
-                padding: EdgeInsets.all(AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Icon(Icons.sd_card_alert, color: AppPalette.danger),
-                    SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(kBackupBannerText)),
-                  ],
-                ),
-              ),
+            tone: AppPillTone.danger,
+            icon: Icons.sd_card_alert,
+            action: IconButton(
+              key: const Key('backup-allow'),
+              tooltip: 'allow',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => unawaited(widget.backup.ask()),
             ),
           ),
   );

@@ -64,11 +64,17 @@ void main() {
         high: const [2, 3],
         fmt: (v) => '$v',
       );
-      final p = ChartPainter(b, 0);
+      final p = ChartPainter(b, 0, const ColorScheme.dark());
       final rec = PictureRecorder();
       p.paint(Canvas(rec), const Size(200, 100));
-      expect(p.shouldRepaint(ChartPainter(b, 1)), isTrue);
-      expect(p.shouldRepaint(ChartPainter(b, 0)), isFalse);
+      expect(
+        p.shouldRepaint(ChartPainter(b, 1, const ColorScheme.dark())),
+        isTrue,
+      );
+      expect(
+        p.shouldRepaint(ChartPainter(b, 0, const ColorScheme.dark())),
+        isFalse,
+      );
     }
     final empty = ChartBlock(
       kind: ChartKind.bar,
@@ -78,7 +84,11 @@ void main() {
       series: const [],
       fmt: (v) => '',
     );
-    ChartPainter(empty, -1).paint(Canvas(PictureRecorder()), const Size(9, 9));
+    ChartPainter(
+      empty,
+      -1,
+      const ColorScheme.dark(),
+    ).paint(Canvas(PictureRecorder()), const Size(9, 9));
   });
 
   testWidgets('a tapped chart reads out its label; pages swipe', (

@@ -55,7 +55,7 @@ void main() {
     tester,
   ) async {
     final (access, _) = await open(tester);
-    await tester.tap(find.byKey(const Key('backup-banner')));
+    await tester.tap(find.byKey(const Key('backup-allow')));
     await tester.pump();
     expect(access.asked, 1);
     expect(find.text(kBackupBannerText), findsOneWidget);

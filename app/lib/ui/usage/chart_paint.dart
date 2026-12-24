@@ -4,7 +4,6 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/glyphs.dart';
@@ -22,7 +21,7 @@ int indexAt(double dx, double width, int count) {
 /// Bars, lines and intervals of a [ChartBlock]; [selected] is highlighted.
 class ChartPainter extends CustomPainter {
   /// Creates the painter.
-  const new(this.block, this.selected);
+  const new(this.block, this.selected, this.scheme);
 
   /// The chart.
   final ChartBlock block;
@@ -30,15 +29,18 @@ class ChartPainter extends CustomPainter {
   /// The tapped label, or -1.
   final int selected;
 
-  static final _grid = Paint()
-    ..color = AppPalette.lineDark
+  /// The colours of the theme in use.
+  final ColorScheme scheme;
+
+  Paint get _grid => Paint()
+    ..color = scheme.outline
     ..strokeWidth = 1;
 
   void _label(Canvas c, String text, Offset at, {bool right = false}) {
     final p = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: AppPalette.mutedOnDark, fontSize: 10),
+        style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 10),
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: yGutter - 4);
@@ -67,7 +69,7 @@ class ChartPainter extends CustomPainter {
     if (selected >= 0) {
       canvas.drawRect(
         Rect.fromLTWH(yGutter + slot * selected, 0, slot, size.height),
-        Paint()..color = AppPalette.inkRaised2,
+        Paint()..color = scheme.surfaceContainerHighest,
       );
     }
     switch (block.kind) {

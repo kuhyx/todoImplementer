@@ -47,10 +47,10 @@ class _FilterSheetState extends State<FilterSheet> {
         Icon(icon, semanticLabel: label),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: DropdownButton<String>(
+          child: DropdownButtonFormField<String>(
             key: ValueKey('pick-$key'),
             isExpanded: true,
-            value: now,
+            initialValue: now,
             items: [
               for (final v in known)
                 DropdownMenuItem(

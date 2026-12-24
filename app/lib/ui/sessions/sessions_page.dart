@@ -24,6 +24,7 @@ import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 import 'package:todo_implementer/ui/sessions/session_tile.dart';
 import 'package:todo_implementer/ui/sessions/sessions_toolbar.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Sessions page fed by [feed]; requests go through [relay].
 class SessionsPage extends StatefulWidget {
@@ -265,12 +266,12 @@ class _SessionsPageState extends State<SessionsPage> {
             const SizedBox(height: AppSpacing.xs),
             Expanded(
               child: items.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Icon(
                         Icons.terminal,
-                        key: Key('sessions-empty'),
+                        key: const Key('sessions-empty'),
                         size: AppSpacing.xxl * 2,
-                        color: AppPalette.lineDark,
+                        color: context.shade(AppPalette.lineDark),
                       ),
                     )
                   : MousePager(
@@ -321,7 +322,7 @@ class _SessionsPageState extends State<SessionsPage> {
             count: unsent,
             child: Icon(
               Icons.cloud_upload_outlined,
-              color: AppPalette.mutedOnDark,
+              color: context.shade(AppPalette.mutedOnDark),
               semanticLabel: spoken['unsent'],
             ),
           ),

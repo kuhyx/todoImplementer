@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The filter sheet.
 class SessionFilters extends StatefulWidget {
@@ -55,10 +56,10 @@ class _SessionFiltersState extends State<SessionFilters> {
           _row(
             Icons.folder_outlined,
             'project',
-            DropdownButton<String>(
+            DropdownButtonFormField<String>(
               key: const Key('filter-project'),
               isExpanded: true,
-              value: _q.project,
+              initialValue: _q.project,
               items: [
                 const DropdownMenuItem(
                   value: '',
@@ -131,7 +132,7 @@ class _SessionFiltersState extends State<SessionFilters> {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         children: [
-          Icon(icon, color: AppPalette.mutedOnDark),
+          Icon(icon, color: context.shade(AppPalette.mutedOnDark)),
           const SizedBox(width: AppSpacing.md),
           Expanded(child: control),
         ],

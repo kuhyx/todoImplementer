@@ -221,7 +221,7 @@ class _UsagePageState extends State<UsagePage> {
             child: Row(
               children: [
                 for (final v in tabViews)
-                  IconButton(
+                  (_route.tab == v ? IconButton.filled : IconButton.new)(
                     key: ValueKey('usage-tab-${v.name}'),
                     isSelected: _route.tab == v,
                     color: _route.tab == v ? AppPalette.accent : null,

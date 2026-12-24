@@ -10,6 +10,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/part_edit.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Why the card waits for kuhy, in words under the meta line (kuhy,
 /// 2026-12-22: "i ckick start ... and comes back to this status no messgae no
@@ -52,7 +53,7 @@ class CardWhy extends StatelessWidget {
             text,
             key: const Key('sheet-needs'),
             maxLines: 4,
-            style: TextStyle(color: statusColor(card.status)),
+            style: TextStyle(color: context.shade(statusColor(card.status))),
           ),
           // T1680: what Go would run, before he presses it
           if (card.needs?.command case final command?)
@@ -87,15 +88,15 @@ class CardHead extends StatelessWidget {
   /// Records a failed edit.
   final void Function(RelayFailed failure) onError;
 
-  Widget _meta(TaskCard card) {
-    const muted = TextStyle(color: AppPalette.mutedOnDark);
+  Widget _meta(BuildContext context, TaskCard card) {
+    final muted = TextStyle(color: context.shade(AppPalette.mutedOnDark));
     return Row(
       children: [
         Icon(
           cardStatusIcon(card.status),
           key: ValueKey('sheet-status-${card.status}'),
           size: AppTextSize.body,
-          color: statusColor(card.status),
+          color: context.shade(statusColor(card.status)),
         ),
         const SizedBox(width: AppSpacing.sm),
         if (card.repo case final repo?)
@@ -112,7 +113,7 @@ class CardHead extends StatelessWidget {
     children: [
       Text(card.title, style: Theme.of(context).textTheme.titleMedium),
       // T2477: the model shows in one place, its picker below
-      _meta(card),
+      _meta(context, card),
       CardWhy(card: card),
       if (card.parts.isNotEmpty)
         ConstrainedBox(

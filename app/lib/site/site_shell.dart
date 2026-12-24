@@ -24,7 +24,8 @@ class SiteShell extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'todoImplementer',
-    theme: buildDarkTheme(),
+    theme: buildLightTheme(),
+    darkTheme: buildDarkTheme(),
     localizationsDelegates: const [
       mui.DefaultMaterialLocalizations.delegate,
       DefaultMaterialLocalizations.delegate,

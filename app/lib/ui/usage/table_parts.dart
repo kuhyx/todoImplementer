@@ -43,7 +43,7 @@ class TableHeader extends StatelessWidget {
         if (page > 0)
           Text(' ${page + 1}', style: const TextStyle(fontSize: 12)),
         const Spacer(),
-        IconButton(
+        (state.filter.isNotEmpty ? IconButton.filled : IconButton.new)(
           key: ValueKey('filter-${block.id}'),
           isSelected: state.filter.isNotEmpty,
           icon: const Icon(Icons.search, semanticLabel: 'Filter rows'),

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The grid cell of one card.
 class CardTile extends StatelessWidget {
@@ -25,7 +26,7 @@ class CardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = statusColor(card.status);
+    final color = context.shade(statusColor(card.status));
     final needs = card.needs;
     final repo = card.repo;
     return Semantics(
@@ -37,64 +38,54 @@ class CardTile extends StatelessWidget {
         ?needs?.text,
       ].join('. '),
       excludeSemantics: true,
-      child: Material(
-        color: AppPalette.inkRaised1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(color: color, width: 2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          card.title,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppPalette.textOnDark,
-                            fontSize: AppTextSize.label,
-                          ),
-                        ),
+      child: AppCard(
+        onTap: onOpen,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      card.title,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.shade(AppPalette.textOnDark),
+                        fontSize: AppTextSize.label,
                       ),
-                      // Written offline, sent on the next sync (T2604).
-                      if (card.status == 'unsent')
-                        const Tooltip(
-                          message: 'unsent',
-                          child: Icon(
-                            Icons.cloud_upload_outlined,
-                            key: Key('card-unsent'),
-                            size: AppTextSize.body,
-                            color: AppPalette.mutedOnDark,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (repo != null)
-                  Text(
-                    repo.split('/').last,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppPalette.mutedOnDark,
-                      fontSize: AppTextSize.caption,
                     ),
                   ),
-                const SizedBox(height: AppSpacing.xs),
-                _Badges(card: card, color: color),
-              ],
+                  // Written offline, sent on the next sync (T2604).
+                  if (card.status == 'unsent')
+                    Tooltip(
+                      message: 'unsent',
+                      child: Icon(
+                        Icons.cloud_upload_outlined,
+                        key: const Key('card-unsent'),
+                        size: AppTextSize.body,
+                        color: context.shade(AppPalette.mutedOnDark),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+            if (repo != null)
+              Text(
+                repo.split('/').last,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.shade(AppPalette.mutedOnDark),
+                  fontSize: AppTextSize.caption,
+                ),
+              ),
+            const SizedBox(height: AppSpacing.xs),
+            _Badges(card: card, color: context.shade(color)),
+          ],
         ),
       ),
     );
@@ -139,8 +130,8 @@ class _Badges extends StatelessWidget {
           Text(
             '${u.done}/${u.total}',
             key: const Key('card-kids'),
-            style: const TextStyle(
-              color: AppPalette.mutedOnDark,
+            style: TextStyle(
+              color: context.shade(AppPalette.mutedOnDark),
               fontSize: AppTextSize.caption,
             ),
           ),
@@ -149,26 +140,26 @@ class _Badges extends StatelessWidget {
         // looks short of notes next to the todo app (19c45736).
         if (card.openNotes > 1) ...[
           const SizedBox(width: AppSpacing.sm),
-          const Icon(
+          Icon(
             Icons.sticky_note_2_outlined,
             size: AppTextSize.body,
-            color: AppPalette.mutedOnDark,
+            color: context.shade(AppPalette.mutedOnDark),
           ),
           const SizedBox(width: AppSpacing.xs),
           Text(
             '${card.openNotes}',
             key: const Key('card-notes'),
-            style: const TextStyle(
-              color: AppPalette.mutedOnDark,
+            style: TextStyle(
+              color: context.shade(AppPalette.mutedOnDark),
               fontSize: AppTextSize.caption,
             ),
           ),
         ],
         const Spacer(),
-        const Icon(
+        Icon(
           Icons.terminal,
           size: AppTextSize.body,
-          color: AppPalette.mutedOnDark,
+          color: context.shade(AppPalette.mutedOnDark),
         ),
       ],
     );

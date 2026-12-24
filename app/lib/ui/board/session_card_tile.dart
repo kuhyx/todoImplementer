@@ -9,6 +9,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/ui/sessions/device_glyph.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Glyph of a session card's kind.
 IconData sessionKindIcon(String kind) => switch (kind) {
@@ -45,7 +46,7 @@ class SessionCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = sessionKindTone(session.kind);
+    final tone = context.shade(sessionKindTone(session.kind));
     return Semantics(
       button: true,
       label: [
@@ -56,68 +57,58 @@ class SessionCardTile extends StatelessWidget {
         session.device ?? session.terminal ?? 'not running',
       ].where((t) => t.isNotEmpty).join('. '),
       excludeSemantics: true,
-      child: Material(
-        color: AppPalette.inkRaised1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(color: tone, width: 2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: AppCard(
+        onTap: onOpen,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                session.title.isEmpty
+                    ? session.id.substring(0, 8)
+                    : session.title,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.shade(AppPalette.textOnDark),
+                  fontSize: AppTextSize.label,
+                ),
+              ),
+            ),
+            if (session.project.isNotEmpty)
+              Text(
+                session.project,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.shade(AppPalette.mutedOnDark),
+                  fontSize: AppTextSize.caption,
+                ),
+              ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
               children: [
-                Expanded(
-                  child: Text(
-                    session.title.isEmpty
-                        ? session.id.substring(0, 8)
-                        : session.title,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppPalette.textOnDark,
-                      fontSize: AppTextSize.label,
-                    ),
-                  ),
+                Icon(
+                  sessionKindIcon(session.kind),
+                  key: ValueKey('session-kind-${session.kind}'),
+                  size: AppTextSize.body,
+                  color: tone,
                 ),
-                if (session.project.isNotEmpty)
-                  Text(
-                    session.project,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppPalette.mutedOnDark,
-                      fontSize: AppTextSize.caption,
-                    ),
+                const Spacer(),
+                if (session.device case final device?)
+                  DeviceGlyph(device)
+                else
+                  Icon(
+                    Icons.terminal,
+                    size: AppTextSize.body,
+                    color: session.terminal == null
+                        ? context.shade(AppPalette.lineDark)
+                        : context.shade(AppPalette.mutedOnDark),
                   ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    Icon(
-                      sessionKindIcon(session.kind),
-                      key: ValueKey('session-kind-${session.kind}'),
-                      size: AppTextSize.body,
-                      color: tone,
-                    ),
-                    const Spacer(),
-                    if (session.device case final device?)
-                      DeviceGlyph(device)
-                    else
-                      Icon(
-                        Icons.terminal,
-                        size: AppTextSize.body,
-                        color: session.terminal == null
-                            ? AppPalette.lineDark
-                            : AppPalette.mutedOnDark,
-                      ),
-                  ],
-                ),
               ],
             ),
-          ),
+          ],
         ),
       ),
     );

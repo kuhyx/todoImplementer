@@ -198,14 +198,10 @@ class _ImageStripState extends State<ImageStrip> {
 
   // A chip drawn by hand: InputChip asserts when its avatar is taller than
   // its label, and the thumbnail is the point of the chip.
-  Widget _chip(int i, Uint8List bytes, String? name) => Container(
+  Widget _chip(int i, Uint8List bytes, String? name) => AppCard(
     key: ValueKey('${widget.prefix}-image-${i + 1}'),
     margin: const EdgeInsets.only(right: AppSpacing.xs),
     padding: const EdgeInsets.only(left: AppSpacing.xs),
-    decoration: BoxDecoration(
-      border: Border.all(color: Theme.of(context).colorScheme.outline),
-      borderRadius: BorderRadius.circular(AppSpacing.sm),
-    ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

@@ -19,10 +19,11 @@ import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
-import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
+import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The width from which every column shows at once, its tab as its head.
 const kAllColumns = 1500.0;
@@ -193,7 +194,7 @@ class _BoardPageState extends State<BoardPage> {
             columnIcon(v.column.id),
             key: const Key('empty-column'),
             size: AppSpacing.xxl * 2,
-            color: AppPalette.lineDark,
+            color: context.shade(AppPalette.lineDark),
           ),
         )
       : BoardGrid(

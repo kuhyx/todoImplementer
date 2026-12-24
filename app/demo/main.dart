@@ -15,7 +15,8 @@ import 'package:todo_implementer/ui/board/board_page.dart';
 void main() => runApp(
   MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: buildDarkTheme(),
+    theme: buildLightTheme(),
+    darkTheme: buildDarkTheme(),
     home: Shell(board: BoardPage(relay: _DemoRelay())),
   ),
 );

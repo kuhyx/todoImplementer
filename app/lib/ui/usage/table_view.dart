@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/table_parts.dart';
 import 'package:todo_implementer/ui/usage/tiles_view.dart';
@@ -91,10 +92,10 @@ class TablePage extends StatelessWidget {
           ),
         ),
       if (rows.isEmpty)
-        const Expanded(
+        Expanded(
           child: Icon(
             Icons.inbox_outlined,
-            color: AppPalette.mutedOnDark,
+            color: context.shade(AppPalette.mutedOnDark),
             semanticLabel: 'No rows',
           ),
         ),
@@ -119,18 +120,19 @@ class _RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cols = block.columns;
     final rest = cols.skip(1).take(2);
-    return InkWell(
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Row(
+      title: Text(
+        cols.first.show(row),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Text(
-              cols.first.show(row),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
           for (final c in rest) ...[
             const SizedBox(width: AppSpacing.sm),
             Semantics(

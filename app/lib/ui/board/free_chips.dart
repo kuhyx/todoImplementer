@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The width from which the chips fit beside the strip's glyphs.
 const kChipsWidth = 260.0;
@@ -122,7 +123,14 @@ class FreeChips extends StatelessWidget {
     )) {
       yield tapTip(
         t,
-        Icon(icon, size: AppTextSize.body, color: color, semanticLabel: t),
+        Builder(
+          builder: (context) => Icon(
+            icon,
+            size: AppTextSize.body,
+            color: context.shade(color),
+            semanticLabel: t,
+          ),
+        ),
         key: const Key('nolimit-result'),
       );
     }

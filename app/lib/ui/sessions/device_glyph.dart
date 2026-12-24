@@ -4,6 +4,7 @@ library;
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Icon of a device, its name in the tooltip.
 class DeviceGlyph extends StatelessWidget {
@@ -23,7 +24,7 @@ class DeviceGlyph extends StatelessWidget {
         _ => Icons.computer,
       },
       size: AppTextSize.body,
-      color: AppPalette.mutedOnDark,
+      color: context.shade(AppPalette.mutedOnDark),
     ),
   );
 }

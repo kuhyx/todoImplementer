@@ -110,36 +110,27 @@ class _RepoChooserState extends State<RepoChooser> {
     onSelected: (_) => w.onScope(s),
   );
 
-  Widget _folded() => InkWell(
+  Widget _folded() => ListTile(
     key: const Key('nt-repos-folded'),
     onTap: w.onOpen,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          const Icon(Icons.folder_outlined, semanticLabel: 'Repos'),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: switch (w.scope) {
-              RepoScope.none => const Align(
-                alignment: Alignment.centerLeft,
-                child: Icon(Icons.block, semanticLabel: 'No repo'),
-              ),
-              RepoScope.all => const Align(
-                alignment: Alignment.centerLeft,
-                child: Icon(Icons.select_all, semanticLabel: 'All repos'),
-              ),
-              _ => Text(
-                w.picked.map(_short).join(', '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            },
-          ),
-          const Icon(Icons.expand_more),
-        ],
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.folder_outlined, semanticLabel: 'Repos'),
+    title: switch (w.scope) {
+      RepoScope.none => const Align(
+        alignment: Alignment.centerLeft,
+        child: Icon(Icons.block, semanticLabel: 'No repo'),
       ),
-    ),
+      RepoScope.all => const Align(
+        alignment: Alignment.centerLeft,
+        child: Icon(Icons.select_all, semanticLabel: 'All repos'),
+      ),
+      _ => Text(
+        w.picked.map(_short).join(', '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    },
+    trailing: const Icon(Icons.expand_more),
   );
 
   @override

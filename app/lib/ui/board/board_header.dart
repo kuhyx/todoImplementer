@@ -15,6 +15,7 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/override_sheet.dart';
 import 'package:todo_implementer/ui/board/usage_gauges.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/sort_row.dart';
 
 /// Status glyphs and global switches.
@@ -209,7 +210,10 @@ class _RepoRow extends StatelessWidget {
       else
         Text(value.split('/').last),
       const Spacer(),
-      Text('$count', style: const TextStyle(color: AppPalette.mutedOnDark)),
+      Text(
+        '$count',
+        style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
+      ),
     ],
   );
 }
@@ -242,7 +246,7 @@ class ColumnTabs extends StatelessWidget {
             label: v.column.label,
             selected: v.column.id == active,
             excludeSemantics: true,
-            child: IconButton(
+            child: (v.column.id == active ? IconButton.filled : IconButton.new)(
               key: ValueKey('col-${v.column.id}'),
               isSelected: v.column.id == active,
               tooltip: columnTooltip(v.column.id),
@@ -250,12 +254,14 @@ class ColumnTabs extends StatelessWidget {
               icon: Badge.count(
                 count: v.total,
                 isLabelVisible: v.total > 0,
+                // one-look: only the column that needs him has the alert
+                // dot; the other counts are no alerts and stay quiet
                 backgroundColor: v.column.id == 'needs_you'
-                    ? AppPalette.warning
-                    : AppPalette.inkRaised2,
+                    ? null
+                    : Theme.of(context).colorScheme.outline,
                 textColor: v.column.id == 'needs_you'
-                    ? AppPalette.onFill
-                    : AppPalette.textOnDark,
+                    ? null
+                    : Theme.of(context).colorScheme.onSurface,
                 child: Icon(columnIcon(v.column.id)),
               ),
             ),

@@ -19,6 +19,7 @@ import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show failureNote;
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The scrolling transcript of [feed], with [unsent] prompts at its end.
 class TranscriptView extends StatefulWidget {
@@ -154,7 +155,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         Icon(
           Icons.cloud_upload_outlined,
           size: AppTextSize.body,
-          color: AppPalette.mutedOnDark,
+          color: context.shade(AppPalette.mutedOnDark),
           semanticLabel: spoken['unsent'],
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -172,7 +173,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         Icon(
           Icons.schedule_send_outlined,
           size: AppTextSize.body,
-          color: AppPalette.mutedOnDark,
+          color: context.shade(AppPalette.mutedOnDark),
           semanticLabel: spoken['sent'],
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -200,10 +201,10 @@ class _TranscriptViewState extends State<TranscriptView> {
       ),
       child: SelectableText(
         e.text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: AppTextSize.caption,
           fontStyle: FontStyle.italic,
-          color: AppPalette.mutedOnDark,
+          color: context.shade(AppPalette.mutedOnDark),
         ),
       ),
     ),
@@ -211,26 +212,26 @@ class _TranscriptViewState extends State<TranscriptView> {
   };
 
   Widget _bubble(String text, {required bool mine, bool muted = false}) =>
-      Container(
+      AppCard(
+        // His own words carry the picked card's line.
+        selected: mine,
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: mine ? AppPalette.inkRaised2 : AppPalette.inkRaised1,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
         child: SelectableText(
           text,
           style: TextStyle(
             fontSize: AppTextSize.caption,
-            color: muted ? AppPalette.mutedOnDark : AppPalette.textOnDark,
+            color: muted
+                ? context.shade(AppPalette.mutedOnDark)
+                : context.shade(AppPalette.textOnDark),
           ),
         ),
       );
 
   Widget _tool(TranscriptEntry e, String key) {
     final open = _open.contains(key);
-    const small = TextStyle(
+    final small = TextStyle(
       fontSize: AppTextSize.caption,
-      color: AppPalette.mutedOnDark,
+      color: context.shade(AppPalette.mutedOnDark),
     );
     final head = [?e.name, if (e.text.isNotEmpty) e.text].join(': ');
     return Padding(
@@ -239,15 +240,18 @@ class _TranscriptViewState extends State<TranscriptView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          AppCard(
             key: ValueKey('tool-row-$key'),
             onTap: () => _toggle(key),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             child: Row(
               children: [
                 Icon(
                   e.agent ? Icons.smart_toy_outlined : Icons.build_outlined,
                   size: AppTextSize.body,
-                  color: e.error ? AppPalette.danger : AppPalette.mutedOnDark,
+                  color: e.error
+                      ? AppPalette.danger
+                      : context.shade(AppPalette.mutedOnDark),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -269,19 +273,15 @@ class _TranscriptViewState extends State<TranscriptView> {
                 Icon(
                   open ? Icons.expand_less : Icons.expand_more,
                   size: AppTextSize.body,
-                  color: AppPalette.mutedOnDark,
+                  color: context.shade(AppPalette.mutedOnDark),
                 ),
               ],
             ),
           ),
           if (open)
-            Container(
+            AppCard(
               key: ValueKey('tool-body-$key'),
               padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                border: Border.all(color: AppPalette.lineDark),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -301,7 +301,11 @@ class _TranscriptViewState extends State<TranscriptView> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: AppTextSize.body, color: AppPalette.mutedOnDark),
+        Icon(
+          icon,
+          size: AppTextSize.body,
+          color: context.shade(AppPalette.mutedOnDark),
+        ),
         const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: SelectableText(
@@ -309,7 +313,9 @@ class _TranscriptViewState extends State<TranscriptView> {
             style: TextStyle(
               fontSize: AppTextSize.caption,
               fontFamily: 'monospace',
-              color: error ? AppPalette.danger : AppPalette.textOnDark,
+              color: error
+                  ? AppPalette.danger
+                  : context.shade(AppPalette.textOnDark),
             ),
           ),
         ),

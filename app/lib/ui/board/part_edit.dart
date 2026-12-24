@@ -182,7 +182,6 @@ class PartEditsState extends State<PartEdits> {
               p.reason ?? 'edit',
               key: ValueKey('part-edit-reason-${p.id}'),
               Badge(
-                backgroundColor: AppPalette.danger,
                 label: const Icon(Icons.block, size: AppSpacing.sm + 2),
                 child: button,
               ),
@@ -223,7 +222,7 @@ class PartEditsState extends State<PartEdits> {
               icon: const Icon(Icons.close, semanticLabel: 'Cancel'),
               onPressed: free ? () => _cancel(p) : null,
             ),
-            IconButton.filledTonal(
+            IconButton.filled(
               key: ValueKey('part-save-${p.id}'),
               tooltip: 'save',
               icon: const Icon(Icons.check, semanticLabel: 'Save'),

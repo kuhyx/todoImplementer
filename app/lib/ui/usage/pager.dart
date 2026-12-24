@@ -12,6 +12,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/chart_view.dart';
 import 'package:todo_implementer/ui/usage/table_view.dart';
@@ -187,7 +188,7 @@ class _BlockPagerState extends State<BlockPager> {
                               size: 7,
                               color: i == at
                                   ? AppPalette.accent
-                                  : AppPalette.lineDark,
+                                  : context.shade(AppPalette.lineDark),
                             ),
                           ),
                     ],

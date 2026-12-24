@@ -5,7 +5,6 @@
 /// the title, prompts and tool rows.
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens and closes the panel over the bar; a dot on it says something in
@@ -44,7 +43,6 @@ class MoreButton extends StatelessWidget {
       onPressed: onTap,
       icon: Badge(
         isLabelVisible: alert.isNotEmpty,
-        backgroundColor: AppPalette.warning,
         child: Icon(open ? Icons.expand_more : Icons.more_vert),
       ),
     ),
@@ -76,7 +74,7 @@ class ShowAllButton extends StatelessWidget {
     button: true,
     toggled: all,
     excludeSemantics: true,
-    child: IconButton.filledTonal(
+    child: (all ? IconButton.filled : IconButton.new)(
       key: Key('$prefix-show-all'),
       tooltip: 'all',
       isSelected: all,

@@ -72,28 +72,23 @@ class UsageGauges extends StatelessWidget {
     double value,
     Color color,
     IconData icon,
-  ) => InkWell(
+  ) => IconButton(
     key: Key(key),
-    customBorder: const CircleBorder(),
-    onTap: () => _details(context),
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      child: SizedBox.square(
-        dimension: AppSpacing.xl,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox.expand(
-              child: CircularProgressIndicator(
-                value: value,
-                strokeWidth: 3,
-                backgroundColor: AppPalette.inkRaised2,
-                valueColor: AlwaysStoppedAnimation(color),
-              ),
+    tooltip: key.split('-').last,
+    onPressed: () => _details(context),
+    icon: SizedBox.square(
+      dimension: AppSpacing.xl,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox.expand(
+            child: CircularProgressIndicator(
+              value: value,
+              valueColor: AlwaysStoppedAnimation(color),
             ),
-            Icon(icon, size: AppSpacing.md),
-          ],
-        ),
+          ),
+          Icon(icon, size: AppSpacing.md),
+        ],
       ),
     ),
   );

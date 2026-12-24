@@ -79,7 +79,7 @@ class SessionCompose extends StatelessWidget {
         label: spoken['stop'],
         button: true,
         excludeSemantics: true,
-        child: IconButton.filledTonal(
+        child: IconButton(
           key: const Key('session-stop'),
           tooltip: sessionTooltip('stop'),
           color: AppPalette.danger,

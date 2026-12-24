@@ -7,6 +7,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The error text the tile carries: the exception, then the widget that
 /// threw it when Flutter knows it.
@@ -28,7 +29,7 @@ class ErrorTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = errorText(details);
     return ColoredBox(
-      color: AppPalette.ink,
+      color: context.shade(AppPalette.ink),
       child: GestureDetector(
         key: const Key('build-error'),
         behavior: HitTestBehavior.opaque,

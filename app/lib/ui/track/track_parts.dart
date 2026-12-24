@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Which rows and groups are open; the view keeps it over re-reads.
 typedef Expand = ({bool Function(String) has, void Function(String) toggle});
@@ -40,7 +41,14 @@ Widget stat(IconData icon, String label, {Object? value, Color? color}) =>
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color, semanticLabel: label),
+          Builder(
+            builder: (context) => Icon(
+              icon,
+              size: 16,
+              color: color == null ? null : context.shade(color),
+              semanticLabel: label,
+            ),
+          ),
           if (value != null) ...[const SizedBox(width: 4), Text('$value')],
         ],
       ),
@@ -89,9 +97,9 @@ class TrackHead extends StatelessWidget {
                   Expanded(
                     child: Container(
                       key: Key('bar-$key-$i'),
-                      height: 8,
+                      height: 4,
                       margin: const EdgeInsets.symmetric(horizontal: 1),
-                      color: value.$2,
+                      color: context.shade(value.$2),
                     ),
                   ),
             ],
@@ -265,7 +273,7 @@ class TrackKid extends StatelessWidget {
           leading: Icon(
             Icons.circle,
             size: 12,
-            color: statusColor(status),
+            color: context.shade(statusColor(status)),
             semanticLabel: status,
           ),
           title: Text(str(kid, 'repo'), overflow: TextOverflow.ellipsis),

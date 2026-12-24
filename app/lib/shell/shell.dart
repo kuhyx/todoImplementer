@@ -4,6 +4,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/page_address.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// One page of the shell: its navigation icon and its placeholder glyph.
 @immutable
@@ -154,7 +155,7 @@ class _ShellState extends State<Shell> {
         child: Icon(
           page.icon,
           size: AppSpacing.xxl * 2,
-          color: AppPalette.mutedOnDark,
+          color: context.shade(AppPalette.mutedOnDark),
           semanticLabel: page.semantics,
         ),
       );

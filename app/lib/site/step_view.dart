@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/site/site_flow.dart';
 import 'package:todo_implementer/site/site_relay.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Glyph and one word of each step.
 const _steps = <String, (IconData, String)>{
@@ -101,7 +102,7 @@ class _SiteStepViewState extends State<SiteStepView> {
                   ? AppPalette.accent
                   : i < at
                   ? null
-                  : AppPalette.lineDark,
+                  : context.shade(AppPalette.lineDark),
             ),
           ),
       ],
@@ -116,27 +117,24 @@ class _SiteStepViewState extends State<SiteStepView> {
         maxLines: 8,
         decoration: const InputDecoration(
           prefixIcon: Icon(Icons.content_paste, semanticLabel: 'paste'),
-          isDense: true,
         ),
       );
 
   List<Widget> _asking(SiteNote n, String prompt) => [
-    Container(
+    ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 140),
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppPalette.lineDark),
-        borderRadius: BorderRadius.circular(AppSpacing.sm),
-      ),
-      child: SingleChildScrollView(
-        child: SelectableText(
-          prompt,
-          key: const Key('step-prompt'),
-          style: const TextStyle(fontSize: 13),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: SingleChildScrollView(
+          child: SelectableText(
+            prompt,
+            key: const Key('step-prompt'),
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
       ),
     ),
-    IconButton.filledTonal(
+    IconButton(
       key: const Key('step-copy'),
       tooltip: 'copy',
       icon: Icon(_copied ? Icons.check : Icons.content_copy),
@@ -192,7 +190,7 @@ class _SiteStepViewState extends State<SiteStepView> {
           (true, Icons.check, 'passed'),
           (false, Icons.close, 'failed'),
         ])
-          IconButton.filledTonal(
+          IconButton(
             key: Key('checks-$tip'),
             tooltip: tip,
             icon: Icon(icon),

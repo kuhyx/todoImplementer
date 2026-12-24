@@ -22,6 +22,7 @@ class UsageWeekPainter extends CustomPainter {
     required this.start,
     required this.end,
     required this.now,
+    required this.scheme,
     this.forecast,
   });
 
@@ -40,12 +41,15 @@ class UsageWeekPainter extends CustomPainter {
   /// Where it goes from [now] (`week_forecast`).
   final Json? forecast;
 
+  /// The colours of the theme in use.
+  final ColorScheme scheme;
+
   bool get _long => end - start > _days;
 
   TextPainter _text(String text) => TextPainter(
     text: TextSpan(
       text: text,
-      style: const TextStyle(color: AppPalette.mutedOnDark, fontSize: 10),
+      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 10),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
@@ -117,7 +121,7 @@ class UsageWeekPainter extends CustomPainter {
         for (final p in points) spot(p, 'high'),
         for (final p in points.reversed) spot(p, 'low'),
       ], true),
-      Paint()..color = AppPalette.mutedOnDark.withValues(alpha: 0.15),
+      Paint()..color = scheme.onSurfaceVariant.withValues(alpha: 0.15),
     );
     final hit = guess['hits_at'] is num ? numOf(guess, 'hits_at') : null;
     final color = hit == null ? AppPalette.accent : AppPalette.danger;
@@ -161,7 +165,7 @@ class UsageWeekPainter extends CustomPainter {
     double Function(double) y,
   ) {
     final thin = Paint()
-      ..color = AppPalette.lineDark
+      ..color = scheme.outline
       ..strokeWidth = 1;
     for (final part in const [0.0, 0.5, 1.0]) {
       final at = y(part);
@@ -201,5 +205,6 @@ class UsageWeekPainter extends CustomPainter {
       old.start != start ||
       old.end != end ||
       old.now != now ||
-      old.forecast != forecast;
+      old.forecast != forecast ||
+      old.scheme != scheme;
 }

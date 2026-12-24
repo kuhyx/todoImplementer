@@ -5,6 +5,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// How the last press on a row went.
 typedef GatewayOutcome = ({bool ok, String text});
@@ -125,7 +126,6 @@ class _GatewayRowState extends State<GatewayRow> {
         controller: _key,
         enabled: !widget.busy,
         obscureText: true,
-        decoration: const InputDecoration(isDense: true),
         onSubmitted: (_) => _save(),
       ),
     ),
@@ -150,7 +150,10 @@ class _GatewayRowState extends State<GatewayRow> {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: AppSpacing.sm,
         children: [
-          tapTip(said, Icon(icon, color: color, semanticLabel: said)),
+          tapTip(
+            said,
+            Icon(icon, color: context.shade(color), semanticLabel: said),
+          ),
           SizedBox(
             width: 160,
             child: Text(name, overflow: TextOverflow.ellipsis),

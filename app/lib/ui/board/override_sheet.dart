@@ -27,19 +27,20 @@ class OverrideButton extends StatelessWidget {
   final OverridePick onPick;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    key: const Key('override'),
-    tooltip: value.isOn ? 'default model: changed' : 'default model',
-    isSelected: value.isOn,
-    color: value.isOn ? AppPalette.accent : null,
-    icon: const Icon(Icons.auto_mode),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => OverrideSheet(value: value, onPick: onPick),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      (value.isOn ? IconButton.filled : IconButton.new)(
+        key: const Key('override'),
+        tooltip: value.isOn ? 'default model: changed' : 'default model',
+        isSelected: value.isOn,
+        color: value.isOn ? AppPalette.accent : null,
+        icon: const Icon(Icons.auto_mode),
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => OverrideSheet(value: value, onPick: onPick),
+        ),
+      );
 }
 
 /// The three rows and the check.

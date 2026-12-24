@@ -11,6 +11,7 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
 import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The grid cell of one session.
 class SessionTile extends StatelessWidget {
@@ -41,7 +42,7 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = statusTone(session.status);
+    final tone = context.shade(statusTone(session.status));
     final muted = session.done;
     return Semantics(
       button: true,
@@ -59,99 +60,87 @@ class SessionTile extends StatelessWidget {
           '${spoken['failed']}: ${session.turn?.reason ?? ''}',
       ].join('. '),
       excludeSemantics: true,
-      child: Material(
-        color: selected ? AppPalette.inkRaised2 : AppPalette.inkRaised1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(
-            color: selected ? AppPalette.accent : tone,
-            width: selected ? 3 : 2,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          onLongPress: onSelect,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (session.continues != null)
-                        const Icon(
-                          kContinueIcon,
-                          key: Key('tile-continues'),
-                          size: AppTextSize.body,
-                          color: AppPalette.mutedOnDark,
-                        ),
-                      Expanded(
-                        child: Text(
-                          session.shownTitle,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: muted
-                                ? AppPalette.mutedOnDark
-                                : AppPalette.textOnDark,
-                            fontSize: AppTextSize.label,
-                          ),
-                        ),
+      child: AppCard(
+        selected: selected,
+        onTap: onOpen,
+        onLongPress: onSelect,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (session.continues != null)
+                    Icon(
+                      kContinueIcon,
+                      key: const Key('tile-continues'),
+                      size: AppTextSize.body,
+                      color: context.shade(AppPalette.mutedOnDark),
+                    ),
+                  Expanded(
+                    child: Text(
+                      session.shownTitle,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: muted
+                            ? context.shade(AppPalette.mutedOnDark)
+                            : context.shade(AppPalette.textOnDark),
+                        fontSize: AppTextSize.label,
                       ),
-                    ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+            Text(
+              session.project,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.shade(AppPalette.mutedOnDark),
+                fontSize: AppTextSize.caption,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Icon(
+                  statusIcon(session.status),
+                  size: AppTextSize.body,
+                  color: tone,
                 ),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  markIcon(session.mark),
+                  size: AppTextSize.body,
+                  color: context.shade(AppPalette.mutedOnDark),
+                ),
+                ..._turn(),
+                const Spacer(),
+                if (session.device case final device?) ...[
+                  DeviceGlyph(device),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                if (selected)
+                  const Icon(
+                    Icons.check_box,
+                    key: Key('tile-selected'),
+                    size: AppTextSize.body,
+                    color: AppPalette.accent,
+                  ),
                 Text(
-                  session.project,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppPalette.mutedOnDark,
+                  age,
+                  style: TextStyle(
+                    color: context.shade(AppPalette.mutedOnDark),
                     fontSize: AppTextSize.caption,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    Icon(
-                      statusIcon(session.status),
-                      size: AppTextSize.body,
-                      color: tone,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Icon(
-                      markIcon(session.mark),
-                      size: AppTextSize.body,
-                      color: AppPalette.mutedOnDark,
-                    ),
-                    ..._turn(),
-                    const Spacer(),
-                    if (session.device case final device?) ...[
-                      DeviceGlyph(device),
-                      const SizedBox(width: AppSpacing.xs),
-                    ],
-                    if (selected)
-                      const Icon(
-                        Icons.check_box,
-                        key: Key('tile-selected'),
-                        size: AppTextSize.body,
-                        color: AppPalette.accent,
-                      ),
-                    Text(
-                      age,
-                      style: const TextStyle(
-                        color: AppPalette.mutedOnDark,
-                        fontSize: AppTextSize.caption,
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -5,6 +5,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/format.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/chart_paint.dart';
 import 'package:todo_implementer/ui/usage/glyphs.dart';
@@ -15,7 +16,8 @@ const chartHeight = 200.0;
 /// Rows a ranking shows.
 const rankRows = 6;
 
-const _small = TextStyle(fontSize: 11, color: AppPalette.mutedOnDark);
+TextStyle _small(BuildContext context) =>
+    TextStyle(fontSize: 11, color: context.shade(AppPalette.mutedOnDark));
 
 /// One chart.
 class ChartView extends StatefulWidget {
@@ -53,7 +55,7 @@ class _ChartViewState extends State<ChartView> {
             ],
           const Spacer(),
           if (i >= 0 && i < b.labels.length) ...[
-            Text(b.labels[i], style: _small),
+            Text(b.labels[i], style: _small(context)),
             for (final s in b.series) ...[
               const SizedBox(width: AppSpacing.sm),
               Icon(Icons.circle, size: 8, color: seriesColor(s.color)),
@@ -92,7 +94,11 @@ class _ChartViewState extends State<ChartView> {
                     ),
                     child: CustomPaint(
                       size: Size(box.maxWidth, box.maxHeight),
-                      painter: ChartPainter(b, _selected),
+                      painter: ChartPainter(
+                        b,
+                        _selected,
+                        Theme.of(context).colorScheme,
+                      ),
                     ),
                   ),
                 ),
@@ -102,9 +108,9 @@ class _ChartViewState extends State<ChartView> {
             padding: const EdgeInsets.only(left: yGutter),
             child: Row(
               children: [
-                Text(b.labels.first, style: _small),
+                Text(b.labels.first, style: _small(context)),
                 const Spacer(),
-                Text(b.labels.last, style: _small),
+                Text(b.labels.last, style: _small(context)),
               ],
             ),
           ),
@@ -134,7 +140,7 @@ class _Rank extends StatelessWidget {
                   width: 120,
                   child: Text(
                     b.labels[i],
-                    style: _small,
+                    style: _small(context),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

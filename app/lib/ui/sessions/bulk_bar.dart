@@ -58,10 +58,9 @@ class BulkBar extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= desktopWidth;
     final tooMany = ids.length > maxResume;
     final last = outcome;
-    return Material(
+    return AppCard(
       key: const Key('bulk-bar'),
-      color: AppPalette.inkRaised2,
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      padding: EdgeInsets.zero,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

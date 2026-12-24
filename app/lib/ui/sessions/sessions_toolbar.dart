@@ -9,6 +9,7 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/ui/sessions/session_filters.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/sort_row.dart';
 
 /// Search row and status chips.
@@ -116,8 +117,8 @@ class SessionsToolbar extends StatelessWidget {
             Text(
               '$shown/${all.length}',
               key: const Key('sessions-count'),
-              style: const TextStyle(
-                color: AppPalette.mutedOnDark,
+              style: TextStyle(
+                color: context.shade(AppPalette.mutedOnDark),
                 fontSize: AppTextSize.caption,
               ),
             ),
@@ -173,34 +174,36 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = statusTone(status);
+    final tone = context.shade(statusTone(status));
     return Semantics(
       label: '${statusName(status)} ($count)',
       button: true,
       selected: on,
       excludeSemantics: true,
-      child: InkWell(
-        key: ValueKey('chip-${status.wire}'),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs / 2),
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          decoration: BoxDecoration(
-            color: on ? tone.withValues(alpha: 0.25) : null,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: on ? tone : AppPalette.lineDark),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(statusIcon(status), size: AppTextSize.body, color: tone),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                '$count',
-                style: const TextStyle(fontSize: AppTextSize.caption),
-              ),
-            ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs / 2),
+        child: FilterChip(
+          key: ValueKey('chip-${status.wire}'),
+          selected: on,
+          showCheckmark: false,
+          onSelected: (_) => onTap(),
+          labelPadding: EdgeInsets.zero,
+          // Six chips share a phone's width: a long count shrinks, not clips.
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  statusIcon(status),
+                  size: AppTextSize.body,
+                  // On the gold fill the tone would not show.
+                  color: on ? Theme.of(context).colorScheme.onPrimary : tone,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text('$count'),
+              ],
+            ),
           ),
         ),
       ),

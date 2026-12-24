@@ -11,6 +11,7 @@ import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// How often the page reads the log again.
 const kIssuesPoll = Duration(seconds: 5);
@@ -100,7 +101,7 @@ class _IssuesPageState extends State<IssuesPage> {
     final count = state == null
         ? issues.length
         : issues.where((i) => i.state == state).length;
-    return IconButton(
+    return (_query.state == state ? IconButton.filled : IconButton.new)(
       key: Key('issues-$name'),
       tooltip: name,
       isSelected: _query.state == state,
@@ -108,9 +109,10 @@ class _IssuesPageState extends State<IssuesPage> {
       icon: Badge.count(
         count: count,
         isLabelVisible: count > 0,
-        backgroundColor: AppPalette.inkRaised2,
-        textColor: AppPalette.textOnDark,
-        child: Icon(icon, color: color),
+        // one-look: a count of tickets is no alert, so it is not the red dot
+        backgroundColor: Theme.of(context).colorScheme.outline,
+        textColor: Theme.of(context).colorScheme.onSurface,
+        child: Icon(icon, color: context.shade(color)),
       ),
     );
   }
@@ -211,14 +213,14 @@ class _IssueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: AppPalette.mutedOnDark);
+    final muted = TextStyle(color: context.shade(AppPalette.mutedOnDark));
     final (icon, color, name) = _glyph(issue.state);
     final ts = issue.ts;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.sm,
       children: [
-        Icon(icon, color: color, semanticLabel: name),
+        Icon(icon, color: context.shade(color), semanticLabel: name),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

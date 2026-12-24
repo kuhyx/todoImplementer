@@ -167,7 +167,8 @@ Widget outcomeGlyph(SessionOutcome o, {Key? key}) {
       key: key,
       color: switch (o.kind) {
         OutcomeKind.ok => AppPalette.success,
-        OutcomeKind.queued => AppPalette.mutedOnDark,
+        // No colour: the icon takes the theme's muted one.
+        OutcomeKind.queued => null,
         _ => AppPalette.danger,
       },
       semanticLabel: words,

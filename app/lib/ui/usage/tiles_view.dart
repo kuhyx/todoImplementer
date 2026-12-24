@@ -5,6 +5,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/route.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/glyphs.dart';
 
@@ -63,64 +64,68 @@ class _Tile extends StatelessWidget {
         if (tile.target case final t?) 'target $t',
       ].join(', '),
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppPalette.inkRaised1,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: mark == null ? null : Border.all(color: mark.$2),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(tile.icon, size: 16, color: AppPalette.mutedOnDark),
-                  const Spacer(),
-                  if (mark != null) Icon(mark.$1, size: 16, color: mark.$2),
-                ],
-              ),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      tile.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: AppTextSize.body,
-                        fontWeight: FontWeight.w600,
-                      ),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  tile.icon,
+                  size: 16,
+                  color: context.shade(AppPalette.mutedOnDark),
+                ),
+                const Spacer(),
+                if (mark != null)
+                  Icon(mark.$1, size: 16, color: context.shade(mark.$2)),
+              ],
+            ),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    tile.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: AppTextSize.body,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (tile.target case final t?) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    Icon(
-                      way == null
-                          ? Icons.flag_outlined
-                          : (way ? Icons.north : Icons.south),
-                      size: 12,
-                      color: AppPalette.mutedOnDark,
+                ),
+                if (tile.target case final t?) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    way == null
+                        ? Icons.flag_outlined
+                        : (way ? Icons.north : Icons.south),
+                    size: 12,
+                    color: context.shade(AppPalette.mutedOnDark),
+                  ),
+                  Text(
+                    t,
+                    style: TextStyle(
+                      fontSize: AppTextSize.caption,
+                      color: context.shade(AppPalette.mutedOnDark),
                     ),
-                    Text(
-                      t,
-                      style: const TextStyle(
-                        fontSize: AppTextSize.caption,
-                        color: AppPalette.mutedOnDark,
-                      ),
-                    ),
-                  ],
+                  ),
                 ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
+
+AppPillTone _tone(Level level) => switch (level) {
+  Level.green => AppPillTone.success,
+  Level.grey => AppPillTone.neutral,
+  Level.red => AppPillTone.danger,
+};
 
 /// Height of a banner.
 const bannerHeight = 40.0;
@@ -135,37 +140,30 @@ class BannerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color, word) = levelGlyph(block.level);
+    final (icon, _, word) = levelGlyph(block.level);
     return SizedBox(
       height: bannerHeight,
-      child: Material(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: block.text.isEmpty
-              ? null
-              : () => showModalBottomSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  builder: (_) => Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: SelectableText(block.text),
-                  ),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        onTap: block.text.isEmpty
+            ? null
+            : () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                builder: (_) => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: SelectableText(block.text),
                 ),
-          child: Semantics(
-            label: '$word: ${block.text}',
-            excludeSemantics: true,
-            child: Row(
-              children: [
-                const SizedBox(width: AppSpacing.sm),
-                Icon(icon, color: color),
-                const Spacer(),
-                if (block.text.isNotEmpty)
-                  const Icon(Icons.expand_more, color: AppPalette.mutedOnDark),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-            ),
+              ),
+        child: Semantics(
+          label: '$word: ${block.text}',
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              AppPill.icon(icon, label: word, tone: _tone(block.level)),
+              const Spacer(),
+              if (block.text.isNotEmpty) const Icon(Icons.expand_more),
+            ],
           ),
         ),
       ),
