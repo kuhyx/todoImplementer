@@ -67,33 +67,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - The shims reach claude's Bash tool through `CLAUDE_ENV_FILE` (`$TODOIMPL_HOME/shims-env/<card>.sh`, sourced
   before every Bash command), not a PATH prefix: kuhy's zshrc puts `~/.local/bin` (flutter, dart, uv, pytest)
   in front of any inherited PATH. MCP servers and hooks keep the plain PATH, so none of them can hold the lock.
-- One compile (38ffe144, d488fb1a): `flutter test` compiles every test file on its own, one after another, so 67
-  files took 67-127 s however wide the run. In a package whose `dart_test.yaml` holds the line
-  `# buildlock: one-compile` the wrapper adds `--experimental-faster-testing` (one compile, all files in one
-  `flutter_tester`; 38 s, the same 349 tests). It stays off for a single file, coverage, `--platform`, `-d` and
-  `integration_test`. The files then share one process: a test that waits a fixed real time for work of its own
-  fails there first; make it wait for the result. Opt in once the suite is green with the flag three times in a row.
-  A test that writes files takes its directory from `app/test/support/scratch.dart` (memory): on a disk the builds
-  keep busy, one flush took seconds and three tests ran into their 30 s limit.
-- A big one-compile suite runs in parts (1b05a45d): one compile also means one thread for all tests, so kartka's
-  516 files took 80 s and its real-time tests starved. From 80 test files on, `flutter_parts.py` (copied next to
-  the wrapper) starts one flutter per 40 files, at most 4, side by side in the one slot. Each gets its share of
-  the files (dealt by their `runAsync` calls, the only place a widget test waits in real time: 931dbccf), `--concurrency=1` and its own build dir (`build/partN`, set through `XDG_CONFIG_HOME`), and the last
-  line sums them up. A small suite takes a build dir no other run holds (`build/partN.lock`) too: two one-compile
-  runs that shared one overwrote each other's compiled tests, and failed or hung. A run with `--file-reporter`,
-  shards, `--machine`, a JSON reporter or `--update-goldens` stays whole.
-- One bundle for coverage (2637d18d): `--coverage` rules out that mode, and each test file's own program goes to
-  the disk, so personal-finance's 26 files took 14-21 s, and 49-111 s from cold on a busy disk. With the line
-  `# buildlock: one-bundle-coverage` in `dart_test.yaml`, `flutter_parts.py` writes one test file that calls the
-  `main()` of all (`build/bundle/<hash>/all_test.dart`) and flutter compiles that: 23-24 s on the same busy disk,
-  same tests, same lines. The files then share their statics too, more than in one-compile mode, so it is a line of
-  its own. The plain command runs when a file has a library annotation, a golden or a `flutter_test_config.dart`.
+- `DOCS-turns-builds-speed.md` shows how one build gets fast.
 - The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
-- APK builds (04402c9a): Gradle runs one task of a project at a time, so Flutter's 25 s Dart compile held `:app` and
-  R8, dex and packaging queued behind it. `app/android/flutter_worker.gradle` runs the compile in a Gradle worker
-  and starts it once `:app` is configured, so they overlap: 69 s became 41-44 s (all three ABIs, cold; 62 s with 12
-  more busy processes in the card's scope), with the same APK. kuhy's other Flutter apps carry the same file. JVM flags
-  and a larger Dart heap gained nothing; 15-18 s of the rest is one single-threaded Dart kernel compile.
 - Under a held lock `TODOIMPL_BUILD_LOCK_HELD=1` is set, so nested tools (flutter -> gradle -> java, uv ->
   pytest) run at once. A version or help probe (`--version`, `-version`, `version`, `--help`, `-h`, `-V`, `help` as
   the only argument) and a long-running server skip it, since it would hold a slot for as long as it serves
@@ -129,9 +104,6 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   checks copy the context into their pool threads). Of the 212 min the analysis of 2026-11-19 called scheduler
   queueing, 139 min were kuhy's own spec answers and 73 min were checks queued here (T2187); `Engine._take` waits
   only on the usage limit, a retry timer and the per-repo lock (`DOCS-repotask.md`).
-- Turn env build tuning (`buildlock.TUNING`): `GRADLE_OPTS` (no daemon, 4 workers, `-Xmx3g`, C1 and one GC thread:
-  kartka's release APK takes 42 s and 180 s of CPU, not 50 s and 475 s, 9b61aed5; it beats `~/.gradle/gradle.properties`) and
-  `CARGO_BUILD_JOBS=4`; no `MAKEFLAGS` (make already runs one job; `-j4` would raise it). The standing prompt says a wait is normal and never to kill a waiting build.
 - An idle turn names its wait (T2124, `runner/bgwait.py`): once a turn's result is in and its stream has been
   silent 1 s, the follower looks every 1 s at the live shell jobs below claude. If a waiter on `build.lock` (a
   `->` line of `/proc/locks`) is the card's (below claude, cwd in the card's run dir, or `TODOIMPL_BUILD_CARD`

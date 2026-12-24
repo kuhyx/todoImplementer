@@ -100,7 +100,7 @@ TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The same for flutter where it is the board's queueing shim: web-build and web-test were cut at 60 s while they
 # still waited for a slot (2026-12-24). No shim (CI, a plain PC): no queue.
 SLOT := $(wildcard $(dir $(shell command -v flutter))../buildlock.sh)
-APPCAP := $(if $(SLOT),$(SLOT) env) CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
+APPCAP := $(SLOT) env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
 DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || uv run --frozen python scripts/deps_record.py >/dev/null; }
 COV_DIR ?= .
@@ -145,7 +145,7 @@ web:
 	@$(MAKE) --no-print-directory web-test
 
 web-build:
-	@$(KEY); $(SKIP) || $(APPCAP) scripts/build_page.sh; $(MARK)
+	@$(KEY); $(SKIP) || PAGE_CAP="$(APPCAP)" scripts/build_page.sh; $(MARK)
 
 web-test:
 	@$(KEY); $(SKIP) || { cd app && $(APPCAP) flutter test --reporter failures-only; cd ..; }; $(MARK)

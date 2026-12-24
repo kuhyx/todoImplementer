@@ -1,0 +1,65 @@
+# This page shows how the board makes one build fast
+
+`DOCS-turns-builds.md` shows how three builds share the PC.
+
+## This mode tests all the files in one run
+
+- `flutter test` builds each test file on its own.
+- So 67 files kept a build slot for `127 s`.
+- A line in `dart_test.yaml` turns this mode on.
+- That line reads `# buildlock: one-compile`.
+- Then the lock adds `--experimental-faster-testing`.
+- This mode takes `38 s` for the same 349 tests.
+- One file on its own does not use this mode.
+- These flags turn the mode off: `--coverage`, `--platform`, `-d`.
+- `integration_test` does not use this mode.
+- All the files share one process in this mode.
+- So a test must poll its own work.
+- A fixed wait breaks a test here.
+- You add the line once the tests pass three times with the flag.
+- `app/test/support/scratch.dart` gives each test a folder in RAM.
+- So a slow disk does not stop a test.
+
+## `flutter_parts.py` cuts a big set in parts
+
+- One run gives all the tests one thread.
+- The 516 files of `kartka` took `80 s` that way.
+- So `flutter_parts.py` cuts a set of 80 or more files.
+- Each part takes 40 files or more.
+- One slot holds four parts at most.
+- Each part gets a fair share of the `runAsync` files.
+- Each part has its own folder, `build/partN`.
+- The last line shows the sum of all the parts.
+- A small set takes a free folder too.
+- Two runs in one folder broke each other.
+- These flags keep a run whole: `--file-reporter`, `--machine`, `--update-goldens`.
+
+## `--coverage` needs one big test file
+
+- `--coverage` turns the first mode off.
+- A line in `dart_test.yaml` turns this mode on.
+- That line reads `# buildlock: one-bundle-coverage`.
+- Then `flutter_parts.py` writes `build/bundle/<hash>/all_test.dart`.
+- That file calls the `main()` of each test file.
+- The 26 files of `personal-finance` took `111 s` at worst.
+- They now take `24 s`.
+- The tests share all their state here.
+- A `flutter_test_config.dart` turns this mode off.
+
+## `flutter_worker.gradle` speeds up a phone build
+
+- `gradle` runs one task of an app at a time.
+- So one task of `25 s` held up all the next tasks.
+- `app/android/flutter_worker.gradle` runs that task next to the rest.
+- The build took `69 s` and now takes `44 s`.
+- The new build makes the same app.
+- The other phone apps use the same file.
+- More RAM did not speed it up.
+
+## `buildlock.TUNING` sets the limits for each build
+
+- `GRADLE_OPTS` gives `gradle` four threads and `3 GB` of RAM.
+- `GRADLE_OPTS` beats `~/.gradle/gradle.properties`.
+- It cuts the `kartka` build from `50 s` to `42 s`.
+- `CARGO_BUILD_JOBS=4` gives `cargo` four jobs.
+- The board sets no `MAKEFLAGS`, since `make` runs one job.
