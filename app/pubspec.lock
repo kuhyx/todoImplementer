@@ -136,7 +136,7 @@ packages:
     description:
       path: design_system
       ref: "design_system-v0.5.3"
-      resolved-ref: 93994789ce9ce6752df47f817b8d71093346844c
+      resolved-ref: "93994789ce9ce6752df47f817b8d71093346844c"
       url: "https://github.com/kuhyx/utils"
     source: git
     version: "0.5.3"
@@ -758,7 +758,7 @@ packages:
     description:
       path: "rtdb_relay/dart"
       ref: "rtdb-relay-v0.2.6"
-      resolved-ref: "f79cc72f6e1b16f09e9bcd11d505825b9f2964c3"
+      resolved-ref: f79cc72f6e1b16f09e9bcd11d505825b9f2964c3
       url: "https://github.com/kuhyx/utils"
     source: git
     version: "0.2.6"
