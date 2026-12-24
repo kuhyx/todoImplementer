@@ -109,6 +109,19 @@ def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_pat
     assert all(part == sorted(part) for part in dealt)
 
 
+def test_ee631500_slow_files_are_dealt_by_their_size(tmp_path: Path) -> None:
+    # tutor's four parts took 2, 19, 36 and 38 s with pictures in every test: few of its files wait, all compute.
+    files = [tmp_path / f"a{n}_test.dart" for n in range(9)]
+    for n, file in enumerate(files):
+        file.write_text("await tester.runAsync(f);" if n == 0 else "expect(1, 1);\n" * (200 if n < 3 else 50))
+    waits, slow = (
+        [sorted(int(f.name[1]) for f in part) for part in flutter_parts._share(files, 2, slow=slow)]
+        for slow in (False, True)
+    )
+    assert waits == [[0], [1, 2, 3, 4, 5, 6, 7, 8]]
+    assert [sum(200 if n in {1, 2} else 50 for n in part if n) for part in slow] == [350, 350]
+
+
 def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None:
     _files(package, 2 * flutter_parts.FILES_PER_PART - 1)
     _files(package, 1, "bad_test_bad_test")

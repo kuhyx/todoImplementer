@@ -70,22 +70,24 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
 
 
-def _files_per_part() -> int:
-    """Return from how many files on a part pays: fewer in a package whose files are slow (ee631500)."""
+def _slow_files() -> int:
+    """Return from how many files on a part pays in a package that says its files are slow (ee631500), else 0."""
     try:
         asked = SLOW_FILES.search(Path("dart_test.yaml").read_text(encoding="utf-8"))
     except OSError:
-        return FILES_PER_PART
-    return int(asked[1]) if asked else FILES_PER_PART
+        return 0
+    return int(asked[1]) if asked else 0
 
 
-def _share(files: list[Path], parts: int) -> list[list[Path]]:
+def _share(files: list[Path], parts: int, *, slow: bool = False) -> list[list[Path]]:
     """Deal the files into parts that take about as long as each other, each part in path order.
 
     A part runs one file at a time, so its real waits add up, and a widget test can only wait inside `runAsync`.
     Dealt in turn, diet-guard's parts ran 18, 37, 24 and 20 s; by the `runAsync` calls in each file 25, 28, 23, 23.
+    `slow` files compute more than they wait. By those calls, tutor's ran 2, 19, 36 and 38 s; by size 28 s at most.
     """
-    weights = {f: 1 + 10 * f.read_text(encoding="utf-8").count("runAsync(") for f in files}
+    texts = {f: f.read_text(encoding="utf-8") for f in files}
+    weights = {f: len(text) if slow else 1 + 10 * text.count("runAsync(") for f, text in texts.items()}
     dealt: list[list[Path]] = [[] for _ in range(parts)]
     loads = [0] * parts
     for file in sorted(files, key=lambda f: (-weights[f], f)):
@@ -182,10 +184,11 @@ def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program for coverage, else as it is."""
     at = command.index("test") + 1
     split = _split(command[at:])
+    slow = _slow_files()
     if any(word.startswith("--coverage") for word in command[at:]):
         one = _bundle(split[1]) if split else None
         os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
-    parts = min(MAX_PARTS, len(split[1]) // _files_per_part()) if split else 0
+    parts = min(MAX_PARTS, len(split[1]) // (slow or FILES_PER_PART)) if split else 0
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
@@ -204,7 +207,7 @@ def main(command: list[str]) -> int:
         signal.signal(number, stop)
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         outs = [Path(tmp) / str(part) for part in range(parts)]
-        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts), strict=True):
+        for out, build, dealt in zip(outs, _claim(parts), _share(files, parts, slow=slow > 0), strict=True):
             share = [str(f) for f in dealt]
             with out.open("wb") as sink:
                 runs.append(
