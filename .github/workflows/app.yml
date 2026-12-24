@@ -1,7 +1,7 @@
 name: App
 
-# Only the Flutter app (phone APK and PC page) is built here; the Python server
-# keeps its local `make fast` gate. Path-filtered so server-only commits
+# Only the Flutter app (phone APK and PC page) is built here; the Python tests
+# run in tests.yml. Path-filtered so server-only commits
 # do not spend runs.
 on:
   push:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -57,7 +58,7 @@ OVERVIEW = {
 }
 SESSION_ROW = {
     "key": "abc",
-    "cwd": "/home/kuhy/src/x",
+    "cwd": f"{Path.home()}/src/x",
     "title": "fix | it",
     "usd": 12.5,
     "usd_sub": 2.0,
@@ -85,7 +86,7 @@ CONTEXT = {
     "filters": FILTERS,
     "files": [
         {
-            "path": "/home/kuhy/.claude/CLAUDE.md",
+            "path": f"{Path.home()}/.claude/CLAUDE.md",
             "kind": "claude-md",
             "standing": "always",
             "bytes": 9000,

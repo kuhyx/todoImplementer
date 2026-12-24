@@ -24,7 +24,7 @@ You can use the board on a phone.
 ```sh
 uv sync --frozen
 uv run --frozen python -m todoimpl.http.main      # it serves the board at http://127.0.0.1:8786
-make fast                                         # it runs all the gates
+make fast                                         # it runs all the gates (a commit runs 10 s of them, CI all tests)
 ```
 
 The app needs `claude` on your `PATH`.

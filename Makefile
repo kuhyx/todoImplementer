@@ -1,5 +1,5 @@
-# Gates for todoImplementer. `make fast` (private scan, markdown names, web build, existing tests) must be green
-# before every commit. Lint, types, coverage and the line cap are no longer gated (kuhy, 2026-11-27, token spend).
+# Gates for todoImplementer. The commit hook (scripts/commit_gate.sh) runs the change's part for at most 10 s and CI
+# runs every test; `make fast` (private scan, markdown names, web build, the tests a change reaches) is on demand. Lint, types, coverage and the line cap are no longer gated (kuhy, 2026-11-27, token spend).
 # Heavy commands go through the shared resource cap (2 GiB, 10 % CPU, nice).
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c

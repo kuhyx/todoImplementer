@@ -16,8 +16,8 @@ repos:
         files: \.(md|markdown|mdx|rst)$
 
       - id: make-fast
-        name: make fast (skipped for a tree it already passed, T2410)
-        entry: bash -c 'python3 scripts/fast_stamp.py check || make fast'
+        name: the change's checks and tests, 10 s at most (CI runs every test)
+        entry: scripts/commit_gate.sh
         language: system
         pass_filenames: false
         always_run: true

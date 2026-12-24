@@ -36,4 +36,6 @@ jobs:
         with:
           enable-cache: true
       - run: sudo apt-get install -y -q --no-install-recommends tmux zsh
+      # The runner's zsh folders are group-writable: compinit would stop each shell to ask about them.
+      - run: zsh -fc 'autoload -U compaudit; compaudit' | xargs -r sudo chmod go-w
       - run: uv run --frozen pytest -n 4 --dist worksteal -q

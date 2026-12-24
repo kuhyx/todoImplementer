@@ -40,8 +40,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 
 ## Rules
 
-- **Done means build + existing tests pass** (`make fast`: private scan, markdown names, web build, pytest and web
-  tests). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
+- **Done means build + existing tests pass** (the hook tests the change in 10 s at most; CI runs every pytest and web
+  test, `make fast` does the same here on demand). No lint, type check, coverage threshold, line cap or regression-tag gate (kuhy, 2026-11-27).
 - **Restarting or deploying the server (`scripts/deploy.sh`) is always safe while sessions run**: turns are their
   own systemd units and the new server adopts them on start (DOCS-spec-selfheal.md, "Turns outlive the server").
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
@@ -56,7 +56,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 
 ## Boundaries
 
-- Always: run `make fast` before a commit; keep the server on 127.0.0.1 with Origin and CSRF checks on every POST.
+- Always: commit through the hook (`scripts/commit_gate.sh`: the change's checks and tests, 10 s at most) and look at CI
+  (`Tests`: every test) after the push; keep the server on 127.0.0.1 with Origin and CSRF checks on every POST.
 - Ask first: new dependencies, new endpoints or schema changes, anything that touches `~/src/todo`, the Caddy
   or systemd setup, or a real repo; creating the GitHub repo.
 - Never: force-push, write outside a task's worktree and run dir (defaults of a board session, see below), commit
