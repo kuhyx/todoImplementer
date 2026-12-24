@@ -38,6 +38,7 @@ SLOTS_VAR = "TODOIMPL_BUILD_SLOTS"  # tests pin it; the wrapper reads it too
 SLOTS_MARK = "@SLOTS@"
 WRAPPER = "buildlock.sh"
 ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written before that one
+TICKET_LIB = "buildlock_tickets.sh"  # sourced by the queue lib too
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
 # The wrapper runs a big one-compile test suite through the last one, which reads the others.
 PARTS = ("flutter_lcov.py", "flutter_warm.py", "flutter_parts.py")
@@ -98,7 +99,7 @@ def _put(path: Path, text: str, mode: int) -> None:
 def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
-    for lib in (ROOM_LIB, QUEUE_LIB):
+    for lib in (ROOM_LIB, TICKET_LIB, QUEUE_LIB):
         _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8"), 0o644)
     for part in PARTS:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)

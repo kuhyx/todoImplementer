@@ -18,6 +18,8 @@ SHORT=""            # why a waiter with a free slot still waits; wait_turn sets 
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
 # shellcheck source-path=SCRIPTDIR source=buildlock_room.sh
 source "${BASH_SOURCE[0]%/*}/buildlock_room.sh"
+# shellcheck source-path=SCRIPTDIR source=buildlock_tickets.sh
+source "${BASH_SOURCE[0]%/*}/buildlock_tickets.sh"
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -96,50 +98,6 @@ park() {
 	exit 75
 }
 
-# parked_ticket FILE LINE [S]: true when LINE (FILE's, whose flock we hold) was parked less than S (PARK) s ago.
-parked_ticket() {
-	local now
-	[[ "${2#* }" == parked\ * ]] || return 1
-	printf -v now '%(%s)T' -1
-	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < ${3:-$PARK}))
-}
-
-# side FILE: the file naming the folder a parked ticket came from ("pid folder"; a stale one has another pid).
-side() {
-	echo "$QUEUE/.dir.${1##*/}"
-}
-
-# other_folder FILE LINE: true when FILE's ticket was parked in another folder than this one: the same command
-# there is another agent's call. An old wrapper left no folder: its place stays claimable.
-other_folder() {
-	local pid="" dir=""
-	{ read -r pid dir <"$(side "$1")"; } 2>/dev/null || return 1
-	[[ "$pid" == "${2%% *}" && "$dir" != "$PWD" ]]
-}
-
-# claim_parked: take back the ticket this same command (and card) parked, if it is still there; sets TICKET, TFD.
-claim_parked() {
-	local f fd line
-	for f in "$QUEUE"/[0-9]*; do
-		[[ -e "$f" ]] || continue
-		{ exec {fd}<>"$f"; } 2>/dev/null || continue
-		line=""
-		read -r line <&"$fd" || true
-		# -w: a waiter that looks at the place holds its flock for a moment; giving up then would lose the place
-		if [[ "${line#* }" == "parked $CARD (${WHAT:0:120}) since "* ]] && ! other_folder "$f" "$line" &&
-			"$FLOCK" -w 2 "$fd" && [[ "$f" -ef "/proc/$$/fd/$fd" ]]; then
-			read -r line <"$f" || true # a build may have passed it meanwhile (went_before)
-			if parked_ticket "$f" "$line"; then
-				TICKET="$f" TFD="$fd"
-				write_ticket "$f" wait "${line##* since }" # it keeps its wait start: aging counts on
-				return 0
-			fi
-		fi
-		exec {fd}<&-
-	done
-	return 1
-}
-
 # take_slot: lock a free slot on fd 9, set SLOT_HOLDER; all busy (an old wrapper, a hand-held lock):
 # wait on slot 0, looking again every RECHECK s when there is more than one slot.
 take_slot() {
@@ -187,35 +145,6 @@ whose() {
 		dir="${dir%/*}"
 	done
 	CARD="${CARD:-?}" OWNER="${OWNER:-${CARD:-?}}"
-}
-
-# write_ticket PATH STATE [SINCE]: what `--queue` and the hold ceiling read; rewritten in place, never replaced,
-# because the owner's flock is on this inode. CARD may be unset: a wrapper older than this lib (T2516).
-write_ticket() {
-	local now="${3:-}"
-	[[ "$now" == [0-9]* ]] || printf -v now '%(%F %T)T' -1
-	printf '%s %s %s (%s) since %s\n' "$$" "$2" "${CARD:-${TODOIMPL_BUILD_CARD:-?}}" "${WHAT:0:120}" "$now" >"$1"
-}
-
-# take_ticket [claim]: join the queue under the queue lock with the next number; stale temp files go first.
-# `claim`: first take back this command's own parked place (a repeat after exit 75).
-take_ticket() {
-	local qfd f last=0
-	mkdir -p "$QUEUE"
-	exec {qfd}>>"$QLOCK"
-	"$FLOCK" "$qfd"
-	rm -f "$QUEUE"/.new.*
-	if [[ "${1:-}" == claim ]] && claim_parked; then
-		exec {qfd}>&-
-		return 0
-	fi
-	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && last="${f##*/}"; done
-	printf -v TICKET '%s/%012d' "$QUEUE" "$((10#$last + 1))"
-	exec {TFD}>"$QUEUE/.new.$$"
-	"$FLOCK" "$TFD"
-	write_ticket "$QUEUE/.new.$$" wait
-	mv -f "$QUEUE/.new.$$" "$TICKET"
-	exec {qfd}>&-
 }
 
 # card_rank LINE: set RANK from a ticket line: 0 when its `since` is CUTOFF or older, else its card's level
