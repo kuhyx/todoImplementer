@@ -51,6 +51,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   0.04 s of work but queued minutes; each tool its recipes run locks itself, and `uv run <linter>` (the lanes'
   linter list, `buildlock.LINTERS`) and `flutter|dart analyze` skip the lock. `pre-commit` is no shim either (T2655): its gate's nested tools lock one by one, so no hold of one hook run passes the 60 s cap. A plain make+gcc build runs unlocked. `ensure` deletes a shim
   that left the list, so running sessions drop it at the next turn.
+- A git hook under kuhyx/utils `gate_cap.sh` never queues (072e36aa, `in_gate`): it has 10 s in all, and 2 GiB and
+  3 threads at most, so waiting for a turn would only fail the commit. The wrapper reads that from its cgroup
+  (`gatecap.slice`), not from a variable.
   Never node, npx, uvx, git, python or claude: MCP servers and claude itself use them.
 - A gate or suite run as separate calls (T2659): `make fast-chunks` prints how many pytests the pick has (exit 3: the
   whole suite, so `make test-shard` k=1..SHARDS then `make test-cov`), `make fast-chunk N=k` runs chunk k alone (one slot

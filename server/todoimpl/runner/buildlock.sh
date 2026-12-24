@@ -65,6 +65,17 @@ find_real() {
 	return 1
 }
 
+# in_gate: true inside a git hook that kuhyx/utils gate_cap.sh limits to 10 s, 2 GiB and 3 threads. Waiting
+# here would use up its 10 s and fail the commit. Read from the cgroup: only that slice has the limits, and a
+# variable could be set by anyone.
+in_gate() {
+	local line
+	while IFS= read -r line; do
+		[[ "$line" == */gatecap.slice/* ]] && return 0
+	done </proc/self/cgroup
+	return 1
+}
+
 # needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
 # lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after
 # `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
@@ -316,7 +327,7 @@ main() {
 		echo "buildlock: $1 not found on PATH" >&2
 		exit 127
 	}
-	if [[ "${TODOIMPL_BUILD_LOCK_HELD:-}" == 1 || "$UNLOCKED" == 1 ]] || ! needs_lock "$@" || is_light "$@"; then
+	if [[ "${TODOIMPL_BUILD_LOCK_HELD:-}" == 1 || "$UNLOCKED" == 1 ]] || ! needs_lock "$@" || is_light "$@" || in_gate; then
 		tune "$@"
 		exec "${PARTS[@]}" "$REAL" "${ARGS[@]:1}"
 	fi
