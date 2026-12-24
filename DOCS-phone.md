@@ -104,6 +104,8 @@ when an OAuth client exists; they are not live.
 - The page is the Flutter app built for the web (`DOCS-native-app.md`, "PC page").
 - Pair a phone: the page header has no QR button any more (kuhy, 2026-11-20: "we should have a different automatic
   way"); the phone app signs in through the Firebase relay (`DOCS-native-app.md`). POST /api/pair stays for the CLI.
+- `scripts/pair_link.sh` prints a link for a new browser.
+- You run it on the PC that runs the board.
 - Install: `app/web/manifest.json` and `app/web/icons/`. No service worker on purpose: the page reloads itself when
   /version changes and a caching worker would serve stale builds.
 - Live check on a sandbox server: `tests/e2e/page_check.py` (every page at a PC, a wide PC and a phone size, then a

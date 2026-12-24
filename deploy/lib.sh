@@ -34,3 +34,11 @@ listener_on() {
 install_unit() {
 	install -Dm644 "${DEPLOY_DIR}/$1" "${UNIT_DIR}/$1"
 }
+
+# other_pc_runs_board: succeed when the failover gate is on the board unit here and is shut. One of two PCs runs the
+# board; the gate (system-maintenance, setup/failover_install.sh) is a condition on a marker file, and systemd skips
+# a start without it and reports no error.
+other_pc_runs_board() {
+	[[ -f "${UNIT_DIR}/todoimplementer.service.d/failover.conf" ]] || return 1
+	[[ ! -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/failover/active" ]]
+}

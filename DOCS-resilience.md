@@ -47,6 +47,19 @@ its `resume_at`; a note from kuhy ends the wait. The reason is `state.extra.retr
 - The run state lives on ext4 (`/`), where rename without `fsync` is not safe against a power cut: hence the
   helper.
 
+## One PC runs the board
+
+You have two PCs, and one of them runs the board.
+`~/src/system-maintenance/bin/failover.py` picks the PC.
+
+- `failover.py status` tells you which PC it is.
+- On the other PC, `scripts/deploy.sh` builds the board.
+- It does not start the board there.
+- `./run.sh` shows the public page there.
+- `scripts/pair_link.sh` lets a new browser in.
+- You run it on the PC that runs the board.
+- The two PCs must not run the board at once.
+
 ## Not covered
 
 - A Ship while offline or while origin is unreachable fails the child with the push error and asks kuhy; it is a

@@ -27,7 +27,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 
 ## Commands
 
-- run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page)
+- run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page; with the board on the other PC it starts nothing and opens the public page: `DOCS-resilience.md`, "One PC runs the board")
 - deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (the live unit runs from `~/src/todoImplementer`; `DOCS-landing.md`)
 - test: `make test`
 - test-changed: `scripts/test_changed.sh`

@@ -11,6 +11,9 @@
 # the tools, build and venvs still run and /version is still checked, but a resumed Ship that runs this again
 # no longer cuts itself off. `--restart` or DEPLOY_RESTART=1 forces the restart.
 #
+# On the PC that does not run the board now (failover, DOCS-resilience.md "One PC runs the board"), everything is built and
+# installed and nothing is started, `--restart` included: only failover.py starts the board there.
+#
 # Env: TODOIMPL_APP_PORT (default 8786), TODOIMPL_BUILD_ID (stamps the web build only),
 #      RUN_WAIT_TRIES (default 240) x RUN_WAIT_INTERVAL (default 0.5 s) bound the wait for /version: the
 #      server takes ~30 s to start, and a deploy that gives up on it restarts it again on resume (T2044).
@@ -28,7 +31,7 @@ readonly PREVIEW_UNIT=todoimplementer-preview.service
 readonly SLICE=todoimpl.slice
 readonly WAIT_TRIES="${RUN_WAIT_TRIES:-240}"
 readonly WAIT_INTERVAL="${RUN_WAIT_INTERVAL:-0.5}"
-# The unit files restart_server installs (keep in step with it), relative to deploy/ and the unit dir.
+# The unit files install_units installs (keep in step with it), relative to deploy/ and the unit dir.
 readonly TMUX_UNIT="todoimpl-tmux.service"
 readonly UNIT_FILES=("$UNIT" "$SLICE" "todoimpl-side.slice" "todoimpl-.slice.d/50-card-cap.conf" "$TMUX_UNIT")
 
@@ -82,14 +85,17 @@ build_toolchain() {
 # pip_install_changed VENV SPEC ARGS...: `uv pip install ARGS` into VENV, unless the last install there had the same
 # SPEC file and ARGS. Even with nothing to do, uv takes a build slot and reads the whole venv: 0.5-10 s, and 63 s
 # while other cards kept the disk busy (b4ea6b6c).
+# In a terminal uv shows its progress: the SDK is a 140 MB download, and a silent one looked like a hang.
 pip_install_changed() {
 	local venv="$1" spec="$2" stamp want
+	local -a quiet=(--quiet)
+	[[ -t 2 ]] && quiet=()
 	shift 2
 	stamp="${venv}/.installed"
 	want="$(sha256sum <"$spec") $*"
 	[[ -f "$stamp" && "$(<"$stamp")" == "$want" ]] && return 0
 	rm -f "$stamp"
-	uv pip install --quiet --python "${venv}/bin/python" "$@"
+	uv pip install "${quiet[@]}" --python "${venv}/bin/python" "$@" || die "uv pip install into ${venv} failed"
 	mkdir -p "$venv"
 	printf '%s\n' "$want" >"$stamp"
 }
@@ -121,7 +127,7 @@ ensure_peer_mcp() {
 		step "peer mcp not registered: run claude mcp add --scope user peer -- ${venv}/bin/python -m todoimpl_mcp.peer_server"
 }
 
-restart_server() {
+install_units() {
 	step "installing ${UNIT} and ${SLICE}"
 	install_unit "$UNIT"
 	install_unit "$SLICE"
@@ -129,6 +135,10 @@ restart_server() {
 	install_unit "todoimpl-side.slice" # session side jobs with no --slice (sliceshim.sh)
 	install_unit "$TMUX_UNIT" # the card sessions' tmux server (DOCS-term.md)
 	systemctl --user daemon-reload
+}
+
+restart_server() {
+	install_units
 	# The transient preview unit holds the port the real unit needs.
 	if systemctl --user is-active --quiet "$PREVIEW_UNIT"; then
 		step "stopping ${PREVIEW_UNIT}"
@@ -199,6 +209,11 @@ main() {
 	ensure_sdk_venv
 	ensure_peer_mcp
 	ensure_linger
+	if other_pc_runs_board; then
+		install_units
+		step "ready, not started: the other PC runs the board (failover.py starts it here when that PC is off)"
+		return 0
+	fi
 	if restart_needed "$expected" "$force"; then
 		restart_server
 	else
