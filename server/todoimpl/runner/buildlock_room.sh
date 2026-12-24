@@ -98,7 +98,7 @@ held_grows() {
 # The small lane: a package install or a lint needs little memory (install and `npm ci` measured under 0.3 GB,
 # 2026-12-24), so it takes none of the SLOTS build slots. It has its own queue and slots, with the same memory
 # check.
-SMALL_SLOTS=2
+SMALL_SLOTS=4 # was 2: ten jobs of 0.2 GB stood behind one lint of 2.5 min (2026-12-24); the memory check stays
 SMALL_MB=2000  # MB a small job needs free
 SMALL_GROWS=1500 # MB a build leaves free for a young small job
 SMALL=0
