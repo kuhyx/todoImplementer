@@ -162,6 +162,26 @@ def test_t2683_a_parked_place_taken_back_keeps_its_wait_start(world: dict[str, s
     assert holder.wait(timeout=20) == 0
 
 
+def test_the_live_pages_build_goes_before_every_waiter_but_cuts_no_build(
+    world: dict[str, str], tmp_path: Path
+) -> None:
+    """Live (2026-12-24): a deploy's page stood behind 58 test runs, over an hour."""
+    _level("Hi1-0", "high")
+    go = tmp_path / "go"
+    holder = _start({**world, "GO_FILE": str(go)}, "H-0", tmp_path)
+    _until(lambda: "start H-0" in _log(world), "start H-0")
+    with _ticket("000000000050", f"1 wait L1-0 (cmake L1-0) since {OLD}\n"):  # aged: it ranks as high too
+        (high,) = _queue_up(world, tmp_path, ["Hi1-0"])
+        (page,) = _queue_up({**world, "TODOIMPL_BUILD_FIRST": "1"}, tmp_path, ["PAGE-0"])
+        time.sleep(0.3)
+        assert _starts(world) == ["start H-0"]  # the running build is not cut
+        go.touch()
+        assert holder.wait(timeout=30) == 0
+        assert page.wait(timeout=30) == 0
+        assert _starts(world) == ["start H-0", "start PAGE-0"]
+    assert high.wait(timeout=30) == 0
+
+
 def _ahead(names: dict[str, str], mine: str) -> list[str]:
     """Return the ticket names `_live_ahead` puts before `mine` (each named ticket held live by the test)."""
     queue = buildlock.root() / buildqueue.QUEUE

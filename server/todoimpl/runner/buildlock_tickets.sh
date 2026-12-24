@@ -56,8 +56,10 @@ write_ticket() {
 
 # take_ticket [claim]: join the queue under the queue lock with the next number; stale temp files go first.
 # `claim`: first take back this command's own parked place (a repeat after exit 75).
+# TODOIMPL_BUILD_FIRST=1 (only the live page's build, deploy_page.sh) goes before every waiter: the number before the
+# first one, with a wait start that ranks as high. Wrappers that wait already know both; a held build is never cut.
 take_ticket() {
-	local qfd f last=0
+	local qfd f first="" last=0 next since=""
 	mkdir -p "$QUEUE"
 	exec {qfd}>>"$QLOCK"
 	"$FLOCK" "$qfd"
@@ -66,11 +68,17 @@ take_ticket() {
 		exec {qfd}>&-
 		return 0
 	fi
-	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && last="${f##*/}"; done
-	printf -v TICKET '%s/%012d' "$QUEUE" "$((10#$last + 1))"
+	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && last="${f##*/}" && first="${first:-$last}"; done
+	next=$((10#$last + 1))
+	if [[ "${TODOIMPL_BUILD_FIRST:-}" == 1 && -n "$first" ]] && ((10#$first > 0)); then
+		next=$((10#$first - 1))
+		printf -v since '%(%s)T' -1
+		printf -v since '%(%F %T)T' "$((since - AGED))"
+	fi
+	printf -v TICKET '%s/%012d' "$QUEUE" "$next"
 	exec {TFD}>"$QUEUE/.new.$$"
 	"$FLOCK" "$TFD"
-	write_ticket "$QUEUE/.new.$$" wait
+	write_ticket "$QUEUE/.new.$$" wait "$since"
 	mv -f "$QUEUE/.new.$$" "$TICKET"
 	exec {qfd}>&-
 }

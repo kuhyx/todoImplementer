@@ -9,6 +9,9 @@ set -euo pipefail
 
 readonly PAGE_UNIT=todoimpl-page.service
 readonly PAGE_TRY=5 # s the deploy itself waits for a free build slot
+# The page goes before every waiting build: one build shows kuhy every card's landed work, and it stood behind 58
+# test runs, over an hour, while the board showed the page of 75 min before (2026-12-24: "never wait on anything").
+readonly PAGE_FIRST=TODOIMPL_BUILD_FIRST=1
 
 # build_page: exit 75 = the build queue is full and this build keeps its place (buildlock_queue.sh, `park`).
 build_page() {
@@ -19,7 +22,7 @@ build_page() {
 		return 0
 	fi
 	# Only a card's call has a cap; without one it waits here for its turn, as in kuhy's own terminal.
-	TODOIMPL_BUILD_CAP="${TODOIMPL_BUILD_CAP:+$PAGE_TRY}" "${REPO_DIR}/scripts/build_page.sh"
+	env "$PAGE_FIRST" TODOIMPL_BUILD_CAP="${TODOIMPL_BUILD_CAP:+$PAGE_TRY}" "${REPO_DIR}/scripts/build_page.sh"
 }
 
 # queue_page: the queued build goes on in its own unit, in the same queue (the caller's PATH has the shims, the
@@ -31,6 +34,6 @@ queue_page() {
 	systemctl --user reset-failed "$PAGE_UNIT" 2>/dev/null || true
 	# shellcheck disable=SC2016 # $0 is the unit's own
 	systemd-run --user --quiet --unit="${PAGE_UNIT%.service}" --slice=todoimpl-side.slice \
-		--description="todoImplementer: the PC page's build" --setenv=PATH "${card[@]}" \
+		--description="todoImplementer: the PC page's build" --setenv=PATH --setenv="$PAGE_FIRST" "${card[@]}" \
 		bash -c '"$0" && "$0"' "${REPO_DIR}/scripts/build_page.sh"
 }

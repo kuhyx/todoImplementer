@@ -170,17 +170,18 @@ def test_run_build_failure_aborts_before_restart(box: tuple[Env, Stubber]) -> No
 def test_a_queued_page_build_goes_on_in_its_own_unit(box: tuple[Env, Stubber]) -> None:
     """The build queue's 75: the server goes live, a unit keeps the page's place, and the deploy is done."""
     env, stub = box
-    _stubs(stub, flutter='echo "cap=$TODOIMPL_BUILD_CAP"; exit 75')
+    _stubs(stub, flutter='echo "cap=$TODOIMPL_BUILD_CAP first=$TODOIMPL_BUILD_FIRST"; exit 75')
     stub("systemd-run")
     done = env.run("bash", str(DEPLOY.parent / "scripts" / "deploy.sh"), TODOIMPL_BUILD_CAP="40", **FAST_WAIT)
     assert done.returncode == 0, done.stderr
-    assert "cap=5" in done.stdout  # a free slot is taken at once, a full queue costs 5 s
+    assert "cap=5 first=1" in done.stdout  # a free slot is taken at once, a full queue costs 5 s
     assert "systemctl --user restart todoimplementer.service" in env.calls
     assert f"serving build {HEAD}" in done.stdout
     (unit,) = [line for line in env.calls.splitlines() if line.startswith("systemd-run")]
     assert "--unit=todoimpl-page" in unit
     assert "--slice=todoimpl-side.slice" in unit  # capped like every side job
     assert "--setenv=PATH" in unit  # the shims: it stands in the same queue
+    assert "--setenv=TODOIMPL_BUILD_FIRST=1" in unit  # before the waiting builds, not behind them
     assert "BUILD_CAP" not in unit  # nobody runs it again, so it waits as long as it takes
 
 

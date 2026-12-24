@@ -143,6 +143,8 @@ The board had run those low cards on its own.
   It writes it once more when kuhy picks a new rank.
 - No card waits for good: 10 min in line make it rank as `high`.
   The board sets that time in `buildqueue.AGED` and the shell's `AGED`.
+- A deploy puts its page build in front of each card in line.
+  That one build shows the work of all cards.
 - The clock reads the `since` time in the card's line.
   A `parked` card keeps that time when it comes back.
   A board check keeps that time too.
