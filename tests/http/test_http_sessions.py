@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from contract_lib import validate
 from httpfakes import Live, call
+from todoimpl.sessions import live as sessions_live
 from todoimpl.sessions.commands import CommandResult
 from todoimpl.tokens_api import paths
 
@@ -126,6 +127,27 @@ def test_get_with_no_claude_dir_is_an_empty_list(
 
 def test_a_sub_path_of_get_is_not_found(live: Live, home: Path) -> None:
     assert call(live.port, "GET", "/api/sessions/resume").status == 404
+
+
+def test_21b9c44a_a_live_claude_that_wrote_nothing_yet_is_no_missing_session(
+    live: Live, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    running: dict[str, str] = {}  # conftest.py has every session idle
+    monkeypatch.setattr(sessions_live, "running", lambda *_args: running)
+    sid = "77777777-2222-4333-8444-555555555555"
+    route = f"/api/sessions/{sid}/transcript"
+    assert call(live.port, "GET", route).status == 404
+    running[sid] = "idle"
+    page = call(live.port, "GET", route).json()
+    assert (page["entries"], page["end"], page["running"]) == ([], 0, True)  # the open sheet reads on
+    validate("sessions", page, "transcript")
+
+    # the poll of an open sheet: it asks for what came after 0
+    path = home / f"home/tester/.claude/projects/-home-tester-src-demo/{sid}.jsonl"
+    path.write_text(transcript("D: hello"), encoding="utf-8")
+    page = call(live.port, "GET", f"{route}?after=0").json()
+    assert "D: hello" in json.dumps(page["entries"])
+    assert page["running"] is False
 
 
 def test_mark_writes_the_shared_marks_file_and_the_list_follows(

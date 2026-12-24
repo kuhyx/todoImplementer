@@ -247,7 +247,8 @@ def transcript_page(session_id: str, query: str) -> Reply:
         return error_reply("bad_request", "an offset is a byte count")
     session = api.find(session_id)
     path = (Path(session.path) if session.path else None) if session is not None else _board_hosted(session_id)
-    if session is None and path is None:
+    fresh = path is None and api.live_state(session_id) is not None  # its claude runs and wrote nothing yet
+    if session is None and path is None and not fresh:
         return error_reply("not_found", "no such session: its transcript is not on this PC (deleted, or never written)")
     before, after = (int(offsets[k]) if k in offsets else None for k in ("before", "after"))
     if wait and after is not None and path is not None:
@@ -260,7 +261,8 @@ def transcript_page(session_id: str, query: str) -> Reply:
     phonestore.mark_seen((session_id,))
     row = rows.get(session_id)
     running = (row is not None and row["state"] == phonestore.RUNNING) or api.live_state(session_id) == "busy"
-    return json_reply({"id": session_id, **found, "running": running})
+    # `fresh` reads as running, so an open sheet reads on: "deleted, or never written" stayed on it for good
+    return json_reply({"id": session_id, **found, "running": running or fresh})
 
 
 def handle_post(host: Host, found: re.Match[str], raw: bytes) -> Reply:
