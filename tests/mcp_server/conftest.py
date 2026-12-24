@@ -2,7 +2,7 @@
 
 ``mcp/`` holds the ``todoimpl_mcp`` package (its own dir, so the ``mcp`` SDK is never
 shadowed); it is put on sys.path here. The SDK itself is a dev dependency
-(``mcp==2.3.0``): without it these tests are skipped and the header says so.
+(``mcp==2.4.1``): without it these tests are skipped and the header says so.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ collect_ignore_glob = [] if HAVE_SDK else ["test_*.py"]
 
 def pytest_report_header() -> str | None:
     """Say so when the MCP tests are skipped for lack of the SDK."""
-    return None if HAVE_SDK else "tests/mcp_server SKIPPED: `mcp` SDK missing (dev dep mcp==2.3.0)"
+    return None if HAVE_SDK else "tests/mcp_server SKIPPED: `mcp` SDK missing (dev dep mcp==2.4.1)"
 
 
 if TYPE_CHECKING:

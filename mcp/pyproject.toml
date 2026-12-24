@@ -7,7 +7,7 @@ requires-python = ">=3.15"
 dependencies = [
     # The MCP SDK is the only runtime dependency; it lives in its own venv
     # (mcp/setup_mcp.sh) so the todoImplementer server stays stdlib-only.
-    "mcp==2.3.0",
+    "mcp==2.4.1",
 ]
 
 [tool.setuptools.packages.find]
