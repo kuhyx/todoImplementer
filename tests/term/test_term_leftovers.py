@@ -68,7 +68,7 @@ def card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Card]:
 
 def test_the_windows_of_handed_off_sessions_close_and_the_cards_own_stays(card: Card) -> None:
     card.window("one")
-    card.window("two")
+    card.window("two", below="sleep 600 &")  # an MCP server: it shares claude's process session
     card.window("now", age=None, focus=True)
     assert card.close("now") == ["one", "two"]
     assert card.windows() == 1
@@ -77,10 +77,10 @@ def test_the_windows_of_handed_off_sessions_close_and_the_cards_own_stays(card: 
 
 
 def test_a_window_that_may_still_be_needed_stays(card: Card) -> None:
+    card.window("builds", below="setsid sleep 600 &")  # a command leads a process session of its own
     card.window("busy", state="busy")
     card.window("fresh", age=60)  # its continuation may still be on the way
     card.window("mine", age=None)  # it never handed off
-    card.window("builds", below="sleep 600 &")
     card.window("current")  # capped, nothing took over: Send starts the next one from its handoff
     card.window("shown", focus=True)
     assert card.close("current") == []

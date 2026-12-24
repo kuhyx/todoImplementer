@@ -103,5 +103,6 @@ takeover left such panes: tmux resumes a stopped pane process at once, so the sh
 - It shuts a window when all of these hold:
   - The session gave its work to the next one at least `20 min` back.
   - It rests, and it runs no build.
+    Each `claude` keeps an `MCP` server, so that one does not count.
   - The card shows a new session in some other window.
 - The board keeps the text, so `claude --resume` still brings the session back.

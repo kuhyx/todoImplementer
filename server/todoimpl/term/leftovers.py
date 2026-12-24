@@ -4,14 +4,15 @@ A handoff that cannot start in place opens a new tmux window (`cc_continue_launc
 `claude` stays in the old one: the gate refuses each prompt there, so it does nothing more. 2026-12-24: 21 of them
 sat in ba5c3ff1-0's session, 1 GB of RAM and 1 GB of swap of the slice all cards share, the day that slice ran full.
 
-A window closes only when each `claude` in it handed off at least `capped.WAIT` ago, is idle, runs nothing below it
-and is not the session `term.json` names, and the window is not the one the card shows. Its transcript stays, so
+A window closes only when each `claude` in it handed off at least `capped.WAIT` ago, is idle, runs no command
+(`_works`) and is not the session `term.json` names, and the window is not the one the card shows. Its transcript stays, so
 `claude --resume` still opens it. A window with no live `claude` (a dead pane, a shell of his) is left alone.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 from todoimpl.sessions import live
@@ -54,6 +55,25 @@ def _below(pid: int, children: dict[int, list[int]]) -> set[int]:
     return found
 
 
+def _works(pid: int, children: dict[int, list[int]]) -> bool:
+    """Say whether the `claude` at `pid` runs a command.
+
+    Claude Code gives each command, monitor and hook a process session of its own. Its MCP servers share the one of
+    `claude` and live as long as it does, so they are no work: on 2026-12-24 each of 23 live sessions had one.
+    """
+    try:
+        own = os.getsid(pid)
+    except ProcessLookupError:
+        return False
+    for child in children.get(pid, []):
+        try:
+            if os.getsid(child) != own:
+                return True
+        except ProcessLookupError:
+            continue  # it ended meanwhile
+    return False
+
+
 def close(run_dir: Path, card: str, now: float) -> list[str]:
     """Close the card's leftover windows; return the ids of the sessions that ended with them."""
     current = status.read_term(run_dir).get("session_id")
@@ -65,7 +85,7 @@ def close(run_dir: Path, card: str, now: float) -> list[str]:
     for window, pane in windows.items():
         here = {pid: claudes[pid] for pid in _below(pane, children) if pid in claudes}
         if not here or not all(
-            state == "idle" and sid != current and not children.get(pid) and capped.settled(sid, now=now)
+            state == "idle" and sid != current and not _works(pid, children) and capped.settled(sid, now=now)
             for pid, (sid, state) in here.items()
         ):
             continue
