@@ -14,15 +14,19 @@ room() {
 	while read -r key value _; do
 		[[ "$key" == MemAvailable: ]] && ROOM=$((value / 1024)) && break
 	done </proc/meminfo
-	while IFS= read -r dir; do [[ "$dir" == 0::* ]] && break; done </proc/self/cgroup
+	local fs="${TODOIMPL_BUILD_CGROUP_ROOT:-/sys/fs/cgroup}" # tests pin both
+	while IFS= read -r dir; do [[ "$dir" == 0::* ]] && break; done <"${TODOIMPL_BUILD_CGROUP_FILE:-/proc/self/cgroup}"
 	dir="${dir#0::}"
 	while [[ "$dir" == /?* ]]; do
 		max="" now=""
-		{ read -r max <"/sys/fs/cgroup$dir/memory.max" && read -r now <"/sys/fs/cgroup$dir/memory.current"; } 2>/dev/null || true
+		# A capped.sh scope or slice is this call's own cap (2 GB): the build can never take more than it, so a
+		# call there would wait for ever, first in line, and keep a slot empty. Shared limits still count.
+		[[ "${dir##*/}" == capped-* ]] && dir="${dir%/*}" && continue
+		{ read -r max <"$fs$dir/memory.max" && read -r now <"$fs$dir/memory.current"; } 2>/dev/null || true
 		if [[ "$max" =~ ^[0-9]+$ && "$now" =~ ^[0-9]+$ ]]; then
 			while read -r key value; do
 				[[ "$key" == inactive_file || "$key" == slab_reclaimable ]] && now=$((now - value))
-			done <"/sys/fs/cgroup$dir/memory.stat"
+			done <"$fs$dir/memory.stat"
 			(((max - now) / 1048576 < ROOM)) && ROOM=$(((max - now) / 1048576))
 		fi
 		dir="${dir%/*}"
