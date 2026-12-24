@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 from crdt_sync import E2eCipher, E2eLockedError
 from httpfakes import FakeBackend
-from relayfakes import DEV, RIDS, ROOT, answer, board_handlers, req
+from relayfakes import DEV, RIDS, ROOT, answer, board_handlers, phone, req
 from rtdb_relay.rtdb import Rtdb
 from rtdb_relay.seal import pruned
 from rtdb_relay.tests._fake_rtdb import DB, TEST_KEY, FakeRtdb
@@ -131,7 +131,7 @@ def test_serves_publishes_and_beats_then_reports_a_failure(
         db = FakeEndpoint(fake).client(ROOT, fake.sealer)
         await db.put(f"requests/{RIDS[0]}/req", req("task_detail", {"card": backend.task_id}))
         for _ in range(300):
-            if fake.get(f"{ROOT}/requests/{RIDS[0]}/result") and fake.get(f"{ROOT}/snap/board"):
+            if fake.get(f"{ROOT}/requests/{RIDS[0]}/result") and fake.get(f"{ROOT}/rev/board"):
                 break
             await asyncio.sleep(0.01)
         await db.aclose()
@@ -142,7 +142,7 @@ def test_serves_publishes_and_beats_then_reports_a_failure(
     result = fake.get(f"{ROOT}/requests/{RIDS[0]}/result")
     assert result["ok"] is True
     assert result["data"]["card"]["id"] == backend.task_id
-    assert fake.get(f"{ROOT}/snap/board") == pruned(backend.board_data)
+    assert phone(fake, "board") == pruned(backend.board_data)
     beat = fake.get(f"{ROOT}/presence/workers/w1")
     assert (beat["build"], beat["lanes"]) == ("b9", {"read": 0})  # act is null, which RTDB drops
 
@@ -230,7 +230,7 @@ def test_local_kinds_refresh(fake: FakeRtdb, router: Router, backend: FakeBacken
     # the phone's live feed mirror is gone: an old app's watch is refused, nothing is mirrored
     assert [r["ok"] for r in results] == [True, False]
     assert fake.get(f"{ROOT}/live") is None
-    assert fake.get(f"{ROOT}/snap/usage") == pruned(backend.usage_data)
+    assert phone(fake, "usage") == pruned(backend.usage_data)
 
 
 def test_heart_ignores_an_answer_without_a_beat() -> None:

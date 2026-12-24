@@ -53,7 +53,7 @@ SNAP_PATHS: Final = {
 
 
 def sources(router: Router) -> dict[str, Source]:
-    """Read each snap node through the Router: exactly its GET body."""
+    """Read each node through the Router: exactly its GET body."""
 
     def read(path: str) -> Source:
         kept = getattr(router, "kept", {}).get(path)

@@ -133,7 +133,7 @@ void main() {
     );
   });
 
-  test('the RTDB usage relay reads snap/usage on each rev move', () async {
+  test('the RTDB usage relay reads the usage node on each rev move', () async {
     final moves = StreamController<int>();
     final reads = <Json?>[
       {'n': 1},

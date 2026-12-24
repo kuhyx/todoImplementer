@@ -54,12 +54,8 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 | `e2e` (clear) | worker, once | the sealing header (salt, cost, check MAC), as the tutor's `tutor/e2e` |
 | `rev` (clear) | worker | `{board, usage, sessions, merges}`: one count for each node |
 | `rev/from/{name}` (clear) | worker | the oldest `rev` that still has a `delta` |
-| `pack/{name}` | worker | `{rev, id, z}`: the whole value at `rev`; `z` = base64 of its deflated `JSON` |
+| `pack/{name}` | worker | `{rev, id, z}`: the body of `GET /api/{name}` at `rev`; `z` = base64 of its deflated `JSON` |
 | `delta/{name}/r{rev, 9 digits}` | worker | `{id, was, z}`: what `rev` changed, from value `was` to value `id` (`relay/treediff.py`) |
-| `snap/board` | worker | the `GET /api/board` body; just apps from before 2026-12-24 read `snap` |
-| `snap/usage` | worker | exactly the `GET /api/usage` body |
-| `snap/sessions` | worker | exactly the `GET /api/sessions` body |
-| `snap/merges` | worker | exactly the `GET /api/merges` body |
 | `presence/workers/{dev}` | worker | heartbeat every 30 s, with `version` and `build` (replaces `GET /version`) |
 | `presence/clients/{dev}` | app | platform, app version, build number, `seen`, FCM token or null |
 | `requests/{rid}/req` | app | a request (`relay-request.schema.json`) |

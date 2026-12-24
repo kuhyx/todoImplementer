@@ -1,5 +1,5 @@
 /// The PC page's link to the server that served it: each relay kind goes out
-/// as the HTTP route it stands for ([callOf]) and each `snap/*` node is its
+/// as the HTTP route it stands for ([callOf]) and each worker node is its
 /// GET route, polled. The same worker code answers both, so the pages above
 /// cannot tell the two transports apart (DOCS-native-app.md, "PC page").
 library;

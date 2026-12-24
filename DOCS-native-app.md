@@ -61,12 +61,26 @@ server/todoimpl/relay/    worker: kinds -> one dispatcher shared with the HTTP r
 contracts/relay-*.schema.json   request, result, nodes (incl. the FCM ping)
 ```
 
-Board page details (kuhy, 2026-11-20): the strip shows two rings beside the credits switch, the fuller plan window
-(5 h or 7 d, from `snap/usage`) and the week's credit spend against `cap_usd` (red at the limit, dim when off); a tap
-lists the numbers and resets (T2348), and a graph of the week's limit from `usage-history.json` (one row per change,
-written by the limit probe; an early reset is a drop; fainter = worked out from the token spend; 21b9c44a). Add task is a full-screen page: a repo chooser (none = one repo-less note triage
-routes, all = one repo-less note triage routes as all_repos, some = one per picked repo) that folds once picked, one text box whose first
-line is the title, and the image buttons, images and send in one row (T2349-T2352).
+The strip on the board shows two rings by the credits switch (kuhy, 2026-11-20).
+One ring shows the plan window that is more full, `5 h` or `7 d`.
+It reads the `usage` node.
+The next ring shows how much of `cap_usd` the week's credits took.
+The app paints it red at the limit.
+The app paints it pale when the switch is off.
+A tap lists the sums and shows when each limit starts from new (`T2348`).
+It also draws the week's limit from `usage-history.json` (`21b9c44a`).
+The limit probe writes one row there for each change.
+A drop in the line marks a limit that starts from new too soon.
+A pale line shows what the app works out from the spend.
+
+You add a task on a page of its own (`T2349` to `T2352`):
+
+- You first pick the repos, and the list then folds.
+- With none, the app sends one note, and the PC picks the repo.
+- With all, it sends one note, and the PC treats it as `all_repos`.
+- With some, it sends one note for each repo.
+- One text box holds the note, and its first line names it.
+- One row holds the image buttons, the images and send.
 
 The week graph also shows what comes next (`usage/forecast.py`; kuhy, 2026-12-24).
 It learns how much each hour of the day takes.
