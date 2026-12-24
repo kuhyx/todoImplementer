@@ -84,7 +84,7 @@ The first model of `free-best` (`nvidia` nemotron) hit a `110 s` time cap.
 OmniRoute then tried it once more and hit the cap again.
 Next, `kilo-auto/free` gave its text in `2 s`.
 No config told OmniRoute to race a slow model.
-Commit `074cbd6` of `~/src/utils` holds the fix: `LATENCY` in `omniroute_offload/_gw_api.py`.
+Commit `c7738e0` of `~/src/utils` holds the fix: `LATENCY` in `omniroute_offload/_gw_api.py`.
 OmniRoute now starts the next model if the first sends no text in `15 s`.
 For scale, `nvidia` sends its first text by `5.6 s` in 95 of 100 calls.
 The health check runs each `10` minutes; it puts a lost config back.

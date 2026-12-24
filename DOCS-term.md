@@ -119,7 +119,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 ## `errors/close.py`
 
-- Since `08427c9`, the board does not shut a fixed `ticket`.
+- Since `a4dee20`, the board does not shut a fixed `ticket`.
 - So the board ends a `ticket` card's first prompt with this line:
   `PYTHONPATH=<server> <python> -m todoimpl.errors.close --root <run root> <card> <name>...`
 - Each `<name>` names a box tag (`6bb3e5b5-0`), a part key or a `<card>-<n>` child.

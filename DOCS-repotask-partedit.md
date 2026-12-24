@@ -12,8 +12,9 @@ Each part has an `edit: {enabled, reason}` field (`board/partedit.py`).
 - kuhy can not edit a ticked part: a `built` or a `done` one.
 
 The web drawer and the app's card sheet show a pen on each part.
-The drawer and the sheet list the parts above the transcript. The 2026-12-14 one-format drawer
-(9d7b0bc, c8c1c79) had dropped this list; it came back on 2026-12-15 (kuhy: "fix it").
+You see the parts above the transcript, in the drawer and in the sheet.
+Two commits took this list out on 2026-12-14: `a100220` and `9f8efc6`.
+We put the list back on 2026-12-15 (kuhy: "fix it").
 A locked pen shows why kuhy can not use it.
 The pen sends `{part, title, body}` to `POST /api/task/<card>/part-edit`.
 The app sends it as the `task_part_edit` kind.
