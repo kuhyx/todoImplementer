@@ -1,15 +1,14 @@
-"""The board's first picture as plain HTML inside the page: seen before the app is there (DOCS-page-load.md).
+"""A page's first picture as plain HTML inside the page: seen before the app is there (DOCS-page-load.md).
 
 kuhy (2026-12-24): "can you make [...] the page itself [...] follow 14 KB rule". A server sends some 14 KB before it
 waits for the browser's first answer, so the page and this picture stay under that, packed; the app is 2.6 MB. It
 draws the tiles the app draws first, in the app's order, colors and places (`board_view.dart`, `card_tile.dart`,
 `fit_grid.dart`), and leaves with the app's first frame. It only shows statuses the server made; a tap on a card
-opens that card once the app runs.
+opens that card once the app runs. `still_sessions.py` draws the sessions page.
 """
 
 from __future__ import annotations
 
-import gzip
 import html
 import logging
 from typing import TYPE_CHECKING, Any, Final
@@ -18,16 +17,12 @@ from todoimpl import fastjson
 
 from .pack import tag_of
 from .reply import Reply
-from .stillart import GLYPHS, SCRIPT, STYLE
+from .stillart import DEVICE_GLYPH, box, fitted, frame, glyph
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 _log = logging.getLogger(__name__)
-# Bytes, packed. The page's own 3.5 KB (what counts and starts the download) and the headers come on top, under
-# 14 KB together.
-BUDGET: Final = 10_000
-TILES: Final = (32, 24, 16, 12, 8, 4)  # per column: the most that fits the budget
 OK: Final = 200
 
 COLUMN_GLYPH: Final = {"backlog": "b", "running": "r", "needs_you": "h", "finished": "f", "done": "c"}
@@ -44,28 +39,27 @@ STATUS_TONE: Final = {  # the class that colors a tile; none is the muted one
     "finished": "g",
 }
 KIND: Final = {"working": ("r", "a"), "needs": ("n", "w")}  # a session's glyph and tone
-DEVICE_GLYPH: Final = {"laptop": "l", "phone": "p"}
 PRIORITY: Final = {"urgent": 0, "high": 1, "medium": 2, "normal": 2, "low": 3}
 LANE: Final = {"kuhy": 0, "board": 1, "app": 2}
 
 
 class Still:
-    """The picture of the newest board there is, drawn once per board."""
+    """The picture of the newest answer there is, drawn once per answer."""
 
-    def __init__(self, glance: Callable[[], Reply | None]) -> None:
-        """`glance` gives the kept board answer and never waits for one."""
-        self._glance = glance
+    def __init__(self, glance: Callable[[], Reply | None], draw: Callable[[Mapping[str, Any]], str]) -> None:
+        """`glance` gives the kept answer and never waits for one; `draw` turns it into markup."""
+        self._glance, self._draw = glance, draw
         self._drawn: tuple[str | None, str] = (None, "")
 
     def __call__(self) -> str:
-        """Return the markup for the page's body, "" while no board is known."""
+        """Return the markup for the page's body, "" while no answer is known."""
         reply = self._glance()
         if reply is None or reply.status != OK:
             return ""
         tag = tag_of(reply)
         if tag is None or self._drawn[0] != tag:
             try:
-                page = draw(fastjson.loads(reply.body))
+                page = self._draw(fastjson.loads(reply.body))
             except Exception:  # an answer kept by an older build may differ; the page itself must still open
                 _log.exception("the still picture was not drawn")
                 page = ""
@@ -78,39 +72,23 @@ def draw(board: Mapping[str, Any]) -> str:
     columns = [(column, _tiles(board, column["id"])) for column in board.get("columns") or ()]
     if not columns:
         return ""
-    page = ""
-    for most in TILES:
-        page = _page(columns, most)
-        if len(gzip.compress(page.encode(), 4)) <= BUDGET:
-            return page
-    return ""
+    return fitted(lambda most: _page(columns, most))
 
 
 def _page(columns: list[tuple[dict[str, Any], list[dict[str, Any]]]], most: int) -> str:
     full = [column["id"] for column, tiles in columns if tiles]
     shown = "needs_you" if "needs_you" in full else next(iter(full), "backlog")  # `activeColumn`
-    symbols = "".join(
-        f'<symbol id="g-{k}" viewBox="0 0 240 240"><path d="{d}"/></symbol>' for k, d in GLYPHS.items()
-    )
     heads, lists = "", ""
     for column, tiles in columns:
         key = column["id"]
         tone = ("w " if key == "needs_you" else "") + ("on" if key == shown else "")
         count = f"<b>{len(tiles)}</b>" if tiles else ""
         label = html.escape(str(column.get("label") or key))
-        heads += f'<h2 class="{tone}" aria-label="{label}">{_glyph(COLUMN_GLYPH.get(key, "k"))}{count}</h2>'
+        heads += f'<h2 class="{tone}" aria-label="{label}">{glyph(COLUMN_GLYPH.get(key, "k"))}{count}</h2>'
         on = "on" if key == shown else ""
         lists += f'<ul class="{on}" data-n="{len(tiles)}">{"".join(map(_tile, tiles[:most]))}</ul>'
-    return (
-        f'<style>{STYLE}</style><main id="still"><svg style="display:none">{symbols}</svg>'
-        f"<header><p>{_glyph('s')}</p>{_glyph('u')}{_glyph('y')}{_glyph('a')}</header>"
-        f"<div>{heads}</div><div>{lists}</div>"
-        f"<nav>{''.join(f'<span>{_glyph(k)}</span>' for k in 'kti')}</nav></main><script>{SCRIPT}</script>"
-    )
-
-
-def _glyph(name: str) -> str:
-    return f'<svg><use href="#g-{name}"/></svg>'
+    bar = f"<header><p>{glyph('s')}</p>{glyph('u')}{glyph('y')}{glyph('a', 'm')}</header>"
+    return frame("k", 0.6, f"{bar}<div>{heads}</div><div>{lists}</div>")
 
 
 def _tiles(board: Mapping[str, Any], column: str) -> list[dict[str, Any]]:
@@ -147,24 +125,18 @@ def _tile(tile: Mapping[str, Any]) -> str:
     ident = str(tile["id"])
     title = html.escape(str(tile.get("title") or ident[:8])[:160])
     if "status" not in tile:
-        glyph, tone = KIND.get(tile.get("kind") or "", ("c", ""))
+        sign, tone = KIND.get(tile.get("kind") or "", ("c", ""))
         device = tile.get("device")
         where = DEVICE_GLYPH.get(str(device).split(" ")[0], "m") if device else "t"
-        return _box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), _glyph(glyph), where)
+        return box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), glyph(sign) + glyph(where, "e"))
     status = str(tile["status"])
-    marks = _glyph(STATUS_GLYPH.get(status, "c"))
+    marks = glyph(STATUS_GLYPH.get(status, "c"))
     if family := tile.get("umbrella"):
         marks += f"{int(family.get('done') or 0)}/{int(family.get('total') or 0)}"
     parts = tile.get("parts") or ()
     notes = {str(p["id"]).split("-")[0] for p in parts if p.get("state") not in {"held", "done"}}
     if len(notes) > 1:
-        marks += f"{_glyph('q')}{len(notes)}"
+        marks += f"{glyph('q')}{len(notes)}"
     link = f'<a href="#task={html.escape(ident)}">{title}</a>'
     repo = str(tile.get("repo") or "").split("/")[-1]
-    return _box(STATUS_TONE.get(status, ""), link, repo, marks, "t")
-
-
-def _box(tone: str, title: str, where: str, marks: str, terminal: str) -> str:
-    kind = f' class="{tone}"' if tone else ""
-    place = f"<i>{html.escape(where)}</i>" if where else ""
-    return f"<li{kind}>{title}{place}<p>{marks}{_glyph(terminal)}</p></li>"
+    return box(STATUS_TONE.get(status, ""), link, repo, marks + glyph("t", "e"))

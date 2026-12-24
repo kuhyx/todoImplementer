@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 import 'package:todo_implementer/ui/sort_row.dart';
@@ -73,6 +74,20 @@ void main() {
   testWidgets('waits for the PC with a loader', (tester) async {
     await _pump(tester);
     expect(find.byType(LoadProgress), findsOneWidget);
+  });
+
+  testWidgets("the server's still list stays until the list is there", (
+    tester,
+  ) async {
+    tester.binding.resetFirstFrameSent();
+    firstPicture.hold(still: true);
+    final (_, feed) = await _pump(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.binding.sendFramesToEngine, isFalse);
+    feed.push(_rows());
+    await tester.pumpAndSettle();
+    expect(tester.binding.sendFramesToEngine, isTrue);
+    expect(_tile(_a), findsOneWidget);
   });
 
   for (final keyboard in [0.0, 300.0]) {

@@ -4,6 +4,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Native board for todoImplementer.">
 
@@ -19,6 +20,7 @@
   <title>todoImplementer</title>
   <link rel="manifest" href="manifest.json">
   <style>
+    body{background:#f6f4f3}
     #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(360px,90vw);
       padding:8px 12px;border-radius:12px;font:12px/17px Roboto,sans-serif;background:#f3eeeb;color:#4f4540;
       pointer-events:none;opacity:0;animation:load 0s .4s forwards}
@@ -43,7 +45,9 @@
         ['/flutter_bootstrap.js', 'Getting the starter'],
         ['/main.dart.js', 'Downloading the app'],
         ['/canvaskit.wasm', 'Downloading the drawing engine'],
-        ...(document.querySelector('meta[name="todoimpl-csrf"]') ? [['/api/board', 'Reading the board']] : []),
+        ...(document.querySelector('meta[name="todoimpl-csrf"]') ? [
+          location.pathname === '/sessions' ? ['/api/sessions', 'Reading the sessions'] : ['/api/board', 'Reading the board'],
+        ] : []),
         ['', 'Starting the app'],
       ]);
       const total = left.size, past = [];
@@ -160,8 +164,8 @@
     })();
   </script>
   <script>
-    // Reads what the page opens with while the engine loads: the board, and for `#task=<id>` the card and its
-    // session's transcript. `lib/sync/early_client.dart` takes each answer once; what nobody took in 10 s is
+    // Reads what the page opens with while the engine loads: the session list or the board, and for `#task=<id>`
+    // the card and its session's transcript. `lib/sync/early_client.dart` takes each answer once; what nobody took in 10 s is
     // old and goes. Only on a page the server stamped: the public demo has no server to ask.
     (() => {
       if (!document.querySelector('meta[name="todoimpl-csrf"]')) return;
@@ -171,7 +175,7 @@
       const read = (target) => (early[target] = fetch(target, {headers})
         .then((reply) => (reply.ok ? reply.text() : null))
         .catch(() => null));
-      read('/api/board');
+      read(location.pathname === '/sessions' ? '/api/sessions' : '/api/board');
       const card = new URLSearchParams(location.hash.slice(1)).get('task');
       if (card) {
         read(`/api/task/${encodeURIComponent(card)}`).then((text) => {

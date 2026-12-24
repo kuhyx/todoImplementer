@@ -23,7 +23,9 @@ void main() {
     return;
   }
   final page = pageEnv;
-  if (page?.path == '/') firstPicture.hold(still: page!.still);
+  if (page != null && (page.still || page.path == '/')) {
+    firstPicture.hold(still: page.still);
+  }
   final start = LoadSteps(last: const []);
   runApp(
     TodoImplementerApp(

@@ -18,6 +18,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
@@ -82,7 +83,10 @@ class _SessionsPageState extends State<SessionsPage> {
   @override
   void initState() {
     super.initState();
-    _sub = _wait.follow(widget.feed()).listen((l) => _list.value = l);
+    _sub = _wait.follow(widget.feed()).listen((list) {
+      _list.value = list;
+      firstPicture.show();
+    });
     widget.jump?.addListener(_follow);
     _list.addListener(_follow);
     _follow();

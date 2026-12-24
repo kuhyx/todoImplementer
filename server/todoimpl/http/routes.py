@@ -14,7 +14,7 @@ from todoimpl.tokens_api import router as tokens_api
 from todoimpl.version import __version__
 
 from . import asks as asks_http
-from . import boardpost, bodies, getroutes, issues, newtask, partedit
+from . import boardpost, bodies, getroutes, issues, newtask, partedit, still, still_sessions
 from . import merge as merge_http
 from . import sessions as sessions_http
 from .auth import check_post
@@ -141,7 +141,10 @@ class Router:
             ),
             sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self)), share=share),
         }
-        self.still = Still(self.kept["/api/board"].glance)
+        self.stills = {
+            "/": Still(self.kept["/api/board"].glance, still.draw),
+            "/sessions": Still(self.kept[sessions_http.GET_PATH].glance, still_sessions.draw),
+        }
         self.tokens = TokensKept(lambda p, q: tokens_api.handle(p, q), store and store / "tokens")  # noqa: PLW0108 - read late
         self._simple: dict[str, Callable[[], Reply]] = {
             "/version": self._version,
@@ -192,7 +195,7 @@ class Router:
         if (reply := self._task_route(path)) is not None:
             return reply
         if not path.startswith("/api/"):
-            static = self.site.serve(path, local=local, still=self.still if path == "/" else None)
+            static = self.site.serve(path, local=local, still=self.stills.get(path))
             if static is not None:
                 return static
         return error_reply("not_found", "no such route")

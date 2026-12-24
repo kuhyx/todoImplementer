@@ -45,25 +45,33 @@ kuhy wants a bar with steps and the time (2026-12-24).
   So its line shows the step, the tool and the time, but no bar.
 - `app/web/index.html` shows the same bar before the app runs.
   The page draws the bar after `0.4 s`.
-  A page with a first view of the board draws it after `1 s`.
+  A page with a first view draws it after `1 s`.
 - `load_progress_test.dart` stops a page that draws its own ring or bar.
 
-## The page holds a first view of the board
+## The page holds a first view
 
 The server sends the first `14 KB` at once.
 The browser gets the rest in a next step.
 The app needs `2.5 MB`.
 So `http/still.py` draws the board in the page.
+`http/still_sessions.py` draws the list for `/sessions`.
 You see your cards before the app loads.
 
 - The page and the view need less than `14 KB`. The bare page takes `3.5 KB`.
 - The view drops cards until it fits `BUDGET`.
 - The view must match the app.
   A change to `card_tile.dart`, `board_view.dart` or `fit_grid.dart` needs a change to `still.py`.
-- `Kept.glance()` gives the last board and starts a new build.
+  A change to `session_tile.dart` or `sessions_toolbar.dart` needs a change to `still_sessions.py`.
+- `stillart.py` holds the marks and the looks for both views.
+  The view takes the light or the dark look from your PC.
+- The browser works out the age of a session.
+  So an old view still shows the right age.
+- `Kept.glance()` gives the last board or list and starts a new build.
 - The first frame of the app hides the view.
 - `main.dart` holds that frame for `3 s` at most.
-- A link to a card hides the view at once.
+  The page gets the board or the list by then.
+- `/sessions` gets just its own list, not the board.
+- A link to a card or a session hides the view at once.
 
 ## The page loads each file once
 

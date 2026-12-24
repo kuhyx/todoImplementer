@@ -25,8 +25,8 @@ class PageEnv {
   /// The URL hash without `#` (`task=T12`).
   final String hash;
 
-  /// Whether the server drew the board into the page (`http/still.py`): it is
-  /// what the reader sees until the app's first frame.
+  /// Whether the server drew the board or the sessions into the page
+  /// (`http/still.py`): it is what the reader sees until the app's first frame.
   final bool still;
 
   /// The same page at [address] (`/usage#t=1`).

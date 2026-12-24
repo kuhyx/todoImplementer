@@ -77,15 +77,18 @@ def test_the_real_page_fits_with_the_fullest_picture_and_counts_its_steps() -> N
     root = Path(__file__).parents[2]
     slim = runpy.run_path(str(root / "scripts" / "release_page.py"))["slim"]  # as the page goes out
     page = slim((root / "app" / "web" / "index.html").read_text(encoding="utf-8"))
-    assert still.BUDGET + len(gzip.compress(page.encode(), 4)) + 500 < FIRST_FLIGHT  # 500: the headers
+    assert stillart.BUDGET + len(gzip.compress(page.encode(), 4)) + 500 < FIRST_FLIGHT  # 500: the headers
     assert "<body>" in page  # where the picture goes: the loader after it stands over it
     loader = page.split('id="load" role', 1)[1].split("</script>", 1)[0]
     files = ("/flutter_bootstrap.js", "/main.dart.js", "/canvaskit.wasm", "/api/board")
     assert [loader.index(f"['{file}'") for file in files] == sorted(
         loader.index(f"['{file}'") for file in files
     )
+    assert "location.pathname === '/sessions' ? ['/api/sessions'" in loader  # that page reads its own list first
+    assert "read(location.pathname === '/sessions' ? '/api/sessions' : '/api/board')" in page
     assert "flutter-first-frame" in loader
     assert "animation" not in stillart.STYLE  # the picture has no loader of its own beside it
+    assert '<meta name="viewport"' in page  # without it a phone draws the picture at a third of its size
 
 
 def test_tiles_stand_in_the_apps_order() -> None:
@@ -130,11 +133,11 @@ def test_a_tile_says_what_its_card_is() -> None:
     talk, tile = re.findall(r"<li.*?</li>", page)
     assert tile == (
         '<li class="w"><a href="#task=t1">t1</a><i>demo</i><p><svg><use href="#g-n"/></svg>1/3'
-        '<svg><use href="#g-q"/></svg>2<svg><use href="#g-t"/></svg></p></li>'
+        '<svg><use href="#g-q"/></svg>2<svg class="e"><use href="#g-t"/></svg></p></li>'
     )
     assert talk == (
         '<li class="a"><a>s1</a><i>p</i><p><svg><use href="#g-r"/></svg>'
-        '<svg><use href="#g-p"/></svg></p></li>'
+        '<svg class="e"><use href="#g-p"/></svg></p></li>'
     )
 
 
@@ -146,7 +149,7 @@ def test_a_title_is_text_and_never_markup() -> None:
 
 def test_a_board_is_drawn_once_and_a_broken_one_never_breaks_the_page() -> None:
     now: list[Reply | None] = [None]
-    picture = still.Still(lambda: now[0])
+    picture = still.Still(lambda: now[0], still.draw)
     assert picture() == ""
     now[0] = Reply(500, b"no")
     assert picture() == ""
@@ -162,5 +165,5 @@ def test_a_board_is_drawn_once_and_a_broken_one_never_breaks_the_page() -> None:
 def test_every_glyph_a_tile_names_is_in_the_page() -> None:
     page = still.draw(board(card("a"), sessions=(session("b", device="laptop"),)))
     assert set(re.findall(r'href="#g-(\w)"', page)) <= set(re.findall(r'<symbol id="g-(\w)"', page))
-    used = {*still.COLUMN_GLYPH.values(), *still.STATUS_GLYPH.values(), *still.DEVICE_GLYPH.values()}
+    used = {*still.COLUMN_GLYPH.values(), *still.STATUS_GLYPH.values(), *stillart.DEVICE_GLYPH.values()}
     assert used <= set(stillart.GLYPHS)
