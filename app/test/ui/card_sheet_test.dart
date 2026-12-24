@@ -175,6 +175,37 @@ void main() {
     expect(find.byKey(const Key('send-text')), findsOne); // the sheet stays
   });
 
+  testWidgets('[2ed6252f] the open sheet says that his No stopped Claude once '
+      'the board knows', (tester) async {
+    final calm = _card([action('send')]);
+    final relay = await _open(
+      tester,
+      calm,
+      detail: {'session_id': 's1', 'body': '', 'card': calm},
+    );
+    expect(find.byKey(const Key('sheet-needs')), findsNothing);
+
+    // no prompt before or after: only the reason the card waits is new
+    final stopped = _card(
+      [action('send')],
+      needs: {..._needs('action'), 'text': 'You said No', 'unseen': true},
+    );
+    relay.outcomes['task_detail'] = RelayOk({
+      'session_id': 's1',
+      'body': '',
+      'card': stopped,
+    });
+    relay.push(boardJson([stopped]));
+    await tester.pumpAndSettle();
+    expect(find.text('You said No'), findsOne);
+
+    // the same board again reads nothing
+    final reads = relay.sent.where((s) => s.$1 == 'task_detail').length;
+    relay.push(boardJson([stopped]));
+    await tester.pumpAndSettle();
+    expect(relay.sent.where((s) => s.$1 == 'task_detail'), hasLength(reads));
+  });
+
   testWidgets('a card with no session yet shows its note', (tester) async {
     final relay = await _open(
       tester,

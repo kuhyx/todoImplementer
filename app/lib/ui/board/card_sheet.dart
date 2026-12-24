@@ -41,7 +41,6 @@ import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/prompt_buttons.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
-import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 import 'package:todo_implementer/ui/track/track_page.dart';
 
 /// Relay kind of a card action id (`spec-ok` -> `task_spec_ok`).
@@ -92,7 +91,8 @@ class CardSheet extends StatefulWidget {
   final Future<void> Function(TaskCard card)? onDoneManually;
 
   /// The board as it changes: a permission prompt that comes up, or goes,
-  /// while the sheet is open shows on it (it lasts 2 minutes).
+  /// while the sheet is open shows on it (it lasts 2 minutes). So does why
+  /// the card waits: his No stops Claude seconds after the tap (2ed6252f-0).
   final ValueListenable<Board?>? live;
 
   @override
@@ -156,7 +156,11 @@ class _CardSheetState extends State<CardSheet> {
   void _moved() {
     final tasks = widget.live?.value?.tasks ?? const <TaskCard>[];
     final now = tasks.where((t) => t.id == widget.card.id).firstOrNull;
-    if (now != null && promptOf(now) != promptOf(_card)) unawaited(_load());
+    if (now == null) return;
+    final same =
+        promptOf(now) == promptOf(_card) &&
+        CardWhy.said(now) == CardWhy.said(_card);
+    if (!same) unawaited(_load());
   }
 
   /// Reads the card's detail: its session (for the transcript) and note.

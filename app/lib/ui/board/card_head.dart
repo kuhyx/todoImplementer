@@ -28,6 +28,9 @@ class CardWhy extends StatelessWidget {
   static bool slim(TaskCard card) =>
       card.status == 'finished' || (card.needs?.unseen ?? false);
 
+  /// What the slim sheet says of [card] over Claude's words; empty: nothing.
+  static String said(TaskCard card) => slim(card) ? _text(card) : '';
+
   /// The line; the server's own when the session ended ("Send resumes it").
   static String _text(TaskCard card) {
     if (card.status != 'finished') return card.needs?.text ?? '';
