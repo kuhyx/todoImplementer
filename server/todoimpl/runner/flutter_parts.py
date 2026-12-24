@@ -49,8 +49,11 @@ WHOLE = tuple(
     " --platform -d --device-id --start-paused --enable-vmservice".split()
 )
 WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
-# What another file's call of main() would lose: library annotations, and goldens beside the test file.
-ALONE = re.compile(r"^@(?:TestOn|Skip|Tags|Timeout|OnPlatform|Retry)\b|matchesGoldenFile", re.MULTILINE)
+# What another file's call of main() would lose: library annotations (`vm` is where every bundle runs), and goldens
+# beside the test file.
+ALONE = re.compile(
+    r"""^@(?:TestOn(?!\(\s*['"]vm['"]\s*\))|Skip|Tags|Timeout|OnPlatform|Retry)\b|matchesGoldenFile""", re.MULTILINE
+)
 END = re.compile(
     r"^\d+:\d\d (?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "
     r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"

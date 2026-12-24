@@ -217,7 +217,7 @@ def test_a_coverage_run_compiles_one_file_that_calls_every_test_file(package: Pa
     assert (bundle.parent / "../../../test/ui/a000_test.dart").resolve().exists()
 
 
-@pytest.mark.parametrize("text", ["@Tags(['slow'])\nlibrary;\n", "matchesGoldenFile('a.png');\n", None])
+@pytest.mark.parametrize("text", ["@Tags(['slow'])\nlibrary;\n", "@TestOn('linux')\nlibrary;\n", "matchesGoldenFile('a.png');\n", None])
 def test_a_file_a_bundle_would_change_keeps_the_plain_coverage_run(package: Path, text: str | None) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
     _files(package, 3)
@@ -234,6 +234,7 @@ def test_a_file_a_bundle_would_change_keeps_the_plain_coverage_run(package: Path
 def test_a_bundle_runs_inside_the_config_its_files_share(package: Path) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
     _files(package, 3)
+    (package / "test/ui/a000_test.dart").write_text("@TestOn('vm')\nlibrary;\n\nvoid main() {}\n")
     (package / "test/flutter_test_config.dart").write_text("")
     _, runs = _run(package, "flutter", "test", "--coverage")
     text = (package / runs[0]["files"][0]).read_text()
