@@ -9,7 +9,8 @@ import pytest
 from nolimitfakes import kuhy_repo, remote_log
 from runnerfakes import sh
 from todoimpl.errors.sources import state_base
-from todoimpl.nolimit import nightly, worktree
+from todoimpl.nolimit import nightly, steps, worktree
+from todoimpl.runner.gatehost import STEP_ENV
 
 if TYPE_CHECKING:
     from runnerfakes import Env
@@ -36,6 +37,10 @@ def test_nightly_bullet_wins_over_gate_and_test(world: Env) -> None:
     kuhy_repo(world, nightly="true", gate="false", test="false")
     assert _night(world) == {"demo": nightly.GREEN}
     assert _open() == []
+
+
+def test_a_night_step_asks_for_no_more_memory_than_a_gate_step() -> None:
+    assert steps.step_env(nightly.CAPS)["CAP_MEM"] == STEP_ENV["CAP_MEM"]
 
 
 def test_a_red_repo_is_a_ticket_until_it_is_green(world: Env) -> None:
