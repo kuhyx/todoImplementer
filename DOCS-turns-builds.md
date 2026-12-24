@@ -91,6 +91,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - The board puts each check in a lane.
   The file `runner/lanes.py` has the rules.
   A style check takes the light lane.
+  The check of the repo rules takes it too. It reads files for one second.
   A package install takes no lane.
   A build takes the build lock.
   The board sees a new check as a build.

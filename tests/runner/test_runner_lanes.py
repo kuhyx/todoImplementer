@@ -46,6 +46,10 @@ def _hold(name: str, seconds: float) -> None:
         ("timeout -k 5 2700 bash -c 'ruff check .'", lanes.LIGHT),  # how a no-limit step runs
         ("timeout -k 5 2700 bash -c 'make test'", lanes.HEAVY),
         ("bash -c 'cd app && ruff check .'", lanes.LIGHT),
+        ("timeout -k 5 2700 bash -c 'bash scripts/check_repo_contract.sh'", lanes.LIGHT),  # the night's step
+        ("bash scripts/check_repo_contract.sh && make test", lanes.HEAVY),
+        ("cd app && bash scripts/check_repo_contract.sh", lanes.HEAVY),  # another folder's script: unknown
+        ("bash", lanes.HEAVY),
         ("cd app && pre-commit run", lanes.HEAVY),  # the config of another folder: unknown
         ("cd app", lanes.HEAVY),
         ("uv sync", lanes.FREE),

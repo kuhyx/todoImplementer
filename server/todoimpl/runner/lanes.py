@@ -7,6 +7,8 @@ build lock as before. A light check takes the light slot instead: one slot machi
 called light still adds at most one extra build next to the one heavy build. Both run under capped.sh.
 A command that only installs locked packages takes no lane (`FREE`), as in a card's shell (buildlock.sh): it
 waits on the network, not the CPU, and one stood ten minutes in the build queue (2026-12-24).
+The shared repo contract gate is `light` too: it reads files for 0.3 s, and stood 14 minutes in the build
+queue once per repo and night.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ LIGHT_HOLDER = "light.lock.holder"
 LIGHT_TOOLS = buildlock.LINTERS | frozenset(shlex.split("git head tail grep wc sort cat"))
 WRAPPERS = frozenset({"capped.sh", "nice", "ionice", "env", "timeout", "uv", "python", "python3"})
 SHELLS = frozenset({"bash", "sh"})
+LIGHT_SCRIPTS = frozenset({"scripts/check_repo_contract.sh"})  # from the repo's root; it runs no build tool
 INSTALL = re.compile(
     r"(?:uv sync|(?:fvm )?(?:flutter|dart) pub get|pnpm (?:install|i)|npm ci)(?: --?[\w-]+(?:=\S+)?)*"
 )  # with flags only: `pnpm install x` adds a package
@@ -152,6 +155,8 @@ def _lane(words: list[str], cwd: Path | None) -> str:
     if INSTALL.fullmatch(" ".join(words)):
         return FREE
     prog = Path(words[0]).name if words else ""
+    if prog in SHELLS and cwd is not None and words[1:2] and words[1] in LIGHT_SCRIPTS:
+        return LIGHT
     if prog == "pre-commit":
         return LIGHT if cwd is not None and precommit_light(cwd) else HEAVY
     return LIGHT if prog in LIGHT_TOOLS else HEAVY
