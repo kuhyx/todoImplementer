@@ -39,9 +39,11 @@ def _done(rig: Rig, card: str, tmp_path: Path, **state: Any) -> None:
     transcript = tmp_path / f"{SID}.jsonl"
     transcript.write_text("{}\n", encoding="utf-8")
     term = {"kind": "finished", "text": "all done", "session_id": SID, "transcript": str(transcript)}
-    save(rig.run_dir(card), RunState(task_id=card, stage="term", extra={"term": term}, **state))
     seen = {"session_id": SID, "transcript": str(transcript), doneword.KEY: 5.0}
+    rig.run_dir(card).mkdir(parents=True, exist_ok=True)
+    # before the state: the Scheduler's own watch reads term.json as soon as the card is at stage `term`
     (rig.run_dir(card) / "term.json").write_text(json.dumps(seen), encoding="utf-8")
+    save(rig.run_dir(card), RunState(task_id=card, stage="term", extra={"term": term}, **state))
     rig.backend.done_manually(card)
     reap.settle(card)
     rig.cache.refresh()
