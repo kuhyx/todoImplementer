@@ -24,6 +24,10 @@ with open(os.environ["PROBE_LOG"], "a") as log:
 if "none" in sys.argv:
     print("No tests ran."); sys.exit(79)
 bad = any("bad_test" in f for f in files)
+for path in [a.partition("=")[2] for a in sys.argv if a.startswith("--coverage-path=")][-1:]:
+    # one line that every part runs, and one of its own
+    own = f"SF:lib/own{{os.path.basename(path)}}\\nDA:7,0\\nLF:1\\nLH:0\\nend_of_record\\n"
+    open(path, "w").write(own + "SF:lib/all.dart\\nDA:3,2\\nDA:12,0\\nLF:2\\nLH:1\\nend_of_record\\n")
 print("00:01 +1: ran" + (" a failure [E]" if bad else ""))
 # The compact reporter names the skipped ones: "All other tests passed!", padded to the terminal's width.
 good = "All other tests passed!   " if "--reporter=compact" in sys.argv else "All tests passed!"
@@ -217,9 +221,46 @@ def test_a_coverage_run_compiles_one_file_that_calls_every_test_file(package: Pa
 def test_a_file_a_bundle_would_change_keeps_the_plain_coverage_run(package: Path, text: str | None) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
     _files(package, 3)
-    if text is None:
+    if text is None:  # a second config, for some of the files only
         (package / "test/flutter_test_config.dart").write_text("")
+        (package / "test/ui/flutter_test_config.dart").write_text("")
+        (package / "test/other_test.dart").write_text("void main() {}\n")
     else:
         (package / "test/other_test.dart").write_text(text)
     _, runs = _run(package, "flutter", "test", "--coverage")
     assert [r["argv"][-1] for r in runs] == ["--coverage"]
+
+
+def test_a_bundle_runs_inside_the_config_its_files_share(package: Path) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    _files(package, 3)
+    (package / "test/flutter_test_config.dart").write_text("")
+    _, runs = _run(package, "flutter", "test", "--coverage")
+    text = (package / runs[0]["files"][0]).read_text()
+    assert "import '../../../test/flutter_test_config.dart' as config;" in text
+    assert "Future<void> main() => config.testExecutable(() {\n  group(" in text
+    assert text.endswith("});\n")
+
+
+@pytest.mark.parametrize("asked", [[], ["--coverage-path", "out/x.info"], ["--coverage-path=out/x.info"]])
+def test_a_big_coverage_run_adds_up_the_counts_of_its_parts(package: Path, asked: list[str]) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    _files(package, 2 * flutter_parts.FILES_PER_PART)
+    done, runs = _run(package, "flutter", "test", "--coverage", *asked)
+    assert done.returncode == 0
+    assert len(runs) == 2
+    called = "".join((package / f).read_text() for r in runs for f in r["files"])
+    for n in range(2 * flutter_parts.FILES_PER_PART):
+        assert called.count(f"group('test/ui/a{n:03}_test.dart'") == 1
+    written = (package / ("out/x.info" if asked else "coverage/lcov.info")).read_text()
+    assert "SF:lib/all.dart\nDA:3,4\nDA:12,0\nLF:2\nLH:1\nend_of_record\n" in written
+    assert written.count("SF:lib/own") == 2
+    assert written.count("SF:lib/all.dart") == 1
+
+
+def test_a_branch_coverage_run_stays_one_program(package: Path) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    _files(package, 2 * flutter_parts.FILES_PER_PART)
+    _, runs = _run(package, "flutter", "test", "--coverage", "--branch-coverage")
+    assert len(runs) == 1
+    assert len(runs[0]["files"]) == 1

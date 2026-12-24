@@ -9,8 +9,10 @@ dir no other such run uses. A `# buildlock: files-per-part=N` line in dart_test.
 A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
 disk, so personal-finance's 26 files took 14 s, and 49-111 s from cold while the disk was busy (2637d18d). In a
 package that asks for it, one generated file calls the main() of every test file, and flutter compiles that one.
+A big suite gets one such file and one lcov file per part, and the parts' counts are added up: tutor's 257 files
+took 277 s as they were (f30d34f9).
 
-Standard library only: buildlock.py copies this file next to the wrapper, and the system python runs it.
+Standard library only: buildlock.py copies this file (and `LCOV`) next to the wrapper; the system python runs it.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import itertools
 import json
 import os
 import re
+import runpy
 import signal
 import subprocess
 import sys
@@ -29,6 +32,7 @@ from pathlib import Path
 
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
+LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
 PART_MB = 2500  # one flutter run's compilers and tester (measured 2026-12-24: four parts took 10 GB)
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file; the wrapper reads it too
@@ -100,17 +104,26 @@ def _share(files: list[Path], parts: int, *, slow: bool = False) -> list[list[Pa
     return [sorted(part) for part in dealt]
 
 
+def _config(file: Path) -> Path | None:
+    """Return the flutter_test_config.dart flutter runs `file` in: the nearest one above it."""
+    return next((c for d in file.parents if (c := d / "flutter_test_config.dart").exists()), None)
+
+
 def _bundle(files: list[Path]) -> Path | None:
     """Write the test file that runs all `files` as one program; None when one of them must run on its own."""
-    configs = {d / "flutter_test_config.dart" for f in files for d in f.parents}
-    if len(files) < 2 or any(c.exists() for c in configs):
+    configs = {_config(f) for f in files}
+    if len(files) < 2 or len(configs) > 1:
         return None
     if any(ALONE.search(f.read_text(encoding="utf-8")) for f in files):
         return None
     where = Path("build/bundle") / hashlib.sha256("\n".join(map(str, files)).encode()).hexdigest()[:12]
     lines = ["import 'package:flutter_test/flutter_test.dart';"]
     lines += [f"import '{os.path.relpath(f, where)}' as t{n};" for n, f in enumerate(files)]
-    lines += ["", "void main() {", *(f"  group('{f}', t{n}.main);" for n, f in enumerate(files)), "}", ""]
+    start, end = "void main() {", "}"
+    if config := configs.pop():  # flutter looks for it above the generated file, where there is none
+        lines.append(f"import '{os.path.relpath(config, where)}' as config;")
+        start, end = "Future<void> main() => config.testExecutable(() {", "});"
+    lines += ["", start, *(f"  group('{f}', t{n}.main);" for n, f in enumerate(files)), end, ""]
     where.mkdir(parents=True, exist_ok=True)
     (where / "all_test.dart").write_text("\n".join(lines), encoding="utf-8")
     return where / "all_test.dart"
@@ -210,16 +223,20 @@ def room(cgroup: str | None = None) -> int:
 
 
 def main(command: list[str]) -> int:
-    """Run `command` in parts when it has enough files, as one program for coverage, else as it is."""
+    """Run `command` in parts when it has enough files, as one program each for coverage, else as it is."""
     at = command.index("test") + 1
     split = _split(command[at:])
     slow = _slow_files()
-    if any(word.startswith("--coverage") for word in command[at:]):
-        one = _bundle(split[1]) if split else None
-        os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
+    coverage = any(word.startswith("--coverage") for word in command[at:])
     parts = min(MAX_PARTS, len(split[1]) // (slow or FILES_PER_PART)) if split else 0
+    if any(word.startswith(("--branch-coverage", "--merge-coverage")) for word in command[at:]):
+        parts = 0  # flutter_lcov.py knows line counts only
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
         parts = min(parts, max(2, room() // PART_MB))
+    if coverage:
+        one = _bundle(split[1]) if split else None
+        if split is None or one is None or parts < 2:
+            os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
@@ -240,6 +257,8 @@ def main(command: list[str]) -> int:
         outs = [Path(tmp) / str(part) for part in range(parts)]
         for out, build, dealt in zip(outs, _claim(parts), _share(files, parts, slow=slow > 0), strict=True):
             share = [str(f) for f in dealt]
+            if coverage:  # (the last path wins)
+                share = [f"--coverage-path={out}.info", str(_bundle(dealt) or dealt[0])]
             with out.open("wb") as sink:
                 runs.append(
                     subprocess.Popen(
@@ -253,6 +272,9 @@ def main(command: list[str]) -> int:
                     )
                 )
         codes = [run.wait() for run in runs]
+        if written := [info for out in outs if (info := out.with_suffix(".info")).exists()]:
+            lcov = runpy.run_path(str(Path(__file__).with_name(LCOV)))  # `python3 -I` finds no file beside this one
+            lcov["add_up"](written, lcov["asked"](rest))
         return _report([out.read_text(encoding="utf-8", errors="replace") for out in outs], codes)
 
 

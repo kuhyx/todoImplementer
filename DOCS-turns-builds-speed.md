@@ -47,7 +47,12 @@
 - The 26 files of `personal-finance` took `111 s` at worst.
 - They now take `24 s`.
 - The tests share all their state here.
-- A `flutter_test_config.dart` turns this mode off.
+- All tests can share one `flutter_test_config.dart`.
+- Two of these files turn this mode off.
+- It cuts a set of 80 or more files here too.
+- Each part writes its own coverage file.
+- `flutter_parts.py` adds them up into the one you asked for.
+- `--branch-coverage` and `--merge-coverage` keep a run whole.
 
 ## `flutter_worker.gradle` speeds up a phone build
 
