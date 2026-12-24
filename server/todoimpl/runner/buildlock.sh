@@ -128,10 +128,13 @@ needs_lock() {
 # is_light TOOL ARGS...: true for `uv run [options] <linter> ...` and `flutter|dart analyze`: a linter only
 # reads the tree (T2415). Also for a uv command of FETCHES: it downloads and unpacks wheels, which needs the
 # network, not the CPU (a 158 MB wheel at 300 KB/s held a slot for 8.5 min, 931dbccf). A package it builds from
-# source still queues: cargo, cmake and ninja are shims of their own.
+# source still queues: cargo, cmake and ninja are shims of their own. `flutter|dart pub get` is the same: it
+# resolves and unpacks packages and compiles nothing (8c36dae9).
 is_light() {
 	[[ "${1##*/}" == flutter || "${1##*/}" == dart ]] && [[ "${2:-}" == analyze ]] && return 0
 	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ && "${3:-}" == analyze ]] && return 0
+	[[ "${1##*/}" =~ ^(flutter|dart)$ && "${2:-} ${3:-}" == "pub get" ]] && return 0
+	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ && "${3:-} ${4:-}" == "pub get" ]] && return 0
 	[[ "${1##*/}" == uv && "$FETCHES" == *" ${2:-} "* ]] && return 0
 	[[ "${1##*/}" == uv && "${2:-}" == run ]] || return 1
 	shift 2

@@ -98,6 +98,19 @@ def test_931dbccf_a_uv_download_holds_no_slot(busy: dict[str, str], argv: list[s
     assert done.stdout == f"{' '.join(argv)} held=0\n"
 
 
+@pytest.mark.parametrize("argv", [["flutter", "pub", "get"], ["dart", "pub", "get", "--offline"]])
+def test_8c36dae9_a_pub_get_holds_no_slot(busy: dict[str, str], argv: list[str]) -> None:
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
+@pytest.mark.parametrize("argv", [["dart", "pub", "global", "run", "x"], ["flutter", "pub", "run", "x"]])
+def test_8c36dae9_other_pub_commands_still_wait(busy: dict[str, str], argv: list[str]) -> None:
+    with pytest.raises(subprocess.TimeoutExpired):
+        _wrap(argv, busy, 1.5)
+
+
 def test_t2415_the_wrapper_and_the_lanes_share_one_linter_list() -> None:
     text = (buildlock.ensure(buildlock.root()).parent / buildlock.WRAPPER).read_text()
     line = next(ln for ln in text.splitlines() if ln.startswith("readonly LINTERS="))

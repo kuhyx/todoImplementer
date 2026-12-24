@@ -105,6 +105,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - `uv pip|sync|lock|add|remove|venv|python` skips the lock (`FETCHES` in the wrapper): it waits for the network, not
   the CPU. One 158 MB wheel at 300 KB/s held a slot for 8.5 min while other builds queued (931dbccf). A package uv
   builds from source still queues, because cargo, cmake and ninja have shims of their own.
+- `flutter|dart pub get` skips it too (also after `fvm`): it fetches packages and compiles nothing. One was
+  26th of 29 in the queue (8c36dae9).
 - Only the wrapper's bash holds the lock fds; the tool runs without them (in the background, so the wrapper hears
   SIGUSR1 and forwards TERM, INT as TERM, and HUP), so a daemon it leaves never keeps the lock.
 - The board's checks (`checks.run_capped`: done_check, `make test`, pre-commit, gate steps) take
