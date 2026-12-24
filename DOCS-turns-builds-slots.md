@@ -91,6 +91,9 @@ So these jobs now have their own line and four slots.
   A run of all tests takes a build slot.
 - The line takes `flutter gen-l10n` too.
 - It takes `dart run coverage:format_coverage`.
+- It takes a Dart script that only reads and writes files.
+  A script that starts a process takes a build slot.
+  A script with a `package:` line takes a build slot.
 - It takes `smoke.py` of `site_app`.
 - Next to a live build, a small job needs `2 GB`.
 - A build leaves `1.5 GB` free for a young small job.

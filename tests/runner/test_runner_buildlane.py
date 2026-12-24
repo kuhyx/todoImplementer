@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -108,6 +109,45 @@ def test_any_other_script_still_waits_for_a_build_slot(env: dict[str, str], argv
     _pin(8000)
     with pytest.raises(subprocess.TimeoutExpired):
         subprocess.run(argv, env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL)
+
+
+@pytest.fixture
+def tools(tmp_path: Path) -> Path:
+    """A repo with Dart scripts: two that only touch files, and some that do more."""
+    app = tmp_path / "suite" / "app"
+    app.mkdir(parents=True)
+    tool = app.parent / "tool"
+    tool.mkdir()
+    plain = "import 'dart:io';\n"
+    files = {
+        "part.dart": plain,
+        "one_test.dart": plain + "import 'part.dart';\nvoid main() {\n  print(\"import 'package:x/x.dart';\");\n}\n",
+        "build.dart": plain + "void main() => Process.runSync('flutter', ['build', 'apk']);\n",
+        "pack.dart": plain + "import 'package:image/image.dart';\n",
+        "far.dart": plain + "import 'build.dart';\n",
+        "deep.dart": plain + "import 'one_test.dart';\n",
+        "gone.dart": plain + "import 'nowhere.dart';\n",
+    }
+    for name, text in files.items():
+        (tool / name).write_text(text)
+    return app
+
+
+@pytest.mark.parametrize("line", ["dart ../tool/one_test.dart ''", "dart run ../tool/part.dart", "fvm dart ../tool/part.dart"])
+@pytest.mark.usefixtures("full")
+def test_a_dart_script_that_only_touches_files_runs_at_once(env: dict[str, str], tools: Path, line: str) -> None:
+    _pin(8000)
+    subprocess.run(shlex.split(line), cwd=tools, env=env, check=True, timeout=10)
+
+
+@pytest.mark.parametrize("name", ["build", "pack", "far", "deep", "gone"])
+@pytest.mark.usefixtures("full")
+def test_a_dart_script_that_does_more_waits_for_a_build_slot(env: dict[str, str], tools: Path, name: str) -> None:
+    _pin(8000)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(
+            ["dart", f"../tool/{name}.dart"], cwd=tools, env=env, timeout=1.5, check=False, stderr=subprocess.DEVNULL
+        )
 
 
 @pytest.fixture

@@ -125,6 +125,28 @@ small_uv() {
 	((files))
 }
 
+# small_dart FILE: true for a Dart script that only touches files: it and the files it imports beside it use only
+# `dart:` libraries, and nothing in them starts a process. An import of an import is not read: that script waits.
+# foss-phone-suite writes its list of tests with one (one_test.dart) and reads the coverage with another. Each
+# stood behind 27 builds for a second of work (2026-12-24).
+small_dart() {
+	[[ "${1:-}" == *.dart && -f "$1" ]] || return 1
+	local dir=. part
+	[[ "$1" == */* ]] && dir="${1%/*}"
+	local -a parts=()
+	mapfile -t parts < <(dart_parts "$1")
+	for part in "${parts[@]}"; do
+		[[ -f "$dir/$part" && -z "$(dart_parts "$dir/$part")" ]] || return 1
+	done
+	parts=("$1" "${parts[@]/#/$dir/}")
+	! grep -qE "\\bProcess\\b|^(import|export|part) .*['\"]package:" "${parts[@]}"
+}
+
+# dart_parts FILE: print the paths FILE imports that have no scheme (`dart:`, `package:`).
+dart_parts() {
+	sed -nE "s/^(import|export|part) +['\"]([^:'\"]+)['\"].*/\\2/p" "$1"
+}
+
 # small_tool TOOL ARGS...: true for short tools that compile nothing, in any repo: `flutter gen-l10n`, `dart run
 # coverage:format_coverage` and site_app's smoke.py (one page in one headless browser). A repo's coverage run
 # asked for a slot three times, for gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
@@ -133,7 +155,8 @@ small_tool() {
 	local tool="${1##*/}"
 	case "$tool ${2:-}" in
 	"flutter gen-l10n") return 0 ;;
-	"dart run") [[ "${3:-}" == coverage:format_coverage ]] ;;
+	"dart run") [[ "${3:-}" == coverage:format_coverage ]] || small_dart "${3:-}" ;;
+	"dart "*.dart) small_dart "$2" ;;
 	"uv run")
 		shift 2
 		while [[ "${1:-}" =~ ^(-q|--quiet|-s|--script|--no-project|--offline)$ ]]; do shift; done
