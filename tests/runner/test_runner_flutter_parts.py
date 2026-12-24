@@ -86,6 +86,19 @@ def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package:
     assert "All other tests passed!" not in done.stdout
 
 
+def test_a_package_with_slow_files_asks_for_a_part_from_fewer_of_them(package: Path) -> None:
+    _files(package, 60)
+    _, runs = _run(package, "flutter", "test")
+    assert len(runs) == 1
+    (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=20\n")
+    done, runs = _run(package, "flutter", "test")
+    assert sorted(len(r["files"]) for r in runs) == [20, 20, 20]
+    assert "+60 ~3: All tests passed!" in done.stdout
+    (package / "dart_test.yaml").write_text("# buildlock: one-compile\n# buildlock: files-per-part=0\n")
+    _, runs = _run(package, "flutter", "test")
+    assert len(runs) == 1  # no such size: the usual one
+
+
 def test_931dbccf_files_that_wait_in_real_time_are_spread_over_the_parts(tmp_path: Path) -> None:
     files = [tmp_path / f"f{n:02}_test.dart" for n in range(12)]
     for n, file in enumerate(files):

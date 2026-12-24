@@ -27,6 +27,9 @@
 - So `flutter_parts.py` cuts a set of 80 or more files.
 - Each part takes 40 files or more.
 - One slot holds four parts at most.
+- A line in `dart_test.yaml` sets the file count of a part.
+- That line reads `# buildlock: files-per-part=20`.
+- `design-gallery` has that line.
 - Each part gets a fair share of the `runAsync` files.
 - Each part has its own folder, `build/partN`.
 - The last line shows the sum of all the parts.

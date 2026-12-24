@@ -4,7 +4,7 @@
 one flutter_tester runs every test file on a single thread, so kartka's 516 files took 80 s however wide the run,
 and a test that waits a fixed real time starved (1b05a45d). From `FILES_PER_PART` files on, each part gets its
 own share of the files, its own flutter and its own build dir; below that the plain command runs, in a build
-dir no other such run uses.
+dir no other such run uses. A `# buildlock: files-per-part=N` line in dart_test.yaml sets another number.
 
 A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
 disk, so personal-finance's 26 files took 14 s, and 49-111 s from cold while the disk was busy (2637d18d). In a
@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
+SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # a line in dart_test.yaml
 MAX_PARTS = 4  # as many testers as `flutter test` gets otherwise (TEST_JOBS)
 NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
@@ -67,6 +68,15 @@ def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
         found.update(path.rglob("*_test.dart") if path.is_dir() else [path])
     # A browser-only file never runs here, but its dart:ui_web import floods the one compile with errors.
     return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
+
+
+def _files_per_part() -> int:
+    """Return from how many files on a part pays: fewer in a package whose files are slow (ee631500)."""
+    try:
+        asked = SLOW_FILES.search(Path("dart_test.yaml").read_text(encoding="utf-8"))
+    except OSError:
+        return FILES_PER_PART
+    return int(asked[1]) if asked else FILES_PER_PART
 
 
 def _share(files: list[Path], parts: int) -> list[list[Path]]:
@@ -175,7 +185,7 @@ def main(command: list[str]) -> int:
     if any(word.startswith("--coverage") for word in command[at:]):
         one = _bundle(split[1]) if split else None
         os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
-    parts = min(MAX_PARTS, len(split[1]) // FILES_PER_PART) if split else 0
+    parts = min(MAX_PARTS, len(split[1]) // _files_per_part()) if split else 0
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
