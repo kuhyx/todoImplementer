@@ -22,10 +22,11 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CYCLE_ENDS
+from todoimpl.credits import route
 from todoimpl.errors.marks import TOKENOPT
 from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
-from todoimpl.usage import oauth
+from todoimpl.usage import hold, oauth
 
 from . import limits, tokenopt
 from .files import read_json, write_json
@@ -212,6 +213,8 @@ class ResetWatch:
             return
         if not resting(self.root, card):
             return
+        if hold.auto_waits(self.root, now) and route.choose(self.root, now).route != route.CREDITS:
+            return  # over the day's cap: a later tick starts it
         why = tokenopt.ensure_worktree(self.root / card)
         # A refused start (a click won the race) raises: the tick is logged, the next one starts it.
         self.starter.start(card, auto_ship=True, extra={TOKENOPT: {"key": key, "at": now}})

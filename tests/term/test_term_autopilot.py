@@ -10,14 +10,17 @@ from typing import Any
 import pytest
 
 from todoimpl.board import autorun
+from todoimpl.board import card as card_view
 from todoimpl.board import state as store
 from todoimpl.board.status import TERM, Status, compute
+from todoimpl.credits import route
 from todoimpl.errors import onenote
 from todoimpl.service import dropping
 from todoimpl.service.cards import CardTask
 from todoimpl.service.view import ItemView
-from todoimpl.term import autopilot
+from todoimpl.term import autopilot, runon
 from todoimpl.todo_mcp.items import Item
+from todoimpl.usage import hold
 
 NOW = 1_797_000_000.0
 CARD = "52aa4dbd-0"
@@ -177,6 +180,47 @@ def test_only_kuhy_marks_needs_you_until_the_session_works_again(tmp_path: Path)
     store.save(tmp_path / CARD, st)
     assert rig.pilot.look(_card()) == "working"
     assert not rig.record()["kuhy"]
+
+
+def _over_the_cap(root: Path) -> Rig:
+    """A resting session on 2027-01-04 01:00:01, day 2 of its week, with 50 % used where 38 % may be."""
+    _run(root, "finished")
+    rig = Rig(root)
+    rig.now = hold.AUTO_FROM + 1.0
+    hold.observe(root, 0.5, hold.AUTO_FROM + 5.5 * hold.DAY, rig.now)
+    return rig
+
+
+def test_over_the_days_cap_the_overseer_waits_and_the_card_says_until_when(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """kuhy, 2026-12-24: "yes enforce it after january 4"."""
+    rig = _over_the_cap(tmp_path)
+    rig.now -= 2.0  # the holiday push still runs
+    assert rig.pilot.look(_card()) == "sent"
+    rig.now += 700.0  # its first wait is over, and so is the push
+    assert [rig.pilot.look(_card()), rig.pilot.look(_card())] == ["over the cap"] * 2
+    assert len(rig.sent) == len(rig.briefs) == 1  # no Opus call either
+    lifts = hold.until(tmp_path, rig.now)
+    assert lifts is not None and rig.record()["cap"] == lifts
+    st = store.load(tmp_path / CARD)
+    assert st is not None
+    monkeypatch.setattr(card_view.time, "time", lambda: rig.now)
+    assert "the day's usage cap is reached" in card_view._overseen(st)
+    rig.now = lifts + 1.0  # day 3 allows 57 %
+    assert "cap" not in card_view._overseen(st)
+    assert rig.pilot.look(_card()) == "sent"
+    assert "cap" not in rig.record()
+
+
+def test_over_the_days_cap_a_session_on_the_free_credits_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = _over_the_cap(tmp_path)
+    monkeypatch.setattr(autopilot.route, "choose", lambda _root, _now: route.Choice(route.CREDITS))
+    assert rig.pilot.look(_card()) == "over the cap"  # its claude runs on the plan
+    (tmp_path / CARD / runon.REPL).touch()
+    assert rig.pilot.look(_card()) == "sent"
 
 
 def test_no_open_box_closes_the_note(tmp_path: Path) -> None:

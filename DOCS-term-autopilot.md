@@ -20,6 +20,11 @@ It stays a terminal session ("it is ok that they are a terminal session, I asked
   - `KUHY: <what>` makes the card Needs you with that one thing. Once the session works again, the mark goes.
 - A nudge after which no box closed makes the next one wait longer: 10 min, 30 min, 1 h, 3 h, then 6 h.
   - It never gives up: the card is always running or done.
+- From 2027-01-04 the cap for each day can stop `term/autopilot.py`.
+  - It sends no message past the cap.
+  - The card shows the time the cap lifts.
+  - The cap does not stop a card on the free API credits.
+  - `DOCS-tracking-allowance.md` has the rule.
 - No box is open: the overseer closes the note.
   - It reads the note fresh first, so a ticket filed since is never swept up.
   - It closes only the section, then rests the card as Done does. That ends the session.

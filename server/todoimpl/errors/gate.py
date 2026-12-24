@@ -1,4 +1,4 @@
-"""May an error card start now? kuhy's rule: weekly plan usage under 80 %, or free credits.
+"""May an error card start now? kuhy's rule: weekly plan usage under 80 % and the day's cap, or free credits.
 
 Never free models (kuhy, 2026-11-21: "they are too dumb for it", T2445): a card waits for the plan or credits.
 
@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.credits import route
 from todoimpl.runner import limitprobe
-from todoimpl.usage import oauth
+from todoimpl.usage import hold, oauth
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -47,6 +47,6 @@ class Gate:
     def check(self, root: Path, repo: str, now: float) -> str | None:
         """Return why a card of `repo` may start (`weekly` or `credits`), or None to wait."""
         del repo  # every repo waits the same way; kept so callers name the card's repo
-        if self._weekly(root, now):
+        if self._weekly(root, now) and not hold.auto_waits(root, now):
             return "weekly"
         return "credits" if self.credits(root, now) else None

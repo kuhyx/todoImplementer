@@ -8,6 +8,19 @@ This doc sets how much of the week the board may use each day.
   Past that cap no card starts a plan turn, high ones too.
   `chain._hold` stops a chain at work before its next turn.
   The cap lifts when the next day starts, and it beats the `90 %` hold.
+- The cap stops the board's own cards again from 2027-01-04 01:00.
+  On 2026-12-24 kuhy said he wants this.
+  The code did not check the cap after 2026-12-14.
+  `hold.AUTO_FROM` holds the date.
+  `runpush.py` has the same date for its end.
+  `hold.auto_waits` tells the board if the cap stops its own work now.
+  `errors/gate.py` asks it before it starts a card.
+  `runner/resetwatch.py` asks it before it starts a card.
+  `term/autopilot.py` asks it before it sends a message.
+  The board can still use the free API credits past the cap.
+  The cap does not stop a turn at work.
+  The card shows the time the cap lifts.
+  The cap does not stop a `stall` card.
 - No board hold stops a card kuhy asked for.
   On 2026-12-14 kuhy said he wants such cards to start at once.
   He wrote the note of such a card, and its `created_by` says `kuhy`.

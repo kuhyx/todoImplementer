@@ -11,6 +11,7 @@ Every `INTERVAL` seconds, for each open automatic note (`board/autorun.py`) whos
   background agent goes first): nothing. A `kuhy` mark is dropped once the session works again (he answered).
 - it rests and no box is open: the note closes as done, read fresh first so a ticket filed since is never
   swept up; that ends the session, and the next ticket starts a new note (errors/onenote.py).
+- it rests over the day's cap (`hold.auto_waits`) and no free credits pay: nothing is sent until the cap lifts.
 - it rests with open boxes, and its wait (`BACKOFF`) is over: Opus, in a tool-less one-shot, reads the open
   tickets and the session's last reply and writes the next message, which the board types in (Send; an ended
   session resumes with it). `WAIT` sends nothing (a job of the session still runs); `KUHY: <what>` marks the
@@ -31,10 +32,12 @@ from todoimpl.board import autorun
 from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CLOSED, TERM, TERM_STAGE, term_kind
+from todoimpl.credits import route
 from todoimpl.errors import close as errors_close
 from todoimpl.runner import oneshot
+from todoimpl.usage import hold
 
-from . import status
+from . import runon, status
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -204,7 +207,17 @@ class Autopilot:
         fruitless = int(rec.get("fruitless", 0)) if len(boxes) >= int(rec.get("open", len(boxes) + 1)) else 0
         if now < float(rec.get("at", 0.0)) + backoff(fruitless):
             return "waits"
+        if hold.auto_waits(self.root, now) and not self._on_credits(card.id, kind, now):
+            if rec.get("cap") != (lifts := hold.until(self.root, now)):  # the card's line says when it lifts
+                self._mark(card.id, autorun.KEY, {**rec, "cap": lifts})
+            return "over the cap"
         return self._nudge(card, kind, transcript, rec, len(boxes), fruitless, now)
+
+    def _on_credits(self, card: str, kind: str, now: float) -> bool:
+        """Say whether the free API credits would pay the session's next turn: it runs on them, or resumes on them."""
+        if route.choose(self.root, now).route != route.CREDITS:
+            return False
+        return kind == "ended" or (store.run_dir(self.root, card) / runon.REPL).exists()
 
     def _nudge(  # noqa: PLR0913 - one nudge's facts
         self, card: CardTask, kind: str, transcript: str | None, rec: dict[str, Any], count: int, fruitless: int,

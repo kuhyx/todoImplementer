@@ -34,6 +34,9 @@ DAYS = 7
 WORK_DAYS = frozenset({1, 2, 3})
 HALF = 0.5
 HIGH = "high"
+# kuhy (2026-12-24): "yes enforce it after january 4". Since cards became terminal sessions nothing asked the hold;
+# 2027-01-04 01:00 CET is the end of the holiday push (`runpush`), which must reach 50 % of its week first.
+AUTO_FROM = 1799020800.0
 # kuhy (2026-12-13): while Claude has usage left a card never drops to the free models; under a soft hold
 # (the daily allowance, 90 %) the turn that would have gone free runs on the plan at the newest Sonnet instead.
 
@@ -129,6 +132,16 @@ def held(root: Path, now: float, priority: str, *, own: bool = False) -> bool:
         return False
     found = level(root, now)
     return found in {ALL, ALLOWANCE} or (found == LOW_MEDIUM and priority != HIGH)
+
+
+def auto_waits(root: Path, now: float) -> bool:
+    """Say whether automatic work stays off the plan: the day's allowance or the reserve is used up.
+
+    True from `AUTO_FROM` on only. Asked where such work moves: the start of a ticket's card (`errors/gate.py`) and
+    of the token optimization card (`runner/resetwatch.py`), and the overseer's next message (`term/autopilot.py`).
+    A turn at work ends by itself; what kuhy starts or sends never asks.
+    """
+    return now >= AUTO_FROM and level(root, now) in {ALL, ALLOWANCE}
 
 
 def soft(root: Path, now: float, priority: str, *, own: bool = False) -> bool:

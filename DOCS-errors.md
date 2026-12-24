@@ -123,6 +123,9 @@ own no-limit reds, slow steps and heavy builds on public repos (kuhy, 2026-11-29
 on one `Tier: free` umbrella, which starts with reason
 `free` while a public child is open and the gateway is up (`DOCS-umbrella-onenote.md`, "`Tier: free`").
 
+From 2027-01-04 the gate also checks the cap for each day.
+`DOCS-tracking-allowance.md` has the rule.
+
 A card starts only when it has no run, or its run is `shipped` (the next cycle: a cycle never starts by itself
 otherwise). A card at work, shipping, failed or cancelled is left alone. At most one card starts per tick, so a
 burst cannot overshoot. A ticket starts at most three times (`starts` in the ledger): a part the session never
@@ -166,8 +169,6 @@ shipped request is never reopened.
    - build known on both sides: `build >= fixed_build` reopens, an older build does not;
    - otherwise (kartka today): only an event whose `last_seen` is after `installed_at` reopens. The phone may send
      what it logged before the update; that is not a regression.
-
-The phone watcher (a fix waited for the Pixel or an emulator, T2635) went in Step 3: the session installs the app.
 
 ## The page
 

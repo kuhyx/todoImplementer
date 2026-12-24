@@ -116,7 +116,9 @@ def _working(run: RunState) -> str:
 def _overseen(run: RunState) -> str:
     """Return the line of an automatic card whose session rests while the overseer moves it on."""
     rec = autorun.record(run.extra)
-    nxt = rec.get("next")
+    cap, nxt = rec.get("cap"), rec.get("next")
+    if isinstance(cap, int | float) and cap > time.time():
+        return f"session idle: the day's usage cap is reached, it goes on {time.strftime('%a %H:%M', time.localtime(cap))}"
     if isinstance(nxt, int | float) and nxt > time.time():
         return f"session idle: the overseer sends its next step at {time.strftime('%H:%M', time.localtime(nxt))}"
     return "session idle: the overseer is writing its next step"

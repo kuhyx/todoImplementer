@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 from resetfakes import CARD, T0, WEEK, Watch
 from todoimpl.runner import limits, tokenopt
+from todoimpl.usage import hold
 
 if TYPE_CHECKING:
     from fake_todo_mcp import FakeTodoMcp
@@ -104,3 +105,18 @@ def test_t2551_a_lift_alone_files_a_note_and_a_held_limit_without_a_paused_card_
     w.tick()
     (added,) = w.added()
     assert f"Reset-Key: {tokenopt.iso(T0)}" in added["body"]
+
+
+def test_over_the_days_cap_the_note_is_filed_and_starts_when_the_cap_lifts(w: Watch) -> None:
+    w.week(T0)
+    w.tick()
+    w.now = T0 + 120.0
+    w.week(T0 + WEEK, used=0.3)
+    hold.observe(w.rig.root, 0.3, T0 + WEEK, w.now)  # day 1 allows less
+    w.tick()
+    w.tick()
+    assert len(w.added()) == 1
+    assert w.starts() == []
+    w.now = T0 + hold.DAY + 60.0
+    w.tick()
+    assert w.starts() == [("start", CARD, True)]

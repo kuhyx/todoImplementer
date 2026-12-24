@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from todoimpl.errors.gate import Gate
-from todoimpl.usage import oauth
+from todoimpl.usage import hold, oauth
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -73,3 +73,18 @@ def test_t2445_over_the_weekly_limit_without_credits_the_card_waits(tmp_path: Pa
 def test_the_real_probes_answer_no_without_a_plan_login(tmp_path: Path) -> None:
     real = Gate()
     assert real.credits(tmp_path, NOW) is False  # the conftest turns the fallback off
+
+
+def test_from_january_4_the_days_cap_keeps_the_gate_shut_but_for_credits(tmp_path: Path) -> None:
+    """kuhy, 2026-12-24: "yes enforce it after january 4"; before, the holiday push may pass the day's cap."""
+    start = hold.AUTO_FROM
+    hold.observe(tmp_path, 0.5, start + 5.5 * hold.DAY, start)  # window day 2 allows 38 %
+    before, after = start - 1.0, start + 1.0
+    assert gate(tmp_path, fetched=probe(0.5, at=before)).check(tmp_path, "kuhyx/kartka", before) == "weekly"
+    oauth.save(tmp_path, probe(0.5, at=after))
+    assert gate(tmp_path).check(tmp_path, "kuhyx/kartka", after) is None
+    assert gate(tmp_path, credit=True).check(tmp_path, "kuhyx/kartka", after) == "credits"
+    lifts = hold.until(tmp_path, after)
+    assert lifts is not None
+    oauth.save(tmp_path, probe(0.5, at=lifts + 60.0))
+    assert gate(tmp_path).check(tmp_path, "kuhyx/kartka", lifts + 60.0) == "weekly"  # day 3 allows 57 %
