@@ -49,15 +49,14 @@ class AppGate extends StatefulWidget {
 }
 
 class _AppGateState extends State<AppGate> {
-  final _sessionLoad = LoadSteps(last: const []);
-  late Future<bool> _session = _sessionLoad.run(() async {
-    LoadSteps.current?.track(Steps.session);
-    return await widget.services.auth!.hasSession();
-  });
+  LoadSteps _sessionLoad = LoadSteps(last: const []);
+  late Future<bool> _session = _look();
   LoadSteps _keyLoad = LoadSteps(last: const []);
   late Future<bool> _open = _unlock();
   Object? _signInError;
-  bool _busy = false;
+
+  /// The sign-in that runs; null while none does.
+  LoadSteps? _signInLoad;
 
   /// The last unlock could not reach the key server (T2605): the board runs
   /// on its kept copy (offline-first) while the unlock is retried.
@@ -123,22 +122,36 @@ class _AppGateState extends State<AppGate> {
     });
   }
 
+  /// Looks for a stored session.
+  Future<bool> _look() {
+    if (_sessionLoad.isFinished) _sessionLoad = LoadSteps(last: const []);
+    return _sessionLoad.run(() async {
+      LoadSteps.current?.track(Steps.session);
+      return await widget.services.auth!.hasSession();
+    });
+  }
+
   Future<void> _signIn() async {
+    final load = LoadSteps(last: const []);
     setState(() {
-      _busy = true;
+      _signInLoad = load;
       _signInError = null;
     });
     Object? error;
     try {
-      final outcome = await widget.services.auth!.signInWithGoogle();
+      final outcome = await load.run(
+        () => load
+            .track(Steps.googleSignIn)
+            .run(widget.services.auth!.signInWithGoogle),
+      );
       if (outcome != SignInOutcome.signedIn) error = outcome;
     } on Object catch (e) {
       // `on Object`: the wrong-account guard and plugin Errors both show.
       error = e;
     }
-    final session = widget.services.auth!.hasSession()..ignore();
+    final session = _look()..ignore();
     setState(() {
-      _busy = false;
+      _signInLoad = null;
       _signInError = error;
       _session = session;
     });
@@ -277,10 +290,12 @@ class _AppGateState extends State<AppGate> {
           IconButton.filled(
             key: const Key('sign-in'),
             iconSize: AppSpacing.xl,
-            onPressed: _busy ? null : _signIn,
+            onPressed: _signInLoad == null ? _signIn : null,
             tooltip: 'signin',
             icon: const Icon(Icons.login),
           ),
+          if (_signInLoad case final load?)
+            LoadProgress(load, what: 'the sign-in'),
           if (_signInError case final e?)
             Icon(
               Icons.error_outline,

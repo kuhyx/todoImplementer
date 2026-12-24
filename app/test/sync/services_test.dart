@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_account_token/google_account_token.dart'
+    show kGoogleAccountTokenChannel;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
@@ -46,6 +50,35 @@ void main() {
       isA<Stream<int>>(),
     );
     expect(FirebaseConfig.compiled, isA<FirebaseConfig>());
+  });
+
+  test('the Google token ends the first sign-in step', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(
+            kGoogleAccountTokenChannel,
+            (_) async => 'jwt',
+          );
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(kGoogleAccountTokenChannel, null);
+    });
+    SharedPreferences.setMockInitialValues({'todoimpl.device_id': 'd1'});
+    final s = await AppServices.open(
+      const FirebaseConfig(
+        apiKey: 'k',
+        databaseUrl: 'https://db.example',
+        syncUid: 'u',
+        serverClientId: 'w',
+      ),
+    );
+    final load = LoadSteps(last: const []);
+    final track = load.track(Steps.googleSignIn);
+    expect(load.words, 'Waiting for Google');
+    await track.run(() => s.auth!.googleToken(serverClientId: 'w'));
+    expect(load.words, 'Signing in to the database');
+    expect((load.number, load.total), (2, 2));
   });
 
   test('[T2310] the production relay really watches rev for merges', () async {

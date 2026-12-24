@@ -93,7 +93,11 @@ class AppServices {
 
     final auth = RelayAuth(
       config: config,
-      googleToken: googleIdToken,
+      googleToken: ({required serverClientId}) async {
+        final token = await googleIdToken(serverClientId: serverClientId);
+        LoadTrack.current?.at(LoadStep.exchange);
+        return token;
+      },
       store: store ?? secureCredentialStore('todoimpl.firebase.credentials'),
     );
     final client = RtdbClient(

@@ -58,6 +58,12 @@ enum LoadStep {
   /// The gate: is somebody signed in.
   session('Looking for the sign-in'),
 
+  /// Sign-in: Google's own account picker, up to its token.
+  google('Waiting for Google'),
+
+  /// Sign-in: Firebase takes the Google token and opens the session.
+  exchange('Signing in to the database'),
+
   /// The gate: the encryption key's file.
   keyFile('Getting the encryption key'),
 
@@ -105,6 +111,9 @@ abstract final class Steps {
 
   /// The key gate's first look.
   static const session = [LoadStep.session];
+
+  /// The sign-in the user asked for; a [session] look follows.
+  static const googleSignIn = [LoadStep.google, LoadStep.exchange];
 
   /// The key gate's unlock.
   static const unlock = [

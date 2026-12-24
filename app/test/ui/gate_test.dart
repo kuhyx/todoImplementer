@@ -12,6 +12,7 @@ import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/shell/app.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
@@ -39,6 +40,10 @@ class _Auth extends RelayAuth {
   bool session = false;
   Object? signIn = SignInOutcome.signedIn;
 
+  /// Holds Google's picker, then Firebase's answer, when set.
+  Completer<void>? picker;
+  Completer<void>? firebase;
+
   @override
   Future<bool> hasSession() async => session;
 
@@ -46,6 +51,9 @@ class _Auth extends RelayAuth {
   Future<SignInOutcome> signInWithGoogle({
     Future<String?> Function()? tokenFetcher,
   }) async {
+    await picker?.future;
+    LoadTrack.current?.at(LoadStep.exchange); // as AppServices.open does
+    await firebase?.future;
     final s = signIn;
     if (s is SignInOutcome) {
       if (s == SignInOutcome.signedIn) session = true;
@@ -237,6 +245,26 @@ void main() {
     expect(gate.answers, isEmpty);
     expect(find.byType(BoardPage), findsOneWidget);
     expect(find.byKey(const Key('unlock-retry')), findsNothing);
+  });
+
+  testWidgets('the sign-in shows its steps while it runs', (tester) async {
+    final auth = _Auth()
+      ..picker = Completer()
+      ..firebase = Completer();
+    await _pump(tester, _services(auth: auth));
+    expect(find.byType(LoadProgress), findsNothing);
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pump();
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+    expect(find.text('Waiting for Google'), findsOneWidget);
+    auth.picker!.complete();
+    await _settle(tester);
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    expect(find.text('Signing in to the database'), findsOneWidget);
+    auth.firebase!.complete();
+    await _settle(tester);
+    expect(find.byKey(const Key('sign-in')), findsNothing);
+    expect(find.byType(BoardPage), findsOneWidget);
   });
 
   testWidgets('loaders while services, session and key resolve', (
