@@ -105,6 +105,13 @@ def test_8c36dae9_a_pub_get_holds_no_slot(busy: dict[str, str], argv: list[str])
     assert done.stdout == f"{' '.join(argv)} held=0\n"
 
 
+def test_8c36dae9_a_dart_format_holds_no_slot(busy: dict[str, str]) -> None:
+    argv = ["dart", "format", "--line-length", "80", "lib"]
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
 @pytest.mark.parametrize("argv", [["dart", "pub", "global", "run", "x"], ["flutter", "pub", "run", "x"]])
 def test_8c36dae9_other_pub_commands_still_wait(busy: dict[str, str], argv: list[str]) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
