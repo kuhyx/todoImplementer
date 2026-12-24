@@ -48,7 +48,9 @@
     (() => {
       if (!document.querySelector('meta[name="todoimpl-csrf"]')) return;
       const early = (window.todoimplEarly = {});
-      const read = (target) => (early[target] = fetch(target)
+      // Named with a tag like every later read (`http_relay.dart`): the next answer is then a difference to it.
+      const headers = {'If-None-Match': '"0"', Prefer: 'delta'};
+      const read = (target) => (early[target] = fetch(target, {headers})
         .then((reply) => (reply.ok ? reply.text() : null))
         .catch(() => null));
       read('/api/board');

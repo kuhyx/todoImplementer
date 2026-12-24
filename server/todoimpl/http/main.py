@@ -22,6 +22,7 @@ from todoimpl.sessions import api as sessions_api
 
 from . import buildname, sandboxguard
 from .app import DEFAULT_DIST, make_server
+from .kept import SHARE
 from .late import Late
 
 if TYPE_CHECKING:
@@ -79,7 +80,14 @@ def serve(
     store = run_root() / "kept"  # the last board and usage: the first page after a restart shows at once
     store.mkdir(parents=True, exist_ok=True)
     server = make_server(
-        backend, host, port, dist=dist, build=build, build_name=git_build_name(REPO), store=store
+        backend,
+        host,
+        port,
+        dist=dist,
+        build=build,
+        build_name=git_build_name(REPO),
+        store=store,
+        share=SHARE,
     )
     if isinstance(backend, Late):
         backend.start_loading(server.shutdown)

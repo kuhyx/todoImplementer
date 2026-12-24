@@ -24,11 +24,18 @@ const kPollBoard = Duration(seconds: 3);
 const kPollSessions = Duration(seconds: 10);
 
 /// `GET /api/usage` and `GET /api/merges`.
-const kPollSlow = Duration(seconds: 10);
+const kPollSlow = Duration(seconds: 20);
+
+/// How long the server may hold a board read until something changes: one
+/// request in place of eight, and the change shows at once (2026-12-24).
+const kHold = Duration(seconds: 25);
+
+/// When a node is read again after a held read broke off (a deploy).
+const kHeldRetry = Duration(seconds: 1);
 
 /// How long one read may take. A read that never answered used to be the
 /// node's last: the board stood still until a reload (2026-12-23).
-const kReadPatience = Duration(seconds: 30);
+const kReadPatience = Duration(seconds: 35);
 
 /// The error codes a resend may fix (`relay/bridge.py` RETRY).
 const _retry = {'internal', 'upstream_unavailable', 'conflict'};
@@ -66,15 +73,26 @@ class HttpRelay implements BoardRelay, UsageRelay {
   /// Whether the page's tab is out of view: nothing is read until it is back.
   final ValueNotifier<bool> hidden = ValueNotifier(false);
 
+  /// The build that answered the last node read, '' before the first.
+  final ValueNotifier<String> build = ValueNotifier('');
+
+  /// How many node reads were answered: while it moves, [build] is right.
+  int heard = 0;
+
   final Set<VoidCallback> _readers = {};
 
   /// Every new body of [target], the current one first; read each [every]
-  /// and at once after a write.
-  Stream<Json> node(String target, Duration every) {
+  /// and at once after a write. With [held] the server answers when there is
+  /// something new, or after [kHold].
+  Stream<Json> node(String target, Duration every, {bool held = false}) {
     Timer? timer;
-    String? last;
+    // The tag of the body shown. `"0"` is no body's: a fetch that names a tag
+    // never takes an old answer out of the browser's cache.
+    var tag = '"0"';
+    String? last; // the body itself, of an answer without a tag (read ahead)
     var busy = false;
     var again = false;
+    var failed = 0;
     late final StreamController<Json> out;
     Future<void> read() async {
       if (hidden.value) return;
@@ -84,21 +102,49 @@ class HttpRelay implements BoardRelay, UsageRelay {
       }
       busy = true;
       timer?.cancel();
+      var next = every;
+      final took = Stopwatch()..start();
+      final holds = held && tag != '"0"' && failed == 0;
       try {
         final reply = await client
-            .get(base.resolve(target))
+            .get(
+              base.resolve(target),
+              headers: {
+                'If-None-Match': tag,
+                'Prefer': holds ? 'delta, wait=${kHold.inSeconds}' : 'delta',
+              },
+            )
             .timeout(kReadPatience);
-        final text = utf8.decode(reply.bodyBytes);
+        failed = 0;
         online.value = true;
-        if (reply.statusCode == 200 && text != last && out.hasListener) {
-          if (jsonDecode(text) case final Json body) out.add(body);
-          last = text;
+        build.value = reply.headers['x-todoimpl-build'] ?? build.value;
+        heard++;
+        final now = reply.headers['etag'];
+        if (reply.statusCode == 200 && out.hasListener) {
+          if (now == null || last != null) {
+            final text = utf8.decode(reply.bodyBytes);
+            if (text != last) {
+              if (jsonDecode(text) case final Json body) out.add(body);
+            }
+            last = now == null ? text : null;
+          } else if (now != tag) {
+            if (jsonDecode(utf8.decode(reply.bodyBytes)) case final Json body) {
+              out.add(body);
+            }
+          }
+          tag = now ?? '"0"';
         }
+        // The server waited already; one that answers at once is asked at
+        // [every], or a server that never holds would be asked without end.
+        if (holds && took.elapsed >= every) next = Duration.zero;
       } on FormatException {
         // Not JSON: a proxy's error page. The next read decides.
       } on Object {
-        // Whatever ended it, the next read still comes.
-        online.value = false;
+        // Whatever ended it, the next read still comes. A held read ends with
+        // the server's restart: only a second failure says it is away.
+        failed++;
+        if (holds) next = kHeldRetry;
+        online.value = holds;
       }
       busy = false;
       if (!out.hasListener) return;
@@ -106,7 +152,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
         again = false;
         unawaited(read());
       } else {
-        timer = Timer(every, () => unawaited(read()));
+        timer = Timer(next, () => unawaited(read()));
       }
     }
 
@@ -132,7 +178,8 @@ class HttpRelay implements BoardRelay, UsageRelay {
   }
 
   @override
-  Stream<Board> boards() => node('/api/board', kPollBoard).map(Board.fromJson);
+  Stream<Board> boards() =>
+      node('/api/board', kPollBoard, held: true).map(Board.fromJson);
 
   @override
   Stream<List<MergeSuggestion>> merges() =>

@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING
 
 from todoimpl.http.kept import Kept
+from todoimpl.http.pack import tag_of
 from todoimpl.http.reply import json_reply
 
 if TYPE_CHECKING:
@@ -70,3 +71,34 @@ def test_a_torn_store_reads_as_none(tmp_path: Path) -> None:
     store = tmp_path / "board.json"
     store.write_text('{"build":')
     assert Kept(lambda: json_reply(1), store).get().body == b"1"
+
+
+def test_readers_share_a_young_build_until_a_click() -> None:
+    calls: list[int] = []
+
+    def build():  # noqa: ANN202
+        calls.append(1)
+        return json_reply(len(calls))
+
+    kept = Kept(build, share=60)
+    assert [kept.get().body, kept.get().body, kept.built().body] == [b"1"] * 3
+    kept.wrote()
+    assert kept.get().body == b"2"
+
+
+def test_a_held_read_waits_for_news_and_a_click_wakes_it() -> None:
+    state = {"value": "old"}
+    kept = Kept(lambda: json_reply(state["value"]), share=60)
+    tag = tag_of(kept.get()) or ""
+    began = time.monotonic()
+    assert tag_of(kept.held(tag, 0.2)) == tag  # nothing new: the same answer once the wait is over
+    assert time.monotonic() - began >= 0.2
+
+    def click() -> None:
+        state["value"] = "new"
+        kept.wrote()
+
+    threading.Timer(0.1, click).start()
+    began = time.monotonic()
+    assert kept.held(tag, 20).body == b'"new"'
+    assert time.monotonic() - began < 2

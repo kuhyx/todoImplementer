@@ -2,16 +2,38 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import mimetypes
 import re
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 from urllib.parse import unquote
 
+from .pack import coding
 from .reply import Reply
 
 # The app's own pages: each path is index.html, and the app opens the page its URL names (app/lib/shell).
 PAGES = frozenset({"sessions", "usage", "issues", "gateway"})
+
+PACKED: Final = ".zst"  # `scripts/pack_page.py` writes this copy beside each big file
+
+
+@dataclass(frozen=True)
+class FileReply(Reply):
+    """A file still on disk: only a browser that lacks it makes the server read it."""
+
+    path: Path = Path()
+
+    def load(self, accept: str | None) -> Reply:
+        """Return the reply with the file's bytes, packed ones when the client takes them and they are new."""
+        packed = self.path.with_name(self.path.name + PACKED)
+        if coding(accept) == "zstd" and packed.is_file():
+            if packed.stat().st_mtime_ns >= self.path.stat().st_mtime_ns:
+                extra = (("Vary", "Accept-Encoding"), ("Content-Encoding", "zstd"))
+                return Reply(200, packed.read_bytes(), self.ctype, (*self.headers, *extra))
+        return Reply(200, self.path.read_bytes(), self.ctype, self.headers)
 
 
 class StaticSite:
@@ -23,6 +45,7 @@ class StaticSite:
         self.token = token
         self.build = build
         self.build_name = build_name or build
+        self._tags: dict[Path, tuple[tuple[int, int], str]] = {}  # file -> (its mtime and size, its ETag)
 
     def _index(self, page: str, *, local: bool) -> str:
         """Stamp the csrf token and build id: fill a shipped placeholder tag in place, else insert one.
@@ -73,6 +96,16 @@ class StaticSite:
             return Reply(200, body, ctype, (("Cache-Control", "no-store"),))
         # No name in a Flutter build carries a hash, so nothing may be used across a deploy unasked: the
         # browser asks each time and gets a 304 for a file it already has (9 MB of script and wasm a load).
-        info = target.stat()
-        tag = f'"{info.st_mtime_ns:x}-{info.st_size:x}"'
-        return Reply(200, target.read_bytes(), ctype, (("Cache-Control", "no-cache"), ("ETag", tag)))
+        headers = (("Cache-Control", "no-cache"), ("ETag", self._tag(target)))
+        return FileReply(200, b"", ctype, headers, path=target)
+
+    def _tag(self, file: Path) -> str:
+        """Return the ETag of the file's content: a page build writes the engine's 5 MB anew, not differently."""
+        info = file.stat()
+        version = (info.st_mtime_ns, info.st_size)
+        held = self._tags.get(file)
+        if held is None or held[0] != version:
+            with file.open("rb") as stream:
+                digest = hashlib.file_digest(stream, lambda: hashlib.blake2b(digest_size=12)).hexdigest()
+            held = self._tags[file] = (version, f'"{digest}"')
+        return held[1]

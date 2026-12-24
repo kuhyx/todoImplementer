@@ -12,8 +12,12 @@ import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 
-/// How often the page asks which build the server runs.
-const kVersionPoll = Duration(seconds: 5);
+/// How often the page looks which build answered its last read; it asks
+/// `/version` itself only when it read nothing for a while (a hidden tab).
+const kVersionLook = Duration(seconds: 5);
+
+/// How often it asks then.
+const kVersionPoll = Duration(seconds: 60);
 
 /// The frame of a served page.
 class PageFrame extends StatefulWidget {
@@ -44,11 +48,13 @@ class PageFrame extends StatefulWidget {
 
 class _PageFrameState extends State<PageFrame> {
   late final Timer _timer;
+  int _heard = 0; // the relay's reads when one last came in
+  Duration _silent = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(kVersionPoll, (_) => _check());
+    _timer = Timer.periodic(kVersionLook, (_) => _check());
   }
 
   @override
@@ -66,9 +72,16 @@ class _PageFrameState extends State<PageFrame> {
   }
 
   Future<void> _check() async {
-    final out = await widget.relay.request(const HttpCall.read('/version'));
-    if (!mounted || out is! RelayOk) return;
-    final build = str(out.data, 'build');
+    var build = widget.relay.build.value;
+    if (widget.relay.heard != _heard) {
+      _heard = widget.relay.heard;
+      _silent = Duration.zero;
+    } else if ((_silent += kVersionLook) >= kVersionPoll) {
+      _silent = Duration.zero;
+      final out = await widget.relay.request(const HttpCall.read('/version'));
+      if (!mounted || out is! RelayOk) return;
+      build = str(out.data, 'build');
+    }
     if (build.isEmpty || widget.page.build.isEmpty) return;
     if (build != widget.page.build && !_busy) widget.reload();
   }

@@ -195,4 +195,54 @@ void main() {
     expect(page.hashValue('umbrella'), isNull);
     expect(const PageEnv(csrf: 't', build: 'b').page, isNull);
   });
+
+  testWidgets('a board read names the tag it shows and the server holds it', (
+    tester,
+  ) async {
+    final asked = <Map<String, String>>[];
+    final relay = _relay((request) async {
+      asked.add(request.headers);
+      const kept = {..._json, 'etag': '"a"', 'x-todoimpl-build': 'b2'};
+      if (request.headers['If-None-Match'] == '"a"') {
+        return http.Response('', 304, headers: kept);
+      }
+      return http.Response('{"build":"b2"}', 200, headers: kept);
+    });
+    var seen = 0;
+    final sub = relay.boards().listen((_) => seen++);
+    await tester.pump(kPollBoard);
+    await tester.pump(kPollBoard);
+    expect(seen, 1);
+    expect(asked.map((h) => h['If-None-Match']), ['"0"', '"a"', '"a"']);
+    expect(asked.map((h) => h['Prefer']), [
+      'delta',
+      'delta, wait=25',
+      'delta, wait=25',
+    ]);
+    expect(relay.build.value, 'b2');
+    unawaited(sub.cancel());
+    await tester.pump(kPollBoard);
+  });
+
+  testWidgets('a held read cut by a deploy is silent, a second is not', (
+    tester,
+  ) async {
+    var up = true;
+    final relay = _relay((_) async {
+      if (!up) throw http.ClientException('cut');
+      return http.Response('{}', 200, headers: {..._json, 'etag': '"a"'});
+    });
+    final sub = relay.boards().listen((_) {});
+    await tester.pump();
+    up = false;
+    await tester.pump(kPollBoard);
+    expect(relay.online.value, isTrue);
+    await tester.pump(kHeldRetry);
+    expect(relay.online.value, isFalse);
+    up = true;
+    await tester.pump(kPollBoard);
+    expect(relay.online.value, isTrue);
+    unawaited(sub.cancel());
+    await tester.pump(kPollBoard);
+  });
 }

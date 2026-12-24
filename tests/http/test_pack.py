@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
+import hashlib
 import json
 from compression import zstd
 
@@ -44,3 +46,34 @@ def test_errors_images_and_tiny_answers_go_out_as_they_are() -> None:
     shot = Reply(200, b"x" * 5000, "image/png")
     assert pack.packed(shot, "zstd") is shot
     assert pack.packed(json_reply({}), "zstd").body == b"{}"
+
+
+def _undo(reply: Reply, old: bytes) -> bytes:
+    """Decode a dcz body the way a browser does: magic, the dictionary's SHA-256, one zstd frame."""
+    assert reply.body[:8] == bytes.fromhex("5e2a4d1820000000")
+    assert reply.body[8:40] == hashlib.sha256(old).digest()
+    return zstd.decompress(reply.body[40:], zstd_dict=zstd.ZstdDict(old, is_raw=True).as_prefix)
+
+
+def test_a_browser_that_holds_the_last_answer_gets_only_the_difference() -> None:
+    rows = [{"id": hashlib.sha256(str(n).encode()).hexdigest()} for n in range(2000)]
+    one = pack.tagged(json_reply({"sessions": rows}))
+    two = pack.tagged(json_reply({"sessions": [{"id": "new"}, *rows]}))
+    accept = "gzip, br, zstd, dcb, dcz"
+    first = pack.differed(one, "/api/sessions", accept, None)
+    assert dict(first.headers)["Use-As-Dictionary"] == 'match="/api/sessions"'
+    assert zstd.decompress(first.body) == one.body
+    held = f":{base64.b64encode(hashlib.sha256(one.body).digest()).decode()}:"
+    second = pack.differed(two, "/api/sessions", accept, held)
+    assert dict(second.headers)["Content-Encoding"] == "dcz"
+    assert "Available-Dictionary" in dict(second.headers)["Vary"]
+    assert _undo(second, one.body) == two.body
+    assert len(second.body) < 300 < len(first.body)
+    for unknown in (":AAAA:", "junk", None):  # another server's answer: the whole body
+        assert zstd.decompress(pack.differed(two, "/api/sessions", accept, unknown).body) == two.body
+
+
+def test_old_bodies_leave_when_they_are_too_many() -> None:
+    for n in range(12):
+        pack.differed(pack.tagged(Reply(200, bytes([n]) * 1_000_000)), "/x", "zstd", None)
+    assert sum(map(len, pack._sent.values())) <= pack.HELD_BYTES

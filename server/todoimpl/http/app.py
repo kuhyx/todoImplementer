@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 import socket
+from dataclasses import replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +19,7 @@ from .device_gate import Admission, Gate
 from .reply import Reply, unchanged
 from .routes import Router, SseReply
 from .sse import stream
-from .static import StaticSite
+from .static import FileReply, StaticSite
 
 if TYPE_CHECKING:
     from .backend import Backend
@@ -28,6 +30,13 @@ DEFAULT_DIST = Path(__file__).resolve().parents[3] / "app" / "build" / "web"
 LOOPBACK = ("127.0.0.1", "localhost")
 DRAIN_LIMIT = 2 * 1024 * 1024
 IDLE_TIMEOUT = 30
+HOLD_MOST = 25.0  # under IDLE_TIMEOUT, and under what any proxy waits
+
+
+def _wait(prefer: str) -> float:
+    """Return how long the client lets a read wait for news (`Prefer: wait=25`, RFC 7240), 25 s at most."""
+    found = re.search(r"\bwait=(\d{1,4})", prefer)
+    return min(float(found.group(1)), HOLD_MOST) if found else 0.0
 
 
 class AppServer(ThreadingHTTPServer):
@@ -77,12 +86,27 @@ class Handler(BaseHTTPRequestHandler):
         if gate.serves("GET", self.path):
             self._send(gate.redeem(self.path, (self.headers.get("User-Agent") or "")))
             return
-        reply = self.server.router.get(self.path, self.headers.get("Last-Event-ID"), local=access.local)
+        router, asked = self.server.router, self.headers.get("If-None-Match")
+        prefer = self.headers.get("Prefer") or ""
+        reply = router.held(self.path, asked, _wait(prefer)) or router.get(
+            self.path, self.headers.get("Last-Event-ID"), local=access.local
+        )
         if isinstance(reply, SseReply):
             self._sse(reply)
+            return
+        fresh, accept = unchanged(reply, asked), self.headers.get("Accept-Encoding")
+        if isinstance(fresh, FileReply):
+            fresh = fresh.load(accept)
+        if self.path not in router.kept:
+            self._send(gate.renew(pack.packed(fresh, accept), access))
+            return
+        # The page reads which build answers here, so it need not ask `/version` as well.
+        fresh = replace(fresh, headers=(*fresh.headers, ("X-Todoimpl-Build", router.build)))
+        if asked and "delta" in prefer:  # not `asked` alone: a browser's own cache asks that way too
+            small = pack.differed(fresh, self.path, accept, self.headers.get("Available-Dictionary"))
         else:
-            fresh = unchanged(reply, self.headers.get("If-None-Match"))
-            self._send(gate.renew(pack.packed(fresh, self.headers.get("Accept-Encoding")), access))
+            small = pack.packed(fresh, accept)
+        self._send(gate.renew(small, access))
 
     def _post(self) -> None:
         if (access := self._admit()) is None:
@@ -172,6 +196,7 @@ def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword se
     build: str = "unknown",
     build_name: str | None = None,
     store: Path | None = None,
+    share: float = 0.0,
 ) -> AppServer:
     """Bind a server on a loopback address; the bound loopback origin is always an allowed Origin."""
     if host not in LOOPBACK:
@@ -188,5 +213,6 @@ def make_server(  # noqa: PLR0913 - bind address, site and build, all keyword se
         origins=origins,
         build=build,
         store=store,
+        share=share,
     )
     return server

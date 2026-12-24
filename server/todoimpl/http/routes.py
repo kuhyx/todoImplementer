@@ -118,8 +118,9 @@ class Router:
         origins: tuple[str, ...],
         build: str,
         store: Path | None = None,
+        share: float = 0.0,
     ) -> None:
-        """Wire the collaborators; token and origins gate every POST."""
+        """Wire the collaborators; token and origins gate every POST; `share`: `kept.py`."""
         self.backend = backend
         self.site = site
         self.token = token
@@ -130,11 +131,14 @@ class Router:
                 lambda: _guard(lambda: json_reply(self.backend.board())),
                 store and store / "board.json",
                 version=build,
+                share=share,
             ),
             "/api/usage": Kept(
-                lambda: _guard(lambda: json_reply(self.backend.usage())), store and store / "usage.json"
+                lambda: _guard(lambda: json_reply(self.backend.usage())),
+                store and store / "usage.json",
+                share=share,
             ),
-            sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self))),
+            sessions_http.GET_PATH: Kept(lambda: _guard(lambda: sessions_http.listing(self)), share=share),
         }
         self.tokens = TokensKept(lambda p, q: tokens_api.handle(p, q), store and store / "tokens")  # noqa: PLW0108 - read late
         self._simple: dict[str, Callable[[], Reply]] = {
@@ -160,6 +164,11 @@ class Router:
         if path != merge_http.GET_PATH or (api := self._merges()) is None:  # the path first: `Late` waits
             return None
         return lambda: json_reply(api.suggestions())
+
+    def held(self, target: str, tag: str | None, wait: float) -> Reply | None:
+        """Answer a polled GET that waits for news: no answer equal to `tag` for `wait` s; None: not such a path."""
+        kept = self.kept.get(target)
+        return kept.held(tag, wait) if kept is not None and tag and wait > 0 else None
 
     def get(self, target: str, last_event_id: str | None = None, *, local: bool = False) -> Reply | SseReply:
         """Answer a GET: API route, SSE feed or static file; `local` is the gate's verdict on the Host."""
