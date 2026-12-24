@@ -28,7 +28,8 @@ def copy_make(cwd: Path) -> None:
 
 def make_test(cwd: Path) -> subprocess.Popen[str]:
     """Start the real `test` recipe in cwd with fake pytest/coverage and no capped.sh (UV is plain `env`)."""
-    copy_make(cwd)
+    if not (cwd / "Makefile").exists():  # a second run must not empty the file the first one still reads
+        copy_make(cwd)
     env = make_env()
     argv = ["make", "-s", "-C", str(cwd), "test", "TESTCAP=env", "UV=env"]
     return subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
