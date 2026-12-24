@@ -102,6 +102,7 @@ def server_env(state: State) -> dict[str, str]:
         "PYTHONDONTWRITEBYTECODE": "1",
         "TODOIMPL_HOME": str(work / "root"),
         "TODOIMPL_SRC": str(work / "src"),
+        "TODOIMPL_NIGHT": "off",  # as in every test: a sandbox serves its slot build after 22:55 too
         "TODOIMPL_MCP_URL": state.mcp_url,
         "TODOIMPL_MCP_TOKEN_FILE": str(work / "mcp-token"),
         "TODOIMPL_CAPPED": str(work / "bin" / "capped.sh"),
