@@ -56,9 +56,8 @@ class _SessionFiltersState extends State<SessionFilters> {
           _row(
             Icons.folder_outlined,
             'project',
-            DropdownButtonFormField<String>(
+            AppMenuField<String>(
               key: const Key('filter-project'),
-              isExpanded: true,
               initialValue: _q.project,
               items: [
                 const DropdownMenuItem(
