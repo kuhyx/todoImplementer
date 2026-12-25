@@ -34,6 +34,12 @@ def test_t2644_a_bare_run_of_many_files_gets_workers(tmp_path: Path) -> None:
     assert (option.numprocesses, option.dist) == (test_parallel.WORKERS, "worksteal")
 
 
+def test_d378f404_a_run_that_stops_at_a_failure_hands_tests_out_one_by_one(tmp_path: Path) -> None:
+    option = _option(maxfail=1, maxschedchunk=None)
+    assert test_parallel.apply(option, ["tests/d"], _tree(tmp_path, test_parallel.MIN_FILES))
+    assert (option.numprocesses, option.dist, option.maxschedchunk) == (test_parallel.WORKERS, "load", 1)
+
+
 def test_t2644_no_path_means_the_whole_tests_dir(tmp_path: Path) -> None:
     assert test_parallel.wanted(_option(), [], _tree(tmp_path, test_parallel.MIN_FILES))
 

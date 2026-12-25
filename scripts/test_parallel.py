@@ -4,6 +4,10 @@
 Most tests wait on processes and sockets, so a bare run of many files now gets `TEST_JOBS` workers, like
 `make test-shard` (which names `-n` itself and is left alone). A small run (a file, a test id) stays
 in-process: the workers' start-up would cost more than it saves.
+
+A run that stops at a failure (`-x`, `--maxfail`) hands its tests out one by one (d378f404). A worker always
+finishes what it was given, and work stealing gives everything out at the start: after the first failure one
+worker ran its whole share of build queue tests alone, and the failed run took 130 s, a green one 41 s.
 """
 
 from __future__ import annotations
@@ -12,7 +16,7 @@ import os
 from argparse import Namespace
 from pathlib import Path
 
-WORKERS = 6  # the Makefile's TEST_JOBS
+WORKERS = 12  # most tests wait, they do not compute: 26 s, with the Makefile's 6 a shard 41 s (d378f404)
 MIN_FILES = 12  # fewer test files than this run in-process
 OFF_VAR = "TODOIMPL_SERIAL"  # set to 1: never switch xdist on
 
@@ -53,5 +57,8 @@ def apply(option: Namespace, args: list[str], root: Path) -> bool:
     if not wanted(option, args, root):
         return False
     option.numprocesses = WORKERS
-    option.dist = "worksteal"
+    if getattr(option, "maxfail", 0):
+        option.dist, option.maxschedchunk = "load", 1
+    else:
+        option.dist = "worksteal"
     return True

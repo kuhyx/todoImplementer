@@ -47,7 +47,8 @@ def test_the_hook_keeps_the_same_phrase_and_key() -> None:
 
 def _hook(run_dir: Path, prompt: str) -> dict[str, object]:
     event = {"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": prompt}
-    env = {**os.environ, "TODOIMPL_RUN_DIR": str(run_dir)}
+    # no $TMUX: with it the hook wants the whole test run to sit under the card's tmux server (d378f404)
+    env = {k: v for k, v in os.environ.items() if k != "TMUX"} | {"TODOIMPL_RUN_DIR": str(run_dir)}
     subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), text=True, env=env, check=True)
     return json.loads((run_dir / "term.json").read_text(encoding="utf-8"))
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import os
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,8 +14,11 @@ from todoimpl.runner import buildlock, buildqueue, holdceiling
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
+# gate_cap.sh's slice: the wrapper runs a build there at once and without the lock (in_gate); CI runs these
+under_lock = pytest.mark.skipif(
+    "/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="a capped git hook skips the queue"
+)
 JAR = "/home/u/.cache/firebase/emulators/cloud-firestore-emulator-v1.19.7.jar"
 
 
@@ -73,11 +77,14 @@ def test_t2516_dev_servers_and_emulators_skip_a_busy_build_lock(
 
 
 def _dart(folder: Path) -> tuple[str, str]:
-    """Write a Dart server (google-calendar-client's demo) and a script that only calls one."""
+    """Write a Dart server (google-calendar-client's demo) and a script that only calls one.
+
+    The script starts a process, so it is a build: one that only touches files does not wait (a9fa50a4).
+    """
     folder.mkdir(exist_ok=True)
     server, script = folder / "demo.dart", folder / "gen.dart"
     server.write_text("main() async {\n  final s = await HttpServer.bind(\n    'localhost', 8099);\n}\n")
-    script.write_text("main() => HttpClient().get('localhost', 8099, '/');\n")
+    script.write_text("main() => Process.run('curl', ['http://localhost:8099/']);\n")
     return str(server), str(script)
 
 
@@ -87,17 +94,19 @@ def test_29615ef4_a_dart_server_skips_a_busy_build_lock(busy: dict[str, str], tm
     assert _wrap(["dart", server], busy, 3) == f"dart {server} held=0\n"
 
 
+@under_lock
 @pytest.mark.parametrize("words", [["run"], ["compile", "exe"], ["run", "build_runner", "build"]])
 def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Path, words: list[str]) -> None:
     server, script = _dart(tmp_path / "tool")
     test_t2516_builds_still_wait_for_the_lock(busy, ["dart", *words, script if words == ["run"] else server])
 
 
+@under_lock
 @pytest.mark.parametrize(
     "argv",
     [
         ["pnpm", "exec", "vite", "build"],
-        ["pnpm", "exec", "astro", "build"],
+        ["pnpm", "dlx", "astro", "build"],
         ["pnpm", "astro", "check"],
         ["vite", "build"],
         ["java", "-jar", "/x/bundletool.jar", "build-apks"],
@@ -130,6 +139,7 @@ def _holder_seen(fakebin: Path, cwd: Path) -> str:
     return _wrap(["cargo", "build"], env, 10, cwd)
 
 
+@under_lock
 def test_t2516_a_holder_with_no_card_is_named_by_its_repo(fakebin: Path, tmp_path: Path) -> None:
     repo = tmp_path / "src" / "signal-bot"
     (repo / ".git").mkdir(parents=True)
@@ -140,6 +150,7 @@ def test_t2516_a_holder_with_no_card_is_named_by_its_repo(fakebin: Path, tmp_pat
     assert _holder_seen(fakebin, wt / "lib").startswith("signal-bot (cargo build) ")
 
 
+@under_lock
 def test_t2516_a_holder_with_no_card_in_a_board_worktree_is_named_by_its_card(
     fakebin: Path, tmp_path: Path
 ) -> None:
