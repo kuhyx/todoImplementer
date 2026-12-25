@@ -7,6 +7,7 @@ import subprocess
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -15,7 +16,6 @@ from todoimpl.term import host, keys, shellpane
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
 pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="no tmux")
 
@@ -105,7 +105,20 @@ def test_a_card_terminal_builds_through_the_queue(socket: str, tmp_path: Path) -
 
 
 def test_his_own_session_keeps_his_env(tmp_path: Path) -> None:
-    assert "-e" not in host.start_argv("s-1", tmp_path, None, "claude")
+    argv = host.start_argv("s-1", tmp_path, None, "claude")
+    assert [argv[i + 1] for i, arg in enumerate(argv) if arg == "-e"] == ["DISABLE_AUTO_UPDATE=true"]
+
+
+def test_a5f05d17_no_session_waits_at_the_shells_update_question(socket: str, tmp_path: Path) -> None:
+    """kuhy, 2026-12-25: "i cant do anyhitng about it": oh-my-zsh asked in a pane nobody sits at."""
+    if shutil.which("zsh") is None:
+        pytest.skip("no zsh")
+    ask = '[[ "$DISABLE_AUTO_UPDATE" == true ]] || { printf "Would you like to update? [Y/n] "; read -r -k 1 a; }\n'
+    (Path.home() / ".zshrc").write_text(ask, encoding="utf-8")
+    for turn in ("first", "again"):  # a new session, then a dead pane's respawn
+        mark = tmp_path / turn
+        host.start("c-5", tmp_path, tmp_path, f"touch {mark}")
+        _until(lambda mark=mark: mark.exists() and not host.alive("c-5"))
 
 
 def test_a_model_pick_confirms_the_switch_dialog(socket: str, tmp_path: Path) -> None:

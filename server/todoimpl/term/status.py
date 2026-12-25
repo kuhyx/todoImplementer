@@ -7,7 +7,7 @@ Kinds, the first that fits wins:
   login, an API key) that nobody in the pane answers; the text is what the pane shows (7d988c9f-0 sat 5 h
   as Working at "trust this folder?"). So does a session that ended with nothing new in the pane `STARTUP` s
   on: the next `claude` never got to its SessionStart (8c36dae9-0 read "says done" at "Trust this
-  repository?", 2026-12-24).
+  repository?", 2026-12-24). At a plain yes or no (`term/asking.py`) the card has Allow and Deny.
 - `lost`: `STARTUP` s after the start its transcript is nowhere, so nothing says what it does; the text is what
   the pane shows (c37edd04-0 read as Working for 9 h, 2026-12-23). One that has had no prompt since its start
   lost nothing, it wrote nothing yet: `needs` (21b9c44a-0, 2026-12-24), or `blocked` at a dialog.
@@ -74,7 +74,7 @@ class View:
     session_id: str | None = None
     transcript: str | None = None
     command: str = ""  # permission: what the prompt wants to run
-    ask: str = ""  # permission: that prompt's id, which Allow and Deny send back
+    ask: str = ""  # permission, blocked: that prompt's id, which Allow and Deny send back
 
     def as_dict(self) -> dict[str, Any]:  # noqa: D102
         return {k: v for k, v in asdict(self).items() if v or k not in {"command", "ask"}}
@@ -155,7 +155,7 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     if capped.pending(sid, now=now):
         return View("working", "", sid, path)
     if screen is not None and now - float(term.get("ended_at") or now) > STARTUP:
-        return View("blocked", shown(screen()), sid, path)  # a SessionStart would have dropped `ended_at`
+        return _blocked(screen(), sid, path)  # a SessionStart would have dropped `ended_at`
     return settled(reply, sid, path)
 
 
@@ -170,7 +170,13 @@ def _unwritten(run_dir: Path, term: dict[str, Any], now: float, screen: Callable
         return View("lost", shown(pane), sid, path)
     if term and not asking.other(pane):
         return View("needs", UNASKED, sid, path)
-    return View("blocked", shown(pane), sid, path)
+    return _blocked(pane, sid, path)
+
+
+def _blocked(pane: str, sid: str | None, path: str | None) -> View:
+    """Return the view of a claude that never started; `ask` names the question the board can answer."""
+    ask = asking.shell(pane)
+    return View("blocked", shown(pane), sid, path, ask=ask.id if ask is not None else "")
 
 
 def background(screen: str, *, shells: bool = True) -> bool:

@@ -97,6 +97,9 @@ def _term(run: RunState) -> Needs:
         return Needs("claude_action", f"The overseer: {ask}", "action", 3, unseen=True)
     if (kind := term_kind(run)) in STUCK:
         last = text.splitlines()[-6:]
+        if last and (run.extra.get(TERM) or {}).get("ask"):  # a yes or no the board can press (a5f05d17-0)
+            why = f"Claude has not started: its terminal asks first. Allow means yes, Deny means no. {last[-1]}"
+            return Needs("permission", why, "permission", 1, unseen=True)
         shown = " / ".join(last) if last else "see the terminal"
         return Needs("claude_action", f"{STUCK[kind]} (Open in terminal): {shown}", "action", 1, unseen=True)
     if term_kind(run) == "permission":

@@ -25,6 +25,9 @@ PREFIX = "ti-"
 PROMPT = "term-prompt.md"  # <run dir>/term-prompt.md: the first prompt, as kuhy would type it
 WIDTH, HEIGHT = 200, 50  # the size while nobody is attached (`window-size latest` takes his when he is)
 TIMEOUT = 15.0
+# His oh-my-zsh asks "Would you like to update? [Y/n]" before the line runs, every 13 days, and nobody is at the
+# pane (a5f05d17-0, 2026-12-25: "i cant do anyhitng about it"). His own terminals still ask him.
+UNATTENDED = ("-e", "DISABLE_AUTO_UPDATE=true")
 
 
 def name(card: str) -> str:
@@ -102,7 +105,7 @@ def start_argv(card: str, cwd: Path, run_dir: Path | None, line: str) -> list[st
     """Return the `new-session` argv that starts a card's session running `line` in an interactive zsh."""
     return [
         "new-session", "-d", "-s", name(card), "-x", str(WIDTH), "-y", str(HEIGHT), "-c", str(cwd),
-        *card_env(card, run_dir),
+        *UNATTENDED, *card_env(card, run_dir),
         f"zsh -ic {shlex.quote(line)}",
         ";", "set-option", "-w", "-t", pane(card), "remain-on-exit", "on",  # also without the unit's conf
     ]  # fmt: skip
@@ -118,7 +121,7 @@ def start(card: str, cwd: Path, run_dir: Path | None, line: str) -> None:
         return
     trust.ensure(cwd)
     if exists(card):  # a dead pane (claude ended): run the new line in it
-        env = card_env(card, run_dir)  # again: a session older than a new variable does not have it
+        env = [*UNATTENDED, *card_env(card, run_dir)]  # again: a session older than a new variable does not have it
         done = run("respawn-pane", "-k", "-t", pane(card), "-c", str(cwd), *env, f"zsh -ic {shlex.quote(line)}")
     else:
         done = run(*start_argv(card, cwd, run_dir, line))

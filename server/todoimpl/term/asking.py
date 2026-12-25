@@ -4,6 +4,8 @@ Claude Code asks before a removal it cannot rule out, in bypass mode too, and re
 2ed6252f-0, 2026-12-24: the card said "Claude needs your permission" with no way to answer, and his message only
 waited behind the prompt (kuhy: "shows no way ofacutally granitng them"). Seen on 2.1.358: a paste with Enter
 never answers it, it queues the message and starts the 2 minutes again; a choice's digit answers at once.
+
+A shell's own `[Y/n]` before claude starts is answered the same way (a5f05d17-0, 2026-12-25: oh-my-zsh's update).
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ QUESTION = re.compile(r"^\s*Do you want\b.*\?\s*$")
 CHOICE = re.compile(r"^\s*(?:❯\s*)?(\d)\.\s+(\S.*?)\s*$")
 PICKED = re.compile(r"^\s*❯\s*\d\.\s+\S")
 QUOTED = re.compile(r"^\s*│ ?(.*?)\s*$")
+SHELL = re.compile(r"\[[Yy]/[Nn]\]\s*[:?]?\s*$")  # the pane's last line: a shell waits for y or n
 RULE = re.compile(r"^\s*─{20,}")
 AFTER = 8  # lines under the question: the choices and the key hints
 GONE = "that prompt is gone: it was answered or timed out, or Claude asks for something else now"
@@ -27,7 +30,7 @@ GONE_WAIT = 3.0
 
 @dataclass(frozen=True)
 class Asking:
-    """One permission prompt: what it wants to run, why it asks, and the digits that answer it."""
+    """One prompt: what it wants to run (a shell's: its question), why it asks, and the keys that answer it."""
 
     command: str
     reason: str
@@ -43,6 +46,8 @@ class Asking:
 def read(screen: str) -> Asking | None:
     """Return the prompt the pane shows, None without one."""
     lines = [ln for ln in screen.splitlines() if ln.strip()]
+    if (asked := shell(screen)) is not None:
+        return asked
     at = next((i for i in range(len(lines) - 1, -1, -1) if QUESTION.match(lines[i])), None)
     if at is None or len(lines) - at - 1 > AFTER:
         return None  # none, or words further up in the chat
@@ -65,6 +70,12 @@ def read(screen: str) -> Asking | None:
     return Asking(command, " ".join(quoted[1].split()) if len(quoted) > 1 else "", allow, deny)
 
 
+def shell(screen: str) -> Asking | None:
+    """Return the yes or no a shell waits for on the pane's last line, None without one."""
+    last = next((ln.strip() for ln in reversed(screen.splitlines()) if ln.strip()), "")
+    return Asking(last, "", "y", "n") if SHELL.search(last) else None
+
+
 def other(screen: str) -> bool:
     """Say whether the pane waits at a choice `read` does not know (no plain Yes and No): only the terminal answers it."""
     tail = [ln for ln in screen.splitlines() if ln.strip()][-AFTER:]
@@ -85,8 +96,8 @@ def dismiss(card: str) -> None:
         _press(card, found.deny)
 
 
-def _press(card: str, digit: str) -> None:
-    done = host.run("send-keys", "-t", host.pane(card), digit)
+def _press(card: str, key: str) -> None:
+    done = host.run("send-keys", "-t", host.pane(card), key)
     if done.returncode != 0:
         msg = f"tmux send-keys failed: {done.stderr.strip()[:300]}"
         raise RuntimeError(msg)

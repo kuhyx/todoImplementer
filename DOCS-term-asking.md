@@ -34,6 +34,20 @@ This page shows how the card lets you say Yes or No.
 - The pane can cut off the top of a long command.
 - Then the card puts `…` at the top.
 
+## The shell asks you first
+
+- You wrote this on `2026-12-25`: `i cant do anyhitng about it`.
+- You saw this on the card `a5f05d17-0`.
+- The card showed `[oh-my-zsh] Would you like to update? [Y/n]`.
+- Your `zsh` asks you this each `13` days, before it starts `claude`.
+- The board now sets `DISABLE_AUTO_UPDATE=true` for each pane.
+- So `zsh` does not ask you there.
+- `zsh` still asks you in your own windows.
+- A shell can still ask you for a new `[Y/n]`.
+- Then the card shows that line and the two buttons.
+- The server hits `y` when you tap `allow`.
+- The server hits `n` when you tap `deny`.
+
 ## The app does this
 
 - `prompt_buttons.dart` draws the two buttons.

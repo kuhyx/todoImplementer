@@ -8,11 +8,12 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+from todoimpl.board import actions
 from todoimpl.board.needs import needs
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status, compute
 from todoimpl.newtask.service import twin
-from todoimpl.term import status, trust
+from todoimpl.term import asking, status, trust
 
 NOW = 1_797_000_000.0
 DIALOG = """
@@ -61,6 +62,30 @@ def test_a_blocked_card_needs_him_and_says_why() -> None:
     assert "stuck at a prompt" in needs(run).text
     assert "No, exit" in needs(run).text
     assert needs(run).to_dict()["unseen"] is True  # no transcript holds it: the slim sheet shows it
+
+
+UPDATE = "[oh-my-zsh] Would you like to update? [Y/n]"
+
+
+def test_a5f05d17_a_shells_yes_or_no_has_buttons(tmp_path: Path) -> None:
+    """kuhy, 2026-12-25: "i cant do anyhitng about it": the card said Open in terminal, on his phone."""
+    _fresh(tmp_path, status.STARTUP + 5)
+    view = status.read(tmp_path, alive=True, now=NOW, screen=lambda: f"{UPDATE} \n\n\n").as_dict()
+    ask = asking.read(UPDATE)
+    assert ask is not None
+    assert (view["kind"], view["ask"], ask.allow, ask.deny) == ("blocked", ask.id, "y", "n")
+    run = RunState(task_id="a5f05d17-0", stage="term", extra={"term": view})
+    found = needs(run)
+    assert (found.kind, found.unseen) == ("permission", True)
+    assert UPDATE in found.text
+    assert "Open in terminal" not in found.text
+    offered = actions._needs_you(run, None, None, actions.Action("cancel", "Cancel"))  # noqa: SLF001
+    assert [(a.id, a.value) for a in offered[:2]] == [("allow", ask.id), ("deny", ask.id)]
+
+
+def test_a_shells_question_that_was_answered_is_none() -> None:
+    assert asking.read(f"{UPDATE} n\n[oh-my-zsh] You can update manually by running `omz update`") is None
+    assert asking.read(f"{UPDATE}\n? for shortcuts") is None
 
 
 def _git(*args: str, cwd: Path) -> None:
