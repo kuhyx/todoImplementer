@@ -172,7 +172,7 @@ class BannerView extends StatelessWidget {
 }
 
 /// Height of one list entry or table row.
-const rowHeight = 52.0;
+const rowHeight = 56.0;
 
 /// One page of a [ListBlock]: entries that open a route are tappable.
 class ListPage extends StatelessWidget {
@@ -195,7 +195,6 @@ class ListPage extends StatelessWidget {
         SizedBox(
           height: rowHeight,
           child: ListTile(
-            dense: true,
             leading: Icon(block.icon, size: 18),
             title: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: route == null ? null : const Icon(Icons.chevron_right),

@@ -67,7 +67,6 @@ class SessionsToolbar extends StatelessWidget {
                   key: const Key('sessions-search'),
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search),
-                    isDense: true,
                   ),
                   onChanged: (q) => onChanged(query.copyWith(q: q)),
                 ),
@@ -127,20 +126,19 @@ class SessionsToolbar extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        Row(
+        Wrap(
+          spacing: AppSpacing.xs,
           children: [
             for (final st in SessionStatus.values)
-              Expanded(
-                child: _Chip(
-                  status: st,
-                  count: counts[st] ?? 0,
-                  on: query.statuses.contains(st),
-                  onTap: () => onChanged(
-                    query.copyWith(
-                      statuses: query.statuses.contains(st)
-                          ? ({...query.statuses}..remove(st))
-                          : {...query.statuses, st},
-                    ),
+              _Chip(
+                status: st,
+                count: counts[st] ?? 0,
+                on: query.statuses.contains(st),
+                onTap: () => onChanged(
+                  query.copyWith(
+                    statuses: query.statuses.contains(st)
+                        ? ({...query.statuses}..remove(st))
+                        : {...query.statuses, st},
                   ),
                 ),
               ),
@@ -180,31 +178,23 @@ class _Chip extends StatelessWidget {
       button: true,
       selected: on,
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs / 2),
-        child: FilterChip(
-          key: ValueKey('chip-${status.wire}'),
-          selected: on,
-          showCheckmark: false,
-          onSelected: (_) => onTap(),
-          labelPadding: EdgeInsets.zero,
-          // Six chips share a phone's width: a long count shrinks, not clips.
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  statusIcon(status),
-                  size: AppTextSize.body,
-                  // On the gold fill the tone would not show.
-                  color: on ? Theme.of(context).colorScheme.onPrimary : tone,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text('$count'),
-              ],
+      child: FilterChip(
+        key: ValueKey('chip-${status.wire}'),
+        selected: on,
+        showCheckmark: false,
+        onSelected: (_) => onTap(),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              statusIcon(status),
+              size: AppTextSize.body,
+              // On the gold fill the tone would not show.
+              color: on ? Theme.of(context).colorScheme.onPrimary : tone,
             ),
-          ),
+            const SizedBox(width: AppSpacing.xs),
+            Text('$count'),
+          ],
         ),
       ),
     );

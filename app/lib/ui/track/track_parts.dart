@@ -263,11 +263,36 @@ class TrackKid extends StatelessWidget {
     final verdict = strOr(kid, 'verdict');
     final hasMore = last != null || error != null;
     int n(String key) => intOr(kid, key) ?? 0;
+    final stats = <Widget>[
+      if (kid['elapsed'] case final num s)
+        stat(Icons.schedule, 'Elapsed', value: duration(s)),
+      if (n('issues') > 0)
+        stat(
+          Icons.bug_report_outlined,
+          'Free-model issues',
+          value: n('issues'),
+        ),
+      if (resting != null) restingStat(resting, now),
+      if (flag(kid, 'free')) stat(Icons.money_off, 'Free worker'),
+      if (n('attempts') > 0)
+        stat(Icons.replay, 'Worker runs', value: n('attempts')),
+      if (n('killed') > 0)
+        stat(
+          Icons.dangerous_outlined,
+          'Worker runs killed by a signal',
+          value: n('killed'),
+        ),
+      if (verdict != null)
+        stat(
+          verdictGlyph(verdict).$1,
+          verdict,
+          color: verdictGlyph(verdict).$2,
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
-          dense: true,
           contentPadding: EdgeInsets.zero,
           onTap: hasMore ? () => expand.toggle(id) : null,
           leading: Icon(
@@ -277,35 +302,10 @@ class TrackKid extends StatelessWidget {
             semanticLabel: status,
           ),
           title: Text(str(kid, 'repo'), overflow: TextOverflow.ellipsis),
-          subtitle: Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              if (kid['elapsed'] case final num s)
-                stat(Icons.schedule, 'Elapsed', value: duration(s)),
-              if (n('issues') > 0)
-                stat(
-                  Icons.bug_report_outlined,
-                  'Free-model issues',
-                  value: n('issues'),
-                ),
-              if (resting != null) restingStat(resting, now),
-              if (flag(kid, 'free')) stat(Icons.money_off, 'Free worker'),
-              if (n('attempts') > 0)
-                stat(Icons.replay, 'Worker runs', value: n('attempts')),
-              if (n('killed') > 0)
-                stat(
-                  Icons.dangerous_outlined,
-                  'Worker runs killed by a signal',
-                  value: n('killed'),
-                ),
-              if (verdict != null)
-                stat(
-                  verdictGlyph(verdict).$1,
-                  verdict,
-                  color: verdictGlyph(verdict).$2,
-                ),
-            ],
-          ),
+          // An empty subtitle would pull the row under 48 px.
+          subtitle: stats.isEmpty
+              ? null
+              : Wrap(spacing: AppSpacing.sm, children: stats),
           trailing: flag(kid, 'log')
               ? IconButton(
                   key: Key('log-$id'),
@@ -356,7 +356,6 @@ class TrackIssueGroup extends StatelessWidget {
       children: [
         ListTile(
           key: Key('issue-$name'),
-          dense: true,
           contentPadding: EdgeInsets.zero,
           onTap: () => expand.toggle('issue:$name'),
           title: Text(name),

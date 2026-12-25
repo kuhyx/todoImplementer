@@ -289,7 +289,6 @@ class _AppGateState extends State<AppGate> {
         children: [
           IconButton.filled(
             key: const Key('sign-in'),
-            iconSize: AppSpacing.xl,
             onPressed: _signInLoad == null ? _signIn : null,
             tooltip: 'signin',
             icon: const Icon(Icons.login),

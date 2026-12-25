@@ -152,7 +152,6 @@ class _RepoChooserState extends State<RepoChooser> {
                 autocorrect: false,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search, semanticLabel: 'Find repo'),
-                  isDense: true,
                 ),
                 onChanged: (_) => setState(() {}),
               ),

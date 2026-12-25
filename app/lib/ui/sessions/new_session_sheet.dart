@@ -144,10 +144,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
     final ok = repo != null && _text.text.trim().isNotEmpty && _load == null;
     final choices = modelChoices(_board);
     return Scaffold(
-      appBar: AppBar(
-        leading: const CloseButton(),
-        toolbarHeight: AppSpacing.xl + AppSpacing.md,
-      ),
+      appBar: AppBar(leading: const CloseButton()),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,

@@ -182,10 +182,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     final ok =
         newTaskValid(_body.text) && _targets().isNotEmpty && _load == null;
     return Scaffold(
-      appBar: AppBar(
-        leading: const CloseButton(),
-        toolbarHeight: AppSpacing.xl + AppSpacing.md,
-      ),
+      appBar: AppBar(leading: const CloseButton()),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,

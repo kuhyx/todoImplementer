@@ -121,7 +121,6 @@ class _RowTile extends StatelessWidget {
     final cols = block.columns;
     final rest = cols.skip(1).take(2);
     return ListTile(
-      dense: true,
       contentPadding: EdgeInsets.zero,
       onTap: onTap,
       onLongPress: onLongPress,

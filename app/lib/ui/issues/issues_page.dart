@@ -154,10 +154,7 @@ class _IssuesPageState extends State<IssuesPage> {
         width: 240,
         child: TextField(
           key: const Key('issues-search'),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            isDense: true,
-          ),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
           onChanged: (q) => _show(_query.find(q)),
         ),
       ),

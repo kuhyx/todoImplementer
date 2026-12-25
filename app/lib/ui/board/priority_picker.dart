@@ -80,7 +80,6 @@ class _PriorityPickerState extends State<PriorityPicker> {
                 key: ValueKey('priority-${c.id}'),
                 avatar: Icon(priorityIcon(c.id), semanticLabel: c.label),
                 label: const SizedBox.shrink(),
-                labelPadding: EdgeInsets.zero,
                 showCheckmark: false,
                 selected: c.id == current,
                 // The chosen chip stays enabled: a disabled one hides its own name.

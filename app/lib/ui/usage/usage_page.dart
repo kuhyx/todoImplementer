@@ -230,7 +230,6 @@ class _UsagePageState extends State<UsagePage> {
                   (_route.tab == v ? IconButton.filled : IconButton.new)(
                     key: ValueKey('usage-tab-${v.name}'),
                     isSelected: _route.tab == v,
-                    color: _route.tab == v ? AppPalette.accent : null,
                     tooltip: tabTooltip(v),
                     icon: Icon(
                       viewGlyphs[v]!.$1,

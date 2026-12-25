@@ -143,10 +143,7 @@ class Toolbar extends StatelessWidget {
       Expanded(
         child: TextField(
           key: const Key('search'),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            isDense: true,
-          ),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
           onChanged: (q) => onChanged(state.copyWith(query: q)),
         ),
       ),

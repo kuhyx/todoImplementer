@@ -21,12 +21,8 @@ Widget modelChip(String model) => Semantics(
   excludeSemantics: true,
   child: Chip(
     key: const Key('session-model'),
-    visualDensity: VisualDensity.compact,
     avatar: const Icon(Icons.psychology_outlined, size: AppTextSize.body),
-    label: Text(
-      modelLabel(model),
-      style: const TextStyle(fontSize: AppTextSize.caption),
-    ),
+    label: Text(modelLabel(model)),
   ),
 );
 

@@ -50,8 +50,8 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Color? _colour(WidgetTester tester) =>
-    tester.widget<IconButton>(find.byKey(const Key('override'))).color;
+bool? _on(WidgetTester tester) =>
+    tester.widget<IconButton>(find.byKey(const Key('override'))).isSelected;
 
 void main() {
   testWidgets('a board that predates it has no button', (tester) async {
@@ -63,7 +63,7 @@ void main() {
     tester,
   ) async {
     final relay = await _pump(tester, now: {});
-    expect(_colour(tester), isNull);
+    expect(_on(tester), isFalse);
     await _tap(tester, 'override');
     expect(tester.takeException(), isNull);
     FilledButton apply() =>
@@ -97,7 +97,7 @@ void main() {
     });
   });
 
-  testWidgets('while on: the accent, when it ends, and one tap back', (
+  testWidgets('while on: the gold fill, when it ends, and one tap back', (
     tester,
   ) async {
     final end = DateTime.now().add(const Duration(days: 3));
@@ -108,7 +108,7 @@ void main() {
         'until': end.millisecondsSinceEpoch ~/ 1000,
       },
     );
-    expect(_colour(tester), AppPalette.accent);
+    expect(_on(tester), isTrue);
     await _tap(tester, 'override');
     final chip = tester.widget<ChoiceChip>(
       find.byKey(const ValueKey('override-model-claude-opus-5-6')),

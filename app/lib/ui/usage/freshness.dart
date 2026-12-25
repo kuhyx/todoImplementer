@@ -90,7 +90,6 @@ class Freshness extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('usage-refresh-failed'),
                     tooltip: 'retry',
-                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.sync_problem,
                       color: AppPalette.danger,

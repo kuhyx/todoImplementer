@@ -228,7 +228,6 @@ class _ImageStripState extends State<ImageStrip> {
         const SizedBox(width: AppSpacing.xs),
         Text('#${i + 1}'),
         IconButton(
-          visualDensity: VisualDensity.compact,
           icon: Icon(
             Icons.close,
             semanticLabel:

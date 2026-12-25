@@ -142,7 +142,6 @@ class UsageGauges extends StatelessWidget {
 
   Widget _row(IconData icon, String main, String? side, {Key? key}) => ListTile(
     key: key,
-    dense: true,
     leading: Icon(icon),
     title: Text(main),
     trailing: side == null

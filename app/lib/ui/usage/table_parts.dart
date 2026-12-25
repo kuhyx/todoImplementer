@@ -147,7 +147,6 @@ class RowSheet extends StatelessWidget {
       children: [
         for (final c in columns)
           ListTile(
-            dense: true,
             leading: Icon(columnGlyph(c), semanticLabel: c.label),
             title: SelectableText(c.show(row)),
           ),

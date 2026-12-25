@@ -32,7 +32,6 @@ class OverrideButton extends StatelessWidget {
         key: const Key('override'),
         tooltip: value.isOn ? 'default model: changed' : 'default model',
         isSelected: value.isOn,
-        color: value.isOn ? AppPalette.accent : null,
         icon: const Icon(Icons.auto_mode),
         onPressed: () => showModalBottomSheet<void>(
           context: context,
