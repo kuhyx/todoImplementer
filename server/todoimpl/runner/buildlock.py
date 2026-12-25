@@ -71,8 +71,13 @@ WAITS = ("timeout", "tail")
 WAIT_SOURCE = "waitshim.sh"
 # Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took
 # 475 s of CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB
-# code cache, which R8 overflows ("Out of space in CodeCache").
-GRADLE_JVM = "-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"
+# code cache, which R8 overflows ("Out of space in CodeCache"). The heap starts at 2 GB: grown
+# from 256 MB to 1.5 GB, with one GC thread, it stopped diet-guard's build 190 times, 7.3 of its 49 s. Now 68 times,
+# 1.5 s, for 0.5-0.7 GB more RAM; the limit stays 3 GB (55e0bf5f).
+GRADLE_JVM = (
+    "-Xmx3g -Xms2g -Xmn1g -XX:MetaspaceSize=512m -XX:+UseParallelGC -XX:ParallelGCThreads=4"
+    " -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"
+)
 # Build tuning for every turn: no Gradle daemon left behind, bounded workers and heap, four cargo jobs.
 TUNING = {
     "GRADLE_OPTS": f'-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs="{GRADLE_JVM}"',
