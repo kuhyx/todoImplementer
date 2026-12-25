@@ -288,6 +288,7 @@ class _SessionSheetState extends State<SessionSheet> {
                     ShowAllButton(
                       prefix: 'session',
                       all: _all,
+                      marked: s.turnFailed || s.continuedBy != null,
                       onTap: () => setState(() => _all = !_all),
                     ),
                   ],

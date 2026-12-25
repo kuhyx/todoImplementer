@@ -23,11 +23,15 @@ class ActionBar extends StatefulWidget {
     required this.actions,
     required this.onRun,
     this.onRefused,
+    this.marked = const {},
     super.key,
   });
 
   /// What the server offers.
   final List<CardAction> actions;
+
+  /// Ids with a dot: they answer what the card waits for.
+  final Set<String> marked;
 
   /// Runs an enabled action.
   final ActionTap onRun;
@@ -68,6 +72,7 @@ class _ActionBarState extends State<ActionBar> {
           locked: _busy != null,
           onRun: () => _run(a),
           onRefused: widget.onRefused,
+          marked: widget.marked.contains(a.id),
         ),
       if (_busy != null) LoadProgress(_load),
     ],
@@ -145,8 +150,10 @@ class _ActionButton extends StatelessWidget {
     required this.locked,
     required this.onRun,
     this.onRefused,
+    this.marked = false,
   });
 
+  final bool marked;
   final CardAction action;
   final LoadSteps? load;
   final bool locked;
@@ -159,7 +166,7 @@ class _ActionButton extends StatelessWidget {
     final live = a.enabled && !locked;
     final icon = switch (load) {
       final load? => LoadRing(load),
-      null => Icon(actionIcon(a.id)),
+      null => Badge(isLabelVisible: marked, child: Icon(actionIcon(a.id))),
     };
     final button = IconButton(
       key: ValueKey('action-${a.id}'),

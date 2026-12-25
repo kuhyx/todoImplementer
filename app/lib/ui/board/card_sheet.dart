@@ -139,11 +139,7 @@ class _CardSheetState extends State<CardSheet> {
   void _moved() {
     final tasks = widget.live?.value?.tasks ?? const <TaskCard>[];
     final now = tasks.where((t) => t.id == widget.card.id).firstOrNull;
-    if (now == null) return;
-    final same =
-        promptOf(now) == promptOf(_card) &&
-        CardWhy.said(now) == CardWhy.said(_card);
-    if (!same) unawaited(_load());
+    if (now != null && asksAnew(now, _card)) unawaited(_load());
   }
 
   /// Reads the card's detail: its session (for the transcript) and note.
@@ -298,6 +294,7 @@ class _CardSheetState extends State<CardSheet> {
           ],
           onRun: _run,
           onRefused: _refused,
+          marked: slim ? answersOf(card) : const {},
         ),
         if (card.umbrella != null)
           IconButton(
@@ -382,7 +379,7 @@ class _CardSheetState extends State<CardSheet> {
                           MoreButton(
                             prefix: 'sheet',
                             open: _more,
-                            alert: card.needs?.text ?? '',
+                            alert: alertOf(card),
                             onTap: () => setState(() => _more = !_more),
                           ),
                       ],

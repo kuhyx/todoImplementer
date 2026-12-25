@@ -28,6 +28,7 @@ Future<FakeRelay> _open(
   String status = 'backlog',
   String? current,
   Json? needs = _needs,
+  List<Json> more = const [],
 }) async {
   pixel6a(tester);
   final c = card(
@@ -36,6 +37,7 @@ Future<FakeRelay> _open(
     actions: [
       action('send'),
       action('stop'),
+      ...more,
       {
         ...action('effort', value: 'high'),
         'choices': [
@@ -126,6 +128,28 @@ void main() {
     expect(_key('sheet-needs'), findsOne);
     expect(find.text('stuck: Trust this?'), findsOne);
     expect(find.text('do it'), findsNothing); // still slim
+  });
+
+  bool dot(WidgetTester tester, Finder on) => tester
+      .widgetList<Badge>(find.descendant(of: on, matching: find.byType(Badge)))
+      .any((b) => b.isLabelVisible);
+
+  testWidgets('[ff515a6f] no dot on more when nothing in there answers the '
+      'need', (tester) async {
+    await _open(tester, status: 'needs_you');
+    expect(dot(tester, _key('sheet-more')), isFalse);
+  });
+
+  testWidgets('[ff515a6f] the dot leads to the button that answers', (
+    tester,
+  ) async {
+    await _open(tester, status: 'needs_you', more: [action('start')]);
+    expect(dot(tester, _key('sheet-more')), isTrue);
+    await tester.tap(_key('sheet-more'));
+    await tester.pumpAndSettle();
+    expect(dot(tester, _key('sheet-more')), isFalse);
+    expect(dot(tester, find.byKey(const ValueKey('action-start'))), isTrue);
+    expect(dot(tester, find.byKey(const ValueKey('action-stop'))), isFalse);
   });
 
   testWidgets('more opens chips and actions, show all brings the rest back, '

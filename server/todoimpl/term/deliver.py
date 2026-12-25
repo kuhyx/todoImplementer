@@ -18,11 +18,17 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 
+# The shell would eat the message: one kuhy sent never reached claude (a5f05d17-0, 2026-12-25).
+SHELL_ASKS = "its terminal asks a yes or no first: tap Allow or Deny, then send again"
+
+
 def deliver(st: RunState, run_dir: Path, card: str, text: str) -> None:
     """Paste `text` into the live session, or resume with it one that takes no typing.
 
-    Raises RuntimeError when tmux refuses or no session exists.
+    Raises RuntimeError when tmux refuses, no session exists or a shell's question is up.
     """
+    if asking.shell(host.screen(card)) is not None:
+        raise RuntimeError(SHELL_ASKS)
     with held.LOCK:
         pending = capped.pending(status.read_term(run_dir).get("session_id"))
         if pending or held.texts(run_dir) or revive.starting(run_dir, card, time.time()):

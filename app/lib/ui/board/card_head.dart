@@ -10,6 +10,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart' show cardStatusIcon;
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/part_edit.dart';
+import 'package:todo_implementer/ui/board/prompt_buttons.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// Why the card waits for kuhy, in words under the meta line (kuhy,
@@ -128,3 +129,8 @@ class CardHead extends StatelessWidget {
     ],
   );
 }
+
+/// The board's [now] asks or says something the open sheet's [shown] does not.
+bool asksAnew(TaskCard now, TaskCard shown) =>
+    promptOf(now) != promptOf(shown) ||
+    CardWhy.said(now) != CardWhy.said(shown);

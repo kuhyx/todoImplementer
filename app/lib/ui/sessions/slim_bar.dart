@@ -7,8 +7,10 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Opens and closes the panel over the bar; a dot on it says something in
-/// there wants kuhy ([alert], its words for the screen reader).
+/// Opens and closes the panel over the bar; a dot on it says a button in
+/// there answers what waits ([alert], its words for the screen reader). Once
+/// open the dot is on that button (kuhy, 2026-12-25: "it looks like call to
+/// action but there is no actipn").
 class MoreButton extends StatelessWidget {
   /// Creates the button; its key is `[prefix]-more`.
   const new({
@@ -42,7 +44,7 @@ class MoreButton extends StatelessWidget {
       tooltip: 'more',
       onPressed: onTap,
       icon: Badge(
-        isLabelVisible: alert.isNotEmpty,
+        isLabelVisible: alert.isNotEmpty && !open,
         child: Icon(open ? Icons.expand_more : Icons.more_vert),
       ),
     ),
@@ -56,6 +58,7 @@ class ShowAllButton extends StatelessWidget {
     required this.prefix,
     required this.all,
     required this.onTap,
+    this.marked = false,
     super.key,
   });
 
@@ -64,6 +67,9 @@ class ShowAllButton extends StatelessWidget {
 
   /// Everything shows.
   final bool all;
+
+  /// What waits is in what it shows: the dot is on it until then.
+  final bool marked;
 
   /// Toggles it.
   final VoidCallback onTap;
@@ -79,7 +85,10 @@ class ShowAllButton extends StatelessWidget {
       tooltip: 'all',
       isSelected: all,
       onPressed: onTap,
-      icon: Icon(all ? Icons.visibility : Icons.visibility_off_outlined),
+      icon: Badge(
+        isLabelVisible: marked && !all,
+        child: Icon(all ? Icons.visibility : Icons.visibility_off_outlined),
+      ),
     ),
   );
 }

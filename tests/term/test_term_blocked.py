@@ -8,12 +8,13 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from todoimpl.board import actions
 from todoimpl.board.needs import needs
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status, compute
 from todoimpl.newtask.service import twin
-from todoimpl.term import asking, status, trust
+from todoimpl.term import asking, deliver, host, status, trust
 
 NOW = 1_797_000_000.0
 DIALOG = """
@@ -81,6 +82,13 @@ def test_a5f05d17_a_shells_yes_or_no_has_buttons(tmp_path: Path) -> None:
     assert "Open in terminal" not in found.text
     offered = actions._needs_you(run, None, None, actions.Action("cancel", "Cancel"))  # noqa: SLF001
     assert [(a.id, a.value) for a in offered[:2]] == [("allow", ask.id), ("deny", ask.id)]
+
+
+def test_a_message_is_refused_while_a_shell_asks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(host, "screen", lambda _card: UPDATE)
+    monkeypatch.setattr(deliver, "_now", lambda *_a: pytest.fail("the shell would eat it"))
+    with pytest.raises(RuntimeError, match="tap Allow or Deny"):
+        deliver.deliver(RunState(task_id="a5f05d17-0", stage="term"), tmp_path, "a5f05d17-0", "hi")
 
 
 def test_a_shells_question_that_was_answered_is_none() -> None:
