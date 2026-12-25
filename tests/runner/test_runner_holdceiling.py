@@ -76,6 +76,10 @@ def _tick_until(ceiling: holdceiling.Ceiling, check: Any, what: str) -> None:
 
 
 def _popen(argv: list[str], env: dict[str, str], tmp_path: Path, **kw: Any) -> subprocess.Popen[str]:
+    if "/gatecap.slice/" in Path("/proc/self/cgroup").read_text():
+        # In a git hook the wrapper takes no lock (`in_gate`), so the fake build starts outside the hook's slice.
+        scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=other.slice"]
+        argv = [*scope, str(buildlock.ensure(buildlock.root()) / argv[0]), *argv[1:]]
     return subprocess.Popen(argv, env=env, stderr=subprocess.PIPE, text=True, **kw)
 
 
@@ -115,6 +119,28 @@ def test_t2166_a_busy_holder_keeps_the_lock(env: dict[str, str], tmp_path: Path)
     assert [t.state for t in buildqueue.listing(buildlock.root())] == ["held"]
     assert busy.wait(timeout=20) == 0
     assert sink.events == []
+
+
+@pytest.mark.parametrize(("wake", "cut"), [(56, True), (200_000, False)])
+def test_dc295de0_a_hung_tester_that_wakes_every_two_minutes_is_idle(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wake: int, cut: bool
+) -> None:
+    """A hung `flutter_tester` moved 56 bytes every 120 s, so its slot was never taken back; a real read counts."""
+    now = 0.0
+    cuts: list[float] = []
+    ceiling = holdceiling.Ceiling(Sink())
+    monkeypatch.setattr(holdceiling.time, "monotonic", lambda: now)
+    monkeypatch.setattr(
+        holdceiling, "_sample", lambda _pid: (1.0, 1000 + wake * int(now // 100), frozenset({7, 8}), False)
+    )
+    monkeypatch.setattr(ceiling, "_cut", lambda _head, _base: cuts.append(now))
+    head = buildqueue.Ticket.__new__(buildqueue.Ticket)
+    object.__setattr__(head, "seq", 1)
+    object.__setattr__(head, "pid", 7)
+    while now < 600 and not cuts:
+        ceiling._look(head, tmp_path)
+        now += 10
+    assert cuts == ([120.0] if cut else [])
 
 
 def test_t2166_a_card_less_holder_is_named_by_its_run_dir_and_a_bare_sink_only_logs(

@@ -5,7 +5,7 @@ other card queued for 18-21 min. Every `every` s the server samples the holding 
 all below it): CPU ticks, bytes read and written, the set of pids and any process in disk sleep. When nothing
 moves for `quiet` s it sends SIGUSR1 to the wrapper, which lets go of the lock and its ticket while the tool
 runs on (never killed), and the holder's card hears it as an activity event (its `events.jsonl`). A holder
-that uses CPU, does I/O or starts processes is never cut. Skipped: the server's own checks (`buildlock.held`,
+that uses CPU, does I/O or starts processes is never cut; a trace of either (`TRACE`, `IO_TRACE`) is no work. Skipped: the server's own checks (`buildlock.held`,
 the server's pid; they have their own timeouts) and a ticket whose pid is no buildlock.sh.
 """
 
@@ -28,6 +28,7 @@ PROC = Path("/proc")
 QUIET = 120.0
 EVERY = 10.0
 TRACE = 0.01  # CPU seconds per second that still count as doing nothing (1 %)
+IO_TRACE = 100.0  # bytes per second that do, too: a hung flutter_tester wakes every 120 s and moves 56 (dc295de0)
 CPU_FIELDS = slice(11, 15)  # utime stime cutime cstime, after the `)` that closes the command name
 TICK = os.sysconf("SC_CLK_TCK")
 
@@ -194,11 +195,12 @@ class Ceiling:
     def _look(self, head: buildqueue.Ticket, base: Path) -> None:
         cpu, io, pids, disk = _sample(head.pid)
         now, seen = time.monotonic(), self._seen.get(head.seq)
-        moved = seen is None or disk or pids != seen.pids or io != seen.io
-        if moved or seen is None or cpu - seen.cpu > TRACE * max(now - seen.at, 0.1):
+        moved = seen is None or disk or pids != seen.pids
+        gap = 0.1 if seen is None else max(now - seen.at, 0.1)
+        if moved or seen is None or cpu - seen.cpu > TRACE * gap or io - seen.io > IO_TRACE * gap:
             self._seen[head.seq] = _Seen(head.seq, cpu, io, pids, now, now)
             return
-        seen.cpu, seen.at = cpu, now
+        seen.cpu, seen.io, seen.at = cpu, io, now
         if now - seen.quiet_since >= self.quiet:
             del self._seen[head.seq]
             self._cut(head, base)

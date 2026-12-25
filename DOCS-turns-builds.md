@@ -40,6 +40,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   sleep, and it sends the wrapper SIGUSR1: the wrapper lets go of the lock and ticket, the tool runs on unkilled,
   and the card (or the run dir the wrapper works in) gets a `system` activity event. The server's own checks
   and a pid that is no buildlock.sh are skipped.
+  - A stuck test wakes up each 2 min.
+  - The board sees no work in that.
 - No touching by hand (T2167): the standing prompt forbids it, and a `flock` guard shim (in
   `buildlock_queue.sh`, sourced by the wrapper) queues it: a blocking flock on build.lock (a path or an fd, as
   phone_deploy's `board_lock_first` holds it for a deploy) takes a ticket and waits its turn, `flock -n` fails
