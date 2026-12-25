@@ -214,12 +214,17 @@ def test_room_is_the_least_left_under_any_cap_above(tmp_path: Path, monkeypatch:
 
 
 def test_the_wrapper_and_the_board_see_the_same_room(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The limits a call shares with others: its own capped.sh cap counts only for the parts (e9e53159)."""
     monkeypatch.delenv(flutter_parts.ROOM_VAR)
+    lines = Path("/proc/self/cgroup").read_text().splitlines()
+    shared = Path(next((line[3:] for line in lines if line.startswith("0::")), "/"))
+    while shared.name.startswith("capped-"):  # `make test` runs under capped.sh
+        shared = shared.parent
 
     def near() -> bool:  # other programs take and give memory between the two looks
         ask = ["bash", "-c", f'source "{QUEUE_SH}"; room; echo "$ROOM"']
         shell = int(subprocess.run(ask, capture_output=True, text=True, check=True).stdout)
-        return shell > 0 and abs(shell - flutter_parts.room()) < 300
+        return shell > 0 and abs(shell - flutter_parts.room(str(shared))) < 300
 
     _until(near, "the same room in both")
 

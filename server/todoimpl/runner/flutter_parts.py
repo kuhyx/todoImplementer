@@ -206,7 +206,7 @@ def _report(texts: list[str], codes: list[int]) -> int:
 def room(cgroup: str | None = None) -> int:
     """Return the MB a build may use: the PC's available memory, or less under a nearer cgroup cap.
 
-    The same sum as `room` in buildlock_queue.sh. `cgroup` is this process's own when none is given.
+    As `room` in buildlock_room.sh, plus the call's own cap. `cgroup`: by default this process's own.
     """
     if pinned := os.environ.get(ROOM_VAR):
         return int(Path(pinned).read_text(encoding="utf-8"))
