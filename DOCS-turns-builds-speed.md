@@ -53,14 +53,19 @@
 - All tests can share one `flutter_test_config.dart`.
 - Two of these files turn this mode off.
 - It cuts a set of 80 or more files here too.
-- Each part writes its own coverage file.
-- `flutter_parts.py` adds them up into the one you asked for.
+- One run of `flutter` does all the parts.
+- So the PC builds the shared code once.
+- Each part had its own `flutter` run before.
+- A full PC had room for two of them.
+- The 262 files of `tutor` took `71 s` that way. They now take `50 s`.
+- A big set does not need the flag for this mode.
+- `--name` and `--plain-name` turn that off.
 - `--branch-coverage` and `--merge-coverage` keep a run whole.
 - Shared state breaks some tests.
 - For them the line reads `# buildlock: coverage-parts`.
 - Then each test file has its own program.
 - `flutter_parts.py` still cuts the set into parts.
-- `screen-locker` has that line.
+- Each part writes its own coverage file, and it adds them up.
 
 ## `flutter_warm.py` keeps the built packages
 

@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 STORE = "flutter-seeds"
-# Seeds, by last use, about 110 MB each. A repo has one per mode (plain, --coverage) and pubspec version: with 8 kept,
+# Seeds, by last use, about 110 MB each. A repo has one per mode (the faster one or not) and pubspec version: with 8 kept,
 # ten repos pushed each other's out and compiled everything again (dc295de0).
 KEPT = 24
 LOOK = 0.5  # seconds between two looks at the running compilers
@@ -38,7 +38,7 @@ COMPILED = ("--dart-define", "-D", "--flavor", "--enable-experiment")  # options
 BROKEN = re.compile(r"Compilation failed|compiler (?:has )?(?:crashed|terminated|exited)|Unhandled exception")
 
 
-def _key(rest: list[str], *, coverage: bool) -> tuple[str, list[Path]] | None:
+def _key(rest: list[str], *, fast: bool) -> tuple[str, list[Path]] | None:
     """Return the name of this run's seed, and the folders whose files may change in place; None when unsure."""
     try:
         config = json.loads(Path(".dart_tool/package_config.json").read_text(encoding="utf-8"))
@@ -53,7 +53,7 @@ def _key(rest: list[str], *, coverage: bool) -> tuple[str, list[Path]] | None:
     options = [
         f"{w} {after}" for w, after in zip(rest, [*rest[1:], ""], strict=True) if w.startswith(COMPILED)
     ]
-    text = json.dumps([coverage, named, options, config.get("flutterVersion"), kept])
+    text = json.dumps([not fast, named, options, config.get("flutterVersion"), kept])
     dirs = [
         Path(".dart_tool") / unquote(urlparse(root).path) for root in own
     ]  # (an absolute one stays as it is)
@@ -75,16 +75,16 @@ def _oldest(dirs: list[Path]) -> float:
 class Seeds(threading.Thread):
     """The seed of one run in parts: put down before it, looked up while it compiles, kept after it."""
 
-    def __init__(self, builds: list[Path], rest: list[str], *, coverage: bool) -> None:
+    def __init__(self, builds: list[Path], rest: list[str], *, fast: bool) -> None:
         """Put the seed, if there is one, into each of the parts' build dirs `builds`."""
         super().__init__(daemon=True)
         self.began = time.time()
         self.builds = builds
-        self.coverage = coverage
+        self.fast = fast  # --experimental-faster-testing
         self.name = ""  # of flutter's file
         self.put: list[Path] = []
         self.home: Path | None = None
-        if (found := _key(rest, coverage=coverage)) is None:
+        if (found := _key(rest, fast=fast)) is None:
             return
         self.home = Path(__file__).parent / STORE / found[0]
         seed = next(iter(self.home.glob("*.dill")), None)
@@ -99,7 +99,7 @@ class Seeds(threading.Thread):
             self._clear()
 
     def _at(self, build: Path, name: str) -> Path:
-        return (build / "test_cache" / build if self.coverage else build) / name
+        return (build if self.fast else build / "test_cache" / build) / name
 
     def _copy(self, source: Path, to: Path, when: float) -> None:
         if to.exists():
@@ -123,9 +123,8 @@ class Seeds(threading.Thread):
 
     def run(self) -> None:
         """Look for this run's compilers until one names its seed."""
-        ours = {
-            str(self._at(build, "")) for build in self.builds[1:]
-        }  # (a `flutter run` uses the first, `build`)
+        # (a `flutter run` looks in `build`, where the first part of a faster run has its seed too)
+        ours = {str(self._at(build, "")) for build in self.builds[self.fast :]}
         while self.home and not self.name:
             time.sleep(LOOK)
             for process in Path("/proc").glob("[0-9]*"):
@@ -145,7 +144,7 @@ class Seeds(threading.Thread):
             if self.home and any(codes) and any(BROKEN.search(text) for text in texts):
                 shutil.rmtree(self.home, ignore_errors=True)
             elif self.home and self.name and not any(codes) and not (self.home / self.name).exists():
-                made = [self._at(b, self.name) if self.coverage else b / OWN_PROGRAM for b in self.builds]
+                made = [b / OWN_PROGRAM if self.fast else self._at(b, self.name) for b in self.builds]
                 biggest = max((m for m in made if m.exists()), key=lambda m: m.stat().st_size, default=None)
                 if biggest:
                     old = list(self.home.glob("*.dill"))

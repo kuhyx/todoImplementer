@@ -35,7 +35,7 @@ room() {
 }
 
 # is_tests WORDS: true for a `flutter test` of a suite: flutter_parts.py runs it as 2 to 4 flutter runs of 2.5 GB
-# each. One that names its test files is one run and takes up to 2 GB (measured 2026-12-24), like other builds.
+# each, or as one run of up to 4.6 GB. One that names its test files is one run and takes up to 2 GB (measured 2026-12-24), like other builds.
 is_tests() {
 	local words='(^|[ (/])flutter ([^)]* )?test([ )]|$)'
 	[[ "$1" =~ $words && "$1" != *_test.dart* ]]
@@ -47,6 +47,7 @@ grown() {
 }
 
 RUN_MB=2500       # MB one flutter run of a test in parts takes (flutter_parts.PART_MB)
+SHARED_MB=4600    # MB of the one run whose parts share a compiler (flutter_parts: COMPILER_MB + 4 * TESTER_MB)
 BOARD_GROWS=120   # s a board check counts as growing: its ticket names the server, whose tree is not the build's
 TOOK=0 RUNS=0     # took sets both
 
@@ -91,6 +92,7 @@ held_grows() {
 	if [[ ! "$since" > "$young" ]]; then
 		most=3000
 		((RUNS > 1)) && most=$((RUNS * RUN_MB))
+		((RUNS == 1)) && most="$SHARED_MB"
 	fi
 	echo $((most > TOOK ? most - TOOK : 0))
 }

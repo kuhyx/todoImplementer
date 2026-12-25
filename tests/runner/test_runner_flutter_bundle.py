@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -75,19 +76,49 @@ def test_562f5735_a_file_without_a_widget_test_keeps_the_real_network_in_a_bundl
 
 
 @pytest.mark.parametrize("asked", [[], ["--coverage-path", "out/x.info"], ["--coverage-path=out/x.info"]])
-def test_a_big_coverage_run_adds_up_the_counts_of_its_parts(package: Path, asked: list[str]) -> None:
+def test_a_big_coverage_run_is_one_run_of_a_generated_file_per_part(package: Path, asked: list[str]) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    (package / "out").mkdir()
     put_files(package, 2 * flutter_parts.FILES_PER_PART)
     done, runs = run(package, "flutter", "test", "--coverage", *asked)
     assert done.returncode == 0
-    assert len(runs) == 2
+    assert len(runs) == 1, "each run more is a compiler more"
+    assert len(runs[0]["files"]) == 2
+    assert runs[0]["argv"][:-2][-1] == "--concurrency=2"
+    assert [w for w in runs[0]["argv"] if "out/x.info" in w] == asked[-1:], "flutter adds the parts up itself"
     called = "".join((package / f).read_text() for r in runs for f in r["files"])
     for n in range(2 * flutter_parts.FILES_PER_PART):
         assert called.count(f"group('test/ui/a{n:03}_test.dart'") == 1
-    written = (package / ("out/x.info" if asked else "coverage/lcov.info")).read_text()
-    assert "SF:lib/all.dart\nDA:3,4\nDA:12,0\nLF:2\nLH:1\nend_of_record\n" in written
-    assert written.count("SF:lib/own") == 2
-    assert written.count("SF:lib/all.dart") == 1
+
+
+@pytest.mark.parametrize(("room", "parts"), [(100_000, 4), (4_000, 3), (3_000, 2), (0, 2)])
+def test_e9dfd767_the_parts_of_a_plain_run_share_one_compiler(package: Path, room: int, parts: int) -> None:
+    Path(os.environ[flutter_parts.ROOM_VAR]).write_text(f"{room}\n")
+    lines = "# buildlock: one-compile\n# buildlock: one-bundle-coverage\n# buildlock: files-per-part=5\n"
+    (package / "dart_test.yaml").write_text(lines)
+    put_files(package, 20)
+    done, runs = run(package, "flutter", "test")
+    assert done.returncode == 0
+    assert len(runs) == 1
+    assert "--experimental-faster-testing" not in runs[0]["argv"], "that mode has one tester"
+    assert f"--concurrency={parts}" in runs[0]["argv"]
+    assert len(runs[0]["files"]) == parts
+    called = "".join((package / f).read_text() for f in runs[0]["files"])
+    assert all(called.count(f"group('test/ui/a{n:03}_test.dart'") == 1 for n in range(20))
+    assert f"({parts} parts side by side)" in done.stdout
+
+
+@pytest.mark.parametrize("why", ["a name", "a golden", "a small suite"])
+def test_a_plain_run_that_cannot_share_a_compiler_stays_in_the_faster_mode(package: Path, why: str) -> None:
+    lines = "# buildlock: one-compile\n# buildlock: one-bundle-coverage\n# buildlock: files-per-part=5\n"
+    (package / "dart_test.yaml").write_text(lines)
+    put_files(package, 9 if why == "a small suite" else 10)
+    if why == "a golden":
+        (package / "test/ui/a003_test.dart").write_text("matchesGoldenFile\n")
+    _, runs = run(package, "flutter", "test", *(["--plain-name=x"] if why == "a name" else []))
+    assert len(runs) == (1 if why == "a small suite" else 2)
+    assert all("--experimental-faster-testing" in r["argv"] for r in runs)
+    assert not any("build/bundle" in f for r in runs for f in r["files"])
 
 
 def test_a_branch_coverage_run_stays_one_program(package: Path) -> None:
@@ -98,14 +129,18 @@ def test_a_branch_coverage_run_stays_one_program(package: Path) -> None:
     assert len(runs[0]["files"]) == 1
 
 
-def test_coverage_parts_keep_each_file_its_own_program(package: Path) -> None:
+@pytest.mark.parametrize("asked", [[], ["--coverage-path", "out/x.info"], ["--coverage-path=out/x.info"]])
+def test_coverage_parts_keep_each_file_its_own_program(package: Path, asked: list[str]) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: coverage-parts\n")
     put_files(package, 2 * flutter_parts.FILES_PER_PART)
-    done, runs = run(package, "flutter", "test", "--coverage")
+    done, runs = run(package, "flutter", "test", "--coverage", *asked)
     assert done.returncode == 0
     assert "--experimental-faster-testing" not in runs[0]["argv"]
     assert sorted(f for r in runs for f in r["files"]) == [f"test/ui/a{n:03}_test.dart" for n in range(80)]
     assert len(runs) == 2
-    assert "SF:lib/all.dart\nDA:3,4\n" in (package / "coverage/lcov.info").read_text()
+    written = (package / ("out/x.info" if asked else "coverage/lcov.info")).read_text()
+    assert "SF:lib/all.dart\nDA:3,4\nDA:12,0\nLF:2\nLH:1\nend_of_record\n" in written
+    assert written.count("SF:lib/own") == 2
+    assert written.count("SF:lib/all.dart") == 1
     _, runs = run(package, "flutter", "test", "--coverage", "test/ui/a000_test.dart")
     assert [r["files"] for r in runs] == [["test/ui/a000_test.dart"]]

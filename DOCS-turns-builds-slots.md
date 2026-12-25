@@ -47,6 +47,7 @@ So a build now needs a free slot and free RAM.
   Its message shows the free RAM and the RAM it needs.
 - `flutter_parts.py` starts one run for each `2.5 GB` of free RAM.
   It starts two to four runs for a big set of tests.
+  The mode `one-bundle-coverage` needs only one run of `4.6 GB`.
   Next to a live build it counts only the RAM that build leaves.
 - Cards read the rule in `buildlock_room.sh` (`held_grows`).
   The board reads the same rule in `buildroom.py` (`grows`).

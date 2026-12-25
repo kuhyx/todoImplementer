@@ -8,9 +8,11 @@ own share of the files, flutter and build dir; below that the plain command runs
 A coverage run cannot use that mode: flutter compiles each test file on its own and writes each program to the
 disk: 26 files took 14 s, and 49-111 s on a busy disk (2637d18d). In a package that asks for it, one generated
 file calls the main() of every test file.
-A big suite gets one such file and one lcov file per part, and the counts are summed: tutor's 257 files took
-277 s as they were (f30d34f9). Tests that share state break in one program, so `# buildlock:
-coverage-parts` keeps a program per file and only cuts the suite (539d47e3).
+A big suite of such a package gets one generated file per part, with or without coverage, and one flutter run tests
+them side by side. Every part once had a flutter run and so a compiler of its own, 1.4 to 1.9 GB each: on a full PC
+only two fitted, and tutor's 262 files took 61 to 71 s. One compiler with four testers takes 3.9 GB, and 50 s from
+nothing (e9dfd767). Tests that share state break in one program, so `# buildlock: coverage-parts` keeps a
+program per file and only cuts the suite (539d47e3).
 
 Standard library only: buildlock.py copies this file, `BUNDLE`, `LCOV` and `WARM` next to the wrapper for the system python.
 """
@@ -32,13 +34,17 @@ from typing import Any
 
 FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 115 s at width 1, in 4 parts 47 s
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # (ee631500)
+BUNDLED = re.compile(r"^# buildlock: one-bundle-coverage$", re.MULTILINE)
 UNBUNDLED = re.compile(r"^# buildlock: coverage-parts$", re.MULTILINE)
+FAST = "--experimental-faster-testing"  # one compile, one tester; buildlock.sh adds it
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 BUNDLE = "flutter_bundle.py"  # writes the one file a coverage run compiles
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (2026-12-24: four parts took 10 GB)
+COMPILER_MB = 2000  # the compiler and flutter itself, when all parts share them (2026-12-25: 1.5 GB in tutor)
+TESTER_MB = 650  # each tester of such a run (tutor: 620)
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file, for the wrapper too
 SHARE_VAR = "TODOIMPL_BUILD_SHARE"  # MB left for it beside others; empty: alone
 CGROUPS = Path("/sys/fs/cgroup")
@@ -152,7 +158,7 @@ def _stale() -> bool:
     return any(p.exists() and p.stat().st_mtime > made for p in (Path("pubspec.yaml"), Path("pubspec.lock")))
 
 
-def _report(texts: list[str], codes: list[int]) -> int:
+def _report(texts: list[str], codes: list[int], parts: int) -> int:
     """Print each part's output and one closing line for all; return the exit code for all."""
     passed = skipped = failed = 0
     for text in texts:
@@ -169,7 +175,7 @@ def _report(texts: list[str], codes: list[int]) -> int:
     code = next((c for c in ran if c), 0) if ran else NO_TESTS
     verdict = "All tests passed!" if not code else "Some tests failed." if ran else "No tests ran."
     counts_ = f"+{passed}" + (f" ~{skipped}" if skipped else "") + (f" -{failed}" if failed else "")
-    print(f"{counts_}: {verdict} ({len(codes)} flutter runs side by side)", flush=True)
+    print(f"{counts_}: {verdict} ({parts} parts side by side)", flush=True)
     return code
 
 
@@ -208,19 +214,24 @@ def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program each for coverage, else as it is."""
     at = command.index("test") + 1
     split = _split(command[at:])
-    slow = SLOW_FILES.search(_asked())
+    asked = _asked()
+    slow = SLOW_FILES.search(asked)
     coverage = any(word.startswith("--coverage") for word in command[at:])
-    bundled = coverage and not UNBUNDLED.search(_asked())
+    # A test's name starts with its file's in a generated file, so a plain run that picks by name goes without one.
+    named = any(word.startswith(("--name", "--plain-name")) for word in command[at:])
+    bundled = not UNBUNDLED.search(asked) and (coverage or (bool(BUNDLED.search(asked)) and not named))
     parts = min(MAX_PARTS, len(split[1]) // (int(slow[1]) if slow else FILES_PER_PART)) if split else 0
     if any(word.startswith(("--branch-coverage", "--merge-coverage")) for word in command[at:]):
         parts = 0  # flutter_lcov.py knows line counts only
-    if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
-        parts = min(parts, max(2, min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20)) // PART_MB))
     bundle = _beside(BUNDLE)["bundle"]
-    if bundled:
+    if bundled and (coverage or parts > 1):
         one = bundle(split[1]) if split else None
-        if split is None or one is None or parts < 2:
+        if coverage and (split is None or one is None or parts < 2):
             os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
+        bundled = one is not None
+    if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
+        free = min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20))
+        parts = min(parts, max(2, (free - COMPILER_MB) // TESTER_MB if bundled else free // PART_MB))
     if split is None or parts < 2:
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
@@ -237,23 +248,25 @@ def main(command: list[str]) -> int:
 
     for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(number, stop)
+    shares, width = _share(files, parts), 1
+    if bundled:  # one compiler for all of them, which builds what they share once
+        shares, width = [[bundle(dealt) or dealt[0] for dealt in shares]], parts
+        rest = [word for word in rest if word != FAST]
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
-        outs = [Path(tmp) / str(part) for part in range(parts)]
-        builds = _claim(parts)
+        outs = [Path(tmp) / str(part) for part in range(len(shares))]
+        builds = _claim(len(shares))
         dirs = [Path(f"build/part{n}" if n else "build") for n in builds]
-        seeds = _beside(WARM)["Seeds"](dirs, rest, coverage=coverage)
-        for out, build, dealt in zip(outs, builds, _share(files, parts), strict=True):
+        seeds = _beside(WARM)["Seeds"](dirs, rest, fast=FAST in rest)
+        for out, build, dealt in zip(outs, builds, shares, strict=True):
             share = [str(f) for f in dealt]
-            if bundled:
-                share = [str(bundle(dealt) or dealt[0])]
-            if coverage:  # (the last path wins)
+            if coverage and len(shares) > 1:  # (the last path wins)
                 share.insert(0, f"--coverage-path={out}.info")
             with out.open("wb") as sink:
                 runs.append(
                     subprocess.Popen(
                         # One at a time (the last width wins): the files of a part share one thread anyway,
                         # and a test that waits a fixed real time only starves beside others.
-                        [*command[:at], *rest, "--concurrency=1", *share],
+                        [*command[:at], *rest, f"--concurrency={width}", *share],
                         stdin=subprocess.DEVNULL,
                         stdout=sink,
                         stderr=subprocess.STDOUT,
@@ -267,7 +280,7 @@ def main(command: list[str]) -> int:
             lcov["add_up"](written, lcov["asked"](rest))
         texts = [out.read_text(encoding="utf-8", errors="replace") for out in outs]
         seeds.finish(codes, texts)
-        return _report(texts, codes)
+        return _report(texts, codes, parts)
 
 
 if __name__ == "__main__":

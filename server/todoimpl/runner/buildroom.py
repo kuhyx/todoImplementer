@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .buildticket import SINCE
-from .flutter_parts import PART_MB
+from .flutter_parts import COMPILER_MB, MAX_PARTS, PART_MB, TESTER_MB
 
 if TYPE_CHECKING:
     from .buildticket import Ticket
@@ -69,7 +69,8 @@ def grows(found: Ticket) -> int:
         return most if found.since > _at(now - BOARD_GROWS) else 0
     used, runs = took(found.pid)
     if found.since <= _at(now - GROWS):
-        most = runs * PART_MB if runs > 1 else 3000
+        shared = COMPILER_MB + MAX_PARTS * TESTER_MB  # one run in parts: they share its compiler
+        most = {0: 3000, 1: shared}.get(runs, runs * PART_MB)
     return max(0, most - used)
 
 

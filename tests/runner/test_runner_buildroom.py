@@ -131,6 +131,31 @@ def test_a_test_in_parts_counts_with_its_most_for_as_long_as_it_runs(
         assert build.wait(timeout=15) == 0
 
 
+def test_e9dfd767_parts_that_share_a_compiler_count_as_one_bigger_run(
+    base: Path, env: dict[str, str], tmp_path: Path
+) -> None:
+    script = tmp_path / "flutter_parts.py"
+    script.write_text("import subprocess\nsubprocess.run(['sleep', '60'])\n")
+    most = flutter_parts.COMPILER_MB + flutter_parts.MAX_PARTS * flutter_parts.TESTER_MB
+    with subprocess.Popen([sys.executable, "-IS", str(script)]) as suite:
+        while not buildroom.took(suite.pid)[1]:
+            time.sleep(0.05)
+        used = buildroom.took(suite.pid)[0]
+        with _ticket(base, 1, "held", "flutter test", LONG_AGO, suite.pid) as other:
+            with _ticket(base, 2, "wait", "make") as own:
+                _pin(3000 + most - used - 50)
+                assert buildqueue._short(Path(own.name), [Path(other.name)])
+                _pin(3000 + most - used + 50)
+                assert not buildqueue._short(Path(own.name), [Path(other.name)])
+            _pin(3000 + most - used - 50)
+            build = _build(env, "cmake", "B")
+            time.sleep(0.8)
+            assert build.poll() is None
+            _pin(3000 + most - used + 50)
+            assert build.wait(timeout=15) == 0
+        subprocess.run(["pkill", "-P", str(suite.pid)], check=True)
+
+
 def test_a_suite_beside_another_build_gets_only_its_share(base: Path, env: dict[str, str], tmp_path: Path) -> None:
     executable(tmp_path / "fakebin/flutter", f'#!/bin/bash\necho "$TODOIMPL_BUILD_SHARE" >{tmp_path}/share\n')
     _pin(9000)

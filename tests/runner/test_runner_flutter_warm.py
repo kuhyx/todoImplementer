@@ -20,15 +20,15 @@ from pathlib import Path
 config = os.environ.get("XDG_CONFIG_HOME")
 build = Path(json.load(open(config + "/settings"))["build-dir"] if config else "build")
 says = os.environ["PROBE_SAYS"]
-cover = "--coverage" in sys.argv
-seed = (build / "test_cache" / build if cover else build) / "abc.cache.dill.track.dill"
-if cover:
+fast = "--experimental-faster-testing" in sys.argv
+seed = (build if fast else build / "test_cache" / build) / "abc.cache.dill.track.dill"
+if not fast:
     seed = seed.absolute()
 with open(os.environ["PROBE_LOG"], "a") as log:
     found = [seed.read_text(), seed.stat().st_mtime] if seed.exists() else None
     print(json.dumps(found), file=log)
 subprocess.run([sys.executable, "-c", "import time; time.sleep(1.2)", "--initialize-from-dill", str(seed)])
-program = seed if cover else build / "isolate_spawning_tester/child_test_isolate_spawner.dill"
+program = build / "isolate_spawning_tester/child_test_isolate_spawner.dill" if fast else seed
 program.parent.mkdir(parents=True, exist_ok=True)
 program.write_text(f"compiled in {{os.getcwd()}}")
 print(says)
@@ -56,9 +56,8 @@ def _package(at: Path, version: str = "1.2.3") -> Path:
     }
     (at / "app/pubspec.yaml").write_text("name: app\nversion: 1.0.0+1\n")
     (at / "app/.dart_tool/package_config.json").write_text(json.dumps(config))
-    (at / "app/dart_test.yaml").write_text(
-        "# buildlock: one-compile\n# buildlock: one-bundle-coverage\n# buildlock: files-per-part=5\n"
-    )
+    lines = "# buildlock: one-compile\n# buildlock: coverage-parts\n# buildlock: files-per-part=5\n"
+    (at / "app/dart_test.yaml").write_text(lines)
     for n in range(10):
         (at / f"app/test/a{n}_test.dart").write_text("void main() {}\n")
     return at / "app"
@@ -75,7 +74,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _run(package: Path, *options: str, says: str = "") -> list[list | None]:
-    """Run the package's tests through the wrapper; return the seed each part found: its text and its time."""
+    """Run the package's tests through the wrapper; return the seed each compiler found: its text and its time."""
     shims = buildlock.ensure(buildlock.root())
     log = package.parent / "probe.log"
     log.unlink(missing_ok=True)
@@ -86,9 +85,7 @@ def _run(package: Path, *options: str, says: str = "") -> list[list | None]:
     argv = ["flutter", "test", *options]
     done = subprocess.run(argv, cwd=package, env=env, check=False, capture_output=True, text=True, timeout=30)
     assert done.returncode == (says != ""), done.stderr
-    found = [json.loads(line) for line in log.read_text().splitlines()]
-    assert len(found) == 2
-    return found
+    return [json.loads(line) for line in log.read_text().splitlines()]
 
 
 def _kept() -> list[Path]:
@@ -112,6 +109,16 @@ def test_1b05a45d_a_run_in_another_worktree_starts_from_what_a_green_one_compile
     left = list(second.glob("build/**/*.track.dill"))
     assert [p.read_text() for p in left] == [f"compiled in {second}"] * (2 if options else 0)  # flutter's own
     assert _kept()[0].read_text() == f"compiled in {first}"
+
+
+def test_e9dfd767_parts_that_share_a_compiler_share_the_seed_of_a_coverage_run(home: Path) -> None:
+    first, second = _package(home / "one"), _package(home / "two")
+    for package in (first, second):
+        lines = (package / "dart_test.yaml").read_text().replace("coverage-parts", "one-bundle-coverage")
+        (package / "dart_test.yaml").write_text(lines)
+    assert _run(first, "--coverage") == [None]
+    assert [text for text, _ in _run(second)] == [f"compiled in {first}"]
+    assert len(_kept()) == 1
 
 
 def test_a_run_with_another_pub_package_or_mode_starts_from_nothing(home: Path) -> None:
