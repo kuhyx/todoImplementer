@@ -37,6 +37,12 @@ void main() {
     expect(find.byType(Text), findsNothing);
     await tester.longPress(find.byKey(const Key('build-error')));
     expect(copied.single, contains('Bad state: board broke'));
+    // The whole tile takes the long press, not only its glyph.
+    await tester.longPressAt(
+      tester.getTopLeft(find.byKey(const Key('build-error'))) +
+          const Offset(4, 4),
+    );
+    expect(copied, hasLength(2));
   });
 
   test('errorText names the widget when Flutter knows it', () {

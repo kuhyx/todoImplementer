@@ -107,19 +107,13 @@ class _ThumbState extends State<NoteThumb> {
     () => loadNoteImage(widget.relay, widget.image),
   );
 
-  Future<void> _open(Uint8List bytes) => showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog.fullscreen(
-      // one-look: the full-screen photo viewer stays dark behind the picture
-      backgroundColor: AppPalette.ink,
-      child: GestureDetector(
-        onTap: () => Navigator.of(ctx).pop(),
-        child: InteractiveViewer(
-          maxScale: 8,
-          child: Center(
-            child: Image.memory(bytes, semanticLabel: widget.image.file),
-          ),
-        ),
+  // A tap on the picture closes it again, as the button of the viewer does.
+  Future<void> _open(Uint8List bytes) => showPhoto(
+    context,
+    child: Builder(
+      builder: (viewer) => AppTap(
+        onTap: () => Navigator.of(viewer).pop(),
+        child: Image.memory(bytes, semanticLabel: widget.image.file),
       ),
     ),
   );
@@ -140,26 +134,22 @@ class _ThumbState extends State<NoteThumb> {
             color: AppPalette.danger,
           );
         }
-        final thumb = ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            cacheWidth: (widget.size * 3).round(),
-            semanticLabel: widget.image.file,
-          ),
+        final picture = Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          cacheWidth: (widget.size * 3).round(),
+          semanticLabel: widget.image.file,
         );
         if (!widget.zoom) {
-          return KeyedSubtree(
+          return AppPhoto(
             key: ValueKey('tile-image-${widget.image.path}'),
-            child: thumb,
+            child: picture,
           );
         }
-        return AppCard(
+        return AppPhoto(
           key: ValueKey('note-image-${widget.image.path}'),
           onTap: () => _open(bytes),
-          padding: EdgeInsets.zero,
-          child: thumb,
+          child: picture,
         );
       },
     ),

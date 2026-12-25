@@ -3,6 +3,7 @@
 library;
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
@@ -64,7 +65,22 @@ void main() {
     await tester.tap(thumb);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    final full = find.descendant(
+      of: find.byType(InteractiveViewer),
+      matching: find.byType(Image),
+    );
+    // A test decodes a picture only on real time; before that it has no size.
+    await tester.runAsync(
+      () => precacheImage(
+        tester.widget<Image>(full).image,
+        tester.element(full),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(full).isEmpty, isFalse);
     await tester.tap(find.byType(InteractiveViewer));
+    // The viewer also takes a double tap, so a single one counts after it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
   });

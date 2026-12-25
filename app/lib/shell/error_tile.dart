@@ -28,12 +28,13 @@ class ErrorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = errorText(details);
-    return ColoredBox(
-      color: context.shade(AppPalette.ink),
-      child: GestureDetector(
-        key: const Key('build-error'),
-        behavior: HitTestBehavior.opaque,
-        onLongPress: () => Clipboard.setData(ClipboardData(text: text)),
+    // The fill is inside the tap: it makes the whole tile take the long press.
+    return AppTap(
+      key: const Key('build-error'),
+      onTap: null,
+      onLongPress: () => Clipboard.setData(ClipboardData(text: text)),
+      child: ColoredBox(
+        color: context.shade(AppPalette.ink),
         child: Center(
           child: Icon(
             Icons.error_outline,

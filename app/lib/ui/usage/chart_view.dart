@@ -146,20 +146,11 @@ class _Rank extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    heightFactor: 0.6,
-                    widthFactor: top <= 0
+                  child: LinearProgressIndicator(
+                    color: seriesColor(s.color),
+                    value: top <= 0
                         ? 0
                         : ((s.values[i] ?? 0) / top).clamp(0, 1).toDouble(),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: seriesColor(s.color),
-                        borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(4),
-                        ),
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),

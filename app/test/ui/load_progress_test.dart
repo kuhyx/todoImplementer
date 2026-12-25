@@ -30,7 +30,12 @@ void main() {
 
   test('no page draws a loader of its own', () {
     // usage_gauges.dart draws a gauge: how much of the plan is used.
-    const allowed = {'load_progress.dart', 'usage_gauges.dart'};
+    // chart_view.dart ranks shares of the largest value, not a load.
+    const allowed = {
+      'load_progress.dart',
+      'usage_gauges.dart',
+      'chart_view.dart',
+    };
     final bare = [
       for (final f in Directory('lib').listSync(recursive: true))
         if (f is File &&

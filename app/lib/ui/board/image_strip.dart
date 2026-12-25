@@ -208,8 +208,7 @@ class _ImageStripState extends State<ImageStrip> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (name == null)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppSpacing.xs),
+          AppPhoto(
             child: Image.memory(
               bytes,
               width: AppSpacing.xl,

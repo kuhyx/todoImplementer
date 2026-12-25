@@ -19,10 +19,10 @@ import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 Widget modelChip(String model) => Semantics(
   label: '${spoken['model']}: ${modelLabel(model)}',
   excludeSemantics: true,
-  child: Chip(
+  child: AppPill(
+    modelLabel(model),
     key: const Key('session-model'),
-    avatar: const Icon(Icons.psychology_outlined, size: AppTextSize.body),
-    label: Text(modelLabel(model)),
+    icon: Icons.psychology_outlined,
   ),
 );
 

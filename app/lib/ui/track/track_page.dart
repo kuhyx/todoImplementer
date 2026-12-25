@@ -91,10 +91,10 @@ class _TrackPageState extends State<TrackPage> {
   void _toggle(String key) =>
       setState(() => _open.remove(key) || _open.add(key));
 
-  void _log(String id) => showDialog<void>(
-    context: context,
-    builder: (_) => Dialog.fullscreen(
-      child: _LogView(relay: widget.relay, card: widget.card, log: id),
+  void _log(String id) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _LogView(relay: widget.relay, card: widget.card, log: id),
     ),
   );
 
