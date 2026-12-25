@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
@@ -27,6 +28,17 @@ typedef BoardMoves = Stream<int> Function();
 typedef RevMoves = Stream<int> Function(String key);
 
 Stream<int> _still(String _) => const Stream.empty();
+
+/// The app's one `rev` listen. Only a browser runs out of connections, so only
+/// there it closes while a request runs: on the phone the board went unheard
+/// for as long as requests kept coming (kuhy, 2026-12-25: "it says "done" byt
+/// it is jn inprogress mode").
+RevWatcher revWatcher(
+  RtdbStream stream,
+  RequestHub hub, {
+  bool browser = kIsWeb,
+}) =>
+    RevWatcher(stream, fullPath('rev'), yieldTo: browser ? hub.inFlight : null);
 
 /// The least time between two board reads (the PC page's own pace, T2692).
 const kBoardGap = Duration(seconds: 3);
@@ -55,7 +67,7 @@ class RtdbBoardRelay implements BoardRelay {
     required String dev,
   }) {
     final hub = RequestHub(stream, fullPath('requests'));
-    final rev = RevWatcher(stream, fullPath('rev'), yieldTo: hub.inFlight);
+    final rev = revWatcher(stream, hub);
     return RtdbBoardRelay(
       client: client,
       dev: dev,

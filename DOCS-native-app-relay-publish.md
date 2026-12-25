@@ -11,6 +11,9 @@ At times it holds a new `pack` too.
 So a phone sees all of a change or none of it.
 
 The app streams `rev` and `presence/workers`.
+In a browser it stops the `rev` stream while an ask runs.
+The phone does not stop it.
+So the phone's list shows each change at once.
 `app/lib/sync/snap_reader.dart` reads the rest:
 
 - One `rev` back, the app reads that one `delta`, near `1 KB`.

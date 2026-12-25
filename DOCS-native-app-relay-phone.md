@@ -10,6 +10,8 @@ It keeps the `task_detail` of each card too, up to `kDetailBudget`.
 When that is full, the app drops the ones it got first.
 The app shows this copy first, then the live one.
 It reads a card's `task_detail` once more when the `updated` of that card moves.
+It does the same for a card whose `task_detail` it dropped.
+The app once read `200` of those each minute.
 If the board stream breaks, the app waits 2 seconds and tries once more.
 It then makes each wait twice as long, up to 60 seconds.
 So a break in the net does not wipe the board.

@@ -158,7 +158,7 @@ class OfflineRelay implements BoardRelay {
   }
 
   bool _stale(TaskCard task) => task.updated == null
-      ? local.detail(task.id) == null
+      ? local.detail(task.id) == null && local.stamp(task.id) == null
       : local.stamp(task.id) != task.updated;
 
   /// Fetches the details that changed, all of them in one round.

@@ -217,6 +217,29 @@ void main() {
     expect(r.moves(), isA<Stream<int>>());
   });
 
+  // kuhy, 2026-12-25: "it says "done" byt it is jn inprogress mode": the list
+  // heard no change while the phone kept asking for card details.
+  test('the phone hears the board while a request runs', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final client = RtdbClient(
+      layout: kTodoImplLayout,
+      databaseUrl: _db,
+      idToken: () async => 'tok',
+      httpClient: MockClient((_) async => http.Response('null', 200)),
+    );
+    for (final browser in [false, true]) {
+      final stream = RtdbStream(client);
+      final hub = RequestHub(stream, 'requests');
+      final rev = revWatcher(stream, hub, browser: browser);
+      final board = rev.changesOf('board').listen((_) {});
+      expect(rev.listening, isTrue);
+      final request = hub.watch('r1').listen((_) {});
+      expect(rev.listening, !browser);
+      unawaited(request.cancel());
+      unawaited(board.cancel());
+    }
+  });
+
   test('outcomeOf maps ok and refusals', () {
     expect(outcomeOf({'ok': true}), isA<RelayOk>());
     final f = outcomeOf({

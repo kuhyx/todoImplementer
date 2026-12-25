@@ -41,7 +41,8 @@ abstract interface class LocalCopy {
   /// The last `task_detail` data of [card], or null.
   Json? detail(String card);
 
-  /// The card's `updated` stamp when its detail was kept, or null.
+  /// The card's `updated` stamp when its detail was kept, also when it was let
+  /// go since for room (-1: it had no stamp), or null.
   int? stamp(String card);
 
   /// Keeps [data] as [card]'s detail, taken at [stamp].
@@ -90,7 +91,8 @@ class PrefsLocalCopy implements LocalCopy {
   /// What is not on disk yet, by key: a [Snap], a text, or null (removed).
   final _unsaved = <String, Object?>{};
 
-  /// Card id -> `[stamp, size, savedSeq]`, oldest evicted first.
+  /// Card id -> `[stamp, size, savedSeq]`, oldest evicted first. An evicted
+  /// one keeps its row, size 0: it is not read again before it changes.
   late final Map<String, List<int>> _index = {
     for (final MapEntry(:key, :value)
         in (_decode(prefs.getString(_indexKey)) ?? const <String, dynamic>{})
@@ -189,8 +191,10 @@ class PrefsLocalCopy implements LocalCopy {
   @override
   int? stamp(String card) {
     final row = _index[card];
+    if (row == null) return null;
+    if (row[1] == 0) return row[0];
     // Without its text (a crash between two writes) it is read again.
-    return row == null || row[0] < 0 || !_has(_key(card)) ? null : row[0];
+    return row[0] < 0 || !_has(_key(card)) ? null : row[0];
   }
 
   @override
@@ -205,7 +209,10 @@ class PrefsLocalCopy implements LocalCopy {
     final gone = <String>[];
     for (final card in oldest) {
       if (used <= budget) break;
-      used -= _index.remove(card)![1];
+      final [at, size, saved] = _index[card]!;
+      if (size == 0) continue;
+      used -= size;
+      _index[card] = [at, 0, saved];
       gone.add(card);
     }
     _index[card] = [stamp ?? -1, raw.length, seq];

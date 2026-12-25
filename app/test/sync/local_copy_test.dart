@@ -27,6 +27,28 @@ void main() {
     expect(fresh.stamp('new'), 1);
   });
 
+  test('a detail let go for room keeps its stamp', () async {
+    final copy = PrefsLocalCopy(prefs, budget: 100);
+    await copy.saveDetail('old', {'t': 'a' * 40}, stamp: 3);
+    await copy.saveDetail('bare', {'t': 'b' * 40});
+    await copy.saveDetail('mid', {'t': 'c' * 40}, stamp: 4);
+    await copy.saveDetail('new', {'t': 'd' * 40}, stamp: 5);
+    await copy.flush();
+    final fresh = PrefsLocalCopy(prefs, budget: 100);
+    expect(
+      [
+        for (final c in ['old', 'bare', 'mid', 'new']) fresh.stamp(c),
+      ],
+      [3, -1, 4, 5],
+    );
+    expect((fresh.detail('old'), fresh.detail('bare')), (null, null));
+    // Read again, it takes its room back from the oldest one.
+    await fresh.saveDetail('old', {'t': 'a' * 40}, stamp: 6);
+    expect((fresh.stamp('old'), fresh.detail('old')?.length), (6, 1));
+    expect((fresh.stamp('mid'), fresh.detail('mid')), (4, null));
+    expect(fresh.detail('new'), isNotNull);
+  });
+
   test('copies go to the disk once a gap, and when hidden', () async {
     var now = DateTime(2026);
     final copy = PrefsLocalCopy(prefs, gap: kKeepGap, clock: () => now);

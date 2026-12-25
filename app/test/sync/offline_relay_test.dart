@@ -118,6 +118,29 @@ void main() {
     expect(PrefsLocalCopy(prefs).stamp('c1'), isNull);
   });
 
+  // The phone asked for 200 details a minute for ever, 2026-12-25: each round
+  // let go of the ones the round before had read.
+  test('details that do not all fit are read once, not each round', () async {
+    final inner = FakeRelay()
+      ..outcomes['task_detail'] = RelayOk({'t': 'x' * 40});
+    final relay = OfflineRelay(
+      inner,
+      PrefsLocalCopy(prefs, budget: 100),
+      clock: () => now,
+    );
+    final sub = relay.boards().listen((_) {});
+    final many = boardJson([
+      for (var i = 0; i < 6; i++) card('c$i', updated: i.isEven ? 1 : null),
+    ]);
+    for (var round = 0; round < 3; round++) {
+      inner.push(many);
+      await pumpEventQueue();
+      later();
+    }
+    await sub.cancel();
+    expect(inner.sent.where((s) => s.$1 == 'task_detail'), hasLength(6));
+  });
+
   test('[T2603] merges pass through', () async {
     final inner = FakeRelay();
     final relay = restart(inner);

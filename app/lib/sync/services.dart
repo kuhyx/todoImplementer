@@ -128,7 +128,7 @@ class AppServices {
     // request hub and the `rev` watcher.
     final stream = RtdbStream(client);
     final hub = RequestHub(stream, fullPath('requests'));
-    final rev = RevWatcher(stream, fullPath('rev'), yieldTo: hub.inFlight);
+    final rev = revWatcher(stream, hub);
     // Offline-first (T2603): the last board, sessions, usage and card
     // details stay on disk.
     // The outbox and the add-task draft also live in the uninstall backup
@@ -180,7 +180,8 @@ class AppServices {
       ),
       push: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
           ? PhonePush(
-              put: (node) => client.put(fullPath('presence/clients/$dev'), node),
+              put: (node) =>
+                  client.put(fullPath('presence/clients/$dev'), node),
             )
           : null,
     );
