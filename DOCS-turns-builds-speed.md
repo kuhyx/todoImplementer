@@ -43,11 +43,13 @@
 - `--coverage` turns the first mode off.
 - A line in `dart_test.yaml` turns this mode on.
 - That line reads `# buildlock: one-bundle-coverage`.
-- Then `flutter_parts.py` writes `build/bundle/<hash>/all_test.dart`.
+- Then `flutter_bundle.py` writes `build/bundle/<hash>/all_test.dart`.
 - That file calls the `main()` of each test file.
 - The 26 files of `personal-finance` took `111 s` at worst.
 - They now take `24 s`.
 - The tests share all their state here.
+- A test with `testWidgets` turns the network off for all files.
+- So `ownNetwork` turns it on again for the others.
 - All tests can share one `flutter_test_config.dart`.
 - Two of these files turn this mode off.
 - It cuts a set of 80 or more files here too.
