@@ -21,3 +21,39 @@ Split out of `DOCS-native-app-relay.md` (running it, layout, sealing, kinds, ima
    `cryptography`, cached access token, data-only HTTP v1 send). `notify_test` answers `not_found` when the
    asking device has no token or FCM no longer knows it, `disabled` without a usable key, and
    `upstream_unavailable` (retry) when FCM refuses. A token FCM reports as gone is skipped, not an alert.
+
+## The phone and the PC tell kuhy when a task needs him
+
+He made this wish on 2026-12-25, and `c7a42fa0-0` holds it.
+`pinger.marks` reads the `tasks` and the `sessions` of the board.
+
+- `needs_you` counts the cards that wait for him.
+- `finished` counts the cards that say they did their work.
+- `failed` counts the runs and the checks that broke.
+
+The phone shows the counts like this: `❓ 2   ✅ 1   ❌ 1`.
+
+## The phone draws its own note
+
+- `lib/notify/phone_push.dart` asks him once if it may show notes.
+- The app writes the node `presence/clients/{dev}` each time he brings it up.
+- `Push.kt` draws the note, and it needs no live app for that.
+- `Push.kt` draws no note while he looks at the app.
+- The build reads `~/.config/todoImplementer/fcm-app.json` for each package.
+- `python -m todoimpl.relay.fcm_app` writes that file.
+- You must run it once more when you add a package.
+- If a build lacks the file, the phone shows no notes.
+
+## The page on the PC draws notes too
+
+- `desk_notes.dart` asks the browser to show each note.
+- The server shows no notes on the PC.
+- The page keeps the same rules as the phone.
+- The page takes the first board as old news.
+- Each card gets one note, and the note shows its name.
+- If more than three cards change at once, they share one note.
+- A click on the note brings up the card.
+- The page draws no note while he looks at it.
+- He must tap the bar on top of the board once.
+- Then the page also reads the board while he looks at some other tab.
+- He must keep the page in a tab, or he gets no notes.

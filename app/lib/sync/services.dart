@@ -4,11 +4,15 @@ library;
 import 'dart:async' show unawaited;
 
 import 'package:crdt_sync/crdt_sync.dart' show FirebaseCredentialStore;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/config/firebase_config.dart';
+import 'package:todo_implementer/notify/desk_alerts.dart';
+import 'package:todo_implementer/notify/desk_notes.dart';
+import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/early_client.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
@@ -52,11 +56,19 @@ class AppServices {
     this.sessions,
     this.usage,
     this.page,
+    this.push,
+    this.notes,
   });
 
   /// The bundle of a page the server served (the PC window): this origin's
   /// HTTP API, no Google session and no key to unlock.
-  factory page(PageEnv page, {http.Client? client, Uri? base}) {
+  factory page(
+    PageEnv page, {
+    http.Client? client,
+    Uri? base,
+    DeskAlerts? alerts,
+  }) {
+    final shown = alerts ?? openDeskAlerts();
     final relay = HttpRelay(
       client: StepClient(client ?? EarlyClient(http.Client(), takeEarly)),
       base: base ?? Uri.base,
@@ -75,6 +87,7 @@ class AppServices {
       sessions: relay.sessions,
       usage: relay,
       page: page,
+      notes: shown == null ? null : DeskNotes(relay: relay, alerts: shown),
     );
   }
 
@@ -165,6 +178,11 @@ class AppServices {
         moves: () => rev.changesOf('usage'),
         local: local,
       ),
+      push: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? PhonePush(
+              put: (node) => client.put(fullPath('presence/clients/$dev'), node),
+            )
+          : null,
     );
   }
 
@@ -185,6 +203,12 @@ class AppServices {
 
   /// The sessions page's sessions feed (null: the page glyph).
   final SessionsFeed? sessions;
+
+  /// Registers the phone for the board's pings (null: not on Android).
+  final PhonePush? push;
+
+  /// Raises the PC page's notifications (null: not in a browser that can).
+  final DeskNotes? notes;
 
   /// The usage page's link to the PC (null in tests of the board alone).
   final UsageRelay? usage;

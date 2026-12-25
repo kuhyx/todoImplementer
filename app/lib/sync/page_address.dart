@@ -74,6 +74,12 @@ class PageAddress extends NavigatorObserver {
   /// The page the browser opened at is [path], with nothing over it.
   set home(String path) => _tab = path;
 
+  /// Opens [address] as if he had typed it (a click on a notification).
+  void go(String address) {
+    if (bar.current != address) bar.push(address);
+    _moved(address);
+  }
+
   static bool _named(Route<dynamic> route) {
     final name = route.settings.name ?? '';
     return name.length > 1 && name.startsWith('/');

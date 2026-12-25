@@ -81,6 +81,14 @@ class _AppGateState extends State<AppGate> {
   void initState() {
     super.initState();
     widget.address?.wanted.addListener(_wish);
+    if ((widget.services.notes, widget.address) case (
+      final notes?,
+      final address?,
+    )) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => notes.start(address.go),
+      );
+    }
   }
 
   @override
@@ -99,7 +107,9 @@ class _AppGateState extends State<AppGate> {
     try {
       return await _keyLoad.run(() async {
         final track = LoadSteps.current!.track(Steps.unlock);
-        return await track.run(widget.services.gate!.unlock);
+        final open = await track.run(widget.services.gate!.unlock);
+        if (open) unawaited(widget.services.push?.start());
+        return open;
       });
     } on Exception {
       _unreachable = true;
@@ -256,6 +266,7 @@ class _AppGateState extends State<AppGate> {
     final usage = s.usage;
     return Shell(
       jump: sessions == null ? null : _jump,
+      home: s.push?.tap,
       initial: page?.page,
       first: page == null ? null : _first(page),
       address: widget.address,
@@ -264,6 +275,8 @@ class _AppGateState extends State<AppGate> {
         usage: usage?.usage(),
         planWeeks: usage == null ? null : () => usage.tokens('/plan-weeks', ''),
         openCard: _card,
+        needsYou: s.push?.tap,
+        notes: s.notes,
         onGateway: page == null ? null : () => _push(_gateway(), '/gateway'),
         onSession: sessions == null ? null : (id) => _jump.value = id,
       ),

@@ -12,6 +12,7 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -24,6 +25,7 @@ import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_sheet.dart';
+import 'package:todo_implementer/ui/board/notes_banner.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
@@ -44,6 +46,8 @@ class BoardPage extends StatefulWidget {
     this.backup,
     this.onSession,
     this.openCard,
+    this.needsYou,
+    this.notes,
     this.onGateway,
     this.header,
     super.key,
@@ -56,6 +60,13 @@ class BoardPage extends StatefulWidget {
   /// A card to open once the board is there (the PC page's `#task=<id>`);
   /// the page clears it.
   final ValueNotifier<String?>? openCard;
+
+  /// Turns to the Needs you column when it fires (a tap on the
+  /// notification).
+  final Listenable? needsYou;
+
+  /// The PC page's notifications: a banner asks for them once.
+  final DeskNotes? notes;
 
   /// Opens the gateway panel; null (the phone) shows no button.
   final VoidCallback? onGateway;
@@ -114,6 +125,7 @@ class _BoardPageState extends State<BoardPage> {
       if (_shown) setState(() {});
     });
     widget.openCard?.addListener(_wanted);
+    widget.needsYou?.addListener(_needsYou);
   }
 
   @override
@@ -125,11 +137,15 @@ class _BoardPageState extends State<BoardPage> {
   @override
   void dispose() {
     widget.openCard?.removeListener(_wanted);
+    widget.needsYou?.removeListener(_needsYou);
     unawaited(_boards?.cancel());
     unawaited(_usageSub?.cancel());
     _live.dispose();
     super.dispose();
   }
+
+  void _needsYou() =>
+      setState(() => _state = _state.copyWith(column: 'needs_you'));
 
   void _wanted() {
     if (widget.openCard?.value != null) setState(() {});
@@ -271,6 +287,7 @@ class _BoardPageState extends State<BoardPage> {
                 onCopyErrors: _copyErrors,
               ),
           BackupBanner(backup: widget.backup ?? sdcardBackup),
+          if (widget.notes case final notes?) NotesBanner(notes: notes),
           if (last != null) failureNote(last, key: const Key('board-failure')),
           Toolbar(
             board: board,

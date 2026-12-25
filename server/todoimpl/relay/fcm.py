@@ -84,12 +84,12 @@ class Account:
             raise BadKeyError(msg)
         return cls(info["client_email"], key, info["project_id"], info["token_uri"])
 
-    def assertion(self, now: int) -> str:
+    def assertion(self, now: int, scope: str = SCOPE) -> str:
         """Return the signed JWT that trades for an access token."""
         header = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
         claims = {
             "iss": self.email,
-            "scope": SCOPE,
+            "scope": scope,
             "aud": self.token_uri,
             "iat": now,
             "exp": now + LIFETIME_S,

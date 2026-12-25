@@ -21,14 +21,21 @@ def needs(kind: str = "claude_question", category: str = "questions") -> dict[st
     return {"kind": kind, "text": "t", "category": category, "effort": 1}
 
 
-def board(*cards: dict[str, Any]) -> dict[str, Any]:
-    columns = ("backlog", "running", "needs_you", "finished", "done")
-    return {"columns": [{"id": c, "items": [x for x in cards if x["column"] == c]} for c in columns]}
+def board(*cards: dict[str, Any], sessions: tuple[dict[str, Any], ...] = ()) -> dict[str, Any]:
+    """The shape of /api/board: columns hold counts, the cards are in `tasks`, his own sessions in `sessions`."""
+    columns = ("backlog", "running", "needs_you", "done")
+    counts = [{"id": c, "label": c, "count": sum(x["column"] == c for x in cards)} for c in columns]
+    return {"columns": counts, "tasks": list(cards), "sessions": list(sessions)}
+
+
+def session(kind: str, column: str, sid: str = "s") -> dict[str, Any]:
+    return {"id": sid, "column": column, "kind": kind}
 
 
 ASKING = card("a", "needs_you", "needs_you", needs())
 AUTO = card("b", "needs_you", "needs_you", needs(category="auto"))
 SHIPPING = card("c", "running", "shipping")  # a green card ships itself (T2060): it never pings
+FINISHED = card("e", "needs_you", "finished")
 FAILED = card("d", "needs_you", "needs_you", needs("run_failed", "action"))
 
 

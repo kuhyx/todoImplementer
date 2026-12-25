@@ -1,8 +1,8 @@
 """FCM pings on board changes (DOCS-native-app-relay-fcm.md "Notifications").
 
-After each board publish the worker compares the old and the new board: a card that newly sits in Needs you
-(category other than `auto`), or newly has a failed run or failed checks, raises one ping. A card that is
-ready ships by itself (T2060), so it earns none. Changes inside COALESCE_S share one ping. The ping goes to
+After each board publish the worker compares the old and the new board: a card (or one of his own sessions) that
+newly asks him something (category other than `auto`), newly says it is finished, or newly has a failed run or
+failed checks, raises one ping. A card that is ready ships by itself (T2060), so it earns none. Changes inside COALESCE_S share one ping. The ping goes to
 every presence/clients/* entry with an `fcm` token and holds counts only (relay-nodes.schema.json ping).
 Failures land on the board banner (NOTIFY).
 """
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("todoimpl.relay")
 COALESCE_S: Final = 2.0
+COUNTERS: Final = ("needs_you", "finished", "failed")
 FAILED: Final = frozenset({"run_failed", "checks_failed"})
 DEVICE: Final = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -45,25 +46,24 @@ class Sender(Protocol):
 
 
 def cards(board: object) -> dict[str, dict[str, Any]]:
-    """Return the board's cards by id (anything malformed is skipped)."""
-    columns = board.get("columns") if isinstance(board, dict) else None
+    """Return the board's cards and his own sessions by id (anything malformed is skipped)."""
     found: dict[str, dict[str, Any]] = {}
-    for column in columns if isinstance(columns, list) else []:
-        items = column.get("items") if isinstance(column, dict) else None
+    for name in ("tasks", "sessions"):
+        items = board.get(name) if isinstance(board, dict) else None
         for item in items if isinstance(items, list) else []:
             if isinstance(item, dict) and isinstance(item.get("id"), str):
-                found[item["id"]] = item
+                found[f"{name}/{item['id']}"] = item
     return found
 
 
 def marks(card: dict[str, Any]) -> set[str]:
-    """Return which ping counters the card adds to."""
+    """Return which ping counters the card adds to: he waits for one that asks and for one that says it is done."""
     raw = card.get("needs")
     needs: dict[str, Any] = raw if isinstance(raw, dict) else {}
     out: set[str] = set()
-    # A finished session pings like one that needs him: he waits for either (DOCS-term.md).
-    if card.get("column") in ("needs_you", "finished") and needs.get("category") != "auto":
-        out.add("needs_you")
+    if card.get("column") == "needs_you" and needs.get("category") != "auto":
+        # A task has a `status`, one of his own sessions a `kind` (DOCS-term.md, DOCS-term-sessions.md).
+        out.add("finished" if "finished" in (card.get("status"), card.get("kind")) else "needs_you")
     if needs.get("kind") in FAILED:
         out.add("failed")
     return out
@@ -79,7 +79,7 @@ def fresh(old: object, new: object) -> bool:
 
 def ping(board: object, now_ms: int) -> dict[str, str]:
     """Return the FCM data payload: counts only, all strings (FCM data values are strings)."""
-    totals = dict.fromkeys(("needs_you", "failed"), 0)
+    totals = dict.fromkeys(COUNTERS, 0)
     for card in cards(board).values():
         for mark in marks(card):
             totals[mark] += 1

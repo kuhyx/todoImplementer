@@ -1,15 +1,33 @@
 """The pinger: which board changes ping, coalescing, every client with a token, failures on the banner."""
 
 import asyncio
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
-from pingfakes import ASKING, AUTO, FAILED, PHONE, SHIPPING, WEB, FakeSender, board, card, needs, with_clients
+from pingfakes import (
+    ASKING,
+    AUTO,
+    FAILED,
+    FINISHED,
+    PHONE,
+    SHIPPING,
+    WEB,
+    FakeSender,
+    board,
+    card,
+    needs,
+    session,
+    with_clients,
+)
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.relay import pinger
 from todoimpl.relay.fcm import BadKeyError, FcmError, UnregisteredError
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.status import NOTIFY
+
+CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
 
 @pytest.fixture(autouse=True)
@@ -26,14 +44,22 @@ def _no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
         (board(ASKING), board(ASKING), False),  # still there: no second ping
         (board(card("b")), board(AUTO), False),  # the server heals auto itself
         (board(card("c", "running", "working")), board(SHIPPING), False),  # T2060: no ready ping
-        (board(card("d", "running", "working")), board(card("d", "finished", "finished")), True),  # he waits on it
+        (board(card("e", "running", "working")), board(FINISHED), True),  # says done: he waits on it
+        (board(ASKING), board(card("a", "needs_you", "finished")), True),  # it asked, now it says done
+        (board(), board(sessions=(session("needs", "needs_you"),)), True),  # his own sessions too
+        (
+            board(sessions=(session("working", "running"),)),
+            board(sessions=(session("finished", "needs_you"),)),
+            True,
+        ),
+        (board(sessions=(session("finished", "needs_you"),)), board(sessions=(session("done", "done"),)), False),
         (
             board(ASKING),
             board(card("a", "needs_you", "needs_you", needs("run_failed", "action")), FAILED),
             True,
         ),
         (board(SHIPPING), board(card("c", "done", "done")), False),
-        ({"columns": "odd"}, {"columns": [{"id": "x"}, 3, {"items": [7, {"id": 5}]}]}, False),
+        ({"tasks": "odd"}, {"tasks": [{"id": "x"}, 3, {"id": 5}], "sessions": None}, False),
     ],
 )
 def test_fresh(old: Any, new: Any, fires: bool) -> None:
@@ -41,9 +67,10 @@ def test_fresh(old: Any, new: Any, fires: bool) -> None:
 
 
 def test_ping_holds_counts_only() -> None:
-    assert pinger.ping(board(ASKING, AUTO, SHIPPING, FAILED), 1_800_000_000_123) == {
+    assert pinger.ping(board(ASKING, AUTO, SHIPPING, FAILED, FINISHED), 1_800_000_000_123) == {
         "v": "1",
         "needs_you": "2",
+        "finished": "1",
         "failed": "1",
         "at": "1800000000123",
     }
@@ -128,3 +155,10 @@ def test_a_broken_read_in_the_background_goes_on_the_banner() -> None:
 
     asyncio.run(go())
     assert NOTIFY.cause == "RuntimeError"
+
+
+def test_the_real_board_reaches_the_pinger() -> None:
+    """2026-12-25: the pinger read `columns[].items`, which /api/board does not have, and never pinged once."""
+    schema = json.loads((CONTRACTS / "board.schema.json").read_text(encoding="utf-8"))
+    assert {"tasks", "sessions"} <= set(schema["properties"])
+    assert set(pinger.cards(board(ASKING, sessions=(session("needs", "needs_you"),)))) == {"tasks/a", "sessions/s"}

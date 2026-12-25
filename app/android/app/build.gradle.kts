@@ -1,3 +1,5 @@
+import com.android.build.api.variant.ResValue
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -16,6 +18,36 @@ val keystoreProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// The Firebase ids behind the notifications (Push.kt), by package: `python -m todoimpl.relay.fcm_app` writes the
+// file. FirebaseInitProvider reads these four resources by itself; an empty app id means no Firebase, so a build
+// without the file runs as before and gets no notifications.
+val fcmFile = File(System.getProperty("user.home"), ".config/todoImplementer/fcm-app.json")
+val fcmText: String? = providers.fileContents(layout.projectDirectory.file(fcmFile.path)).asText.orNull
+if (fcmText == null) logger.warn("w: no $fcmFile: this build gets no notifications")
+
+fun fcmId(applicationId: String, name: String): String {
+    val all = fcmText?.let { JsonSlurper().parseText(it) as Map<*, *> } ?: return ""
+    val app = (all["apps"] as Map<*, *>)[applicationId] as Map<*, *>? ?: return ""
+    return (app[name] ?: all[name]).toString()
+}
+
+androidComponents {
+    onVariants { variant ->
+        val ids = mapOf(
+            "google_app_id" to "app_id",
+            "google_api_key" to "api_key",
+            "gcm_defaultSenderId" to "sender_id",
+            "project_id" to "project_id",
+        )
+        for ((resource, name) in ids) {
+            variant.resValues.put(
+                variant.makeResValueKey("string", resource),
+                variant.applicationId.map { ResValue(fcmId(it, name)) },
+            )
+        }
+    }
+}
+
 android {
     namespace = "com.kuhy.todo_implementer"
     // Pinned above `flutter.compileSdkVersion` (36 on Flutter 3.47.2):
@@ -29,6 +61,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     lint {
@@ -76,6 +112,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Push.kt. No google-services plugin: the ids come from kuhy's config folder (above).
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
 }
 
 // The Dart compile runs beside R8 and packaging: about 15 s off a release build.

@@ -31,6 +31,10 @@ const kPollSlow = Duration(seconds: 20);
 /// request in place of eight, and the change shows at once (2026-12-24).
 const kHold = Duration(seconds: 25);
 
+/// How long after a board read the next one goes out while the tab is out of
+/// view and only the notifications wait for it.
+const kPollAway = Duration(seconds: 10);
+
 /// When a node is read again after a held read broke off (a deploy).
 const kHeldRetry = Duration(seconds: 1);
 
@@ -74,6 +78,10 @@ class HttpRelay implements BoardRelay, UsageRelay {
   /// Whether the page's tab is out of view: nothing is read until it is back.
   final ValueNotifier<bool> hidden = ValueNotifier(false);
 
+  /// Whether the board is read also while the tab is out of view, for the
+  /// notifications (`notify/desk_notes.dart`).
+  bool boardAway = false;
+
   /// The build that answered the last node read, '' before the first.
   final ValueNotifier<String> build = ValueNotifier('');
 
@@ -82,10 +90,22 @@ class HttpRelay implements BoardRelay, UsageRelay {
 
   final Set<VoidCallback> _readers = {};
 
+  /// The board's listeners share one read; a second would hold a second
+  /// request at the server.
+  final Set<MultiStreamController<Board>> _boards = {};
+  StreamSubscription<Board>? _boardRead;
+  Board? _board;
+
   /// Every new body of [target], the current one first; read each [every]
   /// and at once after a write. With [held] the server answers when there is
-  /// something new, or after [kHold]. A paused listener reads nothing.
-  Stream<Json> node(String target, Duration every, {bool held = false}) {
+  /// something new, or after [kHold]. A paused listener reads nothing, and
+  /// neither does a hidden tab, but for a node read [away].
+  Stream<Json> node(
+    String target,
+    Duration every, {
+    bool held = false,
+    bool Function()? away,
+  }) {
     Timer? timer;
     // The tag of the body shown. `"0"` is no body's: a fetch that names a tag
     // never takes an old answer out of the browser's cache.
@@ -96,7 +116,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
     var failed = 0;
     late final StreamController<Json> out;
     Future<void> read() async {
-      if (hidden.value || out.isPaused) return;
+      if (out.isPaused || (hidden.value && !(away?.call() ?? false))) return;
       if (busy) {
         again = true;
         return;
@@ -149,6 +169,7 @@ class HttpRelay implements BoardRelay, UsageRelay {
       }
       busy = false;
       if (!out.hasListener) return;
+      if (hidden.value && next < kPollAway) next = kPollAway;
       if (again) {
         again = false;
         unawaited(read());
@@ -180,8 +201,36 @@ class HttpRelay implements BoardRelay, UsageRelay {
   }
 
   @override
-  Stream<Board> boards() =>
-      node('/api/board', kPollBoard, held: true).map(Board.fromJson);
+  Stream<Board> boards() => Stream.multi((out) {
+    _boards.add(out);
+    if (_board case final shown?) out.add(shown);
+    _boardRead ??=
+        node(
+          '/api/board',
+          kPollBoard,
+          held: true,
+          away: () => boardAway,
+        ).map(Board.fromJson).listen(
+          (board) {
+            _board = board;
+            for (final each in _boards.toList()) {
+              each.add(board);
+            }
+          },
+          onError: (Object error, StackTrace trace) {
+            for (final each in _boards.toList()) {
+              each.addError(error, trace);
+            }
+          },
+        );
+    out.onCancel = () {
+      _boards.remove(out);
+      if (_boards.isNotEmpty) return null;
+      final read = _boardRead;
+      _boardRead = _board = null;
+      return read?.cancel();
+    };
+  });
 
   @override
   Stream<List<MergeSuggestion>> merges() =>

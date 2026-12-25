@@ -1,4 +1,4 @@
-"""kuhy's decision: no desktop notifications; every alert shows only inside todoImplementer."""
+"""The server raises no desktop notification: only the open page does, in the browser (c7a42fa0-0, desk_notes.dart)."""
 
 from pathlib import Path
 

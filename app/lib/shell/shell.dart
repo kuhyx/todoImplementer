@@ -41,6 +41,7 @@ class Shell extends StatefulWidget {
     this.sessions,
     this.usage,
     this.jump,
+    this.home,
     this.initial,
     this.first,
     this.address,
@@ -62,6 +63,9 @@ class Shell extends StatefulWidget {
   /// A session id to show (a board session card's tap): the shell turns to
   /// the Sessions page, which opens it.
   final ValueListenable<String?>? jump;
+
+  /// Turns to the board when it fires (a tap on the notification).
+  final Listenable? home;
 
   /// The board page, once the relay is ready.
   final Widget? board;
@@ -92,6 +96,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     widget.jump?.addListener(_follow);
+    widget.home?.addListener(_home);
     widget.address
       ?..home = _path(_index)
       ..wanted.addListener(_wish);
@@ -119,6 +124,7 @@ class _ShellState extends State<Shell> {
   void dispose() {
     widget.address?.wanted.removeListener(_wish);
     widget.jump?.removeListener(_follow);
+    widget.home?.removeListener(_home);
     super.dispose();
   }
 
@@ -131,6 +137,8 @@ class _ShellState extends State<Shell> {
     });
     widget.address?.tab(_path(i));
   }
+
+  void _home() => _go(0);
 
   void _follow() {
     if (widget.jump?.value == null) return;
