@@ -27,7 +27,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 STORE = "flutter-seeds"
-KEPT = 8  # seeds, by last use: kartka's is 118 MB
+# Seeds, by last use, about 110 MB each. A repo has one per mode (plain, --coverage) and pubspec version: with 8 kept,
+# ten repos pushed each other's out and compiled everything again (dc295de0).
+KEPT = 24
 LOOK = 0.5  # seconds between two looks at the running compilers
 FLAG = "--initialize-from-dill"
 OWN_PROGRAM = "isolate_spawning_tester/child_test_isolate_spawner.dill"  # what a one-compile run builds

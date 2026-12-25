@@ -105,6 +105,7 @@ class _Page {
     await tester.pumpWidget(const SizedBox());
     relay.hidden.value = true;
     relay.boardAway = false;
+    services.notes?.stop();
     await tester.pump(const Duration(seconds: 30));
   }
 }

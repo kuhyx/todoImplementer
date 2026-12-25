@@ -112,6 +112,7 @@ class DeskNotes {
   /// marks: back from a restart of the server it is no news.
   final Map<String, Set<DeskMark>> _seen = {};
   bool _first = true;
+  StreamSubscription<Board>? _boards;
   void Function(String address)? _open;
 
   /// Listens to the boards; a click opens the card's address with [open].
@@ -138,7 +139,15 @@ class DeskNotes {
   void _follow() {
     if (relay.boardAway || alerts.permission != AlertPermission.granted) return;
     relay.boardAway = true;
-    relay.boards().listen(_heard);
+    _boards = relay.boards().listen(_heard);
+  }
+
+  /// Stops listening. The page never calls it; a test does, or its board
+  /// goes on being read in the tests that share its process.
+  @visibleForTesting
+  void stop() {
+    unawaited(_boards?.cancel()); // awaited, it never ends on a fake clock
+    _boards = null;
   }
 
   void _heard(Board board) {

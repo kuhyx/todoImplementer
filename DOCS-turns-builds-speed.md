@@ -70,7 +70,8 @@
 - Each run builds the files of the repo again.
 - A new version of a package needs a full build.
 - `~/.cache/todoImplementer/flutter-seeds` holds the files.
-- It keeps the last eight.
+- It keeps the last 24. A repo has one per mode and version.
+- With eight, `10` repos pushed each other's out.
 - A failed build drops its file.
 - You can clear that folder at any time.
 
