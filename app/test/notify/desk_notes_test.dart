@@ -1,5 +1,6 @@
 // c7a42fa0-0: the PC page raises a browser notification when a card asks,
 // finishes or fails, also while its tab is hidden; a click opens the card.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -249,24 +250,26 @@ void main() {
     await page.close(tester);
   });
 
-  test('two listeners of the board share one read', () async {
+  testWidgets('two listeners of the board share one read', (tester) async {
     final page = _Page(_Browser())..tasks = [_works('a')];
     final got = <String>[];
     final one = page.relay.boards().listen((b) => got.add('one'));
-    await pumpEventQueue();
+    await tester.pump();
     final two = page.relay.boards().listen((b) => got.add('two'));
-    await pumpEventQueue();
+    await tester.pump();
     expect([...got, page.reads], ['one', 'two', 1]);
-    await one.cancel();
+    unawaited(one.cancel());
     page.tasks = [_works('b')];
     page.relay.refresh();
-    await pumpEventQueue();
+    await tester.pump();
     expect([...got, page.reads], ['one', 'two', 'two', 2]);
-    await two.cancel();
+    unawaited(two.cancel());
     page.relay.refresh();
-    await pumpEventQueue();
+    await tester.pump();
     expect(page.reads, 2);
-    final late = await page.relay.boards().first;
-    expect((late.tasks.single.id, page.reads), ('b', 3));
+    final late = page.relay.boards().listen((b) => got.add(b.tasks.single.id));
+    await tester.pump();
+    expect((got.last, page.reads), ('b', 3));
+    unawaited(late.cancel());
   });
 }
