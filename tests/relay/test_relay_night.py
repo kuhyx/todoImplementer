@@ -40,6 +40,7 @@ def test_a_served_request_marks_a_phone_as_looking_a_night_one_does_not(
 
 def test_a_night_ping_waits_for_the_morning(fake: FakeRtdb, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pinger, "COALESCE_S", 0.0)
+    monkeypatch.setattr(pinger, "SETTLE_S", 0.0)
     slept: list[float] = []
     real_sleep = asyncio.sleep
 

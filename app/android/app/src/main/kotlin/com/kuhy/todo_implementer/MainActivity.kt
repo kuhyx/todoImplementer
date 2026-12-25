@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity() {
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "client" -> Push.client(this, result)
+                    "tapped" -> result.success(startedByTap())
                     else -> result.notImplemented()
                 }
             }
@@ -27,9 +28,16 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    /** Whether a tap on the notification started the app; true once, and not when Recents brings it back. */
+    private fun startedByTap(): Boolean {
+        val tap = intent.getBooleanExtra(Push.TAP, false) &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        intent.removeExtra(Push.TAP)
+        return tap
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // A tap that starts the app needs no word: it opens on the board's Needs you column.
         if (intent.getBooleanExtra(Push.TAP, false)) push?.invokeMethod("tap", null)
     }
 

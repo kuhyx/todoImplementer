@@ -33,6 +33,55 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 @pytest.fixture(autouse=True)
 def _no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pinger, "COALESCE_S", 0.0)
+    monkeypatch.setattr(pinger, "SETTLE_S", 0.0)
+
+
+class OneClient:
+    """A database with one phone."""
+
+    async def get(self, path: str) -> object:
+        return {"p1": {"fcm": PHONE}}
+
+
+def told(monkeypatch: pytest.MonkeyPatch, *steps: tuple[float, Any]) -> list[tuple[bool, str, str]]:
+    """Show the pinger each (second, board); return (quiet, needs_you, finished) of each ping, ticking 2 s."""
+    monkeypatch.setattr(pinger, "SETTLE_S", 20.0)
+    out, clock, real_sleep = FakeSender(), [0.0], asyncio.sleep
+
+    async def go() -> None:
+        pings, last = Pinger(OneClient(), out, now=lambda: clock[0]), None  # type: ignore[arg-type]
+        todo = list(steps)
+        for second in range(0, 200, 2):
+            clock[0] = float(second)
+            while todo and todo[0][0] <= second:
+                await pings.on_board(last, todo[0][1])
+                last = todo.pop(0)[1]
+            for _ in range(12):
+                await real_sleep(0)
+        await pings.idle()
+
+    asyncio.run(go())
+    return [(q, d["needs_you"], d["finished"]) for q, (_, d) in zip(out.quiet, out.sent, strict=True)]
+
+
+RESTS = card("e", "running", "working")
+
+
+def test_a_card_that_waits_a_moment_only_is_no_news(monkeypatch: pytest.MonkeyPatch) -> None:
+    """5810f172-0: "shows notification that something is finished ... when i open it that is not the case"."""
+    assert told(monkeypatch, (0, board(RESTS)), (10, board(FINISHED)), (24, board(RESTS))) == []
+    assert told(monkeypatch, (0, board(RESTS)), (10, board(FINISHED))) == [(False, "0", "1")]
+
+
+def test_a_card_that_stops_waiting_is_taken_back_quietly(monkeypatch: pytest.MonkeyPatch) -> None:
+    both, one = board(FINISHED, ASKING), board(FINISHED, card("a", "running", "working"))
+    steps = ((0, board(RESTS)), (10, both), (60, one), (90, board(RESTS)))
+    assert told(monkeypatch, *steps) == [(False, "1", "1"), (True, "0", "1"), (True, "0", "0")]
+
+
+def test_the_count_leaves_out_a_card_that_has_not_settled(monkeypatch: pytest.MonkeyPatch) -> None:
+    steps = ((0, board(RESTS)), (10, board(FINISHED)), (24, board(FINISHED, ASKING)))
+    assert told(monkeypatch, *steps) == [(False, "0", "1"), (False, "1", "1")]
 
 
 @pytest.mark.parametrize(
@@ -62,12 +111,20 @@ def _no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
         ({"tasks": "odd"}, {"tasks": [{"id": "x"}, 3, {"id": 5}], "sessions": None}, False),
     ],
 )
-def test_fresh(old: Any, new: Any, fires: bool) -> None:
-    assert pinger.fresh(old, new) is fires
+def test_which_changes_are_news(old: Any, new: Any, fires: bool) -> None:
+    out = FakeSender()
+
+    async def go() -> None:
+        pings = Pinger(OneClient(), out, now=lambda: 1.0)  # type: ignore[arg-type]
+        await pings.on_board(old, new)
+        await pings.idle()
+
+    asyncio.run(go())
+    assert (False in out.quiet) is fires
 
 
 def test_ping_holds_counts_only() -> None:
-    assert pinger.ping(board(ASKING, AUTO, SHIPPING, FAILED, FINISHED), 1_800_000_000_123) == {
+    assert pinger.ping(pinger.marked(board(ASKING, AUTO, SHIPPING, FAILED, FINISHED)), 1_800_000_000_123) == {
         "v": "1",
         "needs_you": "2",
         "finished": "1",

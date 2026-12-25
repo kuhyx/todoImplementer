@@ -13,6 +13,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
+import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -35,6 +36,10 @@ const kAllColumns = 1500.0;
 
 /// The least width of a tile beside the other columns.
 const _tileWidth = 180;
+
+/// How long a tap on the notification waits for the board as it is now; then
+/// the kept one answers it.
+const kFreshPatience = Duration(seconds: 10);
 
 /// Board page fed by [relay].
 class BoardPage extends StatefulWidget {
@@ -61,9 +66,9 @@ class BoardPage extends StatefulWidget {
   /// the page clears it.
   final ValueNotifier<String?>? openCard;
 
-  /// Turns to the Needs you column when it fires (a tap on the
-  /// notification).
-  final Listenable? needsYou;
+  /// A tap on the notification: reads the board as it is now, turns to the
+  /// Needs you column and, when one card alone waits, opens it.
+  final AttentionTap? needsYou;
 
   /// The PC page's notifications: a banner asks for them once.
   final DeskNotes? notes;
@@ -102,6 +107,10 @@ class _BoardPageState extends State<BoardPage> {
   /// The board as last read, for the page and the sheet that is open.
   final _live = ValueNotifier<Board?>(null);
 
+  /// The read a tap on the notification waits for: until it is there the
+  /// kept board would show the card where it was before.
+  LoadSteps? _fresh;
+
   /// Whether the page is on screen: a hidden one is not drawn again.
   bool _shown = true;
   ViewState _state = const ViewState();
@@ -126,6 +135,7 @@ class _BoardPageState extends State<BoardPage> {
     });
     widget.openCard?.addListener(_wanted);
     widget.needsYou?.addListener(_needsYou);
+    if (widget.needsYou != null) scheduleMicrotask(_needsYou);
   }
 
   @override
@@ -144,8 +154,39 @@ class _BoardPageState extends State<BoardPage> {
     super.dispose();
   }
 
-  void _needsYou() =>
-      setState(() => _state = _state.copyWith(column: 'needs_you'));
+  Future<void> _needsYou() async {
+    if (!mounted || !(widget.needsYou?.take() ?? false)) return;
+    final load = LoadSteps(last: const []);
+    setState(() {
+      _state = _state.copyWith(column: 'needs_you');
+      _fresh = load;
+    });
+    Board? read;
+    try {
+      read = await load.run(widget.relay.fresh).timeout(kFreshPatience);
+    } on Object {
+      read = null; // the kept board answers the tap
+    }
+    if (!mounted || _fresh != load) return;
+    setState(() => _fresh = null);
+    if (read != null) _live.value = read;
+    final now = _live.value;
+    if (now != null) _openOnly(now);
+  }
+
+  /// Opens the one card or session of [board] that waits for him; with more,
+  /// or none, the column is the answer.
+  void _openOnly(Board board) {
+    final waits = deskCards(board).where((c) => c.marks.isNotEmpty).toList();
+    if (waits.length != 1) return;
+    final at = waits.single.address;
+    final card = board.tasks.where((t) => cardAddress(t.id) == at).firstOrNull;
+    // A sheet that is open (another card's) makes way for this one.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (card != null) return _open(card, still: true);
+    final own = board.sessions.where((s) => sessionAddress(s.id) == at);
+    widget.onSession?.call(own.first.id);
+  }
 
   void _wanted() {
     if (widget.openCard?.value != null) setState(() {});
@@ -249,9 +290,10 @@ class _BoardPageState extends State<BoardPage> {
   @override
   Widget build(BuildContext context) {
     final read = _live.value;
-    if (read == null) {
-      return Center(child: LoadProgress(_wait, what: 'the board'));
+    if (_fresh ?? (read == null ? _wait : null) case final wait?) {
+      return Center(child: LoadProgress(wait, what: 'the board'));
     }
+    if (read == null) return const SizedBox.shrink();
     _openWanted(read);
     // a tap the PC's board shows as Done is no longer drawn by hand
     _doneNow = stillPending(read, _doneNow);

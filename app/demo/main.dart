@@ -23,6 +23,9 @@ void main() => runApp(
 
 class _DemoRelay implements BoardRelay {
   @override
+  Future<Board?> fresh() async => Board.fromJson(_board);
+
+  @override
   Stream<Board> boards() => Stream.value(Board.fromJson(_board));
 
   @override

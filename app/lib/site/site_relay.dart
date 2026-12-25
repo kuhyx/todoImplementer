@@ -85,6 +85,9 @@ class SiteRelay implements BoardRelay {
   });
 
   @override
+  Future<Board?> fresh() async => null; // the demo has no PC to ask
+
+  @override
   Stream<Board> boards() {
     late final StreamController<Board> out;
     StreamSubscription<Board>? sub;

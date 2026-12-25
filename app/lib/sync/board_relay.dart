@@ -59,6 +59,10 @@ abstract interface class BoardRelay {
   /// Every new `board` node the worker publishes, newest first on listen.
   Stream<Board> boards();
 
+  /// The board as the PC has it now, read at once and not at the next move;
+  /// null when it cannot be read. [boards] shows it too.
+  Future<Board?> fresh();
+
   /// Sends one request of [kind] with [body] and waits for its result; with
   /// [timeout], no answer by then is a retryable `timeout` failure. A [rid]
   /// is the request id to use: a resend with the id of an earlier try is

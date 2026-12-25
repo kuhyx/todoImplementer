@@ -115,6 +115,9 @@ class RtdbBoardRelay implements BoardRelay {
     }
   }
 
+  @override
+  Future<Board?> fresh() => _fetch();
+
   Future<List<MergeSuggestion>> _fetchMerges([int? rev]) async {
     final node = await snaps.read('merges', known: rev);
     return node == null ? const [] : mergesOf(node);

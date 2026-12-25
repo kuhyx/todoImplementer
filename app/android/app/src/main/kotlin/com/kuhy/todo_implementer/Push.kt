@@ -52,8 +52,12 @@ object Push {
 
     fun clear(context: Context) = manager(context).cancel(ID)
 
-    /** One notification with the counts as they are now; a new ping takes its place and sounds again. */
-    fun show(context: Context, data: Map<String, String>) {
+    /**
+     * One notification with the counts as they are now; a new ping takes its place and sounds again. A `quiet` one
+     * (something stopped waiting) only corrects the notification that is there.
+     */
+    fun show(context: Context, data: Map<String, String>, quiet: Boolean) {
+        if (quiet && manager(context).activeNotifications.none { it.id == ID }) return
         val counts = listOf("needs_you" to "❓", "finished" to "✅", "failed" to "❌")
             .mapNotNull { (key, glyph) -> data[key]?.toIntOrNull()?.takeIf { it > 0 }?.let { glyph to it } }
         if (counts.isEmpty()) return clear(context)
@@ -76,6 +80,7 @@ object Push {
                 .setNumber(counts.sumOf { it.second })
                 .setCategory(Notification.CATEGORY_STATUS)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(quiet)
                 .setContentIntent(tap)
                 .build(),
         )
@@ -84,7 +89,9 @@ object Push {
 
 class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
-        if (!Push.watched) Push.show(this, message.data)
+        // The PC sends news with high priority and a correction with normal (`relay/fcm.py`).
+        val quiet = message.originalPriority != RemoteMessage.PRIORITY_HIGH
+        if (!Push.watched) Push.show(this, message.data, quiet)
     }
 
     override fun onNewToken(token: String) {

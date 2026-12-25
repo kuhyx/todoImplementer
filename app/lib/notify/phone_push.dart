@@ -14,10 +14,22 @@ import 'package:todo_implementer/model/json.dart';
 
 const _askedKey = 'todoimpl.notify_asked';
 
-/// A tap on the notification while the app was open.
+/// A tap on the notification, in the open app or the one that started it.
 class AttentionTap extends ChangeNotifier {
-  /// Tells the pages.
-  void tapped() => notifyListeners();
+  bool _waits = false;
+
+  /// Tells the pages; one that is not built yet asks [take].
+  void tapped() {
+    _waits = true;
+    notifyListeners();
+  }
+
+  /// Whether a tap waits to be answered; true once for each tap.
+  bool take() {
+    final waits = _waits;
+    _waits = false;
+    return waits;
+  }
 }
 
 /// Android's permission dialog.
@@ -55,6 +67,11 @@ class PhonePush {
       if (call.method == 'tap') tap.tapped();
       if (call.method == 'token') await announce();
     });
+    try {
+      if (await channel.invokeMethod<bool>('tapped') ?? false) tap.tapped();
+    } on Object catch (e) {
+      debugPrint('TodoImpl: did a tap start the app: $e');
+    }
     // The binding keeps the listener for as long as the app lives.
     AppLifecycleListener(onResume: () => unawaited(announce()));
     final prefs = await SharedPreferences.getInstance();

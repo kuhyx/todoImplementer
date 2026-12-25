@@ -161,10 +161,14 @@ class Sender:
             msg = f"cannot reach Google: {err}"
             raise FcmError(msg) from None
 
-    async def send(self, token: str, data: dict[str, str]) -> None:
-        """Send one data-only, high-priority message to the device `token`."""
+    async def send(self, token: str, data: dict[str, str], *, quiet: bool = False) -> None:
+        """Send one data-only message to the device `token`.
+
+        The priority tells the phone which it is (`Push.kt`): high is news, normal (`quiet`) only corrects the
+        notification it shows. Google slows an app whose high ones show nothing.
+        """
         account, access = await self._access()
-        message = {"message": {"token": token, "data": data, "android": {"priority": "high"}}}
+        message = {"message": {"token": token, "data": data, "android": {"priority": "normal" if quiet else "high"}}}
         url = SEND_URL.format(project=account.project)
         response = await self._post(url, body=message, headers={"Authorization": f"Bearer {access}"})
         if response.status_code == httpx.codes.OK:

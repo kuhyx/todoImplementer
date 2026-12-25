@@ -147,6 +147,16 @@ class OfflineRelay implements BoardRelay {
     return out.stream;
   }
 
+  @override
+  Future<Board?> fresh() async {
+    try {
+      final board = await inner.fresh();
+      return board == null ? null : _withQueued(board.raw) ?? board;
+    } on Object {
+      return null; // offline: the kept board stays
+    }
+  }
+
   /// [raw] plus the queued new tasks, or null when none are queued.
   Board? _withQueued(Json raw) {
     final queued = _outbox.cards();

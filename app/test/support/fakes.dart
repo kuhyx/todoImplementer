@@ -111,6 +111,12 @@ class FakeRelay implements BoardRelay {
   @override
   Stream<Board> boards() => boardsOut.stream;
 
+  /// What [fresh] answers; null: the PC is away.
+  Future<Board?> Function()? onFresh;
+
+  @override
+  Future<Board?> fresh() async => await onFresh?.call();
+
   /// Publishes [json] as the next board.
   void push(Json json) => boardsOut.add(Board.fromJson(json));
 

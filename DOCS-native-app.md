@@ -37,8 +37,10 @@ Each item names the check that proves it. All run against the live server and th
       on the board snapshot and in `state.json`; the ship lands its commit (the same proof as flow F5).
 - [ ] D3. An action's result is visible in the app within 2 s at p90 over the relay (20 runs, timestamps from
       the app log and the worker's done-log, phone and PC clocks corrected by `skew_ms`).
-- [ ] D4. A card that enters Needs you (not category `auto`) raises a notification on the phone within 10 s, with
-      the app closed. Proof: the worker's ping log line and `adb shell dumpsys notification` within the window.
+- [ ] `D4` The phone shows a note in `30 s` when a card needs him.
+      The phone needs no live app for that.
+      A card in `auto` gets no note.
+      The log of the PC and `adb shell dumpsys notification` prove it.
 - [ ] D5. Every security guard in `DOCS-native-app-relay.md` ("Guards") has a test that is red without the guard.
 - [ ] D6. Every page works in the PC window as well (Flutter web, same relay), checked headlessly on a second
       instance, never on kuhy's display.

@@ -2,8 +2,11 @@
 
 After each board publish the worker compares the old and the new board: a card (or one of his own sessions) that
 newly asks him something (category other than `auto`), newly says it is finished, or newly has a failed run or
-failed checks, raises one ping. A card that is ready ships by itself (T2060), so it earns none. Changes inside COALESCE_S share one ping. The ping goes to
+failed checks, raises one ping. A card that is ready ships by itself (T2060), so it earns none. The ping goes to
 every presence/clients/* entry with an `fcm` token and holds counts only (relay-nodes.schema.json ping).
+A card counts once it has waited SETTLE_S: a session that rests a moment and goes on by itself is no news. One
+that stops waiting takes itself back with a quiet ping, so the phone never shows what is no longer so
+(kuhy, 2026-12-25: "when i open it that is not the case").
 Failures land on the board banner (NOTIFY).
 """
 
@@ -29,9 +32,12 @@ if TYPE_CHECKING:
     from rtdb_relay.rtdb import Rtdb
 
 log = logging.getLogger("todoimpl.relay")
-COALESCE_S: Final = 2.0
+COALESCE_S: Final = 2.0  # changes this close share one ping
+# Of 190 sessions a background task woke over 10 s after their turn ended, 31 woke within 20 s (2026-12-25).
+SETTLE_S: Final = 20.0
 COUNTERS: Final = ("needs_you", "finished", "failed")
 FAILED: Final = frozenset({"run_failed", "checks_failed"})
+type Marks = dict[str, set[str]]
 DEVICE: Final = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -41,8 +47,8 @@ class Sender(Protocol):
     def check(self) -> object:
         """Raise BadKeyError when the key is missing or unusable."""
 
-    async def send(self, token: str, data: dict[str, str]) -> None:
-        """Send one data-only message."""
+    async def send(self, token: str, data: dict[str, str], *, quiet: bool = False) -> None:
+        """Send one data-only message; a `quiet` one only corrects the notification the phone shows."""
 
 
 def cards(board: object) -> dict[str, dict[str, Any]]:
@@ -69,20 +75,19 @@ def marks(card: dict[str, Any]) -> set[str]:
     return out
 
 
-def fresh(old: object, new: object) -> bool:
-    """Tell whether some card newly earns a counter; the first board after a start never does."""
-    if old is None:
-        return False
-    before = cards(old)
-    return any(marks(card) - marks(before.get(cid, {})) for cid, card in cards(new).items())
+def marked(board: object) -> Marks:
+    """Return the marks of each card that has some."""
+    return {cid: found for cid, card in cards(board).items() if (found := marks(card))}
 
 
-def ping(board: object, now_ms: int) -> dict[str, str]:
+def adds(old: Marks, new: Marks) -> bool:
+    """Tell whether some card has a mark in `new` that it lacks in `old`."""
+    return any(found - old.get(cid, set()) for cid, found in new.items())
+
+
+def ping(found: Marks, now_ms: int) -> dict[str, str]:
     """Return the FCM data payload: counts only, all strings (FCM data values are strings)."""
-    totals = dict.fromkeys(COUNTERS, 0)
-    for card in cards(board).values():
-        for mark in marks(card):
-            totals[mark] += 1
+    totals = {name: sum(name in each for each in found.values()) for name in COUNTERS}
     return {"v": "1", **{k: str(v) for k, v in totals.items()}, "at": f"{now_ms:013d}"}
 
 
@@ -92,7 +97,9 @@ class Pinger:
     def __init__(self, rtdb: Rtdb, sender: Sender, *, now: Callable[[], float] = time.time) -> None:
         """Ping through `sender` the clients registered in `rtdb`."""
         self._rtdb, self._sender, self._now = rtdb, sender, now
-        self._last: dict[str, Any] | None = None
+        self._now_marked: Marks = {}
+        self._since: dict[tuple[str, str], float] = {}  # when each mark that holds now was first seen
+        self._told: Marks | None = None  # what the phone was told; the first board counts as told
         self._pending: asyncio.Task[None] | None = None
 
     def check(self) -> None:
@@ -106,9 +113,13 @@ class Pinger:
             NOTIFY.ok()
 
     async def on_board(self, old: dict[str, Any] | None, new: dict[str, Any]) -> None:
-        """Remember the board; schedule one ping when it holds something new."""
-        self._last = new
-        if fresh(old, new) and self._pending is None:
+        """Remember what waits; start telling the phone when that is not what it was told."""
+        if self._told is None:
+            self._told = marked(new if old is None else old)
+        self._now_marked, now = marked(new), self._now()
+        held = [(cid, mark) for cid, found in self._now_marked.items() for mark in found]
+        self._since = {key: self._since.get(key, now) for key in held}
+        if self._pending is None and self._now_marked != self._told:
             self._pending = asyncio.create_task(self._later())
 
     async def idle(self) -> None:
@@ -117,19 +128,38 @@ class Pinger:
             await self._pending
 
     async def _later(self) -> None:
-        await asyncio.sleep(COALESCE_S)
-        await asyncio.sleep(night.to_morning())  # a night change pings once, at 05:55 (DOCS-phone.md)
+        """Look every COALESCE_S until the phone was told all that waits."""
+        while self._now_marked != self._told:
+            await asyncio.sleep(COALESCE_S)
+            await asyncio.sleep(night.to_morning())  # a night change pings once, at 05:55 (DOCS-phone.md)
+            try:
+                await self._tell()
+            except Exception as exc:  # noqa: BLE001 - a background ping must never kill the publisher
+                NOTIFY.fail(str(exc) or type(exc).__name__)
+                log.warning("relay: ping failed: %s", exc)
         self._pending = None
-        try:
-            await self.broadcast()
-        except Exception as exc:  # noqa: BLE001 - a background ping must never kill the publisher
-            NOTIFY.fail(str(exc) or type(exc).__name__)
-            log.warning("relay: ping failed: %s", exc)
+
+    def _settled(self) -> Marks:
+        """Return what waits by now: marks the phone knows, and new ones that held for SETTLE_S."""
+        told, now = self._told or {}, self._now()
+        out = {
+            cid: {m for m in found if m in told.get(cid, set()) or now - self._since[cid, m] >= SETTLE_S}
+            for cid, found in self._now_marked.items()
+        }
+        return {cid: found for cid, found in out.items() if found}
+
+    async def _tell(self) -> None:
+        """Ping when a mark settled, quietly when some only went; else nothing yet."""
+        told, settled = self._told or {}, self._settled()
+        if settled == told:
+            return
+        self._told = settled
+        await self.broadcast(quiet=not adds(told, settled))
 
     def _payload(self) -> dict[str, str]:
-        return ping(self._last, int(self._now() * 1000))
+        return ping(self._told or {}, int(self._now() * 1000))
 
-    async def broadcast(self) -> None:
+    async def broadcast(self, *, quiet: bool = False) -> None:
         """Ping every client that has a token; a refusal shows on the banner, a sent ping clears it."""
         clients = await self._rtdb.get("presence/clients")
         entries = clients.values() if isinstance(clients, dict) else []
@@ -137,7 +167,7 @@ class Pinger:
         data, failure = self._payload(), None
         for token in tokens:
             try:
-                await self._sender.send(token, data)
+                await self._sender.send(token, data, quiet=quiet)
             except UnregisteredError as err:
                 log.info("relay: a device token is gone: %s", err)
             except FcmError as err:
@@ -146,7 +176,7 @@ class Pinger:
             NOTIFY.fail(failure)
         elif tokens:
             NOTIFY.ok()
-        log.info("relay: pinged %d device(s)", len(tokens))
+        log.info("relay: %s %d device(s)", "corrected" if quiet else "pinged", len(tokens))
 
     async def notify_test(self, body: dict[str, Any]) -> dict[str, Any]:
         """Answer the notify_test kind: one ping with the current counts to the asking device only."""

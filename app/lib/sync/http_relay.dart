@@ -232,6 +232,10 @@ class HttpRelay implements BoardRelay, UsageRelay {
     };
   });
 
+  /// The page polls its own server: the board it shows is the fresh one.
+  @override
+  Future<Board?> fresh() async => _board;
+
   @override
   Stream<List<MergeSuggestion>> merges() =>
       node('/api/merges', kPollSlow).map(mergesOf);

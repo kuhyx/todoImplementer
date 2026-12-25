@@ -44,15 +44,17 @@ class FakeSender:
 
     def __init__(self, error: Exception | None = None) -> None:
         self.sent: list[tuple[str, dict[str, str]]] = []
+        self.quiet: list[bool] = []
         self.error = error
 
     def check(self) -> None:
         if isinstance(self.error, BadKeyError):
             raise self.error
 
-    async def send(self, token: str, data: dict[str, str]) -> None:
+    async def send(self, token: str, data: dict[str, str], *, quiet: bool = False) -> None:
         if self.error is not None:
             raise self.error
+        self.quiet.append(quiet)
         self.sent.append((token, data))
 
 
