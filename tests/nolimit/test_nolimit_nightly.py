@@ -91,6 +91,23 @@ def test_a_repo_with_the_contract_script_gets_the_repo_contract(world: Env) -> N
     assert _open() == ["nolimit-contract"]
 
 
+def test_a_repo_without_the_contract_script_gets_the_look_check(world: Env) -> None:
+    looks = nightly.src_root() / nightly.LOOKS
+    looks.parent.mkdir(parents=True)
+    looks.write_text("raise SystemExit('some-app: 1 looks of its own')", encoding="utf-8")
+    kuhy_repo(world, test="true")
+    assert _night(world) == {"demo": nightly.RED}
+    assert _open() == ["nolimit-looks"]
+
+
+def test_the_contract_script_already_holds_the_look_check(world: Env) -> None:
+    looks = nightly.src_root() / nightly.LOOKS
+    looks.parent.mkdir(parents=True)
+    looks.write_text("raise SystemExit(1)", encoding="utf-8")
+    kuhy_repo(world, files={nightly.CONTRACT: "#!/bin/bash\n"}, test="true")
+    assert _night(world) == {"demo": nightly.GREEN}
+
+
 def test_the_repo_tested_longest_ago_is_first_and_the_budget_ends_the_night(world: Env) -> None:
     kuhy_repo(world, "alpha", test="true")
     kuhy_repo(world, "beta", test="true")

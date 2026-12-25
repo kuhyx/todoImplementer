@@ -155,6 +155,7 @@ So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
 - It runs just the first code part of that line.
 - Each run gets a fresh copy of the repo.
 - It also runs `scripts/check_repo_contract.sh` when the repo has one.
+- A repo with no such file gets just the look check (`component_styles.py` in `utils`).
 - It runs `scripts/check_agent_ready.sh --strict --install` in the same way.
 - Each step gets `45 min`, `4 GB`, and half the `CPU`.
 - Each repo has its own `4 GB`. No other repo can use it.
