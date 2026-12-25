@@ -12,6 +12,7 @@ extension type _Note._(JSObject _) implements JSObject {
   external static String get permission;
   external static JSPromise<JSString> requestPermission();
   external set onclick(JSFunction handler);
+  external set onerror(JSFunction handler);
   external void close();
 }
 
@@ -61,6 +62,7 @@ class _BrowserAlerts implements DeskAlerts {
     required String title,
     required String body,
     required VoidCallback onTap,
+    required VoidCallback onFail,
   }) {
     final note = _Note(
       title,
@@ -71,10 +73,12 @@ class _BrowserAlerts implements DeskAlerts {
         renotify: true,
       ),
     );
-    note.onclick = ((JSAny? _) {
-      note.close();
-      _focus();
-      onTap();
-    }).toJS;
+    note
+      ..onerror = ((JSAny? _) => onFail()).toJS
+      ..onclick = ((JSAny? _) {
+        note.close();
+        _focus();
+        onTap();
+      }).toJS;
   }
 }

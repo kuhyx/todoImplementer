@@ -35,6 +35,18 @@ enum DeskMark {
   final String glyph;
 }
 
+/// What the board's banner says about the notifications.
+enum DeskHint {
+  /// The browser is still to be asked.
+  ask,
+
+  /// The browser allowed them but could not draw one.
+  undrawn,
+}
+
+/// The note that answers his tap: he sees at once that they work.
+const kNotesOnTitle = 'Notifications are on';
+
 /// One card or one of his own sessions, as a notification names it.
 typedef DeskCard = ({
   String address,
@@ -90,10 +102,11 @@ class DeskNotes {
   /// The browser.
   final DeskAlerts alerts;
 
-  /// Whether the browser is still to be asked: the board shows the button.
-  late final ValueNotifier<bool> unasked = ValueNotifier(
-    alerts.permission == AlertPermission.unasked,
-  );
+  /// What the board's banner says; null: nothing.
+  late final ValueNotifier<DeskHint?> hint = ValueNotifier(_asking);
+
+  DeskHint? get _asking =>
+      alerts.permission == AlertPermission.unasked ? DeskHint.ask : null;
 
   /// What each card earned when last seen. One that left the board keeps its
   /// marks: back from a restart of the server it is no news.
@@ -113,8 +126,11 @@ class DeskNotes {
   /// Asks the browser (a tap).
   Future<void> ask() async {
     await alerts.ask();
-    unasked.value = alerts.permission == AlertPermission.unasked;
+    hint.value = _asking;
     _follow();
+    if (alerts.permission == AlertPermission.granted) {
+      _show('/', kNotesOnTitle, 'A card that needs you or is done shows here');
+    }
   }
 
   /// Without the permission nothing is read for it. The page keeps the
@@ -163,5 +179,6 @@ class DeskNotes {
     title: title,
     body: body,
     onTap: () => _open?.call(address),
+    onFail: () => hint.value = DeskHint.undrawn,
   );
 }

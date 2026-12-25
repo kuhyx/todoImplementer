@@ -9,11 +9,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/notify/desk_alerts_base.dart';
+import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/shell/app.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env_base.dart';
 import 'package:todo_implementer/sync/services.dart';
+import 'package:todo_implementer/ui/board/notes_banner.dart';
 
 import '../support/fake_bar.dart';
 import '../support/fakes.dart';
@@ -30,6 +32,9 @@ class _Browser implements DeskAlerts {
   @override
   bool watched = false;
 
+  /// Whether it can draw what it shows.
+  bool draws = true;
+
   final List<({String tag, String title, String body, VoidCallback onTap})>
   shown = [];
 
@@ -42,7 +47,10 @@ class _Browser implements DeskAlerts {
     required String title,
     required String body,
     required VoidCallback onTap,
-  }) => shown.add((tag: tag, title: title, body: body, onTap: onTap));
+    required VoidCallback onFail,
+  }) => draws
+      ? shown.add((tag: tag, title: title, body: body, onTap: onTap))
+      : onFail();
 }
 
 /// The served page over a board a test changes.
@@ -221,10 +229,23 @@ void main() {
     await tester.tap(allow);
     await tester.pump();
     expect(allow, findsNothing);
+    expect(browser.shown.single.title, kNotesOnTitle);
 
     page.tasks = [_asks('a')];
     await page.next(tester);
-    expect(browser.shown.single.title, '❓ Title a');
+    expect(browser.shown.last.title, '❓ Title a');
+    expect(find.byKey(const Key('notes-undrawn')), findsNothing);
+    await page.close(tester);
+  });
+
+  testWidgets('a browser that cannot draw them is told on the board', (
+    tester,
+  ) async {
+    final page = _Page(_Browser()..draws = false);
+    await page.open(tester);
+    page.tasks = [_asks('a')];
+    await page.next(tester);
+    expect(find.text(kNotesUndrawnText), findsOneWidget);
     await page.close(tester);
   });
 

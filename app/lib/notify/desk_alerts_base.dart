@@ -24,11 +24,14 @@ abstract interface class DeskAlerts {
   bool get watched;
 
   /// Shows one; a second with the same [tag] takes the place of the first. A
-  /// click brings the page to the front and calls [onTap].
+  /// click brings the page to the front and calls [onTap]. [onFail] when the
+  /// browser could not draw it: LibreWolf on a PC without a notification
+  /// daemon, unless `alerts.useSystemBackend` is off.
   void show({
     required String tag,
     required String title,
     required String body,
     required VoidCallback onTap,
+    required VoidCallback onFail,
   });
 }

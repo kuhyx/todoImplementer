@@ -56,4 +56,10 @@ The phone shows the counts like this: `❓ 2   ✅ 1   ❌ 1`.
 - The page draws no note while he looks at it.
 - He must tap the bar on top of the board once.
 - Then the page also reads the board while he looks at some other tab.
+- The tap also shows one note, so he sees that it works.
+- This PC has no tool that draws notes for the browser.
+- So the browser must draw the notes.
+- It does that when he sets `alerts.useSystemBackend` to `false`.
+- The file `user.js` of his browser sets it.
+- The bar tells him when the browser fails to draw a note.
 - He must keep the page in a tab, or he gets no notes.
