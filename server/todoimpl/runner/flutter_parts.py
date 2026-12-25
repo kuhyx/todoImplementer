@@ -12,13 +12,12 @@ A big suite gets one such file and one lcov file per part, and the counts are su
 277 s as they were (f30d34f9). Tests that share state break in one program, so `# buildlock:
 coverage-parts` keeps a program per file and only cuts the suite (539d47e3).
 
-Standard library only: buildlock.py copies this file, `LCOV` and `WARM` next to the wrapper for the system python.
+Standard library only: buildlock.py copies this file, `BUNDLE`, `LCOV` and `WARM` next to the wrapper for the system python.
 """
 
 from __future__ import annotations
 
 import fcntl
-import hashlib
 import itertools
 import json
 import os
@@ -35,6 +34,7 @@ FILES_PER_PART = 40  # diet-guard: 161 files whole starve at width 4 and take 11
 SLOW_FILES = re.compile(r"^# buildlock: files-per-part=([1-9]\d*)$", re.MULTILINE)  # (ee631500)
 UNBUNDLED = re.compile(r"^# buildlock: coverage-parts$", re.MULTILINE)
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
+BUNDLE = "flutter_bundle.py"  # writes the one file a coverage run compiles
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
@@ -54,11 +54,6 @@ WHOLE = tuple(
     " --platform -d --device-id --start-paused --enable-vmservice".split()
 )
 WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
-# What another file's call of main() would lose: library annotations (`vm` is where every bundle runs), and goldens
-# beside the test file.
-ALONE = re.compile(
-    r"""^@(?:TestOn(?!\(\s*['"]vm['"]\s*\))|Skip|Tags|Timeout|OnPlatform|Retry)\b|matchesGoldenFile""", re.MULTILINE
-)
 END = re.compile(
     r"^(?:\d+:\d\d )?(?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "  # (the failures-only reporter shows no time)
     r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
@@ -109,31 +104,6 @@ def _share(files: list[Path], parts: int) -> list[list[Path]]:
         dealt[least].append(file)
         loads[least] += weights[file]
     return [sorted(part) for part in dealt]
-
-
-def _config(file: Path) -> Path | None:
-    """Return the flutter_test_config.dart flutter runs `file` in: the nearest one above it."""
-    return next((c for d in file.parents if (c := d / "flutter_test_config.dart").exists()), None)
-
-
-def _bundle(files: list[Path]) -> Path | None:
-    """Write the test file that runs all `files` as one program; None when one of them must run on its own."""
-    configs = {_config(f) for f in files}
-    if len(files) < 2 or len(configs) > 1:
-        return None
-    if any(ALONE.search(f.read_text(encoding="utf-8")) for f in files):
-        return None
-    where = Path("build/bundle") / hashlib.sha256("\n".join(map(str, files)).encode()).hexdigest()[:12]
-    lines = ["import 'package:flutter_test/flutter_test.dart';"]
-    lines += [f"import '{os.path.relpath(f, where)}' as t{n};" for n, f in enumerate(files)]
-    start, end = "void main() {", "}"
-    if config := configs.pop():  # flutter looks for it above the generated file, where there is none
-        lines.append(f"import '{os.path.relpath(config, where)}' as config;")
-        start, end = "Future<void> main() => config.testExecutable(() {", "});"
-    lines += ["", start, *(f"  group('{f}', t{n}.main);" for n, f in enumerate(files)), end, ""]
-    where.mkdir(parents=True, exist_ok=True)
-    (where / "all_test.dart").write_text("\n".join(lines), encoding="utf-8")
-    return where / "all_test.dart"
 
 
 def _claim(count: int) -> list[int]:
@@ -246,8 +216,9 @@ def main(command: list[str]) -> int:
         parts = 0  # flutter_lcov.py knows line counts only
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
         parts = min(parts, max(2, min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20)) // PART_MB))
+    bundle = _beside(BUNDLE)["bundle"]
     if bundled:
-        one = _bundle(split[1]) if split else None
+        one = bundle(split[1]) if split else None
         if split is None or one is None or parts < 2:
             os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
     if split is None or parts < 2:
@@ -274,7 +245,7 @@ def main(command: list[str]) -> int:
         for out, build, dealt in zip(outs, builds, _share(files, parts), strict=True):
             share = [str(f) for f in dealt]
             if bundled:
-                share = [str(_bundle(dealt) or dealt[0])]
+                share = [str(bundle(dealt) or dealt[0])]
             if coverage:  # (the last path wins)
                 share.insert(0, f"--coverage-path={out}.info")
             with out.open("wb") as sink:
