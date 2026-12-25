@@ -9,6 +9,13 @@ quota held it back (measured on 7.3.9: both add up to the wall time under a quot
 - a stretch of `wall` s in which its threads ran `cpu` s and waited `delay` s would have taken `alone` s;
 - threads that wait for each other are no contention: `alone` is never under `cpu / width`, where `width` is
   the CPUs the build may use (its cgroups' quota, else all);
+- the time it stood still because other work kept the disk busy or had the memory goes, too: on 24 Dec the PC read
+  215 MB per second, and a lint of 5 s took 102 s with 13 s of CPU. The states of its threads show the wait for a
+  disk (`still`). The kernel's own count of it (`io.pressure`) is no use here: it shares a thread's wait out over the
+  CPUs the thread woke on, and showed 0.8 of 8.9 s. The wait for memory is that count (`memory.pressure`, `full`), so
+  it is the least it can have been. A wait for a page that was pushed out of the memory is both: only the longer goes;
+- what the build causes itself stays: a memory limit of its own that it hit, the time its reads and writes take on a
+  quiet disk (`QUIET_DISK`), and each wait for a disk while other work moves little on it (`OTHERS`);
 - a stretch nobody could measure (no such file, a server restart, too few of its threads seen) counts in full.
 
 So missing data makes a build look slow, never contended: it is filed against its repo.
@@ -17,17 +24,39 @@ So missing data makes a build look slow, never contended: it is filed against it
 from __future__ import annotations
 
 import os
+import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 STEP = 2.0  # s between two looks at a held build
 GAP = 15.0  # a longer stretch between two looks says too little about what happened in it
 SEEN = 0.25  # the threads we saw must hold this share of the tree's CPU time, else we cannot tell
 PROC = Path("/proc")
 CGROUP = Path("/sys/fs/cgroup")
+BLOCK = Path("/sys/block")
+SECTOR = 512  # bytes, whatever the disk itself uses
 NS = 1e9
+# Bytes per s one thread reads from this PC's quiet disk in the slowest way there is: single pages of 4 KB in no order,
+# one after the other (measured: 48 MB). So a build that moves much data keeps at least the time that takes.
+QUIET_DISK = 50e6
+OTHERS = 100e6  # bytes per s: other work that moves less does not keep the disk busy (24 Dec: 215 MB, quiet: 2-17 MB)
+LOOKS = 4  # at the threads' states each time, `APART` s apart: a build that reads many files wakes for each
+APART = 0.02
 
 Threads = dict[int, tuple[float, float]]  # thread id: s on a CPU, s ready but waiting for one
+
+
+class Waits(NamedTuple):
+    """The counters of the cgroup a build runs in, and what the build itself read and wrote."""
+
+    group: Path
+    memory: float  # s in which none of its processes could run, as all that had work waited for memory
+    hits: int  # times it hit a memory limit of its own (not one it shares with other work)
+    still: float  # share of the looks just now in which none ran and one waited for a disk
+    moved: float  # bytes the build's processes read from disks and wrote to them
+    disks: float  # bytes all work on the PC read from its disks and wrote to them
 
 
 def alone(wall: float, cpu: float, delay: float, width: float) -> float:
@@ -83,6 +112,45 @@ def periods(pid: int) -> tuple[int, int] | None:
     return None
 
 
+def _count(text: str, line: str, mark: str) -> int | None:
+    """Return the number after `mark` in the line that starts with `line`; None when there is none."""
+    number = next((x.partition(mark)[2] for x in text.splitlines() if x.startswith(line)), "").strip()
+    return int(number) if number.isdigit() else None
+
+
+def still(pids: list[int]) -> float:
+    """Return the share of a few quick looks in which no thread ran and at least one waited for a disk."""
+    seen = 0
+    for look in range(LOOKS):
+        if look:
+            time.sleep(APART)
+        tasks = (task for pid in pids for task in (PROC / str(pid) / "task").glob("*"))
+        states = {_read(task / "stat").rpartition(")")[2][1:2] for task in tasks}
+        seen += "D" in states and "R" not in states
+    return seen / LOOKS
+
+
+def _disks() -> float:
+    """Return the bytes read from and written to the PC's real disks since it started."""
+    words = [_read(disk.parent / "stat").split() for disk in BLOCK.glob("*/device")]
+    return sum(SECTOR * (int(w[2]) + int(w[6])) for w in words if len(w) > 6)  # noqa: PLR2004 - sectors read, written
+
+
+def waits(pids: list[int]) -> Waits | None:
+    """Return the counters of the cgroup most of the processes are in; None when nobody counts one of them."""
+    groups = Counter(above[0] for pid in pids if (above := _cgroups(pid)))
+    if not groups:
+        return None
+    group = groups.most_common(1)[0][0]
+    memory = _count(_read(group / "memory.pressure"), "full ", "total=")
+    hits = _count(_read(group / "memory.events.local"), "max ", " ")
+    if memory is None or hits is None:
+        return None
+    files = [_read(PROC / str(pid) / "io") for pid in pids]
+    moved = sum(_count(text, name, " ") or 0 for text in files for name in ("read_bytes:", "write_bytes:"))
+    return Waits(group, memory / 1e6, hits, still(pids), moved, _disks())
+
+
 @dataclass
 class Meter:
     """What one held build used and waited for, from the moment it got its slot."""
@@ -92,11 +160,14 @@ class Meter:
     alone: float = 0.0  # s it would have taken so far without other work
     cpu: float = 0.0
     waited: float = 0.0  # s its threads stood ready without a CPU, all threads added up
+    stalled: float = 0.0  # s it stood still because other work had the memory
+    disk: float = 0.0  # s it stood still because other work kept the disk busy
     unknown: float = 0.0  # s of the hold nobody measured (counted in full)
     loads: list[float] = field(default_factory=list)
     quota: tuple[int, int] | None = None
     throttled: float | None = None  # share of the quota periods in which its CPU quota ran out
     seen: Threads = field(default_factory=dict)
+    counters: Waits | None = None  # its cgroup's counters at the last look
 
     def __post_init__(self) -> None:
         """Count from the moment it got the slot."""
@@ -112,17 +183,37 @@ class Meter:
         """The PC's average load over the hold."""
         return sum(self.loads) / len(self.loads) if self.loads else None
 
-    def look(self, now: float, total: float, tasks: Threads, cpus: float) -> None:
-        """Add the stretch since the last look: the tree's CPU seconds so far and its live threads."""
+    def _still(self, new: Waits | None, span: float, idle: float) -> tuple[float, float]:
+        """Return the s of this stretch it waited for memory and for a disk because of other work.
+
+        `idle`: the s in which its busiest thread neither ran nor stood ready, the most it can have stood still.
+        """
+        last, self.counters = self.counters, new
+        if last is None or new is None or new.group != last.group:
+            return 0.0, 0.0  # nobody counted: the time counts as its own
+        memory = min(idle, new.memory - last.memory) if new.hits == last.hits else 0.0
+        moved = new.moved - last.moved  # less than before: a process ended and took its count along
+        busy = moved >= 0 and new.disks - last.disks - moved >= OTHERS * span
+        disk = min(idle, new.still * span) - moved / QUIET_DISK if busy else 0.0
+        return max(0.0, memory), max(0.0, disk)
+
+    def look(self, now: float, total: float, tasks: Threads, cpus: float, counters: Waits | None = None) -> None:
+        """Add the stretch since the last look: the tree's CPU seconds, its live threads, its other waits."""
         span = now - self.last
         if span <= 0:
             return
         fresh = (0.0, 0.0)  # a thread we did not know began in this stretch
-        ran = sum(max(0.0, c - self.seen.get(tid, fresh)[0]) for tid, (c, _) in tasks.items())
-        stood = sum(max(0.0, d - self.seen.get(tid, fresh)[1]) for tid, (_, d) in tasks.items())
+        each = [[max(0.0, a - b) for a, b in zip(t, self.seen.get(n, fresh), strict=True)] for n, t in tasks.items()]
+        ran, stood = (sum(one[i] for one in each) for i in (0, 1))
         used = max(ran, total - self.cpu)
         known = bool(tasks) and span <= GAP and ran >= SEEN * used
-        self.alone += alone(span, used, stood, cpus) if known else span
+        memory, disk = self._still(counters, span, max(0.0, span - max(map(sum, each), default=0.0)))
+        still = min(max(memory, disk), max(0.0, span - used / max(cpus, 0.01))) if known else 0.0
+        self.alone += alone(span - still, used, stood, cpus) if known else span
+        if disk > memory:
+            self.disk += still
+        else:
+            self.stalled += still
         self.unknown += 0.0 if known else span
         self.cpu, self.waited = self.cpu + used, self.waited + stood
         self.last, self.seen = now, tasks
@@ -141,6 +232,10 @@ class Meter:
         """Return the numbers for a ticket: what it would take alone, CPU, wait, throttling, load."""
         parts = [f"about {self.alone:.0f} s without other work", f"{self.cpu:.0f} s CPU"]
         parts.append(f"{self.waited:.0f} s of its threads' time waiting for a CPU")
+        if self.stalled >= 1:
+            parts.append(f"{self.stalled:.0f} s without memory, as other work had it")
+        if self.disk >= 1:
+            parts.append(f"{self.disk:.0f} s waiting for a disk that other work kept busy")
         if self.throttled is not None:
             parts.append(f"CPU limit hit in {self.throttled:.0%} of the time")
         if self.load is not None:

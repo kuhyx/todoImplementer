@@ -109,6 +109,19 @@ It reads how long each thread had to wait for a `CPU`, too.
 The server finds both counts in `/proc/<pid>/task/<tid>/schedstat`.
 This wait counts each stop by a `CPU` cap, too.
 `runner/contention.py` takes this wait off the build time.
+Other work can fill the `RAM` or slow the disk, too.
+This wait stops the build.
+The server finds the wait for `RAM` in `memory.pressure` (the `full` line).
+It finds the wait for a disk in the state of each thread.
+The state `D` shows this wait.
+The code takes the long one of the two waits off.
+The log shows it as `stalled_s` (`RAM`) or `disk_s` (disk).
+A build can fill a `RAM` limit of its own.
+A build can read and write much data, too.
+Then the code does not blame other work.
+`/proc/<pid>/io` shows how much data the build moved.
+`/sys/block/<disk>/stat` shows how much data all work moved.
+The code blames other work only if that work moves much data.
 So the board knows how long the build needs with no other work.
 A build can fill each `CPU` with its own threads.
 Then the code does not blame other work.

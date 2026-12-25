@@ -167,8 +167,9 @@ class Ceiling:
         cpu, _, pids, _ = _sample(head.pid)
         meter = one.meter
         # The wrapper's own waits are those of the queue, before it held a slot.
-        tasks = contention.threads(sorted(pids - {head.pid}))
-        meter.look(now, cpu, tasks, contention.width(sorted(pids)))
+        own = sorted(pids - {head.pid})
+        tasks = contention.threads(own)
+        meter.look(now, cpu, tasks, contention.width(sorted(pids)), contention.waits(own))
         meter.surroundings(os.getloadavg()[0], contention.periods(head.pid))
         if age < heavybuild.LIMIT:
             return

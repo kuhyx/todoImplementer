@@ -7,8 +7,9 @@ one of the card that ran it (its run dir's state.json). The errors loop turns ea
 (DOCS-errors-stalls.md): make this build finish under 60 s.
 
 Only a build that would take over `LIMIT` s with the PC to itself is its repo's problem (kuhy, 2026-12-24;
-`contention.py`). One that was only slow because other work took the CPU counts in the board's own record,
-one for all repos (`errors/overload.py`). Every build over `LIMIT` s, of both sorts, is a line in `<run root>/LOG`.
+`contention.py`). One that was only slow because other work took the CPU, the memory or the disk counts in the
+board's own record, one for all repos (`errors/overload.py`). Every build over `LIMIT` s, of both sorts, is a line in
+`<run root>/LOG`.
 """
 
 from __future__ import annotations
@@ -132,7 +133,8 @@ def note(root: Path, ticket: Ticket, repo: str | None, meter: Meter) -> None:
     line = {
         "at": _iso(meter.last), "card": ticket.card, "repo": repo, "verdict": verdict,
         "wall_s": round(meter.wall, 1), "alone_s": round(meter.alone, 1), "cpu_s": round(meter.cpu, 1),
-        "waited_s": round(meter.waited, 1), "unknown_s": round(meter.unknown, 1),
+        "waited_s": round(meter.waited, 1), "stalled_s": round(meter.stalled, 1),
+        "disk_s": round(meter.disk, 1), "unknown_s": round(meter.unknown, 1),
         "throttled": None if meter.throttled is None else round(meter.throttled, 3),
         "load": None if meter.load is None else round(meter.load, 1), "command": ticket.command,
     }  # fmt: skip
