@@ -104,6 +104,11 @@ So these jobs now have their own line and four slots.
   One file took `0.8` to `1.3 GB` on 2026-12-24.
   Three files took more than `2 GB`, so they take a build slot.
   A folder, all tests or a new flag takes a slot too.
+- It takes `dart test` and `dart run x.dart` on 1 to 4 named test files.
+  The package must not use the Flutter SDK.
+  One file took `0.3 GB`, with coverage `0.7 GB`, on 2026-12-25.
+  Four files with coverage took `1.1 GB`.
+  Live tests and browser tests take a build slot.
 - It takes `dart compile kernel mcp/todo_mcp.dart -o` and one file.
 - It takes `pnpm exec wrangler d1 migrations apply` with `--local`.
   It never takes a `--remote` run.

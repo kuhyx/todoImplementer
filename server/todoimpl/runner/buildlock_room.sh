@@ -170,6 +170,39 @@ small_test() {
 	((files == 1))
 }
 
+# small_pure ARGS...: true for `dart test` or `dart run SCRIPT.dart` on 1 to 4 named test files of a package with
+# no Flutter SDK in ./pubspec.yaml. One file peaked at 0.3 GB, with coverage 0.7 GB; four took 0.6 and 1.1 GB
+# (2026-12-25). No file, a folder, live tests, a browser platform and an unknown flag wait as before.
+small_pure() {
+	grep -qs . pubspec.yaml && ! grep -qE '^[^#]*sdk:[[:space:]]*.?flutter' pubspec.yaml || return 1
+	local verb="${1:-}" word files=0
+	shift
+	if [[ "$verb" == run ]]; then
+		[[ "${1:-}" == *.dart && -f "$1" ]] || return 1
+		shift
+	fi
+	while (($#)); do
+		word="$1"
+		shift
+		case "$word" in
+		--coverage=* | --reporter=* | --timeout=* | --concurrency=* | --plain-name=* | --name=*) ;;
+		--reporter | -r | --timeout | --concurrency | -j | --plain-name | -N | --name | -n) shift || return 1 ;;
+		-P | --preset | -t | --tags) [[ -n "${1:-}" && "$1" != *live* ]] && shift || return 1 ;;
+		-*) return 1 ;;
+		*)
+			if [[ "${word%%\?*}" == *_test.dart && -f "${word%%\?*}" ]]; then
+				[[ "$word" != *live/* ]] || return 1
+				files=$((files + 1))
+			else
+				# A script also takes the files it reports on.
+				[[ "$verb" == run && "$word" == *.dart && -f "$word" ]] || return 1
+			fi
+			;;
+		esac
+	done
+	((files >= 1 && files <= 4))
+}
+
 # small_browser ARGS...: true for `--with playwright python FILE.py` when FILE starts one browser, once, and
 # nothing else: no process, thread or loop around the start, and no import of a file beside it, which is not read
 # here. One page of the board peaked at 752 MB in 14 processes and took 37 s, behind 34 builds (2026-12-24).
@@ -209,7 +242,7 @@ one_launch() {
 	' "$1"
 }
 
-# small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, small_browser, `flutter
+# small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, small_pure, small_browser, `flutter
 # gen-l10n`, `dart run coverage:format_coverage`, site_app's smoke.py (one page in one headless browser) and
 # todo's MCP kernel (one exact `dart compile`, 0.2 GB). A repo's coverage run asked for a slot three times, for
 # gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
@@ -219,7 +252,8 @@ small_tool() {
 	case "$tool ${2:-}" in
 	"flutter gen-l10n") return 0 ;;
 	"flutter test") small_test "${@:3}" ;;
-	"dart run") [[ "${3:-}" == coverage:format_coverage ]] || small_dart "${3:-}" ;;
+	"dart test") small_pure "${@:2}" ;;
+	"dart run") [[ "${3:-}" == coverage:format_coverage ]] || small_dart "${3:-}" || small_pure "${@:2}" ;;
 	"dart "*.dart) small_dart "$2" ;;
 	"dart compile") [[ $# == 6 && "${*:3:3}" == "kernel mcp/todo_mcp.dart -o" ]] ;;
 	"uv run")

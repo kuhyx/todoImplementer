@@ -1,4 +1,4 @@
-"""The small lane takes a script that opens one page in one browser, and none that does more (2026-12-24)."""
+"""The small lane takes one page in one browser and a few tests of a pure Dart package, and none that does more."""
 
 from __future__ import annotations
 
@@ -68,3 +68,58 @@ def test_a_browser_script_that_does_more_is_a_build(tmp_path: Path, text: str) -
 def test_any_other_uv_script_is_a_build(tmp_path: Path, line: str) -> None:
     (tmp_path / "shot.py").write_text(SHOT)
     assert not _small(tmp_path, "uv", "run", *line.split())
+
+
+@pytest.fixture
+def package(tmp_path: Path) -> Path:
+    """A Dart package without Flutter: five test files, one live one, and a coverage script."""
+    (tmp_path / "pubspec.yaml").write_text("name: x\n# sdk: flutter\nenvironment:\n  sdk: ^3.14.0\n")
+    for name in (*(f"test/{c}_test.dart" for c in "abcde"), "test/live/l_test.dart", "tool/cover.dart", "lib/x.dart"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    (tmp_path / "tool/cover.dart").write_text("void main() => Process.start('dart', ['test']);\n")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "dart test test/a_test.dart",
+        "fvm dart test -j 4 -r compact test/a_test.dart test/b_test.dart test/c_test.dart test/d_test.dart",
+        "dart test test/a_test.dart?name=x --plain-name sliders -t unit",
+        "dart run tool/cover.dart test/a_test.dart lib/x.dart",
+    ],
+)
+def test_a_few_tests_of_a_pure_dart_package_are_small(package: Path, line: str) -> None:
+    """One test file of a server package stood behind Flutter and Android builds (2026-12-25)."""
+    assert _small(package, *line.split())
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "dart test",
+        "dart test test",
+        "dart test test/a_test.dart test/b_test.dart test/c_test.dart test/d_test.dart test/e_test.dart",
+        "dart test test/gone_test.dart",
+        "dart test -P live test/a_test.dart",
+        "dart test -t live test/a_test.dart",
+        "dart test --run-skipped test/a_test.dart",
+        "dart test -p chrome test/a_test.dart",
+        "dart test test/live/l_test.dart",
+        "dart run tool/cover.dart",
+        "dart run tool/cover.dart lib/x.dart",
+        "dart compile exe tool/cover.dart",
+    ],
+)
+def test_any_other_dart_run_is_a_build(package: Path, line: str) -> None:
+    assert not _small(package, *line.split())
+
+
+@pytest.mark.parametrize("spec", ["dependencies:\n  flutter:\n    sdk: flutter\n", None])
+def test_a_flutter_package_or_no_package_is_a_build(package: Path, spec: str | None) -> None:
+    if spec is None:
+        (package / "pubspec.yaml").unlink()
+    else:
+        (package / "pubspec.yaml").write_text(spec)
+    assert not _small(package, "dart", "test", "test/a_test.dart")
