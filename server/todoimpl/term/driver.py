@@ -16,6 +16,7 @@ from todoimpl import runoverride
 from todoimpl.apikey.store import read_key
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
+from todoimpl.board.status import TERM
 from todoimpl.credits import route, sdk
 from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
@@ -101,6 +102,8 @@ class TermDriver:
         """Start `ti-<card>` in the card's worktree with the note (and notes sent before) as its prompt."""
         st, run_dir = self.state, self.ctx.run_dir
         card = st.task_id
+        if not host.alive(card):
+            st.extra.pop(TERM, None)  # what the session before said: "stuck" pinged his phone again (c7a42fa0-0)
         try:
             if self.item.repo and not st.worktree:
                 worktree.attach(st, self.item.repo, self.ctx.root, body=self.item.body)

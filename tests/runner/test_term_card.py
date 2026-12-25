@@ -11,9 +11,10 @@ import pytest
 from runnerfakes import Env, task
 from schedfakes import CARD, boot, state, wait
 from todoimpl import effortpick
+from todoimpl.board import state as store
 from todoimpl.board.card import current_line
 from todoimpl.board.needs import needs
-from todoimpl.board.status import Column, Status, column, compute
+from todoimpl.board.status import Column, Status, column, compute, term_kind
 from todoimpl.term import driver, host, keys, watch
 
 if TYPE_CHECKING:
@@ -136,6 +137,25 @@ def test_a_model_pick_types_slash_model_and_cancel_kills_the_session(world: Env,
         sched.cancel(CARD)
         assert tmux.killed == [CARD]
         wait(lambda: state(world).stage == "cancelled")
+    finally:
+        sched.close()
+
+
+def test_c7a42fa0_a_card_started_again_is_not_still_stuck(world: Env, tmux: Tmux) -> None:
+    # The phone got "a card needs you" 4 s after a Start: the new session still had the view of the stuck one.
+    sched, _ = boot(world)
+    try:
+        sched.start(CARD)
+        wait(lambda: state(world).stage == driver.STAGE)
+        st = state(world)
+        st.extra[watch.KEY] = {"kind": "blocked", "text": "trust this folder?"}
+        store.save(world.root / CARD, st)
+        sched.cancel(CARD)
+        wait(lambda: state(world).stage == "cancelled")
+        sched.start(CARD)
+        wait(lambda: state(world).stage == driver.STAGE)
+        assert len(tmux.started) == 2
+        assert term_kind(state(world)) == ""
     finally:
         sched.close()
 
