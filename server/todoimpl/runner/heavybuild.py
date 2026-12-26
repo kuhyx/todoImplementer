@@ -19,17 +19,17 @@ import re
 import subprocess
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
+from todoimpl.board import repos
 from todoimpl.errors import overload as full
 from todoimpl.errors.sources import state_base
 from todoimpl.runner.files import read_json
 from todoimpl.sessions import origin
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from .buildticket import Ticket
     from .contention import Meter
 
@@ -67,18 +67,32 @@ def repo_of(root: Path, card: str) -> str | None:
     return None
 
 
-def repo_in(cwd: Path) -> str | None:
-    """Return the repo of the checkout a build runs in, None outside one or when the board has no clone of it.
-
-    A card builds other repos too: phone-focus-mode's 65 s APK was filed against foss-messenger-client (fa853f1d).
-    """
-    argv = ["git", "-C", str(cwd), "remote", "get-url", "origin"]
+def _git(cwd: Path, *args: str) -> str | None:
+    argv = ["git", "-C", str(cwd), *args]
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=origin.GIT_TIMEOUT, check=False)
     except OSError, subprocess.TimeoutExpired:
         return None
-    repo = origin.github_repo(out.stdout) if out.returncode == 0 else None
-    return repo if repo is not None and origin.has_clone(repo) else None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def repo_in(cwd: Path) -> str | None:
+    """Return the repo of the checkout a build runs in, None outside one or when the board has no clone of it.
+
+    A card builds other repos too: phone-focus-mode's 65 s APK was filed against foss-messenger-client (fa853f1d).
+    A repo that lives on this PC only has no origin: it is `kuhyx/<folder of its clone>`, from a worktree too. Their
+    builds were all filed against the repo of the card, design-gallery (ee631500).
+    """
+    url = _git(cwd, "remote", "get-url", "origin")
+    if url is not None:
+        repo = origin.github_repo(url)
+        return repo if repo is not None and origin.has_clone(repo) else None
+    shared = _git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if shared is None:
+        return None
+    clone = Path(shared).parent
+    repo = f"{repos.OWNER}/{clone.name}"
+    return repo if (clone / ".git").exists() and repos.repo_path(repo) == clone else None
 
 
 def held_for(ticket: Ticket, now: float) -> float:

@@ -45,6 +45,24 @@ def test_t2424_a_card_and_a_child_card_find_their_repo(tmp_path: Path) -> None:
     assert heavybuild.repo_of(tmp_path, "?") is None
 
 
+def test_t2698_a_repo_without_a_remote_is_named_by_the_folder_of_its_clone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Such a build was filed against the repo of the card that ran it (ee631500)."""
+    monkeypatch.setenv("TODOIMPL_SRC", str(tmp_path / "src"))
+    clone, tree = tmp_path / "src" / "home-guard", tmp_path / "wt"
+    me = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "init", "-q", str(clone)], check=True)
+    subprocess.run(["git", "-C", str(clone), *me, "commit", "-q", "--allow-empty", "-m", "one"], check=True)
+    subprocess.run(["git", "-C", str(clone), "worktree", "add", "-q", "--detach", str(tree)], check=True)
+    (clone / "app").mkdir()
+    (tmp_path / "copy").mkdir()
+    scratch = tmp_path / "scratch"
+    subprocess.run(["git", "init", "-q", str(scratch)], check=True)
+    assert [heavybuild.repo_in(d) for d in (clone / "app", tree)] == ["kuhyx/home-guard"] * 2
+    assert [heavybuild.repo_in(d) for d in (tmp_path / "copy", scratch)] == [None, None]
+
+
 @pytest.mark.parametrize(
     ("origin", "known", "app", "repo"),
     [
