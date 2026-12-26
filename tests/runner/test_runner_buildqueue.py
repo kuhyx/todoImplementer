@@ -13,17 +13,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from runnerfakes import executable
+from runnerfakes import executable, gated
 from todoimpl.runner import bgwait, buildlock, buildqueue
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-# A fake build: logs its start, waits for its go file (the holder) or not at all, then logs its end.
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ -n "${GO_FILE:-}" && ! -e "$GO_FILE" ]]; do sleep 0.02; done\necho "end $1" >> "$BUILD_LOG"\n'
-)
 WAITERS = 6
 
 
@@ -32,7 +27,7 @@ def world(tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    executable(fakebin / "cmake", GATED)
+    executable(fakebin / "cmake", gated(end=True))
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, "BUILD_LOG": str(tmp_path / "builds.log")}
 

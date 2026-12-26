@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from runnerfakes import gated
 from todoimpl.prompts.standing import GRANT
 from todoimpl.runner import bgwait, buildlock, buildqueue
 
@@ -19,10 +20,6 @@ REFUSED = (
     "buildlock: refusing flock on the build lock's holder or queue files: run each heavy command plainly "
     "(the shims queue it) or as buildlock.sh <tool> [args...]; see the queue with buildlock.sh --queue\n"
 )
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ -n "${GO_FILE:-}" && ! -e "$GO_FILE" ]]; do sleep 0.02; done\n'
-)
 # kuhy's phone_deploy (board_lock_first) holds the lock by hand for a whole deploy, this way.
 BY_HAND = 'exec 8>>"$ROOT/build.lock"; flock -n 8 || flock 8 || exit 9; echo "start hand" >> "$BUILD_LOG"'
 
@@ -32,7 +29,7 @@ def env(tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    (fakebin / "cargo").write_text(GATED)
+    (fakebin / "cargo").write_text(gated())
     (fakebin / "cargo").chmod(0o755)
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, "ROOT": str(buildlock.root()), "BUILD_LOG": str(tmp_path / "log")}

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from runnerfakes import gated
 from todoimpl.runner import buildlock, buildqueue
 
 if TYPE_CHECKING:
@@ -20,10 +21,6 @@ pytestmark = pytest.mark.skipif(
     "/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="a capped git hook skips the queue"
 )
 CAP = "2"  # s: the turn's cap is 40; the script reads the env, so the test shrinks it
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ -n "${GO_FILE:-}" && ! -e "$GO_FILE" ]]; do sleep 0.02; done\n'
-)
 
 
 @pytest.fixture
@@ -32,7 +29,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    (fakebin / "cargo").write_text(GATED)
+    (fakebin / "cargo").write_text(gated())
     (fakebin / "cargo").chmod(0o755)
     return {
         **os.environ,

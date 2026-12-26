@@ -20,17 +20,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from runnerfakes import executable
+from runnerfakes import executable, gated
 from todoimpl.repotask import files
 from todoimpl.runner import bgwait, buildlock, buildqueue
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ -n "${GO_FILE:-}" && ! -e "$GO_FILE" ]]; do sleep 0.02; done\necho "end $1" >> "$BUILD_LOG"\n'
-)
 OLD = "2026-01-01 00:00:00"  # a `since` long past the aging window
 
 
@@ -39,7 +35,7 @@ def world(tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    executable(fakebin / "cmake", GATED)
+    executable(fakebin / "cmake", gated(end=True))
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, "BUILD_LOG": str(tmp_path / "builds.log")}
 

@@ -53,6 +53,19 @@ def executable(path: Path, text: str) -> None:
     path.chmod(0o755)
 
 
+def gated(go: str = "${GO_FILE:-}", *, end: bool = False) -> str:
+    """Return a fake build that logs its start, waits for its go file (none: not at all) and may log its end.
+
+    It gives up after `FAKE_MAX_S` (90 s, longer than any test waits): a test that failed or was killed never
+    writes the go file, and eight such fakes looped for two days at 0.3 of a core (T2697).
+    """
+    return (
+        '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
+        f'while [[ -n "{go}" && ! -e "{go}" ]] && ((SECONDS < ${{FAKE_MAX_S:-90}})); do sleep 0.02; done\n'
+        + ('echo "end $1" >> "$BUILD_LOG"\n' if end else "")
+    )
+
+
 # `gh api repos/<r> --jq .archived`: true for a repo listed in $FAKE_GH_ARCHIVED; no network ever.
 GH_SHIM = '#!/bin/sh\ncase " $FAKE_GH_ARCHIVED " in *" ${2#repos/} "*) echo true ;; *) echo false ;; esac\n'
 

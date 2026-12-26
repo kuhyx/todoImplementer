@@ -39,7 +39,7 @@ def _run(run: Path, jid: str, command: str, idle: float | None) -> dict[str, obj
 
 
 def test_t2681_the_live_marker_poll_is_stopped_and_says_why(tmp_path: Path) -> None:
-    record = _run(tmp_path, "a1", "until grep -q ALLDONE ps_chain.out 2>/dev/null; do sleep 0.3; done", 0.6)
+    record = _run(tmp_path, "a1", "until grep -q ALLDONE ps_chain.out 2>/dev/null || ((SECONDS > 90)); do sleep 0.3; done", 0.6)
     assert record["code"] == jobhost.OVER
     error = str(record["error"])
     assert error.startswith("the job only waited (bash")

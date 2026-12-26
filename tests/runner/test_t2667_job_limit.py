@@ -32,7 +32,7 @@ def _exit(run: Path, jid: str) -> dict[str, object]:
 
 
 def test_t2667_a_job_past_its_limit_is_stopped_and_says_why(tmp_path: Path) -> None:
-    _invoke(tmp_path, "a1", "while ! test -f never; do sleep 0.1; done", 0.5)
+    _invoke(tmp_path, "a1", "while ! test -f never && ((SECONDS < 90)); do sleep 0.1; done", 0.5)
     jobhost.run(tmp_path, "a1", Stop())
     record = _exit(tmp_path, "a1")
     assert record["code"] == jobhost.OVER

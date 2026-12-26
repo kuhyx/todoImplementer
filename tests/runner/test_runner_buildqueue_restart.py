@@ -10,13 +10,9 @@ import time
 from pathlib import Path
 
 import pytest
-from runnerfakes import executable
+from runnerfakes import executable, gated
 from todoimpl.runner import bgwait, buildlock, buildqueue
 
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ -n "${GO_FILE:-}" && ! -e "$GO_FILE" ]]; do sleep 0.02; done\n'
-)
 # The server's check: wait for the lock in `held`, then log its start, as checks.run_capped would run it.
 BOARD = (
     "import sys\nfrom todoimpl.runner import buildlock\n"
@@ -30,7 +26,7 @@ def env(tmp_path: Path) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    executable(fakebin / "cmake", GATED)
+    executable(fakebin / "cmake", gated())
     path = f"{shims}:{fakebin}:{os.environ['PATH']}"
     return {**os.environ, "PATH": path, "BUILD_LOG": str(tmp_path / "builds.log")}
 

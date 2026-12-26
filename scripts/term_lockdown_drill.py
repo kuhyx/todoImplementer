@@ -61,7 +61,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="ti-drill-") as tmp:
         work = Path(tmp)
         beat, typed = work / "beat.log", work / "typed.log"
-        ticker = f"(while :; do date +%s.%N >> {beat}; sleep 0.5; done) &"
+        ticker = f"(while date +%s.%N >> {beat}; do sleep 0.5; done) &"
         line = f'{ticker} while read -r l; do echo "$l" >> {typed}; done'
         host.ensure_server()
         host.start(card, work, work, line)

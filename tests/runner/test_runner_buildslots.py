@@ -10,14 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from runnerfakes import executable
+from runnerfakes import executable, gated
 from todoimpl.runner import bgwait, buildlock, buildqueue, holdceiling
 
-# A fake build: logs its start, waits for its own go file, then logs its end.
-GATED = (
-    '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\n'
-    'while [[ ! -e "$GO_DIR/$1" ]]; do sleep 0.02; done\necho "end $1" >> "$BUILD_LOG"\n'
-)
 IDLE = '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\nexec sleep 30\n'
 
 
@@ -27,7 +22,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     shims = buildlock.ensure(buildlock.root())
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    executable(fakebin / "cmake", GATED)
+    executable(fakebin / "cmake", gated("$GO_DIR/$1", end=True))
     executable(fakebin / "cargo", IDLE)
     (tmp_path / "go").mkdir()
     return {

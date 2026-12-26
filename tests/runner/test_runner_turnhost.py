@@ -85,7 +85,7 @@ def test_stop_handler_passes_sigterm_once_and_escalates_only_after_the_grace(
     assert stop.at is None
     stop.escalate()
     ready = tmp_path / "ready"
-    proc = _spawn(f"trap '' TERM; touch {ready}; while :; do sleep 0.05; done")
+    proc = _spawn(f"trap '' TERM; touch {ready}; while [ $SECONDS -lt 90 ]; do sleep 0.05; done")
     try:
         wait(ready.exists)  # the trap is set once the file exists
         stop.proc = proc
@@ -111,7 +111,7 @@ def test_a_stopped_host_still_writes_an_exit_record_even_for_a_claude_that_ignor
     monkeypatch.setattr(turnhost, "TICK", 0.05)
     run_dir, inv = _rig(world, tmp_path)
     ready = tmp_path / "ready"
-    script = f"trap '' TERM; touch {ready}; while :; do sleep 0.05; done"
+    script = f"trap '' TERM; touch {ready}; while [ $SECONDS -lt 90 ]; do sleep 0.05; done"
     stubborn = claude.Invocation(("sh", "-c", script), inv.env, inv.cwd)
     orphans.begin(run_dir, STEM, "implement", None)
     _invoke(run_dir, stubborn)
