@@ -1,10 +1,11 @@
 """What a fresh board worktree needs before its gate (deps), and the tokenless fixes the runner applies.
 
 Setup installs the locked deps the gate needs, from the local stores when it can (`pnpm --prefer-offline`,
-`uv sync --frozen`). Autofixes are the repo's own formatters and fixers, picked from its config: ruff
-(`[tool.ruff]` or `ruff.toml`), and eslint and prettier on exactly the paths the repo's own `package.json`
-scripts run them on (T2550: `eslint .` crashed on a repo that lints `src` only). A fixer that finds errors it
-cannot fix exits 0 here (the gate reports them); only a crash makes an autofix red.
+`npm ci --prefer-offline`, `uv sync --frozen`). An npm repo got none until ticket 6e339f13: margin-call's
+`npm run test` ended 127, `vitest: command not found`. Autofixes are the repo's own formatters and fixers,
+picked from its config: ruff (`[tool.ruff]` or `ruff.toml`), and eslint and prettier on exactly the paths the
+repo's own `package.json` scripts run them on (T2550: `eslint .` crashed on a repo that lints `src` only). A
+fixer that finds errors it cannot fix exits 0 here (the gate reports them); only a crash makes an autofix red.
 """
 
 from __future__ import annotations
@@ -18,10 +19,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 PNPM_SETUP = "pnpm install --frozen-lockfile --prefer-offline --reporter=silent"
+NPM_SETUP = "npm ci --prefer-offline --no-audit --no-fund --loglevel=error"
 UV_SETUP = "uv sync --frozen --quiet"
 PUB_SETUP = "flutter pub get --enforce-lockfile"
 SETUP = (
     ("pnpm-lock.yaml", "setup-pnpm", PNPM_SETUP),
+    ("package-lock.json", "setup-npm", NPM_SETUP),
     ("uv.lock", "setup-uv", UV_SETUP),
     ("pubspec.lock", "setup-pub", PUB_SETUP),
 )

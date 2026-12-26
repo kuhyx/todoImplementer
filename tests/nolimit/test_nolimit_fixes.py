@@ -27,6 +27,13 @@ def test_a_uv_repo_with_ruff(tmp_path: Path) -> None:
     assert command.startswith("uv run --frozen ruff check --fix-only")
 
 
+def test_6e339f13_an_npm_repo_gets_its_locked_deps_too(tmp_path: Path) -> None:
+    """margin-call's `npm run test` ended 127 in the night run: `vitest` was never installed there."""
+    write(tmp_path, {"package-lock.json": "{}", "package.json": '{"scripts": {"test": "vitest run"}}'})
+    assert fixes.setup(tmp_path) == [("setup-npm", fixes.NPM_SETUP)]
+    assert fixes.NPM_SETUP.startswith("npm ci ")  # the lockfile's versions, and package-lock.json stays as is
+
+
 def test_a_ruff_toml_without_uv_and_a_bad_pyproject(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_bytes(b"\xff")
     write(tmp_path, {"ruff.toml": ""})

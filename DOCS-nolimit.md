@@ -53,11 +53,18 @@ A repo whose step was cut is done for the cycle like any other and is tried agai
 1. `git fetch` in kuhy's checkout, then the board worktree `<run root>/nolimit/<repo>` on `nolimit/<date>`
    from `origin/<default>` (`git worktree add`, or a forced checkout of an existing one). These two are the only
    commands that touch `~/src/<repo>`, and both write inside `.git` alone. Branches of other days are deleted.
-2. Setup: `pnpm install --frozen-lockfile --prefer-offline`, `uv sync --frozen` and `flutter pub get
-   --enforce-lockfile` for every lockfile at the root or one dir down (`app/`, `web/`). This also warms the
-   shared stores (pnpm store, uv cache, pub cache), so the next turn installs offline (#9, T2587). Where
-   `.fvmrc` is in that dir or at the repo root, every runner `flutter` (setup, the bump's relock) runs as `fvm
-   flutter`: tutor pins 3.47.9 and bare `flutter` is another SDK, so `--enforce-lockfile` exited 65 (93a00220).
+2. The run gets the tools that the tests need.
+   It reads each lock file at the root and one folder down.
+   Each kind of lock file has its own command.
+   - `pnpm-lock.yaml` runs `pnpm install --frozen-lockfile --prefer-offline`.
+   - `package-lock.json` runs `npm ci --prefer-offline`.
+   - `uv.lock` runs `uv sync --frozen`.
+   - `pubspec.lock` runs `flutter pub get --enforce-lockfile`.
+
+   This step fills the shared stores too.
+   So the next turn needs no net.
+   A repo can pin its SDK in `.fvmrc`.
+   Then the run calls `fvm flutter` in place of `flutter`.
 3. Autofixes, picked from the repo's config: ruff when it is configured; eslint and prettier only on the
    paths the repo's own `package.json` scripts run them on (T2550), never on the whole tree. A fixer that
    finds errors it cannot fix exits 0 (the gate reports them); only a crash is red, and its changes are dropped.
