@@ -1,5 +1,5 @@
 #!/bin/bash
-# Web jobs (Node only) that take the small lane, and the vitest width; sourced by buildlock_room.sh
+# Web jobs (Node only) that take the small lane, the vitest width and flutter's test browser; sourced by buildlock_room.sh
 # (DOCS-turns-builds-slots.md). A nested tool in a job holding a slot runs without its own, so a script is small
 # only when every command it names is known to be light: when in doubt, it waits. Bash only, no process start.
 
@@ -115,4 +115,18 @@ web_run() {
 web_width() {
 	[[ "${1##*/}" =~ ^(pnpm|npm|yarn|vitest)$ && " $* " != *" --maxWorkers"* ]] || return 0
 	export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-$WEB_WORKERS}"
+}
+
+# test_browser ARGS...: name a real browser for `flutter test --platform chrome`. Flutter starts `google-chrome`,
+# which on kuhy's PC is only his launch script (it logs, and needs a browser this PC lacks): it ended with 127,
+# flutter hung, and the run held a slot for 204 s (8fa2e08f). It also hides the line flutter waits for on stderr.
+test_browser() {
+	[[ " $* " =~ \ --platform[=\ ]chrome\  && -z "${CHROME_EXECUTABLE:-}" ]] || return 0
+	local browser
+	for browser in ${TODOIMPL_TEST_BROWSERS:-/usr/bin/google-chrome-stable /usr/bin/chromium}; do
+		[[ ! -x "$browser" ]] || {
+			export CHROME_EXECUTABLE="$browser"
+			return 0
+		}
+	done
 }

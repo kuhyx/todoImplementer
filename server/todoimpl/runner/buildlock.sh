@@ -235,6 +235,7 @@ tune() {
 	fvm) [[ "${words[1]:-}" == flutter ]] && at=2 ;;
 	esac
 	((at)) && [[ "${words[at]:-}" == test ]] || return 0
+	test_browser "${words[@]:at+1}"
 	for ((i = at + 1; i < ${#words[@]}; i++)); do
 		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
 	done

@@ -69,6 +69,31 @@ def test_t2489_other_flutter_commands_are_untouched(probe: tuple[Path, Path]) ->
     assert _run(probe, "flutter", "build", "apk").startswith("build apk|")
 
 
+@pytest.mark.parametrize(
+    ("argv", "named", "want"),
+    [
+        (("flutter", "test", "--platform", "chrome"), "", "chromium"),
+        (("fvm", "flutter", "test", "--platform=chrome", "test/a_test.dart"), "", "chromium"),
+        (("flutter", "test", "--platform", "chrome"), "/opt/mine", "mine"),
+        (("flutter", "test", "test/chrome_test.dart"), "", ""),
+        (("flutter", "run", "--platform", "chrome"), "", ""),
+    ],
+)
+def test_8fa2e08f_a_browser_test_gets_a_real_browser(
+    probe: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    argv: tuple[str, ...],
+    named: str,
+    want: str,
+) -> None:
+    fakebin = probe[1].parent / "fakebin"
+    executable(fakebin / "chromium", PROBE)
+    executable(fakebin / argv[0], '#!/bin/bash\necho "browser=${CHROME_EXECUTABLE##*/}" >>"$PROBE_LOG"\n')
+    monkeypatch.setenv("TODOIMPL_TEST_BROWSERS", f"{fakebin}/google-chrome-stable {fakebin}/chromium")
+    monkeypatch.setenv("CHROME_EXECUTABLE", named)
+    assert _run(probe, *argv) == f"browser={want}"
+
+
 MARK = "# buildlock: one-compile\nconcurrency: 3\n"
 FAST = "--experimental-faster-testing"
 

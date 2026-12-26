@@ -13,6 +13,9 @@
 - One file on its own does not use this mode.
 - These flags turn the mode off: `--coverage`, `--platform`, `-d`.
 - `integration_test` does not use this mode.
+- `--platform chrome` gets `/usr/bin/chromium` as its browser.
+  This PC has no Google Chrome, and `flutter` then hung for `204 s`.
+  You set `CHROME_EXECUTABLE` to use your own browser.
 - All the files share one process in this mode.
 - So a test must poll its own work.
 - A fixed wait breaks a test here.
