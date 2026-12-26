@@ -166,6 +166,17 @@ def test_an_option_value_is_no_path_and_browser_files_are_left_out(package: Path
     assert not any("web_test" in f for r in runs for f in r["files"])
 
 
+def test_a3dc12da_browser_files_are_left_out_of_a_small_suite_too(package: Path) -> None:
+    """kartka's two shards with such a file were red, though every test in them passed."""
+    put_files(package, 3)
+    (package / "test/web_test.dart").write_text("@TestOn('browser')\nlibrary;\n")
+    for argv in ((), ("test",), ("--name", "test", "test")):
+        _, runs = run(package, "flutter", "test", *argv)
+        assert len(runs) == 1, argv
+        assert len(runs[0]["files"]) == 3, argv
+        assert not any("web_test" in f for f in runs[0]["files"]), argv
+
+
 def test_no_test_in_any_part_is_flutters_own_exit_code(package: Path) -> None:
     put_files(package, 2 * flutter_parts.FILES_PER_PART)
     done, _ = run(package, "flutter", "test", "--name", "none")

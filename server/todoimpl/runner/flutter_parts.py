@@ -44,6 +44,7 @@ WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 CHECKED = "flutter_checked.py"  # fails a faster run whose code does not compile
 VIEW = "flutter_view.py"  # shows each worktree to the faster mode at the same paths
 TESTERS = "flutter_testers.py"  # tests the one program of a faster run with several testers
+PICK = "flutter_pick.py"  # tells which test files the arguments mean
 REPORT = "flutter_report.py"  # prints what the parts say, as one run
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
@@ -54,37 +55,6 @@ SUITE_MB = 900  # each tester of a faster run: it loads the whole suite (kartka,
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file, for the wrapper too
 SHARE_VAR = "TODOIMPL_BUILD_SHARE"  # MB left for it beside others; empty: alone
 CGROUPS = Path("/sys/fs/cgroup")
-# Options whose value is the next word, so `--name test` is no path.
-VALUED = frozenset(
-    "--name --plain-name --tags -t --exclude-tags -x --timeout --reporter -r --concurrency -j --dart-define -D"
-    " --dart-define-from-file --flavor --test-randomize-ordering-seed --coverage-path --coverage-package".split()
-)
-# One run only: what these write or pick cannot be put together from parts.
-WHOLE = tuple(
-    "--file-reporter --total-shards --shard-index --machine --update-goldens --help -h"
-    " --platform -d --device-id --start-paused --enable-vmservice".split()
-)
-WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
-
-
-def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
-    """Return `args` without the paths, and the test files they mean; None: the run must stay whole."""
-    rest: list[str] = []
-    paths: list[Path] = []
-    for before, word in zip(["", *args], args, strict=False):
-        if word.startswith(WHOLE) or (word.endswith(("json", "github")) and "-r" in f"{before} {word}"):
-            return None
-        if word.startswith("-") or before in VALUED:
-            rest.append(word)
-        elif Path(word).exists() and not word.startswith("integration_test"):
-            paths.append(Path(word))
-        else:
-            return None  # `a_test.dart?line=3`, a glob, a typo: flutter's to judge
-    found: set[Path] = set()
-    for path in paths or [p for p in [Path("test")] if p.is_dir()]:
-        found.update(path.rglob("*_test.dart") if path.is_dir() else [path])
-    # A browser-only file never runs here, but its dart:ui_web import floods the one compile with errors.
-    return rest, sorted(f for f in found if not WEB_ONLY.search(f.read_text(encoding="utf-8")))
 
 
 def _asked() -> str:
@@ -193,7 +163,7 @@ def _beside(name: str) -> dict[str, Any]:
 def main(command: list[str]) -> int:
     """Run `command` in parts when it has enough files, as one program each for coverage, else as it is."""
     at = command.index("test") + 1
-    split = _split(command[at:])
+    split = _beside(PICK)["pick"](command[at:])
     asked = _asked()
     slow = SLOW_FILES.search(asked)
     coverage = any(word.startswith("--coverage") for word in command[at:])
@@ -217,9 +187,11 @@ def main(command: list[str]) -> int:
         parts = min(parts, max(2, (free - COMPILER_MB) // each if bundled or shared else free // PART_MB))
     if split is None or parts < 2:
         if FAST in command:
+            if split and split[1] and split[2]:
+                command = [*command[:at], *split[0], *map(str, split[1])]
             command = [sys.executable, "-IS", str(Path(__file__).with_name(CHECKED)), *command]
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
-    rest, files = split
+    rest, files, _ = split
     if "--no-pub" not in rest and _stale():
         got = subprocess.run([*command[: at - 1], "pub", "get"], check=False)
         if got.returncode:

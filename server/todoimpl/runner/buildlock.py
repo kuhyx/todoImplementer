@@ -45,7 +45,7 @@ QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new
 # The wrapper runs a big one-compile test suite through the last one, which reads the others.
 PARTS = (
     "flutter_bundle.py", "flutter_lcov.py", "flutter_view.py", "flutter_testers.py", "flutter_warm.py",
-    "flutter_checked.py", "flutter_report.py", "flutter_parts.py",
+    "flutter_checked.py", "flutter_report.py", "flutter_pick.py", "flutter_parts.py",
 )  # fmt: skip
 SHIM_DIR = "shims"
 ENV_DIR = "shims-env"
