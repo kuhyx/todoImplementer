@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import threading
 from typing import TYPE_CHECKING
 
@@ -11,9 +12,12 @@ from nolimitfakes import kuhy_repo, remote_log
 from runnerfakes import sh
 from todoimpl.errors.sources import state_base
 from todoimpl.nolimit import nightly, steps, worktree
+from todoimpl.runner import disktmp
 from todoimpl.runner.gatehost import STEP_ENV
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from runnerfakes import Env
 
 NOW = 1_800_000_000.0
@@ -42,6 +46,19 @@ def test_nightly_bullet_wins_over_gate_and_test(world: Env) -> None:
 
 def test_a_night_step_asks_for_no_more_memory_than_a_gate_step() -> None:
     assert steps.step_env(nightly.CAPS)["CAP_MEM"] == STEP_ENV["CAP_MEM"]
+
+
+def test_the_night_writes_its_temp_files_to_disk(
+    world: Env, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # live 2026-12-25: /tmp is RAM, and the unit set no TMPDIR. One tutor test put 3.3 GB there: OOM-killed at 4 GiB
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    monkeypatch.setenv("TMPDIR", "/tmp")
+    monkeypatch.setenv(disktmp.VAR, str(tmp_path))
+    kuhy_repo(world, test=f'[[ "$TMPDIR" == {tmp_path} ]]')
+    monkeypatch.setattr(nightly, "run_root", lambda: world.root)
+    assert nightly.main([]) == 0
+    assert _open() == []
 
 
 def test_each_repo_has_a_memory_pool_of_its_own(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:

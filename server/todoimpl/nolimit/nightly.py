@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl import atomic
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
+from todoimpl.runner import disktmp
 from todoimpl.runner.checks import pool_env
 from todoimpl.runner.files import read_json
 from todoimpl.runner.worktree import GitError, git
@@ -150,6 +151,7 @@ def run(
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI; print each repo's result as JSON. A red repo is a ticket, not a failed unit."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    disktmp.apply()  # before any child: /tmp is RAM, and its files count against a step's 4 GiB
     print(json.dumps(run(run_root(), sys.argv[1:] if argv is None else argv)))
     return 0
 

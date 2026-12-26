@@ -166,6 +166,8 @@ So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
 - It runs `scripts/check_agent_ready.sh --strict --install` in the same way.
 - Each step gets `45 min`, `4 GB`, and half the `CPU`.
 - Each repo has its own `4 GB`. No other repo can use it.
+- The run puts its loose files on the disk (`/var/disktmp`).
+- It keeps them out of `/tmp`, since that would use up the `4 GB`.
 - A step that fails makes a `ticket`, and a green run ends it.
 - A green commit gets a rest of 7 days.
 - The run first tests the repo with the most days since its last test.
