@@ -14,7 +14,9 @@ only two fitted, and tutor's 262 files took 61 to 71 s. One compiler with four t
 nothing (e9dfd767). Tests that share state break in one program, so `# buildlock: coverage-parts` keeps a
 program per file and only cuts the suite (539d47e3).
 
-Standard library only: buildlock.py copies this file, `BUNDLE`, `LCOV` and `WARM` next to the wrapper for the system python.
+The faster mode passes code that does not compile, so this fails such a run itself (`CHECKED`, 9174cc3b).
+
+Standard library only: buildlock.py copies this file and the four named below beside the wrapper.
 """
 
 from __future__ import annotations
@@ -25,7 +27,6 @@ import json
 import os
 import re
 import runpy
-import signal
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,7 @@ FAST = "--experimental-faster-testing"  # one compile, one tester; buildlock.sh 
 LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 BUNDLE = "flutter_bundle.py"  # writes the one file a coverage run compiles
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
+CHECKED = "flutter_checked.py"  # fails a faster run whose code does not compile
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (2026-12-24: four parts took 10 GB)
@@ -233,6 +235,8 @@ def main(command: list[str]) -> int:
         free = min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20))
         parts = min(parts, max(2, (free - COMPILER_MB) // TESTER_MB if bundled else free // PART_MB))
     if split is None or parts < 2:
+        if FAST in command:
+            command = [sys.executable, "-IS", str(Path(__file__).with_name(CHECKED)), *command]
         os.execvpe(command[0], command, _settings(_claim(1)[0]))
     rest, files = split
     if "--no-pub" not in rest and _stale():
@@ -240,14 +244,8 @@ def main(command: list[str]) -> int:
         if got.returncode:
             return got.returncode
     runs: list[subprocess.Popen[bytes]] = []
-
-    def stop(number: int, _frame: object) -> None:
-        for run in runs:
-            run.send_signal(number)
-        sys.exit(128 + number)
-
-    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(number, stop)
+    checked = _beside(CHECKED)
+    checked["pass_signals"](runs)
     shares, width = _share(files, parts), 1
     if bundled:  # one compiler for all of them, which builds what they share once
         shares, width = [[bundle(dealt) or dealt[0] for dealt in shares]], parts
@@ -279,8 +277,13 @@ def main(command: list[str]) -> int:
             lcov = _beside(LCOV)
             lcov["add_up"](written, lcov["asked"](rest))
         texts = [out.read_text(encoding="utf-8", errors="replace") for out in outs]
+        uncompiled = [FAST in rest and bool(checked["UNCOMPILED"].search(text)) for text in texts]
+        codes = [code or int(bad) for code, bad in zip(codes, uncompiled, strict=True)]
         seeds.finish(codes, texts)
-        return _report(texts, codes, parts)
+        code = _report(texts, codes, parts)
+        if any(uncompiled):
+            print(checked["SAYS"], flush=True)
+        return code
 
 
 if __name__ == "__main__":

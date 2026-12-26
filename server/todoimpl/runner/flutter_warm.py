@@ -35,7 +35,9 @@ FLAG = "--initialize-from-dill"
 OWN_PROGRAM = "isolate_spawning_tester/child_test_isolate_spawner.dill"  # what a one-compile run builds
 PRUNED = {"build", ".git", "node_modules"}  # (flutter writes what it needs in build/ anew for each run)
 COMPILED = ("--dart-define", "-D", "--flavor", "--enable-experiment")  # options that change the program
-BROKEN = re.compile(r"Compilation failed|compiler (?:has )?(?:crashed|terminated|exited)|Unhandled exception")
+BROKEN = re.compile(
+    r"Compilation failed|compiler (?:has )?(?:crashed|terminated|exited)|Unhandled exception|\.dart:\d+:\d+: Error: "
+)
 
 
 def _key(rest: list[str], *, fast: bool) -> tuple[str, list[Path]] | None:

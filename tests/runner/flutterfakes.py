@@ -12,7 +12,8 @@ import pytest
 from runnerfakes import executable
 from todoimpl.runner import buildlock
 
-# A fake flutter: logs argv and settings, prints its file count, fails on a bad_test.dart.
+# A fake flutter: logs argv and settings, prints its file count, fails on a bad_test.dart, and passes
+# code that does not compile, as flutter's faster mode does.
 FLUTTER = f"""#!{sys.executable}
 import json, os, sys
 files = [a for a in sys.argv if a.endswith("_test.dart")]
@@ -23,6 +24,8 @@ with open(os.environ["PROBE_LOG"], "a") as log:
 if "none" in sys.argv:
     print("No tests ran."); sys.exit(79)
 bad = any("bad_test" in f for f in files)
+if any("typo_test" in f for f in files):
+    print("lib/a.dart:41:22: Error: A value of type 'String' can't be returned.", file=sys.stderr)
 for path in [a.partition("=")[2] for a in sys.argv if a.startswith("--coverage-path=")][-1:]:
     # one line that every part runs, and one of its own
     own = f"SF:lib/own{{os.path.basename(path)}}\\nDA:7,0\\nLF:1\\nLH:0\\nend_of_record\\n"

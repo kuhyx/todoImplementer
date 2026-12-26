@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from flutterfakes import package, put_files, run  # noqa: F401 - package is a fixture
-from todoimpl.runner import buildlock, flutter_parts
+from todoimpl.runner import buildlock, buildroom, flutter_checked, flutter_parts
 
 
 @pytest.mark.parametrize("reporter", ["--reporter=compact", "--reporter=failures-only"])
@@ -96,6 +96,36 @@ def test_a_failure_in_one_part_fails_the_run_and_is_shown(package: Path) -> None
     assert "a failure [E]" in done.stdout
     assert f"+{2 * flutter_parts.FILES_PER_PART - 1} ~2 -1: Some tests failed." in done.stdout
     assert "All tests passed!" not in done.stdout
+
+
+@pytest.mark.parametrize("argv", [("test/ui/a000_test.dart", "test/typo_test.dart"), ()], ids=["whole", "parts"])
+def test_9174cc3b_code_that_does_not_compile_fails_the_run_though_flutter_says_it_passed(
+    package: Path, argv: tuple[str, ...]
+) -> None:
+    put_files(package, 2 * flutter_parts.FILES_PER_PART)
+    (package / "test/typo_test.dart").write_text("void main() {}\n")
+    done, runs = run(package, "flutter", "test", *argv)
+    assert len(runs) == (1 if argv else 2)
+    assert done.returncode == 1
+    assert "lib/a.dart:41:22: Error: " in done.stdout + done.stderr
+    assert done.stdout.splitlines()[-1] == flutter_checked.SAYS
+
+
+def test_9174cc3b_a_test_that_prints_a_compile_error_does_not_fail_a_run(package: Path) -> None:
+    fake = package.parent / "fakebin/flutter"
+    fake.write_text(fake.read_text().replace("import json, os, sys\n", "import json, os, sys\nprint('a.dart:1:2: Error: x')\n"))
+    put_files(package, 3)
+    assert run(package, "flutter", "test")[0].returncode == 0
+
+
+def test_9174cc3b_the_check_of_one_run_does_not_count_as_a_run_in_parts(package: Path) -> None:
+    fake = package.parent / "fakebin/flutter"
+    room = f"import subprocess\nwith open({str(package / 'runs')!r}, 'w') as out: out.write(str(took(os.getppid())[1]))\n"
+    probe = f"import sys; sys.path.insert(0, {str(Path(buildroom.__file__).parents[2])!r})\nfrom todoimpl.runner.buildroom import took\n"
+    fake.write_text(fake.read_text().replace("import json, os, sys\n", "import json, os, sys\n" + probe + room))
+    put_files(package, 3)
+    assert run(package, "flutter", "test")[0].returncode == 0
+    assert (package / "runs").read_text() == "0"
 
 
 def test_a_small_suite_a_part_of_one_and_a_report_file_stay_onerun(package: Path) -> None:

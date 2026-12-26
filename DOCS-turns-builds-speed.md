@@ -17,6 +17,10 @@
 - So a test must poll its own work.
 - A fixed wait breaks a test here.
 - You add the line once the tests pass three times with the flag.
+- In this mode `flutter` runs the tests of code with a type error too.
+- It prints the error and still says `All tests passed!`.
+- So `flutter_checked.py` and `flutter_parts.py` look for that error and fail the run.
+- The flag typed by hand has no such check.
 - `app/test/support/scratch.dart` gives each test a folder in RAM.
 - So a slow disk does not stop a test.
 
