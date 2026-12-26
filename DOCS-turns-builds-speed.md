@@ -36,8 +36,15 @@
 - `design-gallery` has that line.
 - Each part gets a fair share of the code.
 - A `runAsync` call adds weight to its file.
-- Each part has its own folder, `build/partN`.
+- Each `flutter` has its own folder, `build/partN`.
 - The last line shows the sum of all the parts.
+- In the first mode one `flutter` builds the tests of all the parts.
+- Then `flutter_testers.py` runs the parts side by side.
+- Each part had its own `flutter` before, and each one built the shared code.
+- The 521 files of `kartka` took `46 s` to `77 s` that way.
+- They now take `29 s` to `35 s`.
+- Some PCs do not let it do that.
+- There each part still starts its own `flutter`.
 - A small set takes a free folder too.
 - Two runs in one folder broke each other.
 - These flags keep a run whole: `--file-reporter`, `--machine`, `--update-goldens`.
@@ -79,7 +86,13 @@
 - The next run starts from it and needs `6 s`.
 - A new worktree gets it too.
 - Each run builds the files of the repo again.
-- A new version of a package needs a full build.
+- With coverage, a new version of a package needs a full build.
+- Other runs build only that package again.
+- `flutter_view.py` shows them the repo at one fixed path.
+- Only that run sees the path.
+- It prints the real paths.
+- Such a run saves a new file after a day.
+- It also does that when a package has changed.
 - `~/.cache/todoImplementer/flutter-seeds` holds the files.
 - It keeps the last 24. A repo has one per mode and version.
 - With eight, `10` repos pushed each other's out.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from runnerfakes import executable
-from todoimpl.runner import buildlock, flutter_warm
+from todoimpl.runner import buildlock, flutter_view, flutter_warm
 
 # A fake flutter: logs the seed it finds in its build dir, runs a "compiler" that names it, writes its program.
 FLUTTER = f"""#!{sys.executable}
@@ -39,6 +40,7 @@ sys.exit(says != "")
 def _package(at: Path, version: str = "1.2.3") -> Path:
     """Write a package of ten test files that uses one pub package and one next to it."""
     (at / "app/test").mkdir(parents=True)
+    (at / ".git").mkdir()
     (at / "app/.dart_tool").mkdir()
     (at / "beside/lib").mkdir(parents=True)
     (at / "beside/lib/beside.dart").write_text("")
@@ -88,6 +90,12 @@ def _run(package: Path, *options: str, says: str = "") -> list[list | None]:
     return [json.loads(line) for line in log.read_text().splitlines()]
 
 
+def _made(package: Path, *options: str) -> str:
+    """Return what the fake flutter compiles in `package`: a faster run sees each repo at the same path."""
+    seen = package if options else buildlock.root().resolve() / "flutter-view/repo/app"
+    return f"compiled in {seen}"
+
+
 def _kept() -> list[Path]:
     return list((buildlock.root() / flutter_warm.STORE).glob("*/*.dill"))
 
@@ -104,11 +112,12 @@ def test_1b05a45d_a_run_in_another_worktree_starts_from_what_a_green_one_compile
     )  # the oldest file that may differ from the first worktree's
     os.utime(own, (1_700_000_000, 1_700_000_000))
     for text, when in _run(second, *options):
-        assert text == f"compiled in {first}"
-        assert when == own.stat().st_mtime - 1  # so the compiler builds every one of them again
+        assert text == _made(first, *options)
+        # Older than every own file, so the compiler builds them all again; a faster run's compares the content.
+        assert when == own.stat().st_mtime - 1 if options else when > own.stat().st_mtime
     left = list(second.glob("build/**/*.track.dill"))
     assert [p.read_text() for p in left] == [f"compiled in {second}"] * (2 if options else 0)  # flutter's own
-    assert _kept()[0].read_text() == f"compiled in {first}"
+    assert _kept()[0].read_text() == _made(first, *options)
 
 
 def test_e9dfd767_parts_that_share_a_compiler_share_the_seed_of_a_coverage_run(home: Path) -> None:
@@ -122,11 +131,94 @@ def test_e9dfd767_parts_that_share_a_compiler_share_the_seed_of_a_coverage_run(h
 
 
 def test_a_run_with_another_pub_package_or_mode_starts_from_nothing(home: Path) -> None:
-    _run(_package(home / "one"))
-    assert _run(_package(home / "two", version="1.2.4")) == [None, None]
+    _run(_package(home / "one"), "--coverage")
+    assert _run(_package(home / "two", version="1.2.4"), "--coverage") == [None, None]
+    assert _run(home / "one/app") == [None, None]
     assert _run(home / "one/app", "--dart-define=A=1") == [None, None]
-    assert _run(home / "one/app", "--coverage") == [None, None]
     assert len(_kept()) == 4
+
+
+def test_1b05a45d_a_faster_run_with_another_pub_package_starts_from_the_seed_and_makes_it_anew(home: Path) -> None:
+    first, second = _package(home / "one"), _package(home / "two", version="1.2.4")
+    _run(first)
+    (old,) = _kept()
+    aged = "old".ljust(old.stat().st_size)  # (a seed that is smaller than the next program is made anew)
+    old.write_text(aged)
+    assert [text for text, _ in _run(first)] == [aged, aged]
+    assert old.read_text() == aged  # the same packages
+    assert [text for text, _ in _run(second)] == [aged, aged]
+    assert _kept() == [old]
+    assert old.read_text() == _made(second)
+    old.write_text(aged)
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    assert [text for text, _ in _run(second)] == [aged, aged]
+    assert old.read_text() == _made(second)  # it was over a day old
+
+
+def test_1b05a45d_a_faster_run_sees_its_repo_and_packages_at_fixed_paths_and_prints_the_real_ones(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = _package(home / "one", version="1.2.4")
+    view = buildlock.root().resolve() / "flutter-view"
+    says = f"{view}/repo/app/test/a0_test.dart ../../packages/used/lib/used.dart {view}/packages/used/lib"
+    spy = home / "spy.py"
+    spy.write_text(
+        "import json, os, pathlib\n"
+        "config = json.load(open('.dart_tool/package_config.json'))\n"
+        "print(json.dumps([os.getcwd(), os.environ['PWD'], {p['name']: p['rootUri'] for p in config['packages']},"
+        " os.readlink('../../packages/used'), pathlib.Path('../beside/lib/beside.dart').exists()]))\n"
+    )
+    wrapper = Path(flutter_warm.__file__).with_name("flutter_view.py")
+    buildlock.ensure(buildlock.root())
+    beside = buildlock.root() / wrapper.name
+    argv = [sys.executable, "-IS", str(beside), sys.executable, str(spy)]
+    done = subprocess.run(argv, cwd=package, check=True, capture_output=True, text=True)
+    where, pwd, roots, used, near = json.loads(done.stdout)
+    assert where == pwd == f"{view}/repo/app"
+    assert roots == {
+        "flutter": "file:///sdk/packages/flutter",
+        "used": f"file://{view}/packages/used",
+        "beside": f"file://{view}/repo/beside",
+        "app": f"file://{view}/repo/app",
+    }
+    assert used == "/cache/hosted/pub.dev/used-1.2.4"
+    assert near
+    assert list(view.iterdir()) == []  # nobody else sees it
+    monkeypatch.chdir(package)
+    here = runpy.run_path(str(beside))["View"]()
+    real = "/cache/hosted/pub.dev/used-1.2.4/lib"
+    assert here.real(says) == f"{package}/test/a0_test.dart {real}/used.dart {real}"
+
+
+def test_a_faster_run_outside_a_repo_or_without_the_right_compiles_everything(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = _package(home / "one")
+    (home / "one/.git").rmdir()
+    assert _run(package) == _run(package) == [None, None]
+    (home / "one/.git").mkdir()
+    _run(package)
+    assert len(_kept()) == 1
+    monkeypatch.setattr(flutter_view, "View", _Refused)
+    monkeypatch.chdir(package)
+    assert flutter_view.view() is None
+    without = flutter_warm.Seeds([Path("build")], ["--experimental-faster-testing"], [], fast=True)
+    assert (without.before, without.home) == ([], None)
+
+
+class _Refused:
+    def works(self) -> bool:
+        return False
+
+
+def test_a_type_error_in_one_worktree_keeps_the_seed_of_all(home: Path) -> None:
+    package = _package(home / "one")
+    _run(package)
+    _run(package, says="lib/a.dart:4:2: Error: Undefined name 'x'.")
+    assert len(_kept()) == 1
+    _run(package, "--coverage")
+    _run(package, "--coverage", says="lib/a.dart:4:2: Error: Undefined name 'x'.")
+    assert len(_kept()) == 1  # a coverage run's is dropped
 
 
 def test_a_seed_is_dropped_when_a_run_from_it_does_not_compile(home: Path) -> None:
@@ -149,7 +241,7 @@ def test_flutters_own_file_stays(home: Path) -> None:
     _run(package)
     own = package / "build/abc.cache.dill.track.dill"  # a `flutter run` wrote it
     own.write_text("flutter's own")
-    assert sorted(text for text, _ in _run(package)) == [f"compiled in {package}", "flutter's own"]
+    assert sorted(text for text, _ in _run(package)) == [_made(package), "flutter's own"]
     assert own.read_text() == "flutter's own"
 
 

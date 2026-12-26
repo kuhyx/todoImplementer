@@ -16,7 +16,7 @@ program per file and only cuts the suite (539d47e3).
 
 The faster mode passes code that does not compile, so this fails such a run itself (`CHECKED`, 9174cc3b).
 
-Standard library only: buildlock.py copies this file and the four named below beside the wrapper.
+Standard library only: buildlock.py copies this file and those it reads beside the wrapper.
 """
 
 from __future__ import annotations
@@ -42,15 +42,18 @@ LCOV = "flutter_lcov.py"  # adds the parts' coverage up
 BUNDLE = "flutter_bundle.py"  # writes the one file a coverage run compiles
 WARM = "flutter_warm.py"  # starts the parts from what an earlier run compiled
 CHECKED = "flutter_checked.py"  # fails a faster run whose code does not compile
+VIEW = "flutter_view.py"  # shows each worktree to the faster mode at the same paths
+TESTERS = "flutter_testers.py"  # tests the one program of a faster run with several testers
+REPORT = "flutter_report.py"  # prints what the parts say, as one run
 MAX_PARTS = 4  # the usual width of `flutter test` (TEST_JOBS)
 WAIT_BYTES = 2000  # what a `runAsync` call weighs beside the size of its file
 PART_MB = 2500  # one flutter run's compilers and tester (2026-12-24: four parts took 10 GB)
 COMPILER_MB = 2000  # the compiler and flutter itself, when all parts share them (2026-12-25: 1.5 GB in tutor)
 TESTER_MB = 650  # each tester of such a run (tutor: 620)
+SUITE_MB = 900  # each tester of a faster run: it loads the whole suite (kartka, 2026-12-26)
 ROOM_VAR = "TODOIMPL_BUILD_ROOM_FILE"  # tests pin the free memory (MB) in this file, for the wrapper too
 SHARE_VAR = "TODOIMPL_BUILD_SHARE"  # MB left for it beside others; empty: alone
 CGROUPS = Path("/sys/fs/cgroup")
-NO_TESTS = 79  # package:test's exit code when a filter matches nothing
 # Options whose value is the next word, so `--name test` is no path.
 VALUED = frozenset(
     "--name --plain-name --tags -t --exclude-tags -x --timeout --reporter -r --concurrency -j --dart-define -D"
@@ -62,10 +65,6 @@ WHOLE = tuple(
     " --platform -d --device-id --start-paused --enable-vmservice".split()
 )
 WEB_ONLY = re.compile(r"""^@TestOn\(\s*['"](?:browser|chrome|firefox|safari|js|node)['"]\s*\)""", re.MULTILINE)
-END = re.compile(
-    r"^(?:\d+:\d\d )?(?:\+(\d+))?(?: ~(\d+))?(?: -(\d+))?: "  # (the failures-only reporter shows no time)
-    r"(?:All (?:other )?tests passed!|Some tests failed\.|All tests skipped\.|No tests ran\.)\s*$"
-)
 
 
 def _split(args: list[str]) -> tuple[list[str], list[Path]] | None:
@@ -160,27 +159,6 @@ def _stale() -> bool:
     return any(p.exists() and p.stat().st_mtime > made for p in (Path("pubspec.yaml"), Path("pubspec.lock")))
 
 
-def _report(texts: list[str], codes: list[int], parts: int) -> int:
-    """Print each part's output and one closing line for all; return the exit code for all."""
-    passed = skipped = failed = 0
-    for text in texts:
-        kept = []
-        for line in text.splitlines():
-            if end := END.match(line):
-                counts = [int(n or 0) for n in end.groups()]
-                passed, skipped, failed = passed + counts[0], skipped + counts[1], failed + counts[2]
-            else:
-                kept.append(line)
-        if kept:
-            print("\n".join(kept))
-    ran = [c for c in codes if c != NO_TESTS]
-    code = next((c for c in ran if c), 0) if ran else NO_TESTS
-    verdict = "All tests passed!" if not code else "Some tests failed." if ran else "No tests ran."
-    counts_ = f"+{passed}" + (f" ~{skipped}" if skipped else "") + (f" -{failed}" if failed else "")
-    print(f"{counts_}: {verdict} ({parts} parts side by side)", flush=True)
-    return code
-
-
 def room(cgroup: str | None = None) -> int:
     """Return the MB a build may use: the PC's available memory, or less under a nearer cgroup cap.
 
@@ -231,9 +209,12 @@ def main(command: list[str]) -> int:
         if coverage and (split is None or one is None or parts < 2):
             os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
         bundled = one is not None
+    view = _beside(VIEW)["view"]() if parts > 1 and not bundled and FAST in command else None
+    shared = view is not None and view.tester().exists()  # one flutter, with a tester per part
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
         free = min(room(), int(os.environ.get(SHARE_VAR) or 1 << 20))
-        parts = min(parts, max(2, (free - COMPILER_MB) // TESTER_MB if bundled else free // PART_MB))
+        each = TESTER_MB if bundled else SUITE_MB
+        parts = min(parts, max(2, (free - COMPILER_MB) // each if bundled or shared else free // PART_MB))
     if split is None or parts < 2:
         if FAST in command:
             command = [sys.executable, "-IS", str(Path(__file__).with_name(CHECKED)), *command]
@@ -251,10 +232,15 @@ def main(command: list[str]) -> int:
         shares, width = [[bundle(dealt) or dealt[0] for dealt in shares]], parts
         rest = [word for word in rest if word != FAST]
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
-        outs = [Path(tmp) / str(part) for part in range(len(shares))]
+        testers = _beside(TESTERS)
+        if shared:
+            testers["hand_out"](Path(tmp), [[str(view.here / f) for f in share] for share in shares])
+            shares = [files]
+        outs = [Path(tmp) / f"flutter{part}" for part in range(len(shares))]
         builds = _claim(len(shares))
         dirs = [Path(f"build/part{n}" if n else "build") for n in builds]
-        seeds = _beside(WARM)["Seeds"](dirs, rest, fast=FAST in rest)
+        seeds = _beside(WARM)["Seeds"](dirs, rest, runs, fast=FAST in rest, view=view)
+        program = testers["OneProgram"](dirs[0], runs, seeds.second) if shared else None
         for out, build, dealt in zip(outs, builds, shares, strict=True):
             share = [str(f) for f in dealt]
             if coverage and len(shares) > 1:  # (the last path wins)
@@ -264,23 +250,28 @@ def main(command: list[str]) -> int:
                     subprocess.Popen(
                         # One at a time (the last width wins): the files of a part share one thread anyway,
                         # and a test that waits a fixed real time only starves beside others.
-                        [*command[:at], *rest, f"--concurrency={width}", *share],
+                        [*seeds.before, *command[:at], *rest, f"--concurrency={width}", *share],
                         stdin=subprocess.DEVNULL,
                         stdout=sink,
                         stderr=subprocess.STDOUT,
-                        env=_settings(build),
+                        env=_settings(build) | ({testers["SHARES"]: tmp} if shared else {}),
                     )
                 )
         seeds.start()
+        if program:
+            program.start()
         codes = [run.wait() for run in runs]
         if written := [info for out in outs if (info := out.with_suffix(".info")).exists()]:
             lcov = _beside(LCOV)
             lcov["add_up"](written, lcov["asked"](rest))
-        texts = [out.read_text(encoding="utf-8", errors="replace") for out in outs]
+        texts = [seeds.real(out.read_text(encoding="utf-8", errors="replace")) for out in outs]
+        if shared:
+            said, codes = testers["said"](Path(tmp), codes[0])
+            texts += [seeds.real(text) for text in said]
         uncompiled = [FAST in rest and bool(checked["UNCOMPILED"].search(text)) for text in texts]
         codes = [code or int(bad) for code, bad in zip(codes, uncompiled, strict=True)]
         seeds.finish(codes, texts)
-        code = _report(texts, codes, parts)
+        code = _beside(REPORT)["report"](texts, codes, parts)
         if any(uncompiled):
             print(checked["SAYS"], flush=True)
         return code

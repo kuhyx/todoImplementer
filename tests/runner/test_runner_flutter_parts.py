@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from flutterfakes import package, put_files, run  # noqa: F401 - package is a fixture
-from todoimpl.runner import buildlock, buildroom, flutter_checked, flutter_parts
+from todoimpl.runner import buildlock, buildroom, flutter_checked, flutter_parts, flutter_report
 
 
 @pytest.mark.parametrize("reporter", ["--reporter=compact", "--reporter=failures-only"])
@@ -169,7 +169,7 @@ def test_an_option_value_is_no_path_and_browser_files_are_left_out(package: Path
 def test_no_test_in_any_part_is_flutters_own_exit_code(package: Path) -> None:
     put_files(package, 2 * flutter_parts.FILES_PER_PART)
     done, _ = run(package, "flutter", "test", "--name", "none")
-    assert done.returncode == flutter_parts.NO_TESTS
+    assert done.returncode == flutter_report.NO_TESTS
 
 
 def test_pub_get_runs_once_before_the_parts_when_it_is_due(package: Path) -> None:
