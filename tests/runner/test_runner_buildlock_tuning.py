@@ -178,3 +178,17 @@ def test_a_card_gives_imagemagick_one_gb_of_ram() -> None:
     )
     limits = dict(line.strip().split(": ", 1) for line in done.stdout.splitlines() if ": " in line)
     assert (limits["Memory"], limits["Map"]) == ("1GiB", "4GiB")
+
+
+@under_lock
+@pytest.mark.parametrize("empty", [None, ""])
+def test_a_build_with_no_gradle_flags_gets_the_tuned_ones(tmp_path: Path, empty: str | None) -> None:
+    """b146b6a9: a release of the app store runs in a unit of its own, without GRADLE_OPTS: 340 s of CPU, not 142."""
+    shims = buildlock.ensure(buildlock.root())
+    fakebin, out = tmp_path / "fakebin", tmp_path / "opts"
+    fakebin.mkdir()
+    executable(fakebin / "flutter", f'#!/bin/bash\nprintf %s "$GRADLE_OPTS" > {out}\n')
+    env = {k: v for k, v in os.environ.items() if k not in ("GRADLE_OPTS", "TODOIMPL_BUILD_LOCK_HELD")}
+    env |= {"PATH": f"{shims}:{fakebin}:/usr/bin:/bin"} | ({} if empty is None else {"GRADLE_OPTS": empty})
+    subprocess.run([str(shims / "flutter"), "build", "apk"], env=env, check=True, timeout=20)
+    assert out.read_text(encoding="utf-8") == buildlock.TUNING["GRADLE_OPTS"]

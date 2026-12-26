@@ -97,6 +97,10 @@
 - `GRADLE_OPTS` gives `gradle` four threads and `3 GB` of RAM.
 - `GRADLE_OPTS` beats `~/.gradle/gradle.properties`.
 - It cuts the `kartka` build from `50 s` to `42 s`.
+- `buildlock.sh` sets them when a build has none.
+- A build of `app-store` has none.
+- That build now takes `34 s` and not `38 s`.
+- It also needs less than half the work.
 - `CARGO_BUILD_JOBS=4` gives `cargo` four jobs.
 - `MAGICK_MEMORY_LIMIT` gives `magick` `1 GB` of RAM.
 - With no limit, one run took `12 GB`.

@@ -280,10 +280,10 @@ run_locked() {
 	trap '[[ -n "$CHILD" ]] && kill -TERM "$CHILD" 2>/dev/null' TERM INT
 	trap '[[ -n "$CHILD" ]] && kill -HUP "$CHILD" 2>/dev/null' HUP
 	tune "$@"
-	# A card opened before a deploy still has the Gradle flags of its start: 69 s for a 42 s build (9b61aed5). Until
-	# 2026-12-23 that was only a heap size, until 2026-12-25 one GC thread.
+	# A card opened before a deploy has the Gradle flags of its start: 69 s for a 42 s build (9b61aed5). An app store
+	# release, in a unit of its own, has none: 340 s of CPU, not 142 (b146b6a9).
 	case "${GRADLE_OPTS:-}" in
-	"$GRADLE_OLD-Xmx3g" | "$GRADLE_OLD"'"-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"')
+	"" | "$GRADLE_OLD-Xmx3g" | "$GRADLE_OLD"'"-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"')
 		export GRADLE_OPTS="$GRADLE_NOW"
 		;;
 	esac
