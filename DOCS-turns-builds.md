@@ -80,6 +80,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   unless `build` or `optimize`, `firebase emulators:start`, a Firebase emulator jar (`java -jar` a path under
   `firebase/emulators/` or a `*-emulator-*.jar`), and `dart [run] FILE.dart` when FILE binds a server socket
   (`HttpServer.bind`: google-calendar-client's demo server held a slot for as long as it was used, 29615ef4).
+- The build queue reads `fvm dart` as `dart`. So a server that starts with `fvm` holds no slot.
 - `uv pip|sync|lock|add|remove|venv|python` skips the lock (`FETCHES` in the wrapper): it waits for the network, not
   the CPU. One 158 MB wheel at 300 KB/s held a slot for 8.5 min while other builds queued (931dbccf). A package uv
   builds from source still queues, because cargo, cmake and ninja have shims of their own.

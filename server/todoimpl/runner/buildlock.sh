@@ -82,8 +82,9 @@ in_gate() {
 # lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after
 # `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
 # emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
-# FILE.dart` when FILE itself binds a server socket.
+# FILE.dart` when FILE itself binds a server socket. `fvm flutter|dart` is read as the tool it runs.
 needs_lock() {
+	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ ]] && shift
 	local tool="${1##*/}" sub word bin=""
 	shift
 	if (($# == 1)); then

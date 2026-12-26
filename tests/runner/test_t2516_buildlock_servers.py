@@ -24,10 +24,10 @@ JAR = "/home/u/.cache/firebase/emulators/cloud-firestore-emulator-v1.19.7.jar"
 
 @pytest.fixture
 def fakebin(tmp_path: Path) -> Path:
-    """Fake pnpm, npm, vite, java, cargo and dart that print their words and whether they got the lock."""
+    """Fake tools that print their words and whether they got the lock."""
     found = tmp_path / "fakebin"
     found.mkdir()
-    for tool in ("pnpm", "npm", "vite", "java", "cargo", "dart"):
+    for tool in ("pnpm", "npm", "vite", "java", "cargo", "dart", "fvm"):
         held = "${TODOIMPL_BUILD_LOCK_HELD:-0}"
         executable(found / tool, f'#!/bin/bash\necho "{tool}${{*:+ $*}} held={held}"\n')
     return found
@@ -92,13 +92,16 @@ def test_29615ef4_a_dart_server_skips_a_busy_build_lock(busy: dict[str, str], tm
     server, _ = _dart(tmp_path / "tool")
     assert _wrap(["dart", "run", server, "8100"], busy, 3) == f"dart run {server} 8100 held=0\n"
     assert _wrap(["dart", server], busy, 3) == f"dart {server} held=0\n"
+    assert _wrap(["fvm", "dart", "run", server], busy, 3) == f"fvm dart run {server} held=0\n"
 
 
 @under_lock
 @pytest.mark.parametrize("words", [["run"], ["compile", "exe"], ["run", "build_runner", "build"]])
 def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Path, words: list[str]) -> None:
     server, script = _dart(tmp_path / "tool")
-    test_t2516_builds_still_wait_for_the_lock(busy, ["dart", *words, script if words == ["run"] else server])
+    argv = ["dart", *words, script if words == ["run"] else server]
+    test_t2516_builds_still_wait_for_the_lock(busy, argv)
+    test_t2516_builds_still_wait_for_the_lock(busy, ["fvm", *argv])
 
 
 @under_lock
