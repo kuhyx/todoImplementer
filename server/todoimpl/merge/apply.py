@@ -9,7 +9,7 @@ from todoimpl.service.cards import card_tasks
 from todoimpl.todo_mcp.items import split_items
 from todoimpl.todo_mcp.model import TodoError
 
-from .live import live_reason
+from .live import merge_reason
 from .remove import remove_members
 from .text import combined_body, fingerprint, umbrella_text
 
@@ -169,7 +169,7 @@ def apply_merge(  # noqa: PLR0913, PLR0917 - the collaborators, all injectable
     fp = fingerprint(card.id for card in cards)
     ref: dict[str, Any] | None = store.load().created.get(fp)
     todo = _members_left(client, cards, ref)
-    if (why := live_reason(root, [card.id for card in todo])) is not None:
+    if (why := merge_reason(root, [card.id for card in todo])) is not None:
         raise MergeError(why, "disabled")
     repos = repos_of(cards)
     kind = "repo" if len(repos) == 1 else "umbrella"

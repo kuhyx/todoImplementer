@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.http.backend import BackendError
 
-from .live import live_reason
+from .live import merge_reason
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -78,7 +78,7 @@ class AutoMerge:
         for group in self.service.pending():
             if group.id in tried or self._retry.get(group.id, (0.0, 0.0))[0] > now:
                 continue
-            if live_reason(self.service.root, [card.id for card in group.members]) is None:
+            if merge_reason(self.service.root, [card.id for card in group.members]) is None:
                 return group
         return None
 

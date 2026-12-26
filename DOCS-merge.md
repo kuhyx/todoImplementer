@@ -14,6 +14,7 @@ merges each stored group through `MergeService.merge()`, the same `merge/apply.p
 classifies or merges.
 
 - A group with a member that has a live run waits: it is asked again next tick, never dropped, no backoff.
+- `merge_reason` also reads the notes of each repo card. A repo card at work keeps its notes.
 - A failed merge (todo MCP down, other merge running) is logged and retried after 60 s, doubling to
   1 h; a success or a group that left the suggestions clears its delay. A restart resets the delays.
 - A dismissed group stays dismissed (`merge.json`, `dismissed`).

@@ -17,7 +17,7 @@ from todoimpl.todo_mcp.model import TodoError
 from . import incremental
 from .apply import OPEN, UPSTREAM, MergeError, apply_merge
 from .classify import claude_classifier, parse_groups
-from .live import live_reason
+from .live import merge_reason
 from .store import MergeState, MergeStore
 from .text import fingerprint
 from .umbrella import create_umbrella
@@ -156,7 +156,7 @@ class MergeService:
     def _view(self) -> list[dict[str, Any]]:
         out = []
         for s in self._suggestions():
-            why = live_reason(self.root, [card.id for card in s.members])
+            why = merge_reason(self.root, [card.id for card in s.members])
             merge = {"id": "merge", "label": "Merge", "enabled": why is None, "reason": why}
             dismiss = {"id": "dismiss", "label": "Dismiss", "enabled": True, "reason": None}
             members = [{"id": c.id, "title": c.title, "repo": c.repo} for c in s.members]
