@@ -15,6 +15,8 @@ import re
 import shlex
 from typing import TYPE_CHECKING
 
+from todoimpl.runner.worktree import git
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -46,9 +48,20 @@ def _text(path: Path) -> str:
 
 
 def locked(wt: Path, lockfile: str) -> list[str]:
-    """Return the dirs, relative to `wt`, that hold `lockfile`: the root first, then its direct subdirs."""
+    """Return the dirs, relative to `wt`, that hold `lockfile`: the root first, then its direct subdirs.
+
+    One the repo gitignores does not count (ticket 571a2854, draft-studio's `flutter/pubspec.lock`): an
+    earlier gate run wrote it, `git clean -fd` keeps it across visits, and once `pubspec.yaml` moves on,
+    `--enforce-lockfile` exits 65 on a lock nobody committed.
+    """
     root = ["."] if (wt / lockfile).is_file() else []
-    return root + sorted(p.parent.name for p in wt.glob(f"*/{lockfile}") if not p.parent.name.startswith("."))
+    subdirs = sorted(p.parent.name for p in wt.glob(f"*/{lockfile}") if not p.parent.name.startswith("."))
+    return [rel for rel in root + subdirs if not _ignored(wt, f"{rel}/{lockfile}")]
+
+
+def _ignored(wt: Path, path: str) -> bool:
+    """Say whether git ignores `path`: never a tracked file, and nothing outside a git repo (exit 128)."""
+    return git(wt, "check-ignore", "-q", "--", path, check=False).returncode == 0
 
 
 def in_dir(rel: str, command: str) -> str:
@@ -69,10 +82,10 @@ def sdk(wt: Path, rel: str, command: str) -> str:
 def setup(wt: Path) -> list[tuple[str, str]]:
     """Return the dep installs the worktree's lockfiles ask for, as (step name, command).
 
-    Every lockfile at the root or one dir down counts (an app's `app/pubspec.lock`, a `web/pnpm-lock.yaml`):
-    installing them fills the shared stores (pnpm store, uv cache, pub cache), so the next turn's installs
-    run offline (DOCS-nolimit.md #9). A `flutter` command runs as `fvm flutter` where the repo pins its SDK
-    (`sdk`).
+    Every lockfile at the root or one dir down counts (an app's `app/pubspec.lock`, a `web/pnpm-lock.yaml`)
+    unless git ignores it: installing them fills the shared stores (pnpm store, uv cache, pub cache), so the
+    next turn's installs run offline (DOCS-nolimit.md #9). A `flutter` command runs as `fvm flutter` where the
+    repo pins its SDK (`sdk`).
     """
     found = []
     for lockfile, name, command in SETUP:

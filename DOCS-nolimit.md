@@ -61,6 +61,8 @@ A repo whose step was cut is done for the cycle like any other and is tried agai
    - `uv.lock` runs `uv sync --frozen`.
    - `pubspec.lock` runs `flutter pub get --enforce-lockfile`.
 
+   It skips a lock file that `.gitignore` names.
+   An old test run wrote that file, and the repo does not want it.
    This step fills the shared stores too.
    So the next turn needs no net.
    A repo can pin its SDK in `.fvmrc`.

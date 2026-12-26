@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from todoimpl.nolimit import fixes
@@ -32,6 +33,23 @@ def test_6e339f13_an_npm_repo_gets_its_locked_deps_too(tmp_path: Path) -> None:
     write(tmp_path, {"package-lock.json": "{}", "package.json": '{"scripts": {"test": "vitest run"}}'})
     assert fixes.setup(tmp_path) == [("setup-npm", fixes.NPM_SETUP)]
     assert fixes.NPM_SETUP.startswith("npm ci ")  # the lockfile's versions, and package-lock.json stays as is
+
+
+def test_571a2854_a_lockfile_the_repo_gitignores_is_not_installed(tmp_path: Path) -> None:
+    """draft-studio's gate left an ignored `flutter/pubspec.lock`; a day later the pins had moved: exit 65."""
+    locks = ("app/pubspec.lock", "flutter/pubspec.lock", "new/pubspec.lock", "kept/pubspec.lock", "uv.lock")
+    for rel in (*locks, "flutter/.gitignore", "kept/.gitignore"):
+        (tmp_path / rel).parent.mkdir(exist_ok=True)
+    write(tmp_path, dict.fromkeys(locks, ""))
+    write(tmp_path, {"flutter/.gitignore": "pubspec.lock\n", "kept/.gitignore": "pubspec.lock\n"})
+    write(tmp_path, {".gitignore": "/uv.lock\n"})
+    for args in (["init", "-q"], ["add", "app"], ["add", "-f", "kept/pubspec.lock"]):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    assert fixes.setup(tmp_path) == [
+        ("setup-pub-app", f"cd app && {fixes.PUB_SETUP}"),
+        ("setup-pub-kept", f"cd kept && {fixes.PUB_SETUP}"),  # tracked: the repo wants it, ignored or not
+        ("setup-pub-new", f"cd new && {fixes.PUB_SETUP}"),  # untracked but not ignored: a bump just wrote it
+    ]
 
 
 def test_a_ruff_toml_without_uv_and_a_bad_pyproject(tmp_path: Path) -> None:
