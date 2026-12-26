@@ -97,7 +97,8 @@
 - `GRADLE_OPTS` gives `gradle` four threads and `3 GB` of RAM.
 - `GRADLE_OPTS` beats `~/.gradle/gradle.properties`.
 - It cuts the `kartka` build from `50 s` to `42 s`.
-- `buildlock.sh` sets them when a build has none.
+- `buildlock_gradle.sh` sets them when a build has none.
+- It adds them to a `gradlew` call too.
 - A build of `app-store` has none.
 - That build now takes `34 s` and not `38 s`.
 - It also needs less than half the work.

@@ -40,6 +40,7 @@ WRAPPER = "buildlock.sh"
 WEB_LIB = "buildlock_web.sh"  # the room lib sources it: written before that one
 ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written before that one
 TICKET_LIB = "buildlock_tickets.sh"  # sourced by the queue lib too
+GRADLE_LIB = "buildlock_gradle.sh"  # sourced by the wrapper, like the queue lib
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
 # The wrapper runs a big one-compile test suite through the last one, which reads the others.
 PARTS = ("flutter_bundle.py", "flutter_lcov.py", "flutter_warm.py", "flutter_parts.py")
@@ -109,13 +110,13 @@ def _put(path: Path, text: str, mode: int) -> None:
 def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
-    for lib in (WEB_LIB, ROOM_LIB, TICKET_LIB, QUEUE_LIB):
-        _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8"), 0o644)
+    tuned = shlex.quote(TUNING["GRADLE_OPTS"])
+    for lib in (WEB_LIB, ROOM_LIB, TICKET_LIB, QUEUE_LIB, GRADLE_LIB):
+        _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8").replace(GRADLE_MARK, tuned), 0o644)
     for part in PARTS:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)
     source = Path(__file__).with_name(WRAPPER).read_text(encoding="utf-8")
     source = source.replace(LINTERS_MARK, " ".join(sorted(LINTERS))).replace(SLOTS_MARK, str(SLOTS))
-    source = source.replace(GRADLE_MARK, shlex.quote(TUNING["GRADLE_OPTS"]))
     _put(wrapper, source, 0o755)
     shims = base / SHIM_DIR
     keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM}

@@ -192,3 +192,19 @@ def test_a_build_with_no_gradle_flags_gets_the_tuned_ones(tmp_path: Path, empty:
     env |= {"PATH": f"{shims}:{fakebin}:/usr/bin:/bin"} | ({} if empty is None else {"GRADLE_OPTS": empty})
     subprocess.run([str(shims / "flutter"), "build", "apk"], env=env, check=True, timeout=20)
     assert out.read_text(encoding="utf-8") == buildlock.TUNING["GRADLE_OPTS"]
+
+
+@under_lock
+@pytest.mark.parametrize("own", [[], ["-Dorg.gradle.jvmargs=-Xmx6g"]])
+def test_a_gradlew_with_no_flags_gets_the_tuned_ones(tmp_path: Path, own: list[str]) -> None:
+    """b146b6a9: gradlew reads GRADLE_OPTS before its java comes to the build slot: a lint took 143 s of CPU."""
+    shims = buildlock.ensure(buildlock.root())
+    fakebin, out = tmp_path / "fakebin", tmp_path / "args"
+    fakebin.mkdir()
+    executable(fakebin / "java", f'#!/bin/bash\nprintf "%s\\n" "$@" > {out}\n')
+    env = {k: v for k, v in os.environ.items() if k not in ("GRADLE_OPTS", "TODOIMPL_BUILD_LOCK_HELD")}
+    env["PATH"] = f"{shims}:{fakebin}:/usr/bin:/bin"
+    call = [*own, "-Dorg.gradle.appname=gradlew", "-jar", "gradle/wrapper/gradle-wrapper.jar", ":app:lintVitalRelease"]
+    subprocess.run([str(shims / "java"), *call], env=env, check=True, timeout=20)
+    tuned = [] if own else shlex.split(buildlock.TUNING["GRADLE_OPTS"])
+    assert out.read_text(encoding="utf-8").splitlines() == [*tuned, *call]

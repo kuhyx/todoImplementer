@@ -27,8 +27,6 @@ readonly ASKS='^((fvm )?(flutter|dart) --version|fvm api|cargo metadata) '
 readonly LINTERS=" @LINTERS@ " # filled in by buildlock.py from LINTERS (lanes.py shares it)
 readonly PREFIXES=" env nice nohup timeout ionice stdbuf time setsid capped.sh "
 readonly TEST_JOBS="${TODOIMPL_TEST_JOBS:-4}" # `flutter test` width when the caller names none (its default is half the cores)
-readonly GRADLE_NOW=@GRADLE@ # filled in by buildlock.py from TUNING
-readonly GRADLE_OLD="${GRADLE_NOW%%jvmargs=*}jvmargs=" # what the board set before, up to the heap (see its use)
 REAL=""
 BIN=""
 ARGS=()
@@ -51,6 +49,8 @@ DEADLINE=0
 UNLOCKED=0
 # shellcheck source-path=SCRIPTDIR source=buildlock_queue.sh
 source "$HERE/buildlock_queue.sh"
+# shellcheck source-path=SCRIPTDIR source=buildlock_gradle.sh
+source "$HERE/buildlock_gradle.sh"
 
 # find_real NAME: set REAL to the first NAME on PATH that is not one of our shims.
 find_real() {
@@ -280,13 +280,7 @@ run_locked() {
 	trap '[[ -n "$CHILD" ]] && kill -TERM "$CHILD" 2>/dev/null' TERM INT
 	trap '[[ -n "$CHILD" ]] && kill -HUP "$CHILD" 2>/dev/null' HUP
 	tune "$@"
-	# A card opened before a deploy has the Gradle flags of its start: 69 s for a 42 s build (9b61aed5). An app store
-	# release, in a unit of its own, has none: 340 s of CPU, not 142 (b146b6a9).
-	case "${GRADLE_OPTS:-}" in
-	"" | "$GRADLE_OLD-Xmx3g" | "$GRADLE_OLD"'"-Xmx3g -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m"')
-		export GRADLE_OPTS="$GRADLE_NOW"
-		;;
-	esac
+	gradle_flags "$@"
 	{ exec 6<&0; } 2>/dev/null || exec 6</dev/null
 	"${LOW[@]}" "${PARTS[@]}" "$BIN" "${ARGS[@]:1}" <&6 6<&- {TFD}>&- 9>&- &
 	CHILD=$!
