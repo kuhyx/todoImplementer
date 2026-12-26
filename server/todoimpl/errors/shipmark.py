@@ -5,7 +5,7 @@ marked a closed ticket's error shipped (`runner/appfix.shipped`) went with it. I
 ever: `settle` never told the source, never set `fixed_build`, so no regression could reopen them, and an
 error still open at its source was filed again once its note closed (DOCS-errors.md, "After a Ship").
 
-The commit is `origin/main` of the entry's repo checkout (`runner.worktree.repo_dir`), fetched first: the
+The commit is `origin/main` (or master) of the entry's checkout (`worktree.repo_dir`), fetched first: the
 session pushed and deployed it before closing the ticket. A repo not cloned here has no commit, and appfix's
 no-commit rule holds: only stray work, no-limit findings (a red or a cut step) and heavy builds count, as
 their sources report them again when they come back; any other error closed so stays a `ticket`, never
@@ -19,7 +19,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from todoimpl.runner.files import NeedsYouError
-from todoimpl.runner.worktree import GitError, git, repo_dir
+from todoimpl.runner.worktree import GitError, base_ref, git, repo_dir
 
 from . import ledger, marks
 
@@ -40,17 +40,18 @@ def no_commit_ok(key: str) -> bool:
 
 
 def origin_head(repo: str) -> str:
-    """Return `origin/main` of the repo's checkout after a fetch; empty when it is not cloned or has none."""
+    """Return the checkout's `origin/main` (or master) after a fetch; empty when not cloned or it has none."""
     try:
         checkout = repo_dir(repo)
-    except NeedsYouError:
+        ref, branch = base_ref(checkout)
+    except NeedsYouError, GitError, OSError, subprocess.SubprocessError:
         return ""
     try:
-        git(checkout, "fetch", "--quiet", "origin", "main", check=False, timeout=FETCH_TIMEOUT)
+        git(checkout, "fetch", "--quiet", "origin", branch, check=False, timeout=FETCH_TIMEOUT)
     except GitError, OSError, subprocess.SubprocessError:  # offline or slow: the last fetched ref serves
-        log.info("shipmark: no fetch in %s, using the last origin/main", checkout)
+        log.info("shipmark: no fetch in %s, using the last %s", checkout, ref)
     try:
-        found = git(checkout, "rev-parse", "--verify", "--quiet", "origin/main^{commit}", check=False)
+        found = git(checkout, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
     except GitError, OSError, subprocess.SubprocessError:
         return ""
     return found.stdout.strip() if found.returncode == 0 else ""
