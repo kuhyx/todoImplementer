@@ -22,6 +22,7 @@ from pathlib import Path
 from todoimpl.board import state as store
 
 from . import buildlock, buildqueue, contention, heavybuild
+from .diskshare import DiskShare
 from .halves import Halves
 
 log = logging.getLogger(__name__)
@@ -102,13 +103,20 @@ class Ceiling:
     """Watch the build-lock holder; `tick()` looks once (tests call it), `start()` runs it every `every` s."""
 
     def __init__(
-        self, sink: object, *, quiet: float = QUIET, every: float = EVERY, halves: Halves | None = None
+        self,
+        sink: object,
+        *,
+        quiet: float = QUIET,
+        every: float = EVERY,
+        halves: Halves | None = None,
+        disk: DiskShare | None = None,
     ) -> None:
         """`sink` is the scheduler: its `bus` (when it has one) tells the holder's card.
 
         `halves` keeps the builds apart on the processor; None leaves them where they are.
         """
-        self._sink, self.quiet, self._every, self._halves = sink, quiet, every, halves
+        self._sink, self.quiet, self._every = sink, quiet, every
+        self._halves, self._disk = halves, disk
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
         self._stop = threading.Event()
@@ -163,6 +171,8 @@ class Ceiling:
         used = {(t.seq, t.pid): self._weigh(t, base) for t in held}
         if self._halves is not None:
             self._halves.look(used)
+        if self._disk is not None:
+            self._disk.look({pid for pids, _ in used.values() for pid in pids})
         return held
 
     def _weigh(self, head: buildqueue.Ticket, base: Path) -> tuple[frozenset[int], float]:

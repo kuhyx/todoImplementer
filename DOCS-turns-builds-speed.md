@@ -148,6 +148,30 @@
 - The board checks this each `2 s`.
 - A program that picks its own threads keeps them.
 
+## `diskshare.py` keeps the disk free for builds
+
+- In a Claude session, `grep` has `15` threads.
+- One card read all `26 GB` of session logs.
+- That took `2 GB` to `3 GB` each second.
+- A build read `4 KB` in `4 ms` to `10 ms` then.
+- With no `grep`, it takes `0.1 ms` to `0.3 ms`.
+- That build took `69 s`, and the others took `50 s`.
+- We tried `ionice`, and it changed nothing.
+- Now the board lets each card read `400 MB` each second.
+- A build then reads `4 KB` in `0.5 ms` to `1 ms`.
+- We timed one app build next to a long `grep`.
+- With no limit, the build took `89 s` to `98 s`.
+- With the limit, the build took `53 s` to `55 s`.
+- With no `grep`, the build took `50 s` to `55 s`.
+- We timed this on 2026-12-27.
+- A card with a live build has no limit.
+- The board limits no writes.
+- A slow write can stop the disk for all programs.
+- The board writes the limit to `io.max`.
+- It checks this each `2 s`.
+- `systemd` drops the limit until the next boot.
+- After that, `50-oom.conf` sets it too.
+
 ## The board blames the PC only for the work of other jobs
 
 - `capped.sh` gives a job `2.4` threads.

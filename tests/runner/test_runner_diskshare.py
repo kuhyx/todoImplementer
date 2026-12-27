@@ -1,0 +1,111 @@
+"""One card's search through many files leaves the disk to the builds (d2c43923)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+from heavybuild_pc import PID, Pc, pc
+from todoimpl.runner import buildqueue, diskshare, holdceiling
+
+__all__ = ["pc"]  # the fixture
+
+DROPIN = Path(__file__).parents[2] / "deploy" / "tmux-spawn-.scope.d" / "50-oom.conf"
+CAP = f"259:0 rbps={diskshare.LIMIT}\n"
+FREE = "259:0 rbps=max\n"
+
+
+@pytest.fixture
+def share(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> diskshare.DiskShare:
+    """Return the limits of a slice with two cards; process 7 runs in card `a`, 8 outside the board."""
+    folder, proc = tmp_path / diskshare.SLICE, tmp_path / "proc"
+    for name in ("a.scope", "b.scope"):
+        (folder / name).mkdir(parents=True)
+    (folder / diskshare.CONTROL).write_text("cpu memory pids\n")
+    for pid, group in ((7, f"/user.slice/{diskshare.SLICE}/a.scope/deep"), (8, "/user.slice/app.slice/x")):
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "cgroup").write_text(f"0::{group}\n")
+    monkeypatch.setattr(diskshare, "PROC", proc)
+    monkeypatch.setattr(diskshare, "disk_of", lambda _path: "259:0")
+    return diskshare.DiskShare(tmp_path, folder)
+
+
+def _limit(share: diskshare.DiskShare, name: str) -> str:
+    path = share.folder / name / "io.max"
+    return path.read_text() if path.exists() else ""
+
+
+def test_every_card_is_limited_but_the_one_that_builds(share: diskshare.DiskShare) -> None:
+    share.look([7, 8, 9])  # 8 is no card's, 9 is gone
+    assert (_limit(share, "a.scope"), _limit(share, "b.scope")) == (FREE, CAP)
+    assert (share.folder / diskshare.CONTROL).read_text() == "+io"  # without it the kernel has no io.max
+    share.look([])  # the build ended
+    assert (_limit(share, "a.scope"), _limit(share, "b.scope")) == (CAP, CAP)
+
+
+def test_a_limit_is_written_once_and_again_when_the_controller_was_off(share: diskshare.DiskShare) -> None:
+    (share.folder / diskshare.CONTROL).write_text("cpu io memory\n")
+    share.look([])
+    (share.folder / "a.scope" / "io.max").unlink()
+    share.look([])
+    assert _limit(share, "a.scope") == ""
+    (share.folder / diskshare.CONTROL).write_text("cpu memory\n")  # systemd took it away
+    share.look([])
+    assert _limit(share, "a.scope") == CAP
+
+
+def test_a_new_card_is_limited_and_one_that_ended_is_forgotten(share: diskshare.DiskShare) -> None:
+    share.look([])
+    (share.folder / "a.scope" / "io.max").unlink()
+    (share.folder / "a.scope").rmdir()
+    (share.folder / "c.scope").mkdir()
+    share.look([])
+    assert _limit(share, "c.scope") == CAP
+    (share.folder / "a.scope").mkdir()
+    share.look([])
+    assert _limit(share, "a.scope") == CAP
+
+
+def test_a_pc_without_the_slice_or_a_single_disk_is_left_alone(
+    share: diskshare.DiskShare, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    diskshare.DiskShare(tmp_path, tmp_path / "none").look([7])
+    monkeypatch.setattr(diskshare, "disk_of", lambda _path: None)
+    diskshare.DiskShare(tmp_path, share.folder).look([7])
+    assert _limit(share, "a.scope") == ""
+
+
+@pytest.mark.parametrize("partition", [True, False])
+def test_the_limit_is_for_the_whole_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, partition: bool
+) -> None:
+    monkeypatch.setattr(diskshare, "BLOCK", tmp_path / "block")
+    (tmp_path / "block").mkdir()
+    assert diskshare.disk_of(tmp_path) is None  # tmpfs, btrfs: no block device of its own
+    disk = tmp_path / "devices" / "nvme0n1"
+    folder = disk / "nvme0n1p2" if partition else disk
+    folder.mkdir(parents=True)
+    (disk / "dev").write_text("259:0\n")
+    if partition:
+        (folder / "dev").write_text("259:2\n")
+        (folder / "partition").write_text("2\n")
+    device = tmp_path.stat().st_dev
+    (tmp_path / "block" / f"{os.major(device)}:{os.minor(device)}").symlink_to(folder)
+    assert diskshare.disk_of(tmp_path) == "259:0"
+
+
+def test_the_hold_ceiling_names_every_process_of_the_held_builds(pc: Pc) -> None:
+    seen: list[set[int]] = []
+
+    class Record:
+        def look(self, builds: set[int]) -> None:
+            seen.append(builds)
+
+    pc.held = [buildqueue.Ticket(1, PID, "held", "c1-0", "flutter build apk", "")]
+    holdceiling.Ceiling(object(), disk=Record()).measure()  # type: ignore[arg-type]
+    assert seen == [{PID, PID + 1}]
+
+
+def test_systemd_sets_the_same_limit_after_its_next_start() -> None:
+    assert f"IOReadBandwidthMax=/ {diskshare.LIMIT // 1_000_000}M" in DROPIN.read_text().splitlines()
