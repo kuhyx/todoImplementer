@@ -52,6 +52,33 @@ So a build now needs a free slot and free RAM.
 - Cards read the rule in `buildlock_room.sh` (`held_grows`).
   The board reads the same rule in `buildroom.py` (`grows`).
 
+## The board gives a slow build more room
+
+We timed three builds at once on 2026-12-27.
+Each build took 29 % more time than a build with no other build.
+With two builds, each build took 5 % more time.
+A build of `55 s` then broke the limit of `60 s`.
+
+- The board keeps the time of each build in `build-times.json`.
+  It counts the time the build needs with no other build.
+- The board takes the top time of the last five runs.
+- The board lets three builds run at once if each needs less than `45 s`.
+- The board lets two builds run at once if each needs less than `53 s`.
+- A build of `53 s` or more gets the full PC.
+- A new build can share the PC with one build.
+- Other work can fill the PC too.
+  The board counts the cores that this work leaves free.
+- Each build needs three of the 12 cores.
+  So the board starts one build for each three free cores.
+- A hot disk slows each build down.
+  The board then starts one build at a time.
+- `company.py` checks this each `2 s`.
+  It writes the counts to `build.most`.
+- The line reads that file in `read_most`.
+  The line skips a file of more than `12 s`.
+- The board never stops a live build for this.
+- A build starts at once when no other build runs.
+
 ## A place in line keeps a free slot for a short time
 
 A build waits `40 s` in one call. The card must then make the same call again.

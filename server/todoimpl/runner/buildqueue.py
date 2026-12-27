@@ -217,13 +217,16 @@ def _short(mine: Path, ahead: list[Path]) -> bool:
     """Say whether memory or CPUs are too short to start beside the live builds `ahead` (`wait_turn` in the wrapper).
 
     What the waiters ahead and the running builds may still take (`buildroom.grows`) is kept free. A build that
-    fills the PC by itself (`buildroom.whole`) goes with no other.
+    fills the PC by itself (`buildroom.whole`) goes with no other, and each build only in the company it has time
+    for (`buildroom.most`).
     With no live build ahead it is never short: the only build always goes, so nothing starves.
     """
     live = [found for found in map(_parse, ahead) if found.state in {"held", "wait"}]
     if not live:
         return False
     if any(map(buildroom.whole, [_parse(mine), *live])):
+        return True
+    if len(ahead) >= buildroom.most(mine.parent.parent, [_parse(mine), *live]):
         return True
     need = buildroom.needs(_parse(mine).command) + sum(map(buildroom.grows, live))
     own = Path("/proc/self/cgroup").read_text(encoding="utf-8").partition("0::")[2]

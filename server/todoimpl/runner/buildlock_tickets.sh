@@ -10,6 +10,31 @@ parked_ticket() {
 	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < ${3:-$PARK}))
 }
 
+# read_most: set MOST to the builds the PC holds at once and MOSTS to what the board says of each ticket
+# (company.py). No server or an old file: SLOTS, as before. A small job needs no such room. Needs `now` of wait_turn.
+MOSTS=""
+read_most() {
+	local until="" pc=""
+	MOST="$SLOTS" MOSTS=""
+	((SMALL)) && return 0
+	{ read -r until pc MOSTS <"$HERE/build.most"; } 2>/dev/null || true
+	if [[ "$until" =~ ^[0-9]+$ && "$pc" =~ ^[0-9]+$ ]] && ((until >= now)); then
+		MOST="$pc" MOSTS=" $MOSTS "
+	else
+		MOSTS=""
+	fi
+}
+
+# with_most TICKET:PID: lower MOST to what the board says of this ticket; 1 when it has not seen it yet.
+with_most() {
+	[[ -n "$MOSTS" ]] || return 0
+	local word="${MOSTS#* "$1"=}"
+	[[ "$word" == "$MOSTS" ]] && word=1
+	word="${word%% *}"
+	((word < MOST)) && MOST="$word"
+	return 0
+}
+
 # side FILE: the file naming the folder a parked ticket came from ("pid folder"; a stale one has another pid).
 side() {
 	echo "$QUEUE/.dir.${1##*/}"

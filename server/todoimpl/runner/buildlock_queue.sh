@@ -16,6 +16,7 @@ GROWS=25            # s after its start until a build's processes say what it ta
 ROOM=0              # MB a new build may use; room sets it
 SHARE=""            # MB a build that starts beside others may take; wait_turn sets it
 SHORT=""            # why a waiter with a free slot still waits; wait_turn sets it
+MOST=0              # how many builds may run at once with ours and those ahead; read_most and with_most set it
 CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn sets it each look
 # shellcheck source-path=SCRIPTDIR source=buildlock_room.sh
 source "${BASH_SOURCE[0]%/*}/buildlock_room.sh"
@@ -196,6 +197,7 @@ went_before() {
 # need plus what the builds ahead may still take (ahead_grows); the only live build always goes, so nothing starves.
 # What is left then is its SHARE: a test in parts starts no more parts than that holds. A build that needs every CPU
 # (whole) goes with no other: it waits for those before it, and those behind wait for it, also while it waits.
+# So does one that has no time for company, or that finds the PC full (MOST, company.py).
 wait_turn() {
 	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full
 	while :; do
@@ -206,6 +208,8 @@ wait_turn() {
 		read -r line <"$TICKET" || true
 		busy=0 need=3000 SHORT="" full=0
 		whole "$line" && full=1
+		read_most
+		with_most "$mine:${line%% *}"
 		is_tests "$WHAT" && need=5000
 		((SMALL)) && need=$SMALL_MB
 		own="$need" SHARE=""
@@ -236,12 +240,14 @@ wait_turn() {
 			elif [[ "${line#* }" == held\ * ]]; then
 				held="$f" ahead=$((ahead + 1)) busy=1
 				whole "$line" && full=1
+				with_most "$n:${line%% *}"
 				need=$((need + $(ahead_grows "$line")))
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
 					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(ahead_grows "$line")))
 					whole "$line" && full=1
+					with_most "$n:${line%% *}"
 				fi
 			fi
 			exec {fd}<&-
@@ -252,6 +258,8 @@ wait_turn() {
 			((busy)) || break
 			if ((full)); then
 				SHORT="; a slot is free but a C++ build needs every CPU: it runs with no other build"
+			elif ((ahead >= MOST)); then
+				SHORT="; a slot is free but the PC is full or a build has no time to share it: $MOST at once now"
 			else
 				room
 				SHARE=$((ROOM - need + own))

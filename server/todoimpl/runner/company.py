@@ -1,0 +1,158 @@
+"""How many builds may run at once beside each build, so that none goes over 60 s for the others (d2c43923).
+
+Three builds at once each take 29 % longer than one with the PC to itself, two with a half of the processor
+each 5 % (`halves`, 2026-12-27). A build of 40 s has room for that, one of 55 s has not: of 118 builds that
+other work pushed over 60 s on 26 and 27 December, 104 take 45 to 60 s alone. So the board remembers how long
+each build would take alone (`contention.Meter`), and `STEPS` says in how much company it may run.
+
+Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
+compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as
+many as its free cores can feed (threads of one core share it: 24 threads are 12 cores). A full disk holds
+one: the SSD slows itself down when it is hot, and each read then takes ten times as long.
+
+`Company.look()` runs with each look of the hold ceiling and writes `buildroom.MOST` for the queue
+(`wait_turn` in the wrapper, `buildqueue._short`): `<good until> <most for the PC> <ticket>:<pid>=<most> ...`.
+No server, no fresh file: the queue goes by its slots and the memory alone. A build that runs is never
+stopped, and the only one always goes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from collections import deque
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from todoimpl import atomic
+
+from . import buildroom, heavybuild
+from .buildticket import WIDE
+from .diskshare import BLOCK, disk_of
+from .files import read_json
+from .halves import NEED
+
+if TYPE_CHECKING:
+    from collections.abc import Hashable, Iterable, Mapping
+
+    from .buildticket import Ticket
+    from .contention import Meter
+
+PROC = Path("/proc")
+CPUS = Path("/sys/devices/system/cpu")
+TICK = os.sysconf("SC_CLK_TCK")
+MANY = 3  # builds at once at most (the slots)
+UNKNOWN = 2  # for a build nobody has timed yet
+STEPS = ((45.0, MANY), (53.0, 2))  # under so many s alone: in this much company (45 * 1.29, 53 * 1.05 < 60)
+TIMES = "build-times.json"  # under the run root: build -> the s its last runs would have taken alone
+RUNS = 5  # runs kept of each build: the slowest counts, as a second run may find most of its work done
+SHORTEST = 10.0  # s: a run that ended sooner says nothing, it failed
+BLIND = 5.0  # s nobody measured: such a run says too little
+BUILDS = 500  # kept in `TIMES`
+FRESH = 12  # s the file is good for: some looks of the hold ceiling
+WINDOW = 15.0  # s the use of the PC is averaged over
+LEAST = 6.0  # s of it at least, before it says anything
+BUSY, SLOW = 0.9, 1.0  # share of the time, ms per request: from here the disk is full (cool: 0.2 to 0.6 ms)
+FILE = re.compile(r"[/\\]|\.\w+$")
+
+
+def kind(command: str) -> str:
+    """Return what a command builds, the same for each run: no paths, files, numbers or values of flags."""
+    words = command.split()
+    if len(command) >= WIDE:
+        words = words[:-1]  # the ticket cut it
+    names = [words[0].rsplit("/", 1)[-1]] if words else []
+    for word in words[1:]:
+        if word.startswith("-"):
+            names.append(word.partition("=")[0])
+        elif not FILE.search(word) and not word.isdigit():
+            names.append(word)
+    return " ".join(names)
+
+
+def build_of(ticket: Ticket) -> str | None:
+    """Return the name a build is remembered by: its repo, folder and kind; None outside a repo."""
+    here = PROC / str(ticket.pid) / "cwd"
+    repo = heavybuild.repo_in(here)
+    if repo is None:
+        return None
+    return f"{repo}/{heavybuild.git(here, 'rev-parse', '--show-prefix') or ''} {kind(ticket.command)}"
+
+
+def cores() -> int:
+    """Return the number of cores: the threads of one share it."""
+    paths = CPUS.glob("cpu[0-9]*/topology/thread_siblings_list")
+    return len({path.read_text(encoding="utf-8") for path in paths}) or os.cpu_count() or 1
+
+
+class Use:
+    """What the work that is no build uses of the CPUs, and how full the disk is, over the last `WINDOW` s."""
+
+    def __init__(self, disk: str | None) -> None:
+        """`disk`: the `major:minor` of the disk the builds use."""
+        self._stat = None if disk is None else BLOCK / disk / "stat"
+        self._cores = cores()
+        self._builds: dict[Hashable, float] = {}
+        self._own = 0.0  # CPU s all builds used while we looked
+        self._seen: deque[tuple[float, ...]] = deque()
+
+    def look(self, now: float, builds: Mapping[Hashable, float]) -> int:
+        """Return how many builds the PC holds; `builds` are the CPU s each held one used so far."""
+        self._own += sum(max(0.0, cpu - self._builds.get(key, 0.0)) for key, cpu in builds.items())
+        self._builds = dict(builds)
+        total = (PROC / "stat").read_text(encoding="utf-8").partition("\n")[0]
+        ticks = [int(word) for word in total.split()[1:9]]
+        others = (sum(ticks) - ticks[3] - ticks[4]) / TICK - self._own  # all but idle and waiting for a disk
+        self._seen.append((now, others, *self._disk()))
+        while now - self._seen[0][0] > WINDOW:
+            self._seen.popleft()
+        span, used, asked, waited, busy = (b - a for a, b in zip(self._seen[0], self._seen[-1], strict=True))
+        if span < LEAST:
+            return MANY
+        if busy >= BUSY * span * 1000 and waited >= SLOW * asked:
+            return 1
+        return min(MANY, max(1, round((self._cores - used / span) / NEED)))
+
+    def _disk(self) -> tuple[int, int, int]:
+        """Return the requests of the disk so far, the ms they took added up, and the ms it was busy."""
+        if self._stat is None:
+            return 0, 0, 0
+        words = [int(word) for word in self._stat.read_text(encoding="utf-8").split()]
+        return words[0] + words[4], words[3] + words[7], words[9]
+
+
+class Company:
+    """Writes the file the queue goes by, and remembers how long the builds take."""
+
+    def __init__(self, root: Path) -> None:
+        """`root`: the run root, on the disk the builds use."""
+        self._root = root
+        self._use = Use(disk_of(root))
+        self._names: dict[tuple[int, int], str | None] = {}
+        found = read_json(root / TIMES)
+        self._times: dict[str, list[float]] = found if isinstance(found, dict) else {}
+
+    def look(self, live: Iterable[Ticket], builds: Mapping[Hashable, float]) -> None:
+        """Say for each live ticket how many builds may run with it; `builds`: the CPU s of the held ones."""
+        tickets, now = {(t.seq, t.pid): t for t in live}, time.time()
+        self._names = {k: self._names[k] if k in self._names else build_of(t) for k, t in tickets.items()}
+        words = [f"{now + FRESH:.0f}", str(self._use.look(now, builds))]
+        words += [f"{buildroom.said_as(t)}={self._most(key, t)}" for key, t in tickets.items()]
+        atomic.write_text(self._root / buildroom.MOST, " ".join(words) + "\n", durable=False)
+
+    def _most(self, key: tuple[int, int], ticket: Ticket) -> int:
+        if buildroom.whole(ticket):
+            return 1
+        runs = self._times.get(self._names[key] or "")
+        return next((most for limit, most in STEPS if max(runs) < limit), 1) if runs else UNKNOWN
+
+    def ended(self, ticket: Ticket, meter: Meter) -> None:
+        """Remember how long a build that ended would have taken alone."""
+        name = self._names.get((ticket.seq, ticket.pid))
+        if name is None or meter.wall < SHORTEST or meter.unknown > BLIND:
+            return
+        runs = [*self._times.pop(name, []), round(meter.alone, 1)][-RUNS:]
+        self._times = {**dict(list(self._times.items())[1 - BUILDS :]), name: runs}  # the newest build last
+        atomic.write_text(self._root / TIMES, json.dumps(self._times, indent=1) + "\n", durable=False)

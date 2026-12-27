@@ -17,6 +17,8 @@ from .buildticket import SINCE
 from .flutter_parts import COMPILER_MB, MAX_PARTS, PART_MB, TESTER_MB
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from .buildticket import Ticket
 
 PROC = Path("/proc")
@@ -25,6 +27,8 @@ BOARD_GROWS = 120.0  # s a board check counts as growing: its ticket names the s
 TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")
 PAGES = (1 << 20) // os.sysconf("SC_PAGE_SIZE")  # in one MB
 PARTS = "/flutter_parts.py"
+MOST = "build.most"  # under the run root: how many builds may run at once with each ticket (company.py)
+SLOTS_ONLY = 99  # nobody says so: the slots and the memory alone count
 WHOLE = re.compile(r"(^|[ /])(ninja( |$)|cmake .*(--build|vcpkg|VCPKG))")
 
 
@@ -61,6 +65,20 @@ def whole(found: Ticket) -> bool:
     It runs with no other build. One in a `capped.sh` scope has 2.4 CPUs, so it may.
     """
     return WHOLE.search(found.command) is not None and "/capped-" not in _read(PROC / str(found.pid) / "cgroup")
+
+
+def said_as(found: Ticket) -> str:
+    """Return the name of a ticket in `MOST`: a number comes back once the queue is empty, so its pid too."""
+    return f"{found.seq:012d}:{found.pid}"
+
+
+def most(base: Path, live: Iterable[Ticket]) -> int:
+    """Return how many builds may run at once with all of these among them (`with_most` in the wrapper)."""
+    until, pc, *each = (*_read(base / MOST).split(), "", "")
+    if not until.isdigit() or int(until) < time.time() or not pc.isdigit():
+        return SLOTS_ONLY
+    said = dict(word.split("=", 1) for word in each if "=" in word)
+    return min([int(pc), *(int(said.get(said_as(found), 1)) for found in live)])  # 1: the board has not seen it yet
 
 
 def needs(command: str) -> int:

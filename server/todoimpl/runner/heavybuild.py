@@ -67,7 +67,8 @@ def repo_of(root: Path, card: str) -> str | None:
     return None
 
 
-def _git(cwd: Path, *args: str) -> str | None:
+def git(cwd: Path, *args: str) -> str | None:
+    """Return what a git command in `cwd` prints, None when it fails."""
     argv = ["git", "-C", str(cwd), *args]
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=origin.GIT_TIMEOUT, check=False)
@@ -83,11 +84,11 @@ def repo_in(cwd: Path) -> str | None:
     A repo that lives on this PC only has no origin: it is `kuhyx/<folder of its clone>`, from a worktree too. Their
     builds were all filed against the repo of the card, design-gallery (ee631500).
     """
-    url = _git(cwd, "remote", "get-url", "origin")
+    url = git(cwd, "remote", "get-url", "origin")
     if url is not None:
         repo = origin.github_repo(url)
         return repo if repo is not None and origin.has_clone(repo) else None
-    shared = _git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    shared = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if shared is None:
         return None
     clone = Path(shared).parent

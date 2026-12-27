@@ -22,6 +22,7 @@ from pathlib import Path
 from todoimpl.board import state as store
 
 from . import buildlock, buildqueue, buildroom, contention, heavybuild
+from .company import Company
 from .diskshare import DiskShare
 from .halves import Halves
 
@@ -110,13 +111,15 @@ class Ceiling:
         every: float = EVERY,
         halves: Halves | None = None,
         disk: DiskShare | None = None,
+        company: Company | None = None,
     ) -> None:
         """`sink` is the scheduler: its `bus` (when it has one) tells the holder's card.
 
         `halves` keeps the builds apart on the processor; None leaves them where they are.
+        `company` says how many may run at once.
         """
         self._sink, self.quiet, self._every = sink, quiet, every
-        self._halves, self._disk = halves, disk
+        self._halves, self._disk, self._company = halves, disk, company
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
         self._stop = threading.Event()
@@ -158,9 +161,10 @@ class Ceiling:
     def measure(self) -> list[buildqueue.Ticket]:
         """Look at what each held build uses and waits for; file the heavy ones; return the held tickets."""
         base = buildlock.root()
+        queue = buildqueue.listing(base)
         held = [
             t
-            for t in buildqueue.listing(base)
+            for t in queue
             if t.state == "held"
             and t.pid != os.getpid()
             and buildlock.WRAPPER in _read(PROC / str(t.pid) / "cmdline")
@@ -173,6 +177,8 @@ class Ceiling:
             # One that fills the PC runs with no other build (`buildroom.whole`): it needs both halves.
             whole = {(t.seq, t.pid) for t in held if buildroom.whole(t)}
             self._halves.look({key: use for key, use in used.items() if key not in whole})
+        if self._company is not None:
+            self._company.look(queue, {key: cpu for key, (_, cpu) in used.items()})
         if self._disk is not None:
             self._disk.look({pid for pids, _ in used.values() for pid in pids})
         return held
@@ -206,6 +212,8 @@ class Ceiling:
     def _ended(self, one: _Held) -> None:
         """Log a build that held its slot for over the limit; one that would not have alone is an overload."""
         meter = one.meter
+        if self._company is not None:
+            self._company.ended(one.ticket, meter)
         if meter.wall < heavybuild.LIMIT:
             return
         heavybuild.note(store.run_root(), one.ticket, one.repo, meter)
