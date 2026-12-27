@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board import state as store
 from todoimpl.board.status import MANUAL_STAGE
 
-from . import orphans, units, userbase
+from . import leftbehind, orphans, units, userbase
 from .worktree import GitError, git
 
 if TYPE_CHECKING:
@@ -52,6 +52,7 @@ class Report:
     skipped: list[str] = field(default_factory=list)  # "<path>: why"
     payload: list[str] = field(default_factory=list)  # venvs and node_modules
     units: list[str] = field(default_factory=list)  # user units that ran from a worktree (T2494): stopped
+    helpers: list[int] = field(default_factory=list)  # windowless helpers of ended sessions (d2c43923): stopped
 
 
 def live_cwds() -> list[Path]:
@@ -100,6 +101,10 @@ def clean(
     rep.units = units.in_worktrees(run)
     if apply and rep.units:
         units.stop(rep.units)
+    rep.helpers = leftbehind.of(run.name)
+    if apply and rep.helpers:
+        leftbehind.stop(rep.helpers)
+        log.info("%s: stopped %d leftover helpers: %s", run.name, len(rep.helpers), rep.helpers)
     rep.refused = refusal(run, stages)
     if rep.refused:
         return rep

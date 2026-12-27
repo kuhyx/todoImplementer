@@ -107,6 +107,19 @@ turn, a pending inbox, handoff or Done-manually file, a dir some process has as 
 (asked again before each worktree). First it stops every active user service whose WorkingDirectory is in a
 `<run>/wt*` dir (`runner/units.py`, T2494: a session's dev server outlived its worktree). state.json, events, logs,
 shots and turn files stay: the board reads them.
+
+A session can end and leave a program on.
+You close the card.
+Then `runner/leftbehind.py` stops such a program.
+
+- It stops a browser with no window.
+- It stops a `godot` with no window.
+- It stops each `Xvfb`.
+- It stops each `flutter_tester`.
+- It keeps a program if its session still runs.
+- It keeps each program that you can see.
+- It keeps each program that other cards share.
+
 Older runs: `python -m todoimpl.runner.sweep [--apply] [--exclude <run id>] [--budget 20]` (dry run by default,
 failed runs included; the budget is checked before each worktree, exit 3 = spent, run it again). A Done
 manually click that a restart settled (`stopping.recover`) waits for the next sweep.
