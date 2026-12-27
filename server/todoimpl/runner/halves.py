@@ -3,7 +3,8 @@
 The PC's 24 threads are two halves of 6 cores, each half with its own L3 cache. Two APK builds at once took 50 to
 54 s each when Linux spread them over both halves, and 45.6 s with one half each; one alone takes 43.5 s, also on
 half of the threads (measured 2026-12-27, cold builds). They hardly waited for a CPU: they shared cores and caches,
-so weights and quotas changed nothing. A build uses 3 threads on average, the widest one 7.
+so weights and quotas changed nothing. A build uses 3 threads on average, the widest one 7. A C++ build that fills
+all 24 is none of these: it runs with no other build (`buildroom.whole`) and keeps all threads beside an emulator.
 
 `Halves.look()` runs with each look of the hold ceiling. With two or more pieces of work (held builds, and the
 board's Android emulators, which draw in software with up to 10 threads) each piece gets the half with the least

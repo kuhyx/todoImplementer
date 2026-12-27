@@ -182,4 +182,6 @@ def test_the_watch_of_the_held_builds_hands_each_one_over(pc: Pc, monkeypatch: p
     ceiling.measure()
     pc.held = []
     ceiling.measure()
-    assert looks == [{(n, PID + n): (frozenset({PID + n, PID + n + 1}), 0.0) for n in (1, 2)}, {}]
+    pc.held = [buildqueue.Ticket(3, PID + 1, "held", "c1-0", "cmake --build b", since)]  # it keeps every CPU
+    ceiling.measure()
+    assert looks == [{(n, PID + n): (frozenset({PID + n, PID + n + 1}), 0.0) for n in (1, 2)}, {}, {}]

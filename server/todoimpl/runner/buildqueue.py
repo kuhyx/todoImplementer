@@ -214,14 +214,17 @@ def _live_ahead(mine: Path, passed: set[str]) -> list[Path]:
 
 
 def _short(mine: Path, ahead: list[Path]) -> bool:
-    """Say whether memory is too short to start beside the live builds `ahead` (`wait_turn` in the wrapper).
+    """Say whether memory or CPUs are too short to start beside the live builds `ahead` (`wait_turn` in the wrapper).
 
-    What the waiters ahead and the running builds may still take (`buildroom.grows`) is kept free.
+    What the waiters ahead and the running builds may still take (`buildroom.grows`) is kept free. A build that
+    fills the PC by itself (`buildroom.whole`) goes with no other.
     With no live build ahead it is never short: the only build always goes, so nothing starves.
     """
     live = [found for found in map(_parse, ahead) if found.state in {"held", "wait"}]
     if not live:
         return False
+    if any(map(buildroom.whole, [_parse(mine), *live])):
+        return True
     need = buildroom.needs(_parse(mine).command) + sum(map(buildroom.grows, live))
     own = Path("/proc/self/cgroup").read_text(encoding="utf-8").partition("0::")[2]
     manager = own.partition(".service/")[0]  # the user's systemd: a check runs in the slice below it
@@ -250,7 +253,7 @@ def _wait(mine: Path, on_wait: Callable[[int], None], slots: int) -> None:
 
     It blocks on a held ticket when there is one (with one slot until it ends), else on the last waiter ahead
     for `RECHECK` s: ranks change as waiters age or kuhy picks a priority, so it counts again. With a free
-    slot it still waits while memory is short (`_short`).
+    slot it still waits while memory or CPUs are short (`_short`).
     """
     passed: set[str] = set()
     while len(ahead := _live_ahead(mine, passed)) >= slots or _short(mine, ahead):

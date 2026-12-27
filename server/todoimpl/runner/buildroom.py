@@ -1,4 +1,4 @@
-"""The memory a build of the queue (buildqueue.py) needs and may still take, the same rule as buildlock_room.sh.
+"""What a build of the queue (buildqueue.py) needs and may still take, the same rules as buildlock_room.sh.
 
 A running build counts for as long as it runs with its most, less what its processes hold now. A `flutter test`
 in parts takes its most a minute or more after its start: a rule that forgot it after 25 s let four start side by
@@ -25,6 +25,7 @@ BOARD_GROWS = 120.0  # s a board check counts as growing: its ticket names the s
 TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")
 PAGES = (1 << 20) // os.sysconf("SC_PAGE_SIZE")  # in one MB
 PARTS = "/flutter_parts.py"
+WHOLE = re.compile(r"(^|[ /])(ninja( |$)|cmake .*(--build|vcpkg|VCPKG))")
 
 
 def _read(path: Path) -> str:
@@ -52,6 +53,14 @@ def took(pid: int) -> tuple[int, int]:
 def _suite(command: str) -> bool:
     """Say whether this `flutter test` may run in parts: one that names its files takes up to 2 GB, as one run."""
     return TESTS.search(command) is not None and "_test.dart" not in command
+
+
+def whole(found: Ticket) -> bool:
+    """Say whether a build fills every CPU by itself: a C++ build with a job per thread (`whole` in the wrapper).
+
+    It runs with no other build. One in a `capped.sh` scope has 2.4 CPUs, so it may.
+    """
+    return WHOLE.search(found.command) is not None and "/capped-" not in _read(PROC / str(found.pid) / "cgroup")
 
 
 def needs(command: str) -> int:

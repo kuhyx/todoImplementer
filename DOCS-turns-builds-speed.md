@@ -148,6 +148,26 @@
 - The board checks this each `2 s`.
 - A program that picks its own threads keeps them.
 
+## The board runs `ninja` with no other build
+
+- `cmake` and `ninja` start `26` jobs at once.
+- That fills all `24` threads.
+- With no other build, one took `41 s`.
+- Next to an app build, it took `42 s` to `66 s`.
+- The app build then took `73 s`.
+- With no `ninja`, it took `50 s`.
+- We tried halves, weights and limits.
+- None of them kept both builds fast.
+- We timed this on 2026-12-27.
+- The other builds end first.
+- Then the board gives `ninja` a slot.
+- The next builds wait for `ninja`.
+- It then gets both halves of the PC.
+- `capped.sh` gives a build `2.4` threads.
+- So the board lets that `ninja` run next to a build.
+- `buildlock_room.sh` has this rule in `whole`.
+- `flutter attach` is no build and needs no slot.
+
 ## `diskshare.py` keeps the disk free for builds
 
 - In a Claude session, `grep` has `15` threads.
@@ -164,7 +184,22 @@
 - With the limit, the build took `53 s` to `55 s`.
 - With no `grep`, the build took `50 s` to `55 s`.
 - We timed this on 2026-12-27.
+- `find` reads a lot of small files.
+- It made `17000` reads each second.
+- A build then read `4 KB` in `1.6 ms` to `2.5 ms`.
+- So a card gets `10000` reads each second at most.
+- A build then reads `4 KB` in `0.6 ms`.
 - A card with a live build has no limit.
+- One card can build and run `find` at once.
+- Then the board moves `find` to the group `todoimpl-walks`.
+- That group always has the limit.
+- Each search in the group shares the limit.
+- The board checks each `4 s` what a program read.
+- Two checks in a row must show `4 MB` a second.
+- Then the board moves the program.
+- When a build ends, its shell gets all its reads.
+- So the board does not trust one check.
+- The board does not move a build or `claude`.
 - The board limits no writes.
 - A slow write can stop the disk for all programs.
 - The board writes the limit to `io.max`.
@@ -175,6 +210,10 @@
 - They filled the `18 GB` that all cards share.
 - The builds then had to swap.
 - Now a card with no build keeps `1 GB` of files.
+- A program can keep a file in RAM with `mmap`.
+- The board does not count that file.
+- The board once dropped a mapped model of `3.3 GB`.
+- Its server then read it again and again.
 - The board drops the rest each `2 s`.
 
 ## The board blames the PC only for the work of other jobs

@@ -68,6 +68,7 @@ def _wrap(argv: list[str], env: dict[str, str], timeout: float, cwd: Path | None
         ["java", "-Duser.language=en", "-jar", JAR, "--host", "127.0.0.1"],
         ["java", "-jar", "/x/firebase-database-emulator-v4.11.2.jar"],
         ["pnpm", "exec", "firebase", "emulators:start"],
+        ["fvm", "flutter", "attach", "-d", "emulator-5570"],  # it held a slot for 350 s (d2c43923)
     ],
 )
 def test_t2516_dev_servers_and_emulators_skip_a_busy_build_lock(

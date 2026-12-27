@@ -194,16 +194,18 @@ went_before() {
 # fresh parked place with a lower (rank, number). It blocks on a held ticket, else on the last waiter ahead for
 # RECHECK s, and counts again (T2420). With another live build before it, it also waits until ROOM holds its
 # need plus what the builds ahead may still take (ahead_grows); the only live build always goes, so nothing starves.
-# What is left then is its SHARE: a test in parts starts no more parts than that holds.
+# What is left then is its SHARE: a test in parts starts no more parts than that holds. A build that needs every CPU
+# (whole) goes with no other: it waits for those before it, and those behind wait for it, also while it waits.
 wait_turn() {
-	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own
+	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full
 	while :; do
 		printf -v now '%(%s)T' -1
 		printf -v CUTOFF '%(%F %T)T' "$((now - AGED))"
 		printf -v young '%(%F %T)T' "$((now - GROWS))"
 		line=""
 		read -r line <"$TICKET" || true
-		busy=0 need=3000 SHORT=""
+		busy=0 need=3000 SHORT="" full=0
+		whole "$line" && full=1
 		is_tests "$WHAT" && need=5000
 		((SMALL)) && need=$SMALL_MB
 		own="$need" SHARE=""
@@ -233,11 +235,13 @@ wait_turn() {
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
 				held="$f" ahead=$((ahead + 1)) busy=1
+				whole "$line" && full=1
 				need=$((need + $(ahead_grows "$line")))
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
 					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(ahead_grows "$line")))
+					whole "$line" && full=1
 				fi
 			fi
 			exec {fd}<&-
@@ -246,10 +250,14 @@ wait_turn() {
 		other_lane
 		if ((ahead < SLOTS)); then
 			((busy)) || break
-			room
-			SHARE=$((ROOM - need + own))
-			((ROOM < need)) || break
-			SHORT="; a slot is free but memory is short: $ROOM MB left, $need MB needed"
+			if ((full)); then
+				SHORT="; a slot is free but a C++ build needs every CPU: it runs with no other build"
+			else
+				room
+				SHARE=$((ROOM - need + own))
+				((ROOM < need)) || break
+				SHORT="; a slot is free but memory is short: $ROOM MB left, $need MB needed"
+			fi
 		fi
 		over_cap && park
 		words="-w $RECHECK"

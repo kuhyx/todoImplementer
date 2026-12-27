@@ -21,7 +21,7 @@ from pathlib import Path
 
 from todoimpl.board import state as store
 
-from . import buildlock, buildqueue, contention, heavybuild
+from . import buildlock, buildqueue, buildroom, contention, heavybuild
 from .diskshare import DiskShare
 from .halves import Halves
 
@@ -170,7 +170,9 @@ class Ceiling:
             self._ended(self._held.pop(key))
         used = {(t.seq, t.pid): self._weigh(t, base) for t in held}
         if self._halves is not None:
-            self._halves.look(used)
+            # One that fills the PC runs with no other build (`buildroom.whole`): it needs both halves.
+            whole = {(t.seq, t.pid) for t in held if buildroom.whole(t)}
+            self._halves.look({key: use for key, use in used.items() if key not in whole})
         if self._disk is not None:
             self._disk.look({pid for pids, _ in used.values() for pid in pids})
         return held

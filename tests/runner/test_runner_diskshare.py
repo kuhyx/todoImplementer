@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 from heavybuild_pc import PID, Pc, pc
-from todoimpl.runner import buildqueue, diskshare, holdceiling
+from todoimpl.runner import buildqueue, diskshare, holdceiling, walks
 
 __all__ = ["pc"]  # the fixture
 
 DROPIN = Path(__file__).parents[2] / "deploy" / "tmux-spawn-.scope.d" / "50-oom.conf"
-CAP = f"259:0 rbps={diskshare.LIMIT}\n"
-FREE = "259:0 rbps=max\n"
+CAP = f"259:0 rbps={diskshare.LIMIT} riops={diskshare.READS}\n"  # a walk over many files reads few bytes
+FREE = "259:0 rbps=max riops=max\n"
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def share(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> diskshare.DiskShar
     for pid, group in ((7, f"/user.slice/{diskshare.SLICE}/a.scope/deep"), (8, "/user.slice/app.slice/x")):
         (proc / str(pid)).mkdir(parents=True)
         (proc / str(pid) / "cgroup").write_text(f"0::{group}\n")
-    monkeypatch.setattr(diskshare, "PROC", proc)
+    monkeypatch.setattr(walks, "PROC", proc)
     monkeypatch.setattr(diskshare, "disk_of", lambda _path: "259:0")
     return diskshare.DiskShare(tmp_path, folder)
 
@@ -42,6 +42,13 @@ def test_every_card_is_limited_but_the_one_that_builds(share: diskshare.DiskShar
     assert (share.folder / diskshare.CONTROL).read_text() == "+io"  # without it the kernel has no io.max
     share.look([])  # the build ended
     assert (_limit(share, "a.scope"), _limit(share, "b.scope")) == (CAP, CAP)
+
+
+def test_the_group_of_the_walks_keeps_its_limit_whatever_runs_in_it(share: diskshare.DiskShare) -> None:
+    (share.folder / walks.GROUP).mkdir()
+    (walks.PROC / "7" / "cgroup").write_text(f"0::/user.slice/{diskshare.SLICE}/{walks.GROUP}\n")
+    share.look([7])  # a build whose card is gone
+    assert _limit(share, walks.GROUP) == CAP
 
 
 def test_a_limit_is_written_once_and_again_when_the_controller_was_off(share: diskshare.DiskShare) -> None:
@@ -69,6 +76,17 @@ def test_only_a_card_without_a_build_gives_back_the_files_it_read(share: disksha
     )
     share.look([7])
     assert not (share.folder / "b.scope" / "memory.reclaim").exists()
+
+
+def test_a_file_that_a_program_has_mapped_stays_in_memory(share: diskshare.DiskShare) -> None:
+    model = 3 << 30  # a language model: dropped, its server reads it again at once, and so on without end
+    stat = share.folder / "b.scope" / "memory.stat"
+    stat.write_text(f"file_mapped {model}\nactive_file {model}\ninactive_file {diskshare.KEEP}\n")
+    share.look([])
+    assert not (share.folder / "b.scope" / "memory.reclaim").exists()
+    stat.write_text(f"file_mapped {model}\nactive_file {model}\ninactive_file {diskshare.KEEP + 4096}\n")
+    share.look([])
+    assert (share.folder / "b.scope" / "memory.reclaim").read_text() == "4096 swappiness=0"
 
 
 def test_a_new_card_is_limited_and_one_that_ended_is_forgotten(share: diskshare.DiskShare) -> None:
@@ -124,4 +142,6 @@ def test_the_hold_ceiling_names_every_process_of_the_held_builds(pc: Pc) -> None
 
 
 def test_systemd_sets_the_same_limit_after_its_next_start() -> None:
-    assert f"IOReadBandwidthMax=/ {diskshare.LIMIT // 1_000_000}M" in DROPIN.read_text().splitlines()
+    lines = DROPIN.read_text().splitlines()
+    assert f"IOReadBandwidthMax=/ {diskshare.LIMIT // 1_000_000}M" in lines
+    assert f"IOReadIOPSMax=/ {diskshare.READS}" in lines

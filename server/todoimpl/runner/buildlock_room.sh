@@ -1,6 +1,6 @@
 #!/bin/bash
-# The memory a build needs and the memory there is, sourced by buildlock_queue.sh (wait_turn; the same rule in
-# buildqueue.py, `_short`). Sets the global ROOM.
+# The memory a build needs, the memory there is, and who needs every CPU, sourced by buildlock_queue.sh (wait_turn;
+# the same rule in buildqueue.py, `_short`). Sets the global ROOM.
 
 # room: set ROOM to the MB a new build may use: the PC's available memory, or what is left under a cap
 # above this process (the board's slice) when that is less. Page cache and reclaimable slab count as free.
@@ -39,6 +39,17 @@ room() {
 is_tests() {
 	local words='(^|[ (/])flutter ([^)]* )?test([ )]|$)'
 	[[ "$1" =~ $words && "$1" != *_test.dart* ]]
+}
+
+# whole LINE: true for a ticket line whose C++ build fills every thread (`cmake` also compiles while it configures
+# with vcpkg). Beside another build each made the other up to 25 s slower on any threads. A
+# capped.sh scope has 2.4 CPUs: false. Same rule: buildroom.whole.
+WHOLE='(^|[ (/])(ninja([ )]|$)|cmake .*(--build|vcpkg|VCPKG))'
+whole() {
+	local group=""
+	[[ "$1" =~ $WHOLE ]] || return 1
+	{ read -r group <"${TODOIMPL_BUILD_CGROUP_FILE:-/proc/${1%% *}/cgroup}"; } 2>/dev/null || true # tests pin it
+	[[ "$group" != */capped-* ]]
 }
 
 # grown LINE: print the MB a ticket's build takes at its most, before we can see what it runs.

@@ -2,12 +2,12 @@
 # Which command needs a build slot: a server or a version probe does not. Sourced by buildlock.sh, tests in
 # tests/runner/test_t2516_buildlock_servers.py. Bash only.
 
-readonly SERVES=" dev serve start preview watch mcp-server "
+readonly SERVES=" dev serve start preview watch mcp-server attach "
 # a Dart file that serves: it binds a socket, or waits for Ctrl+C (a `.listen` or `.then` there only cleans up)
 readonly DART_SERVES='\b(HttpServer|ServerSocket|SecureServerSocket)\.bind(Secure)?\(|\bProcessSignal\.sig[a-z]+\.watch\(\)\.first([^.]|$)'
 
 # needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
-# lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after
+# lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server`, `attach` (also after
 # `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
 # emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
 # FILE.dart` when FILE itself binds a server socket or waits for a stop signal (393f9685). `fvm
