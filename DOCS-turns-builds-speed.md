@@ -147,6 +147,15 @@
 - One build with no other build gets the full PC.
 - The board checks this each `2 s`.
 - A program that picks its own threads keeps them.
+- `pacman-yay-gui` builds a big package for hours.
+- It runs that build in the group `pygbuild.slice`.
+- That group gets only the time that no one else needs.
+- But two threads share each core.
+- So that group still slowed an app build down.
+- Now a live build gets one half.
+- That group gets the other half.
+- With no live build, the group gets the full PC.
+- The board does this for each group with `cpu.idle` on.
 
 ## The board runs `ninja` with no other build
 

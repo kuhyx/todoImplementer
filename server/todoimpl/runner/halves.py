@@ -10,6 +10,12 @@ all 24 is none of these: it runs with no other build (`buildroom.whole`) and kee
 board's Android emulators, which draw in software with up to 10 threads) each piece gets the half with the least
 work and stays there; one piece alone may use all threads. Only the affinity of the processes changes, so a stopped
 server or a PC with one cache leaves the rest to Linux. A thread that chose its own CPUs keeps them.
+
+A slice of the kernel's idle class (`background`: the AUR packages pacman-yay-gui compiles) takes only the CPU time
+nothing else wants, but its threads still share cores with a build: beside a compile on 5 to 9 CPUs (one of level
+weight) an APK build of 43 to 50 s took 60 to 62 s, and only 12 s of that were waits for a CPU. So while a build
+is held, that work keeps to the half with the least building on it, and one build alone to the other. With no
+build it gets every CPU back.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from pathlib import Path
 
 PROC = Path("/proc")
 CPUS = Path("/sys/devices/system/cpu")
+MANAGER = Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service")
 SLICE = "/todoimpl.slice/"
 EMULATOR = "qemu-system"
 NEED = 3.0  # CPUs a build counts for at least: a young one has not shown its use yet
@@ -80,13 +87,20 @@ def groups() -> list[Cpus]:
     return sorted((s for s in shared if s), key=min)
 
 
-def place(pieces: list[Piece], count: int) -> None:
-    """Give each piece its half: it keeps the one it has, unless one move evens the halves out."""
-    if len(pieces) < 2:  # noqa: PLR2004 - nothing to keep apart
+def _load(pieces: list[Piece], count: int) -> list[float]:
+    return [sum(p.size for p in pieces if p.half == i) for i in range(count)]
+
+
+def place(pieces: list[Piece], count: int, *, company: bool = False) -> None:
+    """Give each piece its half: it keeps the one it has, unless one move evens the halves out.
+
+    `company`: other work runs behind the pieces, so one alone keeps to a half, too.
+    """
+    if len(pieces) < 2 and not company:  # noqa: PLR2004 - nothing to keep apart
         for piece in pieces:
             piece.half = None
         return
-    load = [sum(p.size for p in pieces if p.half == i) for i in range(count)]
+    load = _load(pieces, count)
     for piece in sorted((p for p in pieces if p.half is None), key=lambda p: -p.size):
         piece.half = load.index(min(load))
         load[piece.half] += piece.size
@@ -95,6 +109,13 @@ def place(pieces: list[Piece], count: int) -> None:
     after = {abs(gap - 2 * p.size): p for p in pieces if p.half == full and p.size > 0}
     if after and min(after) + MOVE <= gap:
         after[min(after)].half = free
+
+
+def aside(pieces: list[Piece], count: int, half: int | None) -> int:
+    """Return the half for the work behind the pieces: the one they use least; `half`, its last one, if about as free."""
+    load = _load(pieces, count)
+    free = load.index(min(load))
+    return free if half is None or load[half] - load[free] >= MOVE else half
 
 
 def pin(pids: frozenset[int], cpus: Cpus, ours: set[Cpus]) -> None:
@@ -118,6 +139,12 @@ def emulators() -> list[int]:
     ]
 
 
+def background() -> frozenset[int]:
+    """Return the processes in the slices that get only the CPU time nothing else wants."""
+    idle = [path.parent for path in MANAGER.glob("*.slice/cpu.idle") if _read(path).strip() == "1"]
+    return frozenset(int(pid) for top in idle for path in top.rglob("cgroup.procs") for pid in _read(path).split())
+
+
 def _used(pid: int) -> float:
     """Return the CPU seconds a process used."""
     fields = _read(PROC / str(pid) / "stat").rpartition(")")[2].split()
@@ -134,6 +161,7 @@ class Halves:
         self._pieces: dict[Hashable, Piece] = {}
         self._emulators: list[int] = []
         self._scan = 0.0
+        self._behind: int | None = None  # the half of the work behind the builds; None: all threads
 
     def look(self, builds: Mapping[Hashable, tuple[frozenset[int], float]], now: float | None = None) -> None:
         """Place every held build (its pids and CPU seconds) and every emulator, and pin their threads."""
@@ -150,6 +178,9 @@ class Halves:
         for key, (pids, cpu, least) in seen.items():
             piece = self._pieces.setdefault(key, Piece(pids, cpu, now, least))
             piece.look(pids, cpu, now)
-        place(list(self._pieces.values()), len(self.groups))
-        for piece in self._pieces.values():
-            pin(piece.pids, self.all if piece.half is None else self.groups[piece.half], ours)
+        behind, pieces = background(), list(self._pieces.values())
+        company = bool(behind and builds)
+        place(pieces, len(self.groups), company=company)
+        self._behind = aside(pieces, len(self.groups), self._behind) if company else None
+        for pids, half in [*((p.pids, p.half) for p in pieces), (behind, self._behind)]:
+            pin(pids, self.all if half is None else self.groups[half], ours)

@@ -58,6 +58,18 @@ def test_a_piece_moves_only_when_that_evens_the_halves_out() -> None:
     assert _placed(_piece(3.0, 0), _piece(2.0, 0), _piece(3.0, 1)) == [0, 0, 1]  # it would help by 2 CPUs only
 
 
+def test_one_build_keeps_to_a_half_while_other_work_runs_behind_it() -> None:
+    piece = _piece(3.0)
+    halves.place([piece], 2, company=True)
+    assert piece.half == 0
+
+
+def test_the_work_behind_the_builds_gets_the_half_with_the_least_of_theirs() -> None:
+    assert halves.aside([_piece(3.0, 0)], 2, None) == 1
+    assert halves.aside([_piece(3.0, 1)], 2, 1) == 0  # a build came to its half
+    assert halves.aside([_piece(5.0, 0), _piece(3.0, 1)], 2, 0) == 0  # 2 CPUs are not worth empty caches
+
+
 def test_a_build_counts_for_three_cpus_before_it_has_shown_its_use() -> None:
     piece = halves.Piece(frozenset(), 0.0, 0.0, halves.NEED)
     assert piece.size == halves.NEED
@@ -75,6 +87,7 @@ def split(monkeypatch: pytest.MonkeyPatch) -> halves.Halves:
     half = len(cpus) // 2
     monkeypatch.setattr(halves, "groups", lambda: [frozenset(cpus[:half]), frozenset(cpus[half:])])
     monkeypatch.setattr(halves, "emulators", list)
+    monkeypatch.setattr(halves, "background", frozenset)
     return halves.Halves()
 
 
@@ -144,6 +157,42 @@ def test_a_build_next_to_an_emulator_of_the_board_gets_the_other_half(
     assert [_cpus(build), _cpus(emulator)] == [{split.groups[0]}, {split.groups[1]}]
     split.look({}, 2.0)
     assert _cpus(emulator) == {split.all}
+
+
+def test_a_compile_that_runs_behind_everything_leaves_a_half_to_the_build(
+    split: halves.Halves, procs: list[subprocess.Popen[bytes]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build, behind = _start(procs), _start(procs)
+    monkeypatch.setattr(halves, "background", lambda: behind)
+    split.look({}, 0.0)
+    assert _cpus(behind) == {split.all}
+    split.look({"build": (build, 0.0)}, 2.0)
+    assert [_cpus(build), _cpus(behind)] == [{split.groups[0]}, {split.groups[1]}]
+    split.look({}, 4.0)
+    assert [_cpus(build), _cpus(behind)] == [{split.all}, {split.all}]
+
+
+def test_a_new_server_frees_the_compile_the_old_one_kept_to_a_half(
+    split: halves.Halves, procs: list[subprocess.Popen[bytes]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build, behind = _start(procs), _start(procs)
+    monkeypatch.setattr(halves, "background", lambda: behind)
+    split.look({"build": (build, 0.0)}, 0.0)
+    halves.Halves().look({}, 0.0)
+    assert _cpus(behind) == {split.all}
+
+
+def test_only_the_slices_of_the_idle_class_run_behind_the_builds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, idle, pid in (("pygbuild.slice", 1, 11), ("app.slice", 0, 12)):
+        scope = tmp_path / name / "run-1.scope"
+        scope.mkdir(parents=True)
+        (tmp_path / name / "cpu.idle").write_text(f"{idle}\n")
+        (tmp_path / name / "cgroup.procs").write_text("")
+        (scope / "cgroup.procs").write_text(f"{pid}\n{pid + 10}\n")
+    monkeypatch.setattr(halves, "MANAGER", tmp_path)
+    assert halves.background() == {11, 21}
 
 
 def test_only_the_emulators_of_the_boards_slice_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
