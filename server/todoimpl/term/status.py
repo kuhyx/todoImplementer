@@ -13,7 +13,8 @@ Kinds, the first that fits wins:
   lost nothing, it wrote nothing yet: `needs` (21b9c44a-0, 2026-12-24), or `blocked` at a dialog.
 - `limit`: the turn stopped on the plan limit; his `autoContinueAtUsageLimit` resumes it.
 - `working`: a prompt has no `turn_duration` after it, or the transcript grew in the last `FRESH` seconds.
-  Stop-hook continuations ("Are we done now?") and in-place handoffs stay working.
+  Stop-hook continuations ("Are we done now?") and in-place handoffs stay working. So does a turn nobody
+  typed, that a background task's end or another session's message started (60082af4-0, 2026-12-27).
   So does a turn that ended while its background agents or tasks run: the pane says "Waiting for 8
   background agents to finish" (1a0b134a-0 read "says done" with 9 agents at work, 2026-12-22).
   With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`,

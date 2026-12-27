@@ -86,6 +86,29 @@ def test_21b9c44a_the_agent_switcher_is_no_background_work(tmp_path: Path) -> No
     assert status.read(run, alive=True, now=NOW, screen=lambda: footer).kind == "finished"
 
 
+NOTICE = _user("<task-notification>\n<status>completed</status>\n</task-notification>")
+REFUSED = {"type": "system", "subtype": "informational"}
+REFUSED["content"] = "UserPromptSubmit operation blocked by hook:\n[command hook 1]: context 120k >= 120k cap"
+
+
+@pytest.mark.parametrize(
+    ("after", "kind"),
+    [
+        ([NOTICE, _reply("The build is green, next the phone.")], "working"),
+        ([NOTICE], "working"),  # Claude still thinks
+        ([{**_user("a word from 21b9c44a-0", meta=True), "origin": {"kind": "peer"}}], "working"),
+        ([_user("<command-name>/verify</command-name>"), _reply("On it.")], "working"),
+        ([NOTICE, _reply("All shipped."), DONE], "finished"),
+        ([NOTICE, REFUSED, REFUSED], "finished"),  # the cap refused it: no turn runs
+        ([_user("<command-name>/model</command-name>")], "finished"),  # a local command starts none
+    ],
+)
+def test_60082af4_a_turn_nobody_typed_is_working(tmp_path: Path, after: list[dict[str, Any]], kind: str) -> None:
+    """kuhy, 2026-12-27: "says its done and it is in done column but it is actively working"."""
+    run = _session(tmp_path, [_user("go"), _reply("The build runs."), DONE, *after])
+    assert status.read(run, alive=True, now=NOW).kind == kind
+
+
 def test_a_fresh_write_is_still_working(tmp_path: Path) -> None:
     run = _session(tmp_path, [_user("do it"), _reply("All shipped."), DONE], age=2.0)
     assert status.read(run, alive=True, now=NOW).kind == "working"

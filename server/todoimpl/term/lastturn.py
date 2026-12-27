@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 INTERRUPTED = "[Request interrupted by user for tool use]"
+NOTICE = "<task-notification"  # a background task that ended: Claude Code prompts the session with it
+REFUSED = "UserPromptSubmit operation blocked by hook"  # the context cap refuses a prompt: no turn starts
 
 
 def _records(path: Path) -> list[dict[str, Any]]:
@@ -74,7 +76,16 @@ def _prompt(rec: dict[str, Any]) -> bool:
     ):
         return False
     text = _text(content).lstrip()
-    return bool(text) and not text.startswith(("<command-", "<local-command", "<task-notification"))
+    return bool(text) and not text.startswith(("<command-", "<local-command", NOTICE))
+
+
+def _woken(rec: dict[str, Any]) -> bool:
+    """Say whether a record starts a turn nobody typed: a background task's end, or another session's message."""
+    if rec.get("type") != "user" or rec.get("isSidechain"):
+        return False
+    if (rec.get("origin") or {}).get("kind") not in {None, "human"}:
+        return True
+    return _text((rec.get("message") or {}).get("content")).lstrip().startswith(NOTICE)
 
 
 def turn(records: list[dict[str, Any]]) -> tuple[str, str]:
@@ -82,12 +93,18 @@ def turn(records: list[dict[str, Any]]) -> tuple[str, str]:
 
     A limit with a model reply after it is over: the reset's auto-continue is a meta prompt, not a typed one,
     so the walk would reach the old `rate_limit` record (1a0b134a-0 read "plan limit" for hours, working).
+    An end with a model reply or a `_woken` prompt after it is an older turn's: a build that ended had woken
+    60082af4-0, and it read "says done" through each command of 10 s or more (kuhy, 2026-12-27).
     """
-    reply, answered, chat = "", False, False
+    reply, answered, chat, woken, refused = "", False, False, False, False
     for at, rec in enumerate(records):
         kind = rec.get("type")
         if kind == "system" and (rec.get("subtype") == "turn_duration" or (not chat and _sdk_end(rec))):
+            if answered or woken:
+                return "working", reply
             return "settled", reply or _last_reply(records)
+        refused = refused or (kind == "system" and str(rec.get("content") or "").startswith(REFUSED))
+        woken = woken or (not refused and _woken(rec))
         chat = chat or kind in {"user", "assistant"}
         if kind == "assistant" and not rec.get("isSidechain"):
             text = _text((rec.get("message") or {}).get("content"))

@@ -159,6 +159,7 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 | permission | the pane asks for permission (`DOCS-term-asking.md`) | Needs you |
 | limit | the turn hit the plan limit | Paused: plan limit |
 | working | no `turn_duration` came since the last prompt | Working |
+| working | a job's end or a peer's message woke Claude, and that turn runs | Working |
 | working | the transcript grew in the last 10 s | Working |
 | working | the pane shows agents at work | Working |
 | working | the pane shows a shell at work | Working |
@@ -170,6 +171,8 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
   - The shell does no work when Claude asks him for help.
 - A limit is over once the session replies after it.
   - The reset's auto-continue is a meta prompt, not a typed one, so only the reply shows it.
+- A job that ends wakes Claude with a prompt he did not type.
+  - A hook can block that prompt, and then Claude stays at rest.
 - A Stop hook that makes the turn go on keeps the card at Working.
 - So does a handoff in the same pane.
 - `term/needs.py` reads his work out of the last words.
