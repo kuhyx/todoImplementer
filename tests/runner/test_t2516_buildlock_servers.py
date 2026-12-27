@@ -95,6 +95,29 @@ def test_29615ef4_a_dart_server_skips_a_busy_build_lock(busy: dict[str, str], tm
     assert _wrap(["fvm", "dart", "run", server], busy, 3) == f"fvm dart run {server} held=0\n"
 
 
+SPAWN = "  final p = await Process.start('build/mailsim', const []);\n"
+
+
+def test_393f9685_a_dart_file_that_waits_for_ctrl_c_skips_a_busy_build_lock(
+    busy: dict[str, str], tmp_path: Path
+) -> None:
+    """mail-client's demo: the servers are a child process, the file itself only waits until it is stopped."""
+    demo = tmp_path / "demo.dart"
+    demo.write_text(f"main() async {{\n{SPAWN}  await ProcessSignal.sigint.watch().first;\n  p.kill();\n}}\n")
+    for argv in (["dart", "run", str(demo)], ["dart", str(demo)], ["fvm", "dart", "run", str(demo)]):
+        assert _wrap(argv, busy, 3) == f"{' '.join(argv)} held=0\n"
+
+
+@under_lock
+@pytest.mark.parametrize("cleanup", ["listen((_) => p.kill())", "first.then((_) => p.kill())"])
+def test_393f9685_a_dart_build_that_only_cleans_up_on_ctrl_c_still_waits(
+    busy: dict[str, str], tmp_path: Path, cleanup: str
+) -> None:
+    script = tmp_path / "gen.dart"
+    script.write_text(f"main() async {{\n{SPAWN}  ProcessSignal.sigint.watch().{cleanup};\n  await p.exitCode;\n}}\n")
+    test_t2516_builds_still_wait_for_the_lock(busy, ["dart", "run", str(script)])
+
+
 @under_lock
 @pytest.mark.parametrize("words", [["run"], ["compile", "exe"], ["run", "build_runner", "build"]])
 def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Path, words: list[str]) -> None:

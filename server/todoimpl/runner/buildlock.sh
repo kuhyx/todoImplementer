@@ -20,7 +20,6 @@ SLOT_HOLDER="$HOLDER"
 QUEUE="$HERE/build.queue"
 QLOCK="$HERE/build.queue.lock"
 readonly SHELLS=" bash sh zsh dash ksh fish node "
-readonly SERVES=" dev serve start preview watch mcp-server "
 readonly FETCHES=" pip sync lock add remove venv python " # uv commands that only fetch packages (is_light)
 readonly SDKTOOLS=' com\.android\.(sdklib\.tool|tools\.apk\.analyzer)\.[A-Za-z.]+Cli '
 readonly ASKS='^((fvm )?(flutter|dart) --version|fvm api|cargo metadata) '
@@ -54,6 +53,8 @@ UNLOCKED=0
 source "$HERE/buildlock_queue.sh"
 # shellcheck source-path=SCRIPTDIR source=buildlock_gradle.sh
 source "$HERE/buildlock_gradle.sh"
+# shellcheck source-path=SCRIPTDIR source=buildlock_serves.sh
+source "$HERE/buildlock_serves.sh"
 
 # find_real NAME: set REAL to the first NAME on PATH that is not one of our shims.
 find_real() {
@@ -79,56 +80,6 @@ in_gate() {
 		[[ "$line" == */gatecap.slice/* ]] && return 0
 	done </proc/self/cgroup
 	return 1
-}
-
-# needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
-# lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server` (also after
-# `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
-# emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
-# FILE.dart` when FILE itself binds a server socket. `fvm flutter|dart` is read as the tool it runs.
-needs_lock() {
-	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ ]] && shift
-	local tool="${1##*/}" sub word bin=""
-	shift
-	if (($# == 1)); then
-		case "$1" in --version | -version | version | --help | -h | -V | help) return 1 ;; esac
-	fi
-	sub="${1:-}"
-	[[ "$sub" == run ]] && sub="${2:-}"
-	[[ "$SERVES" == *" $sub "* ]] && return 1
-	case "$tool" in
-	java)
-		while (($#)) && [[ "$1" != -jar ]]; do shift; done
-		word="${2:-}"
-		[[ "$word" == */firebase/emulators/* || "${word##*/}" == *-emulator-*.jar ]] && return 1
-		return 0
-		;;
-	dart)
-		for word in "$@"; do
-			[[ "$word" == run || "$word" == -* ]] && continue
-			[[ "$word" == *.dart ]] && grep -qsE '\b(HttpServer|ServerSocket|SecureServerSocket)\.bind(Secure)?\(' "$word" && return 1
-			return 0
-		done
-		return 0
-		;;
-	vite) bin=vite ;;
-	pnpm | npm | yarn)
-		[[ " run exec dlx x " == *" ${1:-} "* ]] && shift
-		while [[ "${1:-}" == -* ]]; do shift; done
-		[[ " add install i remove rm uninstall update up upgrade link why info view create init " == *" ${1:-} "* ]] &&
-			return 0
-		bin="${1:-}"
-		shift || true
-		;;
-	esac
-	[[ "$bin" == firebase && "${1:-}" == emulators:start ]] && return 1
-	for word in "$@"; do
-		[[ "$bin" == vite && ("$word" == build || "$word" == optimize) ]] && return 0
-		[[ "$word" == -* || "$bin" == vite ]] && continue
-		[[ "$SERVES" == *" $word "* ]] && return 1
-		return 0
-	done
-	[[ "$bin" != vite ]]
 }
 
 # is_light TOOL ARGS...: true for `uv run [options] <linter> ...` and `flutter|dart analyze`: a linter only
