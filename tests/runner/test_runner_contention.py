@@ -85,6 +85,28 @@ def test_a_build_under_the_limit_leaves_no_trace(pc: Pc, tmp_path: Path) -> None
     assert not (tmp_path / heavybuild.LOG).exists()
 
 
+def test_a_wait_under_the_quota_of_its_own_scope_is_no_other_work() -> None:
+    """A coverage run under `capped.sh`'s 2.4 CPUs took 60.3 s; the board blamed the PC (wsg-grabber, 2026-12-27)."""
+    scope, shared = Path("/x/capped-1-2.scope"), contention.Meter(0.0)
+    own = contention.Meter(0.0, held={scope: 5.0})
+    for second in range(2, 62, 2):
+        tasks = {1: (0.5 * second, 0.5 * second)}
+        own.look(second, 0.5 * second, tasks, 2.4, None, {scope: 5.0 + 0.5 * second})
+        shared.look(second, 0.5 * second, tasks, 2.4, None, {})
+    assert own.alone == pytest.approx(60.0)  # its own limit: it takes this long on a quiet PC, too
+    assert shared.alone == pytest.approx(30.0)
+    assert own.waited == shared.waited
+
+
+def test_only_the_quota_of_a_scope_is_a_builds_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cards, scope = tmp_path / "todoimpl.slice", tmp_path / "todoimpl.slice" / "capped-1-2.scope"
+    scope.mkdir(parents=True)
+    for group, held in ((cards, 9_000_000), (scope, 2_500_000)):
+        (group / "cpu.stat").write_text(f"usage_usec 7\nnr_throttled 3\nthrottled_usec {held}\n")
+    monkeypatch.setattr(contention, "_cgroups", lambda _pid: [scope, cards])
+    assert contention.held_back([1, 2]) == {scope: 2.5}
+
+
 def test_the_kernel_counts_the_wait_of_two_programs_on_one_cpu() -> None:
     cpu = min(os.sched_getaffinity(0))
     spin = f"import os\nos.sched_setaffinity(0, {{{cpu}}})\nprint(flush=True)\nwhile True: pass"

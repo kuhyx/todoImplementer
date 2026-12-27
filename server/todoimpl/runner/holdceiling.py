@@ -22,6 +22,7 @@ from pathlib import Path
 from todoimpl.board import state as store
 
 from . import buildlock, buildqueue, contention, heavybuild
+from .halves import Halves
 
 log = logging.getLogger(__name__)
 PROC = Path("/proc")
@@ -100,9 +101,14 @@ def _card(head: buildqueue.Ticket, base: Path) -> str | None:
 class Ceiling:
     """Watch the build-lock holder; `tick()` looks once (tests call it), `start()` runs it every `every` s."""
 
-    def __init__(self, sink: object, *, quiet: float = QUIET, every: float = EVERY) -> None:
-        """`sink` is the scheduler: its `bus` (when it has one) tells the holder's card."""
-        self._sink, self.quiet, self._every = sink, quiet, every
+    def __init__(
+        self, sink: object, *, quiet: float = QUIET, every: float = EVERY, halves: Halves | None = None
+    ) -> None:
+        """`sink` is the scheduler: its `bus` (when it has one) tells the holder's card.
+
+        `halves` keeps the builds apart on the processor; None leaves them where they are.
+        """
+        self._sink, self.quiet, self._every, self._halves = sink, quiet, every, halves
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
         self._stop = threading.Event()
@@ -154,12 +160,13 @@ class Ceiling:
         live = {(t.seq, t.pid) for t in held}
         for key in [key for key in self._held if key not in live]:
             self._ended(self._held.pop(key))
-        for head in held:
-            self._weigh(head, base)
+        used = {(t.seq, t.pid): self._weigh(t, base) for t in held}
+        if self._halves is not None:
+            self._halves.look(used)
         return held
 
-    def _weigh(self, head: buildqueue.Ticket, base: Path) -> None:
-        """File a build that takes over `heavybuild.LIMIT` s by itself, once per ticket."""
+    def _weigh(self, head: buildqueue.Ticket, base: Path) -> tuple[frozenset[int], float]:
+        """File a build that takes over `heavybuild.LIMIT` s by itself, once per ticket; return its pids and CPU s."""
         now = time.time()
         age = heavybuild.held_for(head, now)
         key = (head.seq, head.pid)
@@ -170,10 +177,10 @@ class Ceiling:
         # The wrapper's own waits are those of the queue, before it held a slot.
         own = sorted(pids - {head.pid})
         tasks = contention.threads(own)
-        meter.look(now, cpu, tasks, contention.width(sorted(pids)), contention.waits(own))
+        meter.look(now, cpu, tasks, contention.width(sorted(pids)), contention.waits(own), contention.held_back(own))
         meter.surroundings(os.getloadavg()[0], contention.periods(head.pid))
         if age < heavybuild.LIMIT:
-            return
+            return pids, cpu
         if not one.asked:
             one.asked, card = True, _card(head, base)
             if card is not None:
@@ -182,6 +189,7 @@ class Ceiling:
         if one.repo is not None and not one.filed and meter.alone >= heavybuild.LIMIT:
             one.filed = True
             heavybuild.file(head, one.repo, now, meter)
+        return pids, cpu
 
     def _ended(self, one: _Held) -> None:
         """Log a build that held its slot for over the limit; one that would not have alone is an overload."""

@@ -14,7 +14,8 @@ quota held it back (measured on 7.3.9: both add up to the wall time under a quot
   disk (`still`). The kernel's own count of it (`io.pressure`) is no use here: it shares a thread's wait out over the
   CPUs the thread woke on, and showed 0.8 of 8.9 s. The wait for memory is that count (`memory.pressure`, `full`), so
   it is the least it can have been. A wait for a page that was pushed out of the memory is both: only the longer goes;
-- what the build causes itself stays: a memory limit of its own that it hit, the time its reads and writes take on a
+- what the build causes itself stays: a memory limit of its own that it hit, the time a CPU quota of its own scope
+  (`capped.sh`: 2.4 CPUs) held it back, which the kernel counts too (`held_back`), the time its reads and writes take on a
   quiet disk (`QUIET_DISK`), and each wait for a disk while other work moves little on it (`OTHERS`);
 - a stretch nobody could measure (no such file, a server restart, too few of its threads seen) counts in full.
 
@@ -112,6 +113,16 @@ def periods(pid: int) -> tuple[int, int] | None:
     return None
 
 
+def held_back(pids: list[int]) -> dict[Path, float]:
+    """Return the s that each scope's own CPU quota held its threads back; a slice's quota is shared with other work.
+
+    That count is the wait of the threads for a CPU: 27.9 of 27.9 s, 7.8 of 8.4 s and 2.9 of 3.0 s (2026-12-27).
+    """
+    scopes = {g for pid in pids for g in _cgroups(pid) if g.suffix == ".scope"}
+    counts = {g: _count(_read(g / "cpu.stat"), "throttled_usec", " ") for g in scopes}
+    return {g: count / 1e6 for g, count in counts.items() if count is not None}
+
+
 def _count(text: str, line: str, mark: str) -> int | None:
     """Return the number after `mark` in the line that starts with `line`; None when there is none."""
     number = next((x.partition(mark)[2] for x in text.splitlines() if x.startswith(line)), "").strip()
@@ -168,6 +179,7 @@ class Meter:
     throttled: float | None = None  # share of the quota periods in which its CPU quota ran out
     seen: Threads = field(default_factory=dict)
     counters: Waits | None = None  # its cgroup's counters at the last look
+    held: dict[Path, float] = field(default_factory=dict)  # `held_back` at the last look
 
     def __post_init__(self) -> None:
         """Count from the moment it got the slot."""
@@ -197,7 +209,10 @@ class Meter:
         disk = min(idle, new.still * span) - moved / QUIET_DISK if busy else 0.0
         return max(0.0, memory), max(0.0, disk)
 
-    def look(self, now: float, total: float, tasks: Threads, cpus: float, counters: Waits | None = None) -> None:
+    def look(
+        self, now: float, total: float, tasks: Threads, cpus: float, counters: Waits | None = None,
+        held: dict[Path, float] | None = None,
+    ) -> None:  # fmt: skip
         """Add the stretch since the last look: the tree's CPU seconds, its live threads, its other waits."""
         span = now - self.last
         if span <= 0:
@@ -205,18 +220,20 @@ class Meter:
         fresh = (0.0, 0.0)  # a thread we did not know began in this stretch
         each = [[max(0.0, a - b) for a, b in zip(t, self.seen.get(n, fresh), strict=True)] for n, t in tasks.items()]
         ran, stood = (sum(one[i] for one in each) for i in (0, 1))
+        held = held or {}
+        own = sum(max(0.0, s - self.held.get(scope, s)) for scope, s in held.items())  # its own quota, no other work
         used = max(ran, total - self.cpu)
         known = bool(tasks) and span <= GAP and ran >= SEEN * used
         memory, disk = self._still(counters, span, max(0.0, span - max(map(sum, each), default=0.0)))
         still = min(max(memory, disk), max(0.0, span - used / max(cpus, 0.01))) if known else 0.0
-        self.alone += alone(span - still, used, stood, cpus) if known else span
+        self.alone += alone(span - still, used, max(0.0, stood - own), cpus) if known else span
         if disk > memory:
             self.disk += still
         else:
             self.stalled += still
         self.unknown += 0.0 if known else span
         self.cpu, self.waited = self.cpu + used, self.waited + stood
-        self.last, self.seen = now, tasks
+        self.last, self.seen, self.held = now, tasks, held
 
     def surroundings(self, load: float | None, quota: tuple[int, int] | None) -> None:
         """Add the PC's load and the CPU quota's counters at this look."""

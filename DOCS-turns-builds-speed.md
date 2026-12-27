@@ -127,3 +127,31 @@
 - With no limit, one run took `12 GB`.
 - `MAGICK_MAP_LIMIT` lets it use `4 GB` of disk next.
 - The board sets no `MAKEFLAGS`, since `make` runs one job.
+
+## `halves.py` gives each build its own half of the PC
+
+- The PC has `24` threads in two halves.
+- Each half has its own `L3` cache.
+- Linux put two builds on both halves.
+- Then each build took `50 s` to `54 s`.
+- With one half each, both take `45.6 s`.
+- One build with no other build takes `43.5 s`.
+- We timed this on 2026-12-27.
+- So the board gives each live build one half.
+- The board treats its own `qemu` as a build.
+- Two builds share a half when `qemu` needs a full one.
+- That gave a small gain in 3 of 5 runs.
+- We timed three builds in 5 runs.
+- The last build took `56 s` with halves.
+- It took `61 s` with no halves.
+- One build with no other build gets the full PC.
+- The board checks this each `2 s`.
+- A program that picks its own threads keeps them.
+
+## The board blames the PC only for the work of other jobs
+
+- `capped.sh` gives a job `2.4` threads.
+- That limit makes the build wait.
+- The board blamed the PC for that wait.
+- Now `contention.py` takes that wait off.
+- The repo of the build then gets the error.

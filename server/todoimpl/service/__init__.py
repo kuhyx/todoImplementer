@@ -118,6 +118,7 @@ def build_backend(
     from todoimpl.newtask.service import NewTaskService  # noqa: PLC0415 - it imports service.cards
     from todoimpl.repotask.automerge import OneNote  # noqa: PLC0415 - kept with the merge loop above
     from todoimpl.repotask.autosend import NewParts  # noqa: PLC0415 - runner imports the service view
+    from todoimpl.runner.halves import Halves  # noqa: PLC0415
     from todoimpl.runner.holdceiling import Ceiling  # noqa: PLC0415 - runner imports the service view
     from todoimpl.runner.limitprobe import LimitProbe  # noqa: PLC0415 - runner imports the service view
     from todoimpl.stall.watch import StallWatch  # noqa: PLC0415 - runner imports the service view
@@ -163,7 +164,9 @@ def build_backend(
         # CreditRevive: credits off for the balance go back on once it pays (DOCS-credits-revive.md).
         for watcher in (monitor, probe, gateway, CreditRevive()):
             watcher.start()
-        Ceiling(scheduler).start()  # an idle build-lock holder gives the lock on after 2 min (T2166)
+        # An idle build-lock holder gives the lock on after 2 min (T2166); builds that run at once keep to
+        # a half of the processor each (d2c43923).
+        Ceiling(scheduler, halves=Halves()).start()
         # App errors: one ticket per identical error, started by the gate (DOCS-errors.md).
         ErrorLoop(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,
