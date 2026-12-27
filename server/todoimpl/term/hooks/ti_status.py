@@ -29,6 +29,7 @@ DONE = re.compile(r"^\W*yes\W+we(?:'re|\W+are)\W+done\W*$", re.IGNORECASE)  # te
 
 ENV_FILE = "term-env.sh"  # the build queue's env, for a session opened before `term/host.py` gave it one
 SOCKET = "todoimpl"  # term/host.py SOCKET: the tmux server every card's session runs under
+TIMER = "timer"  # term/status.py TIMER: a reminder or cron job of the session's own
 STARTUP = 30.0  # term/status.py STARTUP: a session this old with no transcript has lost it
 
 
@@ -80,6 +81,18 @@ def stale(data: dict[str, Any], event: dict[str, Any], now: float) -> bool:
     return not lost
 
 
+def background(event: dict[str, Any]) -> list[str] | None:
+    """Return the type of each task a Stop event says still runs (`shell`, `subagent`, `TIMER`...).
+
+    None when the event does not say: a Claude Code without `background_tasks`.
+    """
+    tasks = event.get("background_tasks")
+    if not isinstance(tasks, list):
+        return None
+    types = [str(task.get("type")) for task in tasks if isinstance(task, dict)]
+    return types + [TIMER] * len(event.get("session_crons") or [])
+
+
 def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str, Any]:
     """Return `data` with one hook event folded in."""
     if stale(data, event, now):
@@ -91,6 +104,7 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
             source=event.get("source"), started_at=now, cwd=event.get("cwd"),
         )  # fmt: skip
         data.pop("ended_at", None)
+        data.pop("background", None)
     elif kind == "UserPromptSubmit":
         data.update(prompt_at=now)
         data.pop("notification", None)
@@ -101,6 +115,7 @@ def update(data: dict[str, Any], event: dict[str, Any], now: float) -> dict[str,
             data.pop(DONE_KEY, None)
     elif kind == "Stop":
         data.update(stop_at=now, last_message=str(event.get("last_assistant_message") or "")[-4000:])
+        data["background"] = background(event)
     elif kind == "Notification":
         message = str(event.get("message") or "")[:500]
         data["notification"] = {"type": event.get("notification_type"), "message": message, "at": now}

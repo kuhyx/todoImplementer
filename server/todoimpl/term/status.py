@@ -1,4 +1,4 @@
-"""What a card's terminal session does now, read from its transcript and `term.json` (DOCS-term.md).
+"""What a card's terminal session does now, read from its transcript and `term.json` (DOCS-term-status.md).
 
 Kinds, the first that fits wins:
 - `ended`: the session's `claude` exited (the pane is dead); Send resumes it. One that something killed is
@@ -20,6 +20,8 @@ Kinds, the first that fits wins:
   With shells only the footer says "5 shells" (2ed6252f-0 waited on its builds, 2026-12-24): `SHELLS_WAIT`,
   unless its last reply hands kuhy work or he said No: then the shell waits for him too (6cf0c979-0 read as
   Working while a shell looked for his phone once a minute, 2026-12-24).
+  What runs is what the last Stop hook was told (`at_work`): the footer's "2 background tasks" can be a shell
+  and a reminder (2ed6252f-0 listed his steps and read as Working for 38 min, 2026-12-27).
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
 - `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still
   shows the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
@@ -61,6 +63,10 @@ SHELLS = re.compile(r"·\s*\d+ (?:shells?|monitors?)\s*(?:·|$)")
 # the session, a server it left on never does, and that card must reach him. Of 275 turns a shell woke in the
 # 8 days to 2026-12-24, 4 took longer than this.
 SHELLS_WAIT = 1200.0
+# What the footer ends with while anything of the session's runs; a tool's own line has it in brackets.
+MANAGE = re.compile(r"·\s*↓ to manage")
+TIMER = "timer"  # hooks/ti_status.py TIMER: it always wakes the session, a shell may not
+PASSIVE = frozenset({"shell", "monitor", TIMER})  # they wait, for him too; any other task is an agent at work
 FOOTER = 15  # lines at the pane's end the footer and its agent list fit in
 UNSAFE = re.compile(r"[^A-Za-z0-9]")  # Claude Code names a project's dir by its cwd, every other char a dash
 PROMPT = "term-prompt.md"  # written just before a fresh session starts: its age is the session's
@@ -148,8 +154,8 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     quiet = now - mtime
     if state == "working" or quiet < FRESH:
         return View("working", "", sid, path)
-    shells = quiet < SHELLS_WAIT and state == "settled" and not needs.lines(reply)
-    if screen is not None and background(screen(), shells=shells):
+    asks = state != "settled" or bool(needs.lines(reply))
+    if screen is not None and at_work(term.get("background"), screen(), asks=asks, quiet=quiet):
         return View("working", "", sid, path)
     if state == "declined":
         return View("needs", DECLINED, sid, path)
@@ -180,9 +186,29 @@ def _blocked(pane: str, sid: str | None, path: str | None) -> View:
     return View("blocked", shown(pane), sid, path, ask=ask.id if ask is not None else "")
 
 
+def at_work(tasks: list[str] | None, screen: str, *, asks: bool, quiet: float) -> bool:
+    """Say whether a session whose turn ended still works in the background.
+
+    `tasks`: what the last Stop hook said still runs, None when it did not say (then only the pane tells);
+    `asks`: the turn waits for kuhy's word; `quiet`: seconds since the transcript's last write. The pane must
+    still show a task, as one he stopped wakes nobody. Its "Waiting for 1 background agent to finish" proves
+    nothing: the line stays above the next reply once the agent is done.
+    """
+    waits = not asks and quiet < SHELLS_WAIT
+    if tasks is None:
+        return background(screen, shells=waits)
+    if not any(MANAGE.search(ln) or SHELLS.search(ln) for ln in _tail(screen)):
+        return False
+    return not PASSIVE.issuperset(tasks) or (bool(tasks) and (waits or (not asks and TIMER in tasks)))
+
+
+def _tail(screen: str) -> list[str]:
+    return [ln for ln in screen.splitlines() if ln.strip()][-FOOTER:]
+
+
 def background(screen: str, *, shells: bool = True) -> bool:
     """Say whether the pane's footer shows background work; `shells` = running shells alone count as work."""
-    tail = [ln for ln in screen.splitlines() if ln.strip()][-FOOTER:]
+    tail = _tail(screen)
     return any(BACKGROUND.search(ln) or (shells and SHELLS.search(ln)) for ln in tail)
 
 
