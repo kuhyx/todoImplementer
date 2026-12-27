@@ -70,13 +70,24 @@ You have two PCs, and one of them runs the board.
 
 ## Resource cap (one slice per card)
 
-`todoimpl.slice` (`deploy/todoimpl.slice`, installed by `scripts/deploy.sh`) caps the whole board: `MemoryMax` 18G,
-`MemorySwapMax` 8G, `CPUQuota` 1600 %, `CPUWeight` 20, `IOWeight` 20, `TasksMax` 8192. It has no `MemoryHigh`. Each card also gets
-its own slice, `todoimpl-<card>.slice`, one level below it (`runner/cardslice.py`); the card's turn, gate and deploy
-units run there. A prefix drop-in (`deploy/todoimpl-.slice.d/50-card-cap.conf`, installed by `scripts/deploy.sh`
-before the reload) hard-caps every card slice at `MemoryMax` 10G and `MemorySwapMax` 2G. Past its cap, the kernel
-OOM-kills the biggest process of that one card; the session sees a failed command, or the turn fails and the retry
-ladder resumes it. The other cards and the desktop never notice (T1982, T2405, T2400).
+The file `deploy/todoimpl.slice` sets a cap for the whole board.
+
+- `scripts/deploy.sh` puts this file on the PC.
+- The board gets `MemoryMax=18G` and `MemorySwapMax=8G`.
+- The board gets `CPUQuota=2200%`, and the PC has `2400%`.
+- The old cap of `1600%` made builds wait on a free PC.
+- The board gets `CPUWeight=20` and `IOWeight=20`.
+- The desktop gets more, so it wins.
+- The board gets `TasksMax=8192` and no `MemoryHigh`.
+- Each card gets its own slice, `todoimpl-<card>.slice`.
+- The board sets that name in `runner/cardslice.py`.
+- The card runs its turn, its gate and its deploy there.
+- Each card gets `MemoryMax=10G` and `MemorySwapMax=2G`.
+- The board sets both in `50-card-cap.conf`.
+- Linux stops the top program of a card past its cap.
+- The card then sees that its command failed.
+- The board runs a failed turn again.
+- The other cards keep their work.
 
 Why no `MemoryHigh`: on 2026-11-20 one card's Stable Diffusion render (16 GB RAM + 8 GB swap) pushed the shared
 slice over it, the kernel throttled every process in the slice (`mem_cgroup_handle_over_high`, claude included), and

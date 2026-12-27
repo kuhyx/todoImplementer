@@ -1,7 +1,10 @@
 # Every todoImplementer board unit (claude turns, gates, deploys, and the services sessions start with
 # `systemd-run --slice=todoimpl.slice`) shares this one cap, so ~30 sessions building at once can no longer
 # swap the whole PC into a freeze (T1982, 2026-11-11). Sized for 30 GiB RAM / 24 threads: the desktop keeps
-# >= 12 GiB RAM and 8 threads. MemorySwapMax is the setting that stops thrash: past RAM + 8 GiB swap the
+# >= 12 GiB RAM and 2 threads, and goes first on the others (CPUWeight 20 to 100). It kept 8 threads until
+# 2026-12-27 (d2c43923): past 16 busy threads the quota stops the whole board, free threads or not. In a test 8
+# build threads beside 24 half-busy ones waited 7.2 s for a CPU, and 0.2 s without the quota.
+# MemorySwapMax is the setting that stops thrash: past RAM + 8 GiB swap the
 # kernel OOM-kills inside this slice (a turn dies and the board's retry ladder resumes it) instead of
 # freezing the machine. No MemoryHigh (T2400): on 2026-11-20 its throttling froze every card in the slice for
 # 47 min behind one card's 16 GB render. Each card has its own hard cap one level down
@@ -13,7 +16,7 @@ Description=todoImplementer board sessions (memory, swap and CPU capped)
 [Slice]
 MemoryMax=18G
 MemorySwapMax=8G
-CPUQuota=1600%
+CPUQuota=2200%
 CPUWeight=20
 IOWeight=20
 TasksMax=8192

@@ -31,11 +31,14 @@ REAL=""
 BIN=""
 ARGS=()
 PARTS=() # what runs the tool instead of the tool itself: flutter_parts.py, for one compile of all test files (tune)
-# A build is batch work: it yields CPU to claude and the desktop (idle IO class where ionice exists).
+# A build is batch work: it yields CPU to claude and the desktop. On the disk it goes before the board's other work,
+# never in the idle class (d2c43923): all cards share one group of the disk scheduler, so a build there stood behind
+# every other card's reads (3,000 pages: 1.6 s, not 0.4 s), with a slot held. The desktop has a group of its own that
+# goes first (deploy/todoimpl.slice).
 # `nice -n` adds to the shim's own niceness, which ananicy-cpp sets to -4 for every bash (T2497): 39 lands on
 # 19 from any start, since the kernel clamps at 19.
 LOW=(nice -n 39)
-command -v ionice >/dev/null && LOW+=(ionice -c 3)
+command -v ionice >/dev/null && LOW+=(ionice -c 2 -n 0)
 FLOCK=""
 TICKET=""
 TFD=""
