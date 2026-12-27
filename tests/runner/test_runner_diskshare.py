@@ -55,6 +55,22 @@ def test_a_limit_is_written_once_and_again_when_the_controller_was_off(share: di
     assert _limit(share, "a.scope") == CAP
 
 
+def test_only_a_card_without_a_build_gives_back_the_files_it_read(share: diskshare.DiskShare) -> None:
+    for name in ("a.scope", "b.scope"):
+        (share.folder / name / "memory.stat").write_text(
+            f"file {1 << 40}\nactive_file 4096\ninactive_file {diskshare.KEEP}\n"
+        )
+    share.look([7])
+    assert not (share.folder / "a.scope" / "memory.reclaim").exists()
+    assert (share.folder / "b.scope" / "memory.reclaim").read_text() == "4096 swappiness=0"
+    (share.folder / "b.scope" / "memory.reclaim").unlink()
+    (share.folder / "b.scope" / "memory.stat").write_text(
+        f"file {1 << 40}\nactive_file {diskshare.KEEP}\ninactive_file 0\n"
+    )
+    share.look([7])
+    assert not (share.folder / "b.scope" / "memory.reclaim").exists()
+
+
 def test_a_new_card_is_limited_and_one_that_ended_is_forgotten(share: diskshare.DiskShare) -> None:
     share.look([])
     (share.folder / "a.scope" / "io.max").unlink()

@@ -171,6 +171,11 @@
 - It checks this each `2 s`.
 - `systemd` drops the limit until the next boot.
 - After that, `50-oom.conf` sets it too.
+- The PC keeps the files that `grep` reads in RAM.
+- They filled the `18 GB` that all cards share.
+- The builds then had to swap.
+- Now a card with no build keeps `1 GB` of files.
+- The board drops the rest each `2 s`.
 
 ## The board blames the PC only for the work of other jobs
 
