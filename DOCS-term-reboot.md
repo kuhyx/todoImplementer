@@ -11,8 +11,9 @@ Board cards run in `tmux -L todoimpl` (DOCS-term.md); a reboot ends that server 
     So a missing session means the tmux server went away.
   - A deploy or a board restart keeps tmux, so they revive nothing.
   - A claude he quit himself (`end_reason` `prompt_input_exit` in `term.json`) stays ended.
-  - A turn the reboot cut (a prompt with no Stop after it) gets a note to carry on from where it stopped.
-    An idle session just resumes.
+  - The board sends a note to a session that was at work.
+    The note says to check its side jobs, then go on.
+    A session at rest gets no note.
   - The card's log says "The PC restarted: its terminal session resumed".
 
 ## The board brings back a dead session

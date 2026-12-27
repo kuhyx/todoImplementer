@@ -42,6 +42,7 @@ def test_an_idle_card_resumes_and_one_cut_mid_turn_is_told_to_carry_on(tmp_path:
     assert started[0] == ("aaaaaaaa-0", f"claude --resume {SID}")
     assert started[1][1].startswith(f"claude --resume {SID} ")
     assert "restarted" in started[1][1]
+    assert "background is gone" in started[1][1]  # nothing else tells it that its builds and servers ended
     assert [card for card, _ in seen] == back
 
 

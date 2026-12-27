@@ -40,7 +40,10 @@ if TYPE_CHECKING:
     from todoimpl.board.state import RunState
 
 log = logging.getLogger("todoimpl.term")
-NOTE = "(board) The PC restarted while you were working (reboot or power cut). Carry on from where you stopped."
+NOTE = (
+    "(board) The PC restarted while you were working (reboot or power cut). What you ran in the background is gone: "
+    "check it, then carry on from where you stopped."
+)
 KILLED = (
     "(board) Something killed your session while you were working, most likely the memory limit all cards share. "
     "What it ran in the background may be gone too: check, then carry on from where you stopped."
