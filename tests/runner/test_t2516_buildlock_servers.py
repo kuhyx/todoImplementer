@@ -27,7 +27,7 @@ def fakebin(tmp_path: Path) -> Path:
     """Fake tools that print their words and whether they got the lock."""
     found = tmp_path / "fakebin"
     found.mkdir()
-    for tool in ("pnpm", "npm", "vite", "java", "cargo", "dart", "fvm"):
+    for tool in ("pnpm", "npm", "vite", "java", "cargo", "dart", "fvm", "uv"):
         held = "${TODOIMPL_BUILD_LOCK_HELD:-0}"
         executable(found / tool, f'#!/bin/bash\necho "{tool}${{*:+ $*}} held={held}"\n')
     return found
@@ -126,6 +126,66 @@ def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Pat
     argv = ["dart", *words, script if words == ["run"] else server]
     test_t2516_builds_still_wait_for_the_lock(busy, argv)
     test_t2516_builds_still_wait_for_the_lock(busy, ["fvm", *argv])
+
+
+def _python(folder: Path, last: str) -> str:
+    """Write a Python file of a card's own (todoImplementer's /tmp/look65/mock.py) that ends with `last`."""
+    file = folder / "mock.py"
+    file.write_text(f"import threading\nserver = make()\n{last}\n")
+    return str(file)
+
+
+@pytest.mark.parametrize("last", ["server.serve_forever()", "if ready:\n    uvicorn.run(app, port=8099)"])
+def test_43745dca_a_python_server_skips_a_busy_build_lock(
+    busy: dict[str, str], tmp_path: Path, last: str
+) -> None:
+    """A picture of the board was taken from a server file: `uv run python` held a slot for 139 s at 0 s of CPU."""
+    file = _python(tmp_path, last)
+    for argv in (
+        ["uv", "run", "--frozen", "python", file],
+        ["uv", "run", "--with", "uvicorn", "python3", "-u", file, "--port", "8099"],
+        ["uv", "run", "--script", file],
+        ["uv", "run", file],
+    ):
+        assert _wrap(argv, busy, 3) == f"{' '.join(argv)} held=0\n"
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["python", "-m", "http.server", "8099"],
+        ["-m", "http.server"],
+        ["uvicorn", "app:app"],
+        ["python", "-W", "error", "-m", "uvicorn", "app:app"],
+    ],
+)
+def test_43745dca_a_python_server_module_skips_a_busy_build_lock(busy: dict[str, str], words: list[str]) -> None:
+    argv = ["uv", "run", "--frozen", *words]
+    assert _wrap(argv, busy, 3) == f"{' '.join(argv)} held=0\n"
+
+
+@under_lock
+@pytest.mark.parametrize(
+    "last",
+    [
+        "threading.Thread(target=server.serve_forever, daemon=True).start()\ndrive_chromium()",
+        "render()  # not server.serve_forever()",
+    ],
+)
+def test_43745dca_a_python_job_that_only_uses_a_server_still_waits(
+    busy: dict[str, str], tmp_path: Path, last: str
+) -> None:
+    file = _python(tmp_path, last)
+    test_t2516_builds_still_wait_for_the_lock(busy, ["uv", "run", "--frozen", "python", file])
+
+
+@under_lock
+def test_43745dca_a_job_that_is_handed_a_server_file_still_waits(busy: dict[str, str], tmp_path: Path) -> None:
+    file = _python(tmp_path, "server.serve_forever()")
+    for words in (["python", "gen.py", file], ["python", "-c", "x"], ["python"], []):
+        test_t2516_builds_still_wait_for_the_lock(busy, ["uv", "run", "--frozen", *words])
+    tests = ["uv", "run", "--frozen", "python", "-m", "pytest", file]  # one test file takes the small lane's lock
+    assert _wrap(tests, busy, 10) == f"{' '.join(tests)} held=1\n"
 
 
 @under_lock

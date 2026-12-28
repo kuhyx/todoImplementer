@@ -103,16 +103,8 @@ is_light() {
 	[[ "${1##*/}" == uv && "$FETCHES" == *" ${2:-} "* ]] && return 0
 	[[ "${1##*/}" == ninja && " ${*:2}" == *" -t"* ]] && return 0
 	[[ "${1##*/}" == uv && "${2:-}" == run ]] || return 1
-	shift 2
-	while (($#)); do
-		case "$1" in
-		--with | --with-editable | --with-requirements | --project | --directory | --python | -p | --extra | \
-			--group | --only-group | --package | --env-file | --index | --default-index | -w) shift 2 || return 1 ;;
-		-*) shift ;;
-		*) [[ "$LINTERS" == *" $1 "* ]] && return 0 || return 1 ;;
-		esac
-	done
-	return 1
+	uv_words "${@:3}"
+	[[ -n "${UV_WORDS[0]:-}" && "$LINTERS" == *" ${UV_WORDS[0]} "* ]]
 }
 
 # is_script TOOL ARGS...: true when TOOL (after env/nice/timeout-like prefixes) runs a whole script: a shell,

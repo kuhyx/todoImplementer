@@ -82,6 +82,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   (`HttpServer.bind`: google-calendar-client's demo server held a slot for as long as it was used, 29615ef4).
 - The build queue reads `fvm dart` as `dart`. So a server that starts with `fvm` holds no slot.
 - The queue reads a Dart file that waits for you as a server. It holds no slot.
+- The queue reads a Python server that `uv run` starts as a server too.
+  The file calls `serve_forever()` or `uvicorn.run()`. It holds no slot.
+  A test can run its server in a thread. That test holds a slot.
 - `uv pip|sync|lock|add|remove|venv|python` skips the lock (`FETCHES` in the wrapper): it waits for the network, not
   the CPU. One 158 MB wheel at 300 KB/s held a slot for 8.5 min while other builds queued (931dbccf). A package uv
   builds from source still queues, because cargo, cmake and ninja have shims of their own.
