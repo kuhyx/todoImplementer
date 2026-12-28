@@ -32,3 +32,4 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | T2633 | herosi (private) sat on the one free no-limit note `paused_limit` for days: the free models never run a private repo, so the note could only wait for the Claude plan for it. `errors/offfree.py`: the errors loop files a private repo's no-limit red as a part of its repo's card, `onenote.fold` never moves one in, and `evict` drops (`[-]`) each resting private child left on the note so it is filed anew on its repo's card | tests/errors/test_t2633_private_reds.py |
 | T2694 | `nolimit-nightly.timer` runs the full tests of each repo on this PC, not on GitHub | tests/nolimit/test_nolimit_nightly.py |
 | T2696 | The night run asks for the same memory as a gate step | tests/nolimit/test_nolimit_nightly.py |
+| ff5f4800 | The night run makes no `ticket` for a step that a session cuts | tests/nolimit/test_nolimit_nightly.py |

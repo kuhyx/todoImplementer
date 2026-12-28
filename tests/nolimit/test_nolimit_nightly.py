@@ -79,6 +79,42 @@ def test_a_red_repo_is_a_ticket_until_it_is_green(world: Env) -> None:
     assert _open() == []
 
 
+CAPPED = f"echo '{steps.CAP_SAID}60s. Rule (kuhy): ...'; exit 143"
+
+
+def test_a_step_stopped_by_a_sessions_time_cap_files_nothing(world: Env) -> None:
+    # live 2026-12-28: a session ran the night run for ksiegowosc and remont; both green suites became red tickets
+    repo = kuhy_repo(world, test="true")
+    assert _night(world) == {"demo": nightly.GREEN}
+    before = (world.root / nightly.FILE).read_text(encoding="utf-8")
+    (repo / "CLAUDE.md").write_text(f"- test: `{CAPPED}`\n", encoding="utf-8")
+    sh(repo, "git", "commit", "-qam", "slow")
+    sh(repo, "git", "push", "-q", "origin", "main")
+    assert _night(world, at=NOW + 60) == {"demo": nightly.CUT}
+    assert _open() == []
+    assert (world.root / nightly.FILE).read_text(encoding="utf-8") == before
+
+
+def test_a_cut_step_closes_no_ticket_and_hides_no_red_one(world: Env) -> None:
+    repo = kuhy_repo(world, files={nightly.CONTRACT: "#!/bin/bash\nexit 1\n"}, test=CAPPED)
+    assert _night(world) == {"demo": nightly.RED}
+    assert _open() == ["nolimit-contract"]
+    (repo / nightly.CONTRACT).write_text("#!/bin/bash\n", encoding="utf-8")
+    sh(repo, "git", "commit", "-qam", "contract fixed")
+    sh(repo, "git", "push", "-q", "origin", "main")
+    assert _night(world, at=NOW + 60) == {"demo": nightly.CUT}
+    assert _open() == ["nolimit-contract"]
+
+
+def test_a_suite_past_the_nights_own_limit_is_still_a_ticket(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(nightly, "LIMIT", 1.0)
+    kuhy_repo(world, test="sleep 30")
+    assert _night(world) == {"demo": nightly.RED}
+    assert _open() == ["nolimit-nightly"]
+
+
 def test_a_green_commit_rests_for_a_week_unless_named(world: Env) -> None:
     kuhy_repo(world, test="true")
     assert _night(world) == {"demo": nightly.GREEN}

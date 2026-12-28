@@ -3,6 +3,8 @@
 The command runs as `timeout -k 5 60 bash -c <command>` inside `checks.run_capped` (capped.sh, its own process
 group, the build lock or light slot first): `timeout` cuts it at 60 s even if the server dies meanwhile, and
 `run_capped`'s own wait (10 s later) kills the tree as a backstop. A cut step is `slow`, never red.
+Started from a Claude session, capped.sh itself stops the step at that session's 60 s, whatever `limit` says:
+exit 143 and its `TIME CAP` message last. That is a cut too, and `capped` tells it from one at `limit`.
 Steps run at a board gate step's cap (`gatehost.STEP_ENV`: 4 GiB, 20 % CPU, T2618): at capped.sh's 10 % a
 kcd2 visit with a bump ran past 60 s.
 A step's PATH is the server's own plus, at its end, the dirs of the tools the runner names (ruff, uv, flutter
@@ -26,13 +28,15 @@ from todoimpl.runner.checks import run_capped
 from todoimpl.runner.gatehost import STEP_ENV
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
 LIMIT = 60.0
 KILL_AFTER = 5
 BACKSTOP = 10.0
 TIMEOUT_EXITS = (124, 137)  # `timeout`'s own exit when it cut the command (TERM, then KILL)
 TAIL_LINES = 40
+CAP_SAID = "TIME CAP: this capped.sh job was killed at "  # capped.sh's last words (time_cap_ladder), 6 lines
+CAP_LINES = 10
 SYSTEM_DIRS = ("/usr/local/bin", "/usr/bin")
 
 
@@ -46,13 +50,14 @@ def tool_path(path: str) -> str:
 
 @dataclass(frozen=True)
 class Step:
-    """One step's outcome; `exit_code` None means it was cut at the limit."""
+    """One step's outcome; `exit_code` None means it was cut: at the limit, or by a session's cap (`capped`)."""
 
     name: str
     command: str
     exit_code: int | None
     tail: str
     seconds: float
+    capped: bool = False
 
     @property
     def passed(self) -> bool:
@@ -61,8 +66,13 @@ class Step:
 
     @property
     def slow(self) -> bool:
-        """Say whether the step was cut at the limit."""
+        """Say whether the step was cut."""
         return self.exit_code is None
+
+
+def cap_cut(code: int | None, lines: Sequence[str]) -> bool:
+    """Say whether capped.sh stopped the step at a Claude session's time cap: its message ends the output."""
+    return code != 0 and any(line.startswith(CAP_SAID) for line in lines[-CAP_LINES:])
 
 
 def wrapped(command: str, limit: float) -> str:
@@ -85,9 +95,10 @@ def run(  # noqa: PLR0913 - one step's knobs
         seconds = time.monotonic() - began
         out.seek(0)
         lines = out.read().splitlines()
-    if code in TIMEOUT_EXITS and seconds >= limit - 1:
+    capped = cap_cut(code, lines)
+    if capped or (code in TIMEOUT_EXITS and seconds >= limit - 1):
         code = None
-    return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1))
+    return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1), capped)
 
 
 def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:

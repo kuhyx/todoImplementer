@@ -6,6 +6,8 @@ CLAUDE.md `nightly` bullet, else `gate`, else `test`. A repo with the shared gat
 contract, and a website the strict AgentReady check. A repo without the contract script gets the one part of it
 that a new app must not miss: its screens are made of the shared parts (`LOOKS`, kuhy 2026-12-25).
 A failure becomes a ticket through the errors loop, a green run closes the repo's open ones (`tickets.py`).
+Started by hand from a Claude session, every step ends at that session's 60 s cap. Such a step says nothing about
+the repo: the visit is `cut`, no ticket is filed or closed, and the repo's last result stays (2026-12-28).
 
 A commit that was green is not tested again for `FRESH` seconds, the repo tested longest ago comes first, and
 no visit starts after `BUDGET` seconds, so a short night goes on where the last one stopped.
@@ -51,7 +53,7 @@ KEEP = 80
 CONTRACT = "scripts/check_repo_contract.sh"
 AGENT_READY = "scripts/check_agent_ready.sh"
 LOOKS = "utils/repo_contract/component_styles.py"  # under the src root: utils' live checkout, as the shims use
-GREEN, RED = "green", "red"
+GREEN, RED, CUT = "green", "red", "cut"  # cut: a Claude session's time cap stopped a step
 
 
 def commands(repo: repos.Repo, tree: Path) -> list[tuple[str, str]]:
@@ -68,22 +70,32 @@ def commands(repo: repos.Repo, tree: Path) -> list[tuple[str, str]]:
     return found
 
 
+def _missed(repo: repos.Repo, done: steps.Step, now: float) -> str:
+    """File a step that did not pass; one a Claude session's cap stopped is no failure and files nothing."""
+    if done.capped:
+        log.warning("night run %s: %s stopped at the session's time cap after %g s, not tested: %s",
+                    repo.name, done.name, done.seconds, done.command)  # fmt: skip
+        return CUT
+    tickets.red(repo, done, now)
+    return RED
+
+
 def visit(repo: repos.Repo, now: float, tree: worktree.Tree) -> str:
     """Run every night step of `repo`, also after a red one; file what failed and return the result."""
-    env, red = {**CAPS, **pool_env(tree.path)}, False  # its own 4 GiB: side by side they OOM-killed each other
+    env = {**CAPS, **pool_env(tree.path)}  # its own 4 GiB: side by side they OOM-killed each other
+    missed = set[str]()
     for name, command in fixes.setup(tree.path):
         done = steps.run(name, command, tree.path, env, LIMIT, KEEP)
         if not done.passed:
-            tickets.red(repo, done, now)
-            return RED
+            return _missed(repo, done, now)
     for name, command in commands(repo, tree.path):
         done = steps.run(name, command, tree.path, env, LIMIT, KEEP)
         if not done.passed:
-            tickets.red(repo, done, now)
-            red = True
-    if not red:
-        tickets.resolve(repo)
-    return RED if red else GREEN
+            missed.add(_missed(repo, done, now))
+    if missed:
+        return RED if RED in missed else CUT
+    tickets.resolve(repo)
+    return GREEN
 
 
 def due(found: list[repos.Repo], seen: dict[str, Any]) -> list[repos.Repo]:
@@ -103,6 +115,8 @@ def _one(root: Path, repo: repos.Repo, now: float, *, force: bool) -> str | None
                 return None
             result = visit(repo, now, tree)
             worktree.discard(tree)
+            if result == CUT:
+                return result
         except GitError as exc:
             tickets.red(repo, steps.failed("git", "git fetch/worktree", str(exc)), now)
             sha, result = "", RED

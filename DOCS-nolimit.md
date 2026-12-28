@@ -183,6 +183,14 @@ This line tests one repo now:
 PYTHONPATH=server .venv/bin/python -m todoimpl.nolimit.nightly <repo>
 ```
 
+A Claude session stops each step at `60 s`.
+The run then shows `cut` for the repo.
+
+- `cut` means that the run did not test all of the repo.
+- It makes no `ticket`, and it ends none.
+- The file keeps the last state of the repo.
+- The session can run each part of the `nightly` line on its own.
+
 ## Running it
 
 - Server: `service.build_backend` starts `nolimit.tick.Loop`, one tick every 5 min on its own thread.

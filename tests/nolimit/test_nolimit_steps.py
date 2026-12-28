@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import pwd
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,28 @@ def test_a_step_keeps_its_exit_and_tail(world: Env) -> None:
     assert ok.tail.splitlines()[0] == "61"  # the last 40 lines
     red = steps.run("test", "echo boom >&2; exit 3", world.tmp, env={"X": "1"})
     assert (red.exit_code, red.tail, red.slow) == (3, "boom", False)
+
+
+def test_a_step_stopped_by_a_sessions_time_cap_is_cut_not_red(world: Env) -> None:
+    # live 2026-12-28: a night run started from a Claude session; capped.sh ended remont's suite at 60 s, exit 143
+    says = f"echo '{steps.CAP_SAID}60s. Rule (kuhy): ...'; seq 1 5"
+    cut = steps.run("nightly", f"echo started; {says}; exit 143", world.tmp, limit=2700)
+    assert (cut.slow, cut.capped, cut.passed) == (True, True, False)
+    assert steps.run("nightly", f"{says}; exit 0", world.tmp).passed
+    red = steps.run("nightly", f"{says}; seq 1 20; exit 1", world.tmp)  # a test's own output, not the last words
+    assert (red.exit_code, red.capped) == (1, False)
+    assert not steps.run("gate", "sleep 30", world.tmp, limit=1).capped
+
+
+def test_the_cap_script_still_says_what_a_cut_is_known_by() -> None:
+    lib = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".claude" / "hooks" / "lib" / "time_cap.sh"
+    if not lib.is_file():
+        pytest.skip("no time cap on this PC")
+    said = subprocess.run(
+        ["bash", "-c", 'source "$1"; time_cap_ladder 60 "this capped.sh job"', "_", str(lib)],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()  # fmt: skip
+    assert steps.cap_cut(143, ["some output", *said])
 
 
 def test_a_quick_124_is_a_red_step_not_a_cut(world: Env) -> None:
