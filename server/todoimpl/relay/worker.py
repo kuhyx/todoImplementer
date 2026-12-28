@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-import httpx
 from rtdb_relay.seal import Sealer
 from rtdb_relay.server import RequestError
 from rtdb_relay.unlock import unlock
@@ -23,18 +22,19 @@ from rtdb_relay.unlock import unlock
 from todoimpl import night
 from todoimpl.version import __version__
 
-from . import bridge, connect, fcm, imageupload, kinds
+from . import bridge, connect, imageupload, kinds, wake
 from .layout import E2E, LAYOUT
 from .pinger import Pinger
 from .presence import Heart
 from .publisher import Publisher
 from .server import CURRENT, RelayServer
-from .status import STATUS
+from .status import NOTIFY, STATUS
 from .sweep import Sweeper, sweep
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
+    from rtdb_relay.rtdb import Rtdb
     from rtdb_relay.server import Handler
 
     from todoimpl.http.routes import Router
@@ -110,7 +110,7 @@ class Wiring:
     endpoint: Callable[[], connect.Endpoint] = connect.connect
     secret: Callable[[], str] = connect.passphrase
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
-    sender: Callable[[httpx.AsyncClient], Sender] = fcm.Sender
+    sender: Callable[[Rtdb], Sender] = wake.Sender
 
 
 async def serve(
@@ -123,10 +123,8 @@ async def serve(
     finally:
         await raw.aclose()
     rtdb = endpoint.client(LAYOUT.root, Sealer(key.cipher(), LAYOUT))
-    http = httpx.AsyncClient()
     try:
-        pinger = Pinger(rtdb, wiring.sender(http))
-        pinger.check()
+        pinger = Pinger(rtdb, wiring.sender(rtdb))
         publisher = Publisher(rtdb, sources(wiring.router), on_board=pinger.on_board)
         table = handlers(wiring.router, publisher, pinger.notify_test)
         server = RelayServer(rtdb, worker, table, done=wiring.root / "relay" / "done.jsonl")
@@ -138,6 +136,7 @@ async def serve(
         await sweep(rtdb, time.time())  # before the stream: a requests/ too big to send cancels it
         await publisher.start()
         STATUS.ok()
+        NOTIFY.ok()  # the database answers again
         ready.set()
         log.info("relay: serving as %s", worker)
         async with asyncio.TaskGroup() as group:
@@ -146,7 +145,6 @@ async def serve(
             group.create_task(heart.run())
             group.create_task(Sweeper(rtdb, answered=server.answered).run())
     finally:
-        await http.aclose()
         await rtdb.aclose()
 
 

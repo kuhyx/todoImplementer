@@ -22,7 +22,7 @@ needs him. One Flutter codebase on both screens also ends the duplicate UI.
 | Transport | Firebase RTDB relay, root `todoimpl/v1-e2e`, Google sign-in, one uid, E2E sealed with the shared crdt-sync password |
 | Relay code | The shared package `~/src/utils/rtdb_relay/` (Python worker half, Dart client half), extracted from the tutor. Its API: `~/src/utils/rtdb_relay/README.md`. This repo only adds the todoImplementer kinds and nodes |
 | Server deps | Runtime gains exact-pinned `httpx`, `crdt-sync` and `rtdb_relay` (was stdlib only) |
-| Notifications | v1. FCM data-only ping from the PC; events: a card enters Needs you, a run fails (a ready card ships itself, so it pings nothing). Icon + count, no text |
+| `Notes` | The phone shows a note with the counts (`DOCS-native-app-relay-wake.md`) |
 | Icon | Shared family (skill `app-icon`): charcoal field, `#B8862E` glyph of a card with a check and a play arrow |
 | Repo | Public (kuhyx/todoImplementer); release APK built and signed by kuhy's app store |
 | Retirement | kuhy, 2026-12-22 (639bd67e-0: "Make the desktop and mobnile version of todo implemetner use the same codebase ... make them both use dart/flutter"): Astro `web/` is gone; the PC page below replaced it. `agents.kuhy.duckdns.org` and the device gate stay until D8's OK |
@@ -56,11 +56,11 @@ app/                      Flutter project (pattern: ~/src/tutor/app)
   lib/relay/              todoImplementer kinds on top of rtdb_relay (requests, results, error glyphs)
   lib/model/              Dart types generated from or tested against contracts/*.schema.json
   lib/board/ sessions/ usage/   one folder per page; widgets <= 250 lines per file
-  lib/notify/             FCM receive, channel attention_v1, badge drawing
+  lib/notify/             notes: asks for them, registers the phone, hands app-store the login
   test/                   widget + unit tests; contract tests read ../contracts and tests/fixtures
   android/                applicationId com.kuhy.todo_implementer, INTERNET in the main manifest
 server/todoimpl/relay/    worker: kinds -> one dispatcher shared with the HTTP routes, snapshot publisher, pinger
-contracts/relay-*.schema.json   request, result, nodes (incl. the FCM ping)
+contracts/relay-*.schema.json   request, result, nodes (incl. the ping)
 ```
 
 The strip on the board shows two rings by the credits switch (kuhy, 2026-11-20).
@@ -177,12 +177,10 @@ Each part is one session or one subagent; later parts read this file and the rel
 | P3 | App scaffold: package, icon, focus-owner whitelist, OAuth client for (package, SHA-1), CI release APK, sign-in + unlock | P1 |
 | P4 | Board page: columns, cards, drawer, asks, spec answers, send, umbrella view, merges, new task, credits strip | P2, P3 |
 | P5 | Sessions page and usage page (token panels) | P2, P3 |
-| P6 | FCM: Firebase sender credential, pinger, app receiver, channel, badge | P2, P3 |
+| P6 | Notes: pinger, app receiver, channel, badge | P2, P3 |
 | P7 | Desktop: Flutter web build served by the server, Chrome `--app` launcher, then retirement (D8) | P4, P5 |
 
 ## Open items
 
-- FCM HTTP v1 needs an OAuth token signed with the service account key (RS256). If `crdt-sync` does not already
-  bring a signing library, P6 adds one; that is a new dependency and needs kuhy's OK first.
 - The RTDB rules allow the whole tree to the one uid; any crdt-sync app of kuhy's with a token can write requests.
   The E2E key is the real gate for writes (`DOCS-native-app-relay.md`, "Guards").

@@ -5,7 +5,7 @@ The worker reads each node from the Router on its own interval and writes it onl
 looking (`touch`: it sent a request, as the app does when it starts); with none looking only the board, which the
 notifications come from, is read often, for the app asks for all of them when it starts (`refresh_all`). A
 client streams the clear `rev` counters and reads what a move changed (`packs.py`). After a board write the
-`on_board` seam sees the old and the new board (the FCM pinger hooks in there, DOCS-native-app-relay-fcm.md
+`on_board` seam sees the old and the new board (the pinger hooks in there, DOCS-native-app-relay-wake.md
 "Notifications").
 """
 

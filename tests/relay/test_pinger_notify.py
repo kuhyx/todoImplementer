@@ -4,46 +4,46 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from pingfakes import ASKING, PHONE, FakeSender, board, notify_test, with_clients
+from pingfakes import ASKING, FakeSender, board, notify_test, with_clients
 from relayfakes import ROOT
+from rtdb_relay.rtdb import RtdbError
 from rtdb_relay.server import RequestError
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.credits import marks
-from todoimpl.relay.fcm import BadKeyError, FcmError, UnregisteredError
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.status import NOTIFY, STATUS
 
 
-def test_notify_test_pings_only_the_asking_device(fake: FakeRtdb) -> None:
+def test_notify_test_pings_with_the_counts_of_now(fake: FakeRtdb) -> None:
     with_clients(fake)
     out = FakeSender()
     assert notify_test(fake, out, "p1", board(ASKING)) == {}
-    assert out.sent == [(PHONE, {"v": "1", "needs_you": "1", "finished": "0", "failed": "0", "at": "0000000001000"})]
+    assert out.sent == [{"v": "1", "needs_you": "1", "finished": "0", "failed": "0", "at": "0000000001000"}]
 
 
 @pytest.mark.parametrize(
-    ("dev", "error", "code"),
+    "dev",
     [
-        ("p2", None, "not_found"),  # notifications off on that device
-        ("nobody", None, "not_found"),
-        ("../snap", None, "not_found"),  # never a path outside presence/clients
-        ("p1", UnregisteredError("FCM said 404"), "not_found"),
-        ("p1", BadKeyError("no Firebase service-account key at x"), "disabled"),
+        "p0",  # an app from before `notify`
+        "p2",  # notifications off on that device
+        "nobody",
+        "../snap",  # never a path outside presence/clients
     ],
 )
-def test_notify_test_refusals(fake: FakeRtdb, dev: str, error: Exception | None, code: str) -> None:
+def test_notify_test_refusals(fake: FakeRtdb, dev: str) -> None:
     with_clients(fake)
+    out = FakeSender()
     with pytest.raises(RequestError) as caught:
-        notify_test(fake, FakeSender(error), dev)
-    assert caught.value.code == code
+        notify_test(fake, out, dev)
+    assert (caught.value.code, out.sent) == ("not_found", [])
 
 
 def test_notify_test_send_failure_may_be_retried(fake: FakeRtdb) -> None:
     with_clients(fake)
     with pytest.raises(RequestError) as caught:
-        notify_test(fake, FakeSender(FcmError("FCM said 503")), "p1")
+        notify_test(fake, FakeSender(RtdbError("PUT x: HTTP 503")), "p1")
     assert (caught.value.code, caught.value.retry) == ("upstream_unavailable", True)
-    assert NOTIFY.cause == "FCM said 503"
+    assert NOTIFY.cause == "PUT x: HTTP 503"
 
 
 def test_no_presence_node_pings_nobody(fake: FakeRtdb) -> None:

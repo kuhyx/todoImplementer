@@ -62,4 +62,4 @@ def test_a_night_ping_waits_for_the_morning(fake: FakeRtdb, monkeypatch: pytest.
 
     asyncio.run(go())
     assert 3600.0 in slept
-    assert len(out.sent) == 2  # sent once the night is over, to both clients
+    assert len(out.sent) == 1  # one write once the night is over, for all phones

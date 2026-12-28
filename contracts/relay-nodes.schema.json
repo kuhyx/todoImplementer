@@ -123,28 +123,41 @@
     },
     "client": {
       "type": "object",
-      "description": "PUT by the app on start and every foreground resume; seen stays clear. fcm is the FCM registration token the worker pings (null: notifications off or not granted).",
+      "description": "PUT by the app on start and every foreground resume; seen stays clear. notify: whether this install may show notifications; the worker pings only while some client says true. An app from before notify has another key instead, which the worker skips.",
       "properties": {
         "platform": {"enum": ["android", "web"]},
         "app": {"type": "string", "minLength": 1},
         "build": {"type": "integer", "minimum": 1},
         "seen": {"type": "integer", "minimum": 0},
-        "fcm": {"anyOf": [{"type": "string", "minLength": 20, "maxLength": 4096}, {"type": "null"}]}
+        "notify": {"type": "boolean"}
       },
-      "required": ["platform", "app", "build", "seen", "fcm"],
+      "required": ["platform", "app", "build", "seen", "notify"],
+      "additionalProperties": false
+    },
+    "wake": {
+      "type": "object",
+      "description": "One app's node wake/v1/<package with - for .>, outside this tree and never sealed. A PUT replaces it; app-store on the phone streams wake/v1 and hands id and data to the app. id: starts with at, new with each write.",
+      "properties": {
+        "id": {"type": "string", "pattern": "^[0-9]{13}-[0-9a-f]{8}$"},
+        "at": {"type": "integer", "minimum": 0},
+        "data": {"$ref": "#/$defs/ping"}
+      },
+      "required": ["id", "at", "data"],
       "additionalProperties": false
     },
     "ping": {
       "type": "object",
-      "description": "FCM data-only message (never a notification payload, never sealed: it holds counts only, no titles, no ids). The app draws icon + count, no text, on channel attention_v1.",
+      "description": "The data of this app's wake node: counts only, no titles, no ids, for it is not sealed. The app draws icon + count, no text, on channel attention_v1. quiet 1: a correction, without a sound. news: at of the last ping that was not quiet, or empty; a phone that has not seen that one makes its sound.",
       "properties": {
         "v": {"const": "1"},
         "needs_you": {"type": "string", "pattern": "^[0-9]{1,4}$", "description": "Cards and sessions that ask him something."},
         "finished": {"type": "string", "pattern": "^[0-9]{1,4}$", "description": "Those that say they are done."},
         "failed": {"type": "string", "pattern": "^[0-9]{1,4}$"},
-        "at": {"type": "string", "pattern": "^[0-9]{13}$"}
+        "at": {"type": "string", "pattern": "^[0-9]{13}$"},
+        "quiet": {"enum": ["0", "1"]},
+        "news": {"type": "string", "pattern": "^([0-9]{13})?$"}
       },
-      "required": ["v", "needs_you", "finished", "failed", "at"],
+      "required": ["v", "needs_you", "finished", "failed", "at", "quiet", "news"],
       "additionalProperties": false
     }
   }

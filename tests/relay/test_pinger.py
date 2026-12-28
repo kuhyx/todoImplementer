@@ -1,4 +1,4 @@
-"""The pinger: which board changes ping, coalescing, every client with a token, failures on the banner."""
+"""The pinger: which board changes ping, coalescing, who wants them, failures on the banner."""
 
 import asyncio
 import json
@@ -11,19 +11,20 @@ from pingfakes import (
     AUTO,
     FAILED,
     FINISHED,
-    PHONE,
     SHIPPING,
-    WEB,
+    OLD_APP,
     FakeSender,
     board,
     card,
+    client,
     needs,
     session,
     with_clients,
 )
+from relayfakes import ROOT
+from rtdb_relay.rtdb import RtdbError
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.relay import pinger
-from todoimpl.relay.fcm import BadKeyError, FcmError, UnregisteredError
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.status import NOTIFY
 
@@ -40,7 +41,7 @@ class OneClient:
     """A database with one phone."""
 
     async def get(self, path: str) -> object:
-        return {"p1": {"fcm": PHONE}}
+        return {"p1": client(notify=True)}
 
 
 def told(monkeypatch: pytest.MonkeyPatch, *steps: tuple[float, Any]) -> list[tuple[bool, str, str]]:
@@ -61,7 +62,7 @@ def told(monkeypatch: pytest.MonkeyPatch, *steps: tuple[float, Any]) -> list[tup
         await pings.idle()
 
     asyncio.run(go())
-    return [(q, d["needs_you"], d["finished"]) for q, (_, d) in zip(out.quiet, out.sent, strict=True)]
+    return [(q, d["needs_you"], d["finished"]) for q, d in zip(out.quiet, out.sent, strict=True)]
 
 
 RESTS = card("e", "running", "working")
@@ -147,7 +148,7 @@ def pinged(fake: FakeRtdb, out: FakeSender, *changes: tuple[Any, Any], now: floa
     asyncio.run(go())
 
 
-def test_changes_coalesce_into_one_ping_to_every_token(fake: FakeRtdb) -> None:
+def test_changes_coalesce_into_one_ping(fake: FakeRtdb) -> None:
     with_clients(fake)
     out = FakeSender()
     pinged(
@@ -158,9 +159,7 @@ def test_changes_coalesce_into_one_ping_to_every_token(fake: FakeRtdb) -> None:
         (board(ASKING, SHIPPING), board(ASKING, SHIPPING)),
         now=1_800_000_000.5,
     )
-    assert sorted(t for t, _ in out.sent) == [PHONE, WEB]
-    assert {d["needs_you"] for _, d in out.sent} == {"1"}
-    assert out.sent[0][1]["at"] == "1800000000500"
+    assert [(d["needs_you"], d["at"]) for d in out.sent] == [("1", "1800000000500")]
 
 
 def test_no_clients_sends_nothing(fake: FakeRtdb) -> None:
@@ -172,31 +171,21 @@ def test_no_clients_sends_nothing(fake: FakeRtdb) -> None:
 
 def test_a_failing_send_goes_on_the_banner_and_a_good_one_clears_it(fake: FakeRtdb) -> None:
     with_clients(fake)
-    out = FakeSender(FcmError("FCM said 503"))
+    out = FakeSender(RtdbError("PUT x: HTTP 503"))
     pinged(fake, out, (board(), board(ASKING)))
-    assert NOTIFY.cause == "FCM said 503"
+    assert NOTIFY.cause == "PUT x: HTTP 503"
     out.error = None
     pinged(fake, out, (board(), board(FAILED)))
     assert NOTIFY.cause is None
     assert NOTIFY.alert(0) is None
 
 
-def test_an_unregistered_token_is_skipped_quietly(fake: FakeRtdb) -> None:
-    with_clients(fake)
-    pinged(fake, FakeSender(UnregisteredError("FCM said 404")), (board(), board(ASKING)))
-    assert NOTIFY.cause is None
-
-
-def test_check_puts_a_missing_key_on_the_banner() -> None:
-    out = FakeSender(BadKeyError("no Firebase service-account key at x"))
-    Pinger(None, out).check()  # type: ignore[arg-type]
-    assert NOTIFY.alert(100) == {
-        "kind": "relay",
-        "text": "Phone notifications are off: no Firebase service-account key at x",
-        "until": 3700,
-    }
-    out.error = None
-    Pinger(None, out).check()  # type: ignore[arg-type]
+def test_a_phone_with_the_old_app_gets_no_ping_and_breaks_nothing(fake: FakeRtdb) -> None:
+    """An app from before app-store woke it registers an `fcm` token and no `notify`."""
+    fake.set(f"{ROOT}/presence/clients/p0", OLD_APP)
+    out = FakeSender()
+    pinged(fake, out, (board(), board(ASKING)))
+    assert out.sent == []
     assert NOTIFY.cause is None
 
 

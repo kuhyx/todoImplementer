@@ -1,16 +1,14 @@
-"""Boards, clients and a fake FCM sender for the pinger tests."""
+"""Boards, clients and a fake sender for the pinger tests."""
 
 import asyncio
 from typing import Any
 
 from relayfakes import ROOT
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
-from todoimpl.relay.fcm import BadKeyError
 from todoimpl.relay.pinger import Pinger
 from todoimpl.relay.server import CURRENT
 
-PHONE = "token-phone-1-aaaaaaaaaaaa"
-WEB = "token-web-1-bbbbbbbbbbbbbbb"
+OLD_APP = {"platform": "android", "app": "1.0.0", "build": 1, "seen": 1, "fcm": "a-token-from-before-notify"}
 
 
 def card(cid: str, column: str = "backlog", status: str = "backlog", needs: Any = None) -> dict[str, Any]:
@@ -40,33 +38,30 @@ FAILED = card("d", "needs_you", "needs_you", needs("run_failed", "action"))
 
 
 class FakeSender:
-    """Records what it sends; `error` makes check() (key errors only) and send() fail."""
+    """Records what it sends; `error` makes send() fail."""
 
     def __init__(self, error: Exception | None = None) -> None:
-        self.sent: list[tuple[str, dict[str, str]]] = []
+        self.sent: list[dict[str, str]] = []
         self.quiet: list[bool] = []
         self.error = error
 
-    def check(self) -> None:
-        if isinstance(self.error, BadKeyError):
-            raise self.error
-
-    async def send(self, token: str, data: dict[str, str], *, quiet: bool = False) -> None:
+    async def send(self, data: dict[str, str], *, quiet: bool = False) -> None:
         if self.error is not None:
             raise self.error
         self.quiet.append(quiet)
-        self.sent.append((token, data))
+        self.sent.append(data)
 
 
-def client(fcm_token: str | None) -> dict[str, Any]:
-    return {"platform": "android", "app": "1.0.0", "build": 1, "seen": 1, "fcm": fcm_token}
+def client(*, notify: bool) -> dict[str, Any]:
+    return {"platform": "android", "app": "1.0.0", "build": 1, "seen": 1, "notify": notify}
 
 
 def with_clients(fake: FakeRtdb) -> None:
-    """Two devices with a token (p1, w1) and one with notifications off (p2)."""
-    fake.set(f"{ROOT}/presence/clients/p1", client(PHONE))
-    fake.set(f"{ROOT}/presence/clients/p2", client(None))
-    fake.set(f"{ROOT}/presence/clients/w1", client(WEB))
+    """Two devices that want pings (p1, w1), one with notifications off (p2), one with an old app (p0)."""
+    fake.set(f"{ROOT}/presence/clients/p0", OLD_APP)
+    fake.set(f"{ROOT}/presence/clients/p1", client(notify=True))
+    fake.set(f"{ROOT}/presence/clients/p2", client(notify=False))
+    fake.set(f"{ROOT}/presence/clients/w1", client(notify=True))
 
 
 def notify_test(fake: FakeRtdb, out: FakeSender, dev: str, last: Any = None) -> dict[str, Any]:

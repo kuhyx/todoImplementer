@@ -5,11 +5,10 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from rtdb_relay.rtdb import Rtdb
+from rtdb_relay.rtdb import Rtdb, RtdbError
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.http.routes import Router
 from todoimpl.relay import worker
-from todoimpl.relay.fcm import BadKeyError
 from todoimpl.relay.layout import LAYOUT
 from todoimpl.relay.packs import key, unpacked
 from todoimpl.relay.pinger import Pinger
@@ -74,20 +73,17 @@ async def serve_one(srv: RelayServer, fake: FakeRtdb, rid: str) -> dict[str, Any
     return result
 
 
-class NoKeySender:
-    """An FCM sender without a key: notify_test answers disabled."""
+class RefusedSender:
+    """A sender whose write the database refuses: notify_test says to try again."""
 
-    def check(self) -> None:
-        raise BadKeyError("no Firebase service-account key at test")
-
-    async def send(self, token: str, data: dict[str, str]) -> None:
-        self.check()
+    async def send(self, data: dict[str, str], *, quiet: bool = False) -> None:
+        raise RtdbError("PUT test: HTTP 503")
 
 
 def board_handlers(router: Router) -> Callable[[Rtdb], dict[str, Any]]:
     """Build the real handler table (worker.handlers) on the server's client."""
     return lambda db: worker.handlers(
-        router, Publisher(db, worker.sources(router)), Pinger(db, NoKeySender()).notify_test
+        router, Publisher(db, worker.sources(router)), Pinger(db, RefusedSender()).notify_test
     )
 
 

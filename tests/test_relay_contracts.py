@@ -98,7 +98,7 @@ def test_relay_tree_shape() -> None:
         "lanes": {"act": None, "read": 0},
         "skew_ms": 3,
     }
-    client = {"platform": "android", "app": "1.0.0", "build": 1, "seen": 5, "fcm": None}
+    client = {"platform": "android", "app": "1.0.0", "build": 1, "seen": 5, "notify": True}
     tree = {
         "meta": {"min_client": 1, "schema": 1},
         "rev": {"board": 2, "usage": 0, "sessions": 0, "merges": 0, "from": {"board": 2}},
@@ -115,6 +115,7 @@ def test_relay_tree_shape() -> None:
 
 def test_ping_is_counts_only_strings() -> None:
     ping = {"v": "1", "needs_you": "2", "finished": "0", "failed": "1", "at": "1794864361000"}
+    ping |= {"quiet": "0", "news": "1794864361000"}
     validate("relay-nodes", ping, "ping")
     for bad in ({**ping, "title": "x"}, {**ping, "needs_you": 2}):
         with pytest.raises(ValidationError):

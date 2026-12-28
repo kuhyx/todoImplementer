@@ -1,9 +1,9 @@
-"""FCM pings on board changes (DOCS-native-app-relay-fcm.md "Notifications").
+"""Pings the phone on board changes (DOCS-native-app-relay-wake.md "Notifications").
 
 After each board publish the worker compares the old and the new board: a card (or one of his own sessions) that
 newly asks him something (category other than `auto`), newly says it is finished, or newly has a failed run or
-failed checks, raises one ping. A card that is ready ships by itself (T2060), so it earns none. The ping goes to
-every presence/clients/* entry with an `fcm` token and holds counts only (relay-nodes.schema.json ping).
+failed checks, raises one ping. A card that is ready ships by itself (T2060), so it earns none. The ping goes
+out (`wake.py`) once some presence/clients/* entry says `notify`, and holds counts only (schema `ping`).
 A card counts once it has waited SETTLE_S: a session that rests a moment and goes on by itself is no news. One
 that stops waiting takes itself back with a quiet ping, so the phone never shows what is no longer so
 (kuhy, 2026-12-25: "when i open it that is not the case").
@@ -18,11 +18,11 @@ import re
 import time
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
+from rtdb_relay.rtdb import RtdbError
 from rtdb_relay.server import RequestError
 
 from todoimpl import night
 
-from .fcm import BadKeyError, FcmError, UnregisteredError
 from .server import CURRENT
 from .status import NOTIFY
 
@@ -42,13 +42,15 @@ DEVICE: Final = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class Sender(Protocol):
-    """What the pinger needs from fcm.Sender."""
+    """What the pinger needs from wake.Sender."""
 
-    def check(self) -> object:
-        """Raise BadKeyError when the key is missing or unusable."""
+    async def send(self, data: dict[str, str], *, quiet: bool = False) -> None:
+        """Send one ping; a `quiet` one only corrects the notification the phone shows."""
 
-    async def send(self, token: str, data: dict[str, str], *, quiet: bool = False) -> None:
-        """Send one data-only message; a `quiet` one only corrects the notification the phone shows."""
+
+def notifies(client: object) -> bool:
+    """Tell whether a presence/clients entry wants pings; an app from before `notify` has no such key."""
+    return isinstance(client, dict) and client.get("notify") is True
 
 
 def cards(board: object) -> dict[str, dict[str, Any]]:
@@ -86,7 +88,7 @@ def adds(old: Marks, new: Marks) -> bool:
 
 
 def ping(found: Marks, now_ms: int) -> dict[str, str]:
-    """Return the FCM data payload: counts only, all strings (FCM data values are strings)."""
+    """Return what a ping says: counts only, all strings (the extras of an Android broadcast)."""
     totals = {name: sum(name in each for each in found.values()) for name in COUNTERS}
     return {"v": "1", **{k: str(v) for k, v in totals.items()}, "at": f"{now_ms:013d}"}
 
@@ -95,22 +97,12 @@ class Pinger:
     """Hooks into Publisher(on_board=...) and answers the notify_test kind."""
 
     def __init__(self, rtdb: Rtdb, sender: Sender, *, now: Callable[[], float] = time.time) -> None:
-        """Ping through `sender` the clients registered in `rtdb`."""
+        """Ping through `sender` while a client in `rtdb` wants it."""
         self._rtdb, self._sender, self._now = rtdb, sender, now
         self._now_marked: Marks = {}
         self._since: dict[tuple[str, str], float] = {}  # when each mark that holds now was first seen
         self._told: Marks | None = None  # what the phone was told; the first board counts as told
         self._pending: asyncio.Task[None] | None = None
-
-    def check(self) -> None:
-        """Load the key now, so a missing one shows on the banner before any ping is due."""
-        try:
-            self._sender.check()
-        except BadKeyError as err:
-            NOTIFY.fail(str(err))
-            log.warning("relay: notifications off: %s", err)
-        else:
-            NOTIFY.ok()
 
     async def on_board(self, old: dict[str, Any] | None, new: dict[str, Any]) -> None:
         """Remember what waits; start telling the phone when that is not what it was told."""
@@ -160,40 +152,30 @@ class Pinger:
         return ping(self._told or {}, int(self._now() * 1000))
 
     async def broadcast(self, *, quiet: bool = False) -> None:
-        """Ping every client that has a token; a refusal shows on the banner, a sent ping clears it."""
+        """Ping when some client wants it; a refusal shows on the banner, a sent ping clears it."""
         clients = await self._rtdb.get("presence/clients")
-        entries = clients.values() if isinstance(clients, dict) else []
-        tokens = [c["fcm"] for c in entries if isinstance(c, dict) and isinstance(c.get("fcm"), str)]
-        data, failure = self._payload(), None
-        for token in tokens:
-            try:
-                await self._sender.send(token, data, quiet=quiet)
-            except UnregisteredError as err:
-                log.info("relay: a device token is gone: %s", err)
-            except FcmError as err:
-                failure = str(err)
-        if failure is not None:
-            NOTIFY.fail(failure)
-        elif tokens:
-            NOTIFY.ok()
-        log.info("relay: %s %d device(s)", "corrected" if quiet else "pinged", len(tokens))
+        if not any(map(notifies, clients.values() if isinstance(clients, dict) else ())):
+            log.info("relay: no ping: no phone has notifications on")
+            return
+        try:
+            await self._sender.send(self._payload(), quiet=quiet)
+        except RtdbError as err:
+            NOTIFY.fail(str(err))
+            log.warning("relay: ping failed: %s", err)
+            return
+        NOTIFY.ok()
+        log.info("relay: %s the phone", "corrected" if quiet else "pinged")
 
     async def notify_test(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Answer the notify_test kind: one ping with the current counts to the asking device only."""
+        """Answer the notify_test kind: one ping with the current counts, if the asking device wants pings."""
         del body
         dev = str(CURRENT.get()["dev"])
         node = await self._rtdb.get(f"presence/clients/{dev}") if DEVICE.match(dev) else None
-        token = node.get("fcm") if isinstance(node, dict) else None
-        if not isinstance(token, str):
-            raise RequestError(code="not_found", message="this device has no notification token")
+        if not notifies(node):
+            raise RequestError(code="not_found", message="this device has notifications off")
         try:
-            await self._sender.send(token, self._payload())
-        except BadKeyError as err:
-            NOTIFY.fail(str(err))
-            raise RequestError(code="disabled", message=str(err)) from None
-        except UnregisteredError as err:
-            raise RequestError(code="not_found", message=str(err)) from None
-        except FcmError as err:
+            await self._sender.send(self._payload())
+        except RtdbError as err:
             NOTIFY.fail(str(err))
             raise RequestError(code="upstream_unavailable", message=str(err), retry=True) from None
         NOTIFY.ok()

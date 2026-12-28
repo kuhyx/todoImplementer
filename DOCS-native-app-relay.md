@@ -57,7 +57,7 @@ shim, so a repo-less task never reaches the real todo app (T2355).
 | `pack/{name}` | worker | `{rev, id, z}`: the body of `GET /api/{name}` at `rev`; `z` = base64 of its deflated `JSON` |
 | `delta/{name}/r{rev, 9 digits}` | worker | `{id, was, z}`: what `rev` changed, from value `was` to value `id` (`relay/treediff.py`) |
 | `presence/workers/{dev}` | worker | heartbeat every 30 s, with `version` and `build` (replaces `GET /version`) |
-| `presence/clients/{dev}` | app | platform, app version, build number, `seen`, FCM token or null |
+| `presence/clients/{dev}` | app | platform, app version, build number, `seen`, `notify` (his notes are on) |
 | `requests/{rid}/req` | app | a request (`relay-request.schema.json`) |
 | `requests/{rid}/claim` (clear) | worker | lease, attempt and phase, as the tutor |
 | `requests/{rid}/result` | worker | the answer (`relay-result.schema.json`) |
@@ -197,4 +197,4 @@ holding that uid's refresh token can write under `todoimpl/`. Only a holder of t
 request that opens, so the password is the gate; it lives in `~/.config/crdt-sync/password` (0600) and the phone's
 keystore, never in a repo.
 
-Notifications (FCM pings on board changes, the service-account key, `notify_test`): `DOCS-native-app-relay-fcm.md`.
+`DOCS-native-app-relay-wake.md` tells how the phone gets its notes.

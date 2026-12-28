@@ -1,30 +1,68 @@
-# Relay contract: FCM notifications
+# The phone shows notes with the help of `app-store`
 
-Split out of `DOCS-native-app-relay.md` (running it, layout, sealing, kinds, images, results, guards).
+`DOCS-native-app-relay.md` tells how the app and the PC talk.
 
-## Notifications (FCM)
+## The PC writes the counts and the phone shows them
 
-1. The worker keeps the last board snapshot it published. After each publish it compares cards: a card that newly
-   has column `needs_you` with `needs.category` other than `auto`, and a card whose `needs.kind` newly is `run_failed` or `checks_failed`.
-2. The PC waits `20 s` (`SETTLE_S`) and then sends the news to each phone.
-   The news holds the counts of `relay-nodes.schema.json#/$defs/ping`.
-   It holds no names.
+1. The PC keeps the last board that it sent to the phone.
+   `pinger.py` checks what changed in each new board.
+   A card that moves to `needs_you` makes news.
+   It makes no news if its `needs.category` is `auto`.
+   A card with a new `run_failed` or `checks_failed` makes news too.
+2. The PC waits `20 s` (`SETTLE_S`).
+   Then `relay/wake.py` writes the news once.
+   It needs one phone with `notify` in `presence/clients`.
+   It writes the node `wake/v1/com-kuhy-todo_implementer`.
+   The node holds the counts of `relay-nodes.schema.json#/$defs/wake`.
+   It holds no names, for the PC does not seal it.
 3. The phone shows one note on `attention_v1`.
    The note shows the app's sign and the counts.
    A tap on the note brings up the one card that waits.
    If more cards wait, the tap brings up `Needs you`.
-4. Credential: the Firebase service-account key at `~/.config/todoImplementer/fcm-service-account.json` (0600),
-   never in the repo. A missing or failing key shows as the board `alert`, never as silence: kind `relay`, text
-   `Phone notifications are off: <cause>` (`relay/status.py` NOTIFY, after the relay's own cause). Put the key
-   in place with `scripts/fcm_key.sh` (opens the console page, waits for the download, moves it, checks it);
-   `scripts/fcm_key.sh --verify-only` or `python -m todoimpl.relay.fcm_check` only checks that Google issues a
-   token for it. The key is read again on each token fetch, so a new key needs no restart.
+4. If the write fails, the board shows `Phone notifications are off: <cause>`.
+   `relay/status.py` keeps the cause as `NOTIFY`.
+   The next good write clears it, and a new start clears it too.
 5. The phone must show the note in `30 s` (`p90`, `D4`).
    The hold on the PC takes `20 s` of that time.
-6. Code: `relay/pinger.py` (which changes ping, coalescing, `notify_test`), `relay/fcm.py` (RS256 assertion with
-   `cryptography`, cached access token, data-only HTTP v1 send). `notify_test` answers `not_found` when the
-   asking device has no token or FCM no longer knows it, `disabled` without a usable key, and
-   `upstream_unavailable` (retry) when FCM refuses. A token FCM reports as gone is skipped, not an alert.
+6. `notify_test` writes the node at once.
+   It gives back `not_found` when the phone has its notes off.
+   It gives back `upstream_unavailable` when the write fails.
+   All his phones read the same node, so each one shows the test.
+
+## `app-store` wakes the app
+
+kuhy chose this on 2026-12-28.
+It frees his apps from the code of `Firebase`.
+
+- `app-store` keeps one stream of `wake/v1` for all his apps.
+- Each app has one node there.
+- The node takes its name from the package, with `-` for each `.`.
+- A node holds `id`, `at` and `data`.
+- `app-store` sends each new node to its app as `com.kuhy.action.WAKE`.
+- `WakeReceiver` gets the `id` and the `data`, and `Push.kt` holds its code.
+- The app does not have to run for that.
+- `com.kuhy.permission.WAKE` guards both ends.
+- Android gives it to apps with the same key.
+- So a build with a wrong key gets no notes.
+
+## The app gives `app-store` its sign-in
+
+- `app-store` needs a sign-in to read the node.
+- The app sends its own each time he brings it up.
+- `Push.login` starts `com.kuhy.app_store/.WakeService` with `com.kuhy.action.LOGIN`.
+- It sends `api_key`, `database_url` and `refresh_token`.
+- So he must bring up the app once.
+- If the phone lacks `app-store`, the app still works but shows no notes.
+
+## A phone that missed news still gets it
+
+- The PC keeps just the last node.
+- A phone gets that one when it comes back.
+- A fix may have the place of news that he did not see.
+- So each node also tells the time of the last news as `news`.
+- The phone keeps the last `at` and the last `news`.
+- It drops a node with an old `at`.
+- It makes a sound when it does not know the `news`.
 
 ## The phone and the PC tell kuhy when a task needs him
 
@@ -43,10 +81,8 @@ The phone shows the counts like this: `❓ 2   ✅ 1   ❌ 1`.
 - The app writes the node `presence/clients/{dev}` each time he brings it up.
 - `Push.kt` draws the note, and it needs no live app for that.
 - `Push.kt` draws no note while he looks at the app.
-- The build reads `~/.config/todoImplementer/fcm-app.json` for each package.
-- `python -m todoimpl.relay.fcm_app` writes that file.
-- You must run it once more when you add a package.
-- If a build lacks the file, the phone shows no notes.
+- The app writes `notify` there, so the PC knows if the phone shows notes.
+- An old app does not send `notify`, so it gets no notes.
 
 ## The phone takes back a note that is not true
 
@@ -58,14 +94,12 @@ Part `5810f172-0` holds his words.
 - The first `20 s` held `31` of them.
 - So the PC holds the news of a card for `20 s`.
 - The PC sends the counts once more when a card stops its wait.
-- The PC sends news as `high` and a fix as `normal`.
-- `Push.kt` reads that mark (`originalPriority`).
-- A fix makes no sound.
+- The PC marks a fix with `quiet` as `1` and news with `0`.
+- A fix makes no sound, but for news he did not get yet.
 - A fix can change a note, but it draws no new one.
 - If no card waits, `Push.kt` clears the note.
 - Some jobs wake a session past the `20 s`.
 - Then the phone shows a note, and the fix clears it.
-- The phone may get the fix late while it sleeps.
 
 ## A tap brings up the card that waits
 

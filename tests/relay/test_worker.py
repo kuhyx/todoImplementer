@@ -113,6 +113,7 @@ def test_serves_publishes_and_beats_then_reports_a_failure(
 
     monkeypatch.setattr(worker, "unlock", right)
     STATUS.fail("stale cause")
+    NOTIFY.fail("stale cause")
 
     async def go() -> None:
         ready = asyncio.Event()
@@ -127,7 +128,7 @@ def test_serves_publishes_and_beats_then_reports_a_failure(
         )
         await asyncio.wait_for(ready.wait(), 5)
         assert STATUS.cause is None
-        assert str(NOTIFY.cause).startswith("no Firebase service-account key at ")  # HOME is a scratch dir
+        assert NOTIFY.cause is None
         db = FakeEndpoint(fake).client(ROOT, fake.sealer)
         await db.put(f"requests/{RIDS[0]}/req", req("task_detail", {"card": backend.task_id}))
         for _ in range(300):
@@ -177,14 +178,14 @@ def test_cause_of_names_a_silent_error() -> None:
     assert worker.cause_of(ExceptionGroup("g", [ValueError()])) == "ValueError"
 
 
-def test_notify_test_without_a_key_is_disabled(fake: FakeRtdb, router: Router) -> None:
+def test_a_notify_test_the_database_refuses_may_be_retried(fake: FakeRtdb, router: Router) -> None:
     fake.set(
         f"{ROOT}/presence/clients/{DEV}",
-        {"platform": "android", "app": "1", "build": 1, "seen": 1, "fcm": "token-of-the-test-device-0001"},
+        {"platform": "android", "app": "1", "build": 1, "seen": 1, "notify": True},
     )
     [result] = answer(fake, board_handlers(router), [req("notify_test", {})])
-    assert (result["ok"], result["code"]) == (False, "disabled")
-    assert NOTIFY.cause == "no Firebase service-account key at test"
+    assert (result["ok"], result["code"]) == (False, "upstream_unavailable")
+    assert NOTIFY.cause == "PUT test: HTTP 503"
 
 
 def test_start_only_with_the_switch(router: Router, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
