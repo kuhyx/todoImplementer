@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from heavybuild_pc import Pc, errors, lines, pc
-from todoimpl.runner import contention, heavybuild
+from todoimpl.runner import contention, crowd, heavybuild
 
 __all__ = ["pc"]  # the fixture
 
@@ -96,6 +96,23 @@ def test_a_wait_under_the_quota_of_its_own_scope_is_no_other_work() -> None:
     assert own.alone == pytest.approx(60.0)  # its own limit: it takes this long on a quiet PC, too
     assert shared.alone == pytest.approx(30.0)
     assert own.waited == shared.waited
+
+
+@pytest.mark.parametrize(("others", "overload"), [(0.0, False), (2.8, False), (21.0, True)])
+def test_a_builds_own_threads_that_queue_for_a_cpu_are_no_full_pc(others: float, overload: bool) -> None:  # noqa: FBT001
+    """An APK build of 61.2 s on a PC with 18 free CPUs counted as "the PC was too full" (2026-12-28)."""
+    meter = contention.Meter(0.0)
+    for second in range(0, 62, 2):
+        busy = {cpu: second * (2.86 + others) / 24 for cpu in range(24)}
+        meter.look(second or 0.001, 2.86 * second, {1: (2.86 * second, 0.3 * second)}, 24.0, None, None, busy)
+    assert (meter.alone < heavybuild.LIMIT - 3) == overload
+
+
+def test_only_other_work_on_the_cpus_it_may_use_counts() -> None:
+    assert crowd.crowd({0: 5.0, 1: 5.0}, {0: 7.0, 1: 5.5, 2: 9.0}, 2.0, 1.0) == pytest.approx(0.5)
+    assert crowd.crowd({}, {0: 7.0}, 2.0, 1.0) == 1.0  # nobody counted
+    pid = os.getpid()
+    assert crowd.cores([pid]).keys() == os.sched_getaffinity(pid)
 
 
 def test_only_the_quota_of_a_scope_is_a_builds_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

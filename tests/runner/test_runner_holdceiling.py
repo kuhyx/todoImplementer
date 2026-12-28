@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import threading
 import time
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 from runnerfakes import executable
-from todoimpl.runner import buildlock, buildqueue, holdceiling
+from todoimpl.runner import buildlock, buildqueue, holdceiling, leftbehind
 
 IDLE = '#!/bin/bash\necho "start $1" >> "$BUILD_LOG"\nexec sleep 30\n'
 BUSY = (
@@ -210,3 +211,18 @@ def test_t2166_the_thread_starts_once_and_stops(monkeypatch: pytest.MonkeyPatch)
     _until(lambda: len(ticks) >= 2, "two ticks")
     ceiling.stop()
     holdceiling.Ceiling(Sink()).stop()
+
+
+def test_d2c43923_it_ends_a_browser_without_its_test_once_a_minute(monkeypatch: pytest.MonkeyPatch) -> None:
+    left, looks = subprocess.Popen(["sleep", "30"]), [0]
+
+    def browsers() -> list[int]:
+        looks[0] += 1
+        return [left.pid]
+
+    monkeypatch.setattr(leftbehind, "browsers", browsers)
+    ceiling = holdceiling.Ceiling(Sink())
+    ceiling.tick()
+    assert left.wait(timeout=5) == -signal.SIGKILL
+    ceiling.tick()
+    assert looks == [1]  # the next search is a minute later

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from todoimpl.board import state as store
 
-from . import buildlock, buildqueue, buildroom, contention, heavybuild
+from . import buildlock, buildqueue, buildroom, contention, crowd, heavybuild, leftbehind
 from .behind import Behind
 from .company import Company
 from .diskshare import DiskShare
@@ -31,6 +31,7 @@ log = logging.getLogger(__name__)
 PROC = Path("/proc")
 QUIET = 120.0
 EVERY = 10.0
+SWEEP = 60.0  # s between two searches for browsers that a dead `flutter` left running
 TRACE = 0.01  # CPU seconds per second that still count as doing nothing (1 %)
 IO_TRACE = 100.0  # bytes per second that do, too: a hung flutter_tester wakes every 120 s and moves 56 (dc295de0)
 CPU_FIELDS = slice(11, 15)  # utime stime cutime cstime, after the `)` that closes the command name
@@ -124,6 +125,7 @@ class Ceiling:
         self._halves, self._disk, self._company, self._behind = halves, disk, company, behind
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
+        self._sweep = 0.0  # when to look for browsers without their test next
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -154,6 +156,10 @@ class Ceiling:
     def tick(self) -> None:
         """Sample every holder once; cut one whose tree has been quiet for `quiet` s."""
         base = buildlock.root()
+        if (now := time.monotonic()) >= self._sweep:
+            self._sweep = now + SWEEP
+            # Its busy main thread may never read a request to end, and its profile is of that run only.
+            leftbehind.stop(leftbehind.browsers(), grace=0.0, how=signal.SIGKILL)
         held = self.measure()
         live = {t.seq for t in held}
         self._seen = {seq: seen for seq, seen in self._seen.items() if seq in live}
@@ -199,7 +205,10 @@ class Ceiling:
         # The wrapper's own waits are those of the queue, before it held a slot.
         own = sorted(pids - {head.pid})
         tasks = contention.threads(own)
-        meter.look(now, cpu, tasks, contention.width(sorted(pids)), contention.waits(own), contention.held_back(own))
+        meter.look(
+            now, cpu, tasks, contention.width(sorted(pids)), contention.waits(own), contention.held_back(own),
+            crowd.cores(own),
+        )  # fmt: skip
         meter.surroundings(os.getloadavg()[0], contention.periods(head.pid))
         if age < heavybuild.LIMIT:
             return pids, cpu

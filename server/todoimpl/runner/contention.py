@@ -9,6 +9,9 @@ quota held it back (measured on 7.3.9: both add up to the wall time under a quot
 - a stretch of `wall` s in which its threads ran `cpu` s and waited `delay` s would have taken `alone` s;
 - threads that wait for each other are no contention: `alone` is never under `cpu / width`, where `width` is
   the CPUs the build may use (its cgroups' quota, else all);
+- a build's own threads queue for a CPU too, on a PC with nothing else to do: a cold APK build waited 21 s that way
+  (2026-12-28). So other work has only its share of the wait: how much of the CPU time the build left over it used
+  (`crowd.py`). On a full PC that is all. One build of 61 s beside 2.8 busy CPUs of 24 had counted as a full PC;
 - the time it stood still because other work kept the disk busy or had the memory goes, too: on 24 Dec the PC read
   215 MB per second, and a lint of 5 s took 102 s with 13 s of CPU. The states of its threads show the wait for a
   disk (`still`). The kernel's own count of it (`io.pressure`) is no use here: it shares a thread's wait out over the
@@ -30,6 +33,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
+
+from .crowd import crowd
 
 STEP = 2.0  # s between two looks at a held build
 GAP = 15.0  # a longer stretch between two looks says too little about what happened in it
@@ -180,6 +185,7 @@ class Meter:
     seen: Threads = field(default_factory=dict)
     counters: Waits | None = None  # its cgroup's counters at the last look
     held: dict[Path, float] = field(default_factory=dict)  # `held_back` at the last look
+    busy: dict[int, float] = field(default_factory=dict)  # `cores` at the last look
 
     def __post_init__(self) -> None:
         """Count from the moment it got the slot."""
@@ -211,7 +217,7 @@ class Meter:
 
     def look(
         self, now: float, total: float, tasks: Threads, cpus: float, counters: Waits | None = None,
-        held: dict[Path, float] | None = None,
+        held: dict[Path, float] | None = None, busy: dict[int, float] | None = None,
     ) -> None:  # fmt: skip
         """Add the stretch since the last look: the tree's CPU seconds, its live threads, its other waits."""
         span = now - self.last
@@ -226,14 +232,15 @@ class Meter:
         known = bool(tasks) and span <= GAP and ran >= SEEN * used
         memory, disk = self._still(counters, span, max(0.0, span - max(map(sum, each), default=0.0)))
         still = min(max(memory, disk), max(0.0, span - used / max(cpus, 0.01))) if known else 0.0
-        self.alone += alone(span - still, used, max(0.0, stood - own), cpus) if known else span
+        others = max(0.0, stood - own) * crowd(self.busy, busy or {}, span, used)
+        self.alone += alone(span - still, used, others, cpus) if known else span
         if disk > memory:
             self.disk += still
         else:
             self.stalled += still
         self.unknown += 0.0 if known else span
         self.cpu, self.waited = self.cpu + used, self.waited + stood
-        self.last, self.seen, self.held = now, tasks, held
+        self.last, self.seen, self.held, self.busy = now, tasks, held, busy or {}
 
     def surroundings(self, load: float | None, quota: tuple[int, int] | None) -> None:
         """Add the PC's load and the CPU quota's counters at this look."""

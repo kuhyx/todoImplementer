@@ -111,6 +111,8 @@ shots and turn files stay: the board reads them.
 A session can end and leave a program on.
 You close the card.
 Then `runner/leftbehind.py` stops such a program.
+Each minute it checks each test browser with no window.
+It stops one that lost its `flutter test`.
 
 - It stops a browser with no window.
 - It stops a `godot` with no window.

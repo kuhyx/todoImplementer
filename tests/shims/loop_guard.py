@@ -2,9 +2,11 @@
 
 import threading
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from todoimpl.apikey.monitor import KeyMonitor
+from todoimpl.runner import leftbehind
 from todoimpl.runner.holdceiling import Ceiling
 
 LOOPS: list[KeyMonitor | Ceiling] = []  # every such loop a test started; stopped when the test ends (T2434)
@@ -36,3 +38,13 @@ def _no_leaked_loop(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     names = {"apikey-monitor", "hold-ceiling"}
     if left := sorted(t.name for t in threading.enumerate() if t.name in names and t.is_alive()):
         pytest.fail(f"this test left a loop running: {', '.join(left)}")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_browser_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the hold ceiling's sweep find no browser of the PC (d2c43923).
+
+    The tests that tick a ceiling once ended a real one. A test that passes its own `/proc` still searches that.
+    """
+    search = leftbehind.browsers
+    monkeypatch.setattr(leftbehind, "browsers", lambda proc=None: search(proc) if isinstance(proc, Path) else [])

@@ -10,7 +10,7 @@ import home_guard
 import pytest
 import test_parallel
 import test_shard
-from loop_guard import _no_leaked_loop  # noqa: F401 - an autouse fixture, collected from here
+from loop_guard import _no_leaked_loop, _no_real_browser_stopped  # noqa: F401 - autouse fixtures, collected from here
 from tmux_guard import _no_real_tmux  # noqa: F401 - an autouse fixture, collected from here
 from todoimpl.apikey import cache
 from todoimpl.board import clone as clones

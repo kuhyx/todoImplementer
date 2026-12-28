@@ -179,6 +179,15 @@
 - A moved command can start a build.
 - The board puts that build back in its old group.
 
+## `contention.py` tells a slow build from a full PC
+
+- A build can hold up its own threads.
+- The board blamed other work for that time.
+- So it took a slow build for a full PC.
+- Now `crowd.py` counts the threads that other work used.
+- The board blames other work for that share only.
+- If the PC is free, the repo of the slow build gets the fix.
+
 ## The board runs `ninja` with no other build
 
 - `cmake` and `ninja` start `26` jobs at once.

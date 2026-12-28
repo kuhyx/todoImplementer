@@ -92,3 +92,24 @@ def test_a_browser_that_a_script_starts_counts(tmp_path: Path) -> None:
     assert leftbehind._windowless(["/bin/bash", "/usr/local/bin/chromium", "--headless"])  # noqa: SLF001
     assert not leftbehind._windowless(["/bin/bash", "/usr/local/bin/chromium"])  # noqa: SLF001
     assert leftbehind.of(CARD, tmp_path) == []
+
+
+def test_the_browser_of_a_flutter_test_ends_only_once_its_flutter_is_gone(tmp_path: Path) -> None:
+    """One ran for 80 minutes on 1.9 CPUs; it names no card, as a browser clears its environment (2026-12-28)."""
+    argv = ("--headless", f"--user-data-dir={tmp_path}/flutter_tools.X/flutter_tools_chrome_device.Y")
+    for pid, parent, name, words in (
+        (7, 1, "systemd", ["/usr/lib/systemd/systemd", "--user"]),
+        (8, 7, "dart", ["dart", "flutter_tools.snapshot", "test"]),
+        (20, 7, "chromium", ["/usr/lib/chromium/chromium", *argv]),
+        (21, 20, "chromium", ["/usr/lib/chromium/chromium", "--type=gpu-process"]),
+        (30, 8, "chromium", ["/usr/lib/chromium/chromium", *argv]),  # its test still runs
+        (40, 7, "chromium", ["/usr/lib/chromium/chromium", argv[1]]),  # a window
+        (50, 7, "chromium", ["/usr/lib/chromium/chromium", "--headless", "--user-data-dir=/x/mine"]),
+    ):
+        entry = tmp_path / str(pid)
+        entry.mkdir()
+        end = " " if name == "chromium" else "\0"  # it writes its command as one text
+        (entry / "cmdline").write_bytes(f"{end.join(words)}\0".encode())
+        (entry / "stat").write_text(f"{pid} ({name}) S {parent} 0")
+        (entry / "comm").write_text(f"{name}\n")
+    assert leftbehind.browsers(tmp_path) == [20, 21]
