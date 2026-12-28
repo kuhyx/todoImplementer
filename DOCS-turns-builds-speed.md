@@ -186,6 +186,7 @@
 - So it took a slow build for a full PC.
 - Now `crowd.py` counts the threads that other work used.
 - The board blames other work for that share only.
+- It never blames other work for more time than that work used.
 - If the PC is free, the repo of the slow build gets the fix.
 
 ## The board runs `ninja` with no other build

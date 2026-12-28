@@ -108,9 +108,19 @@ def test_a_builds_own_threads_that_queue_for_a_cpu_are_no_full_pc(others: float,
     assert (meter.alone < heavybuild.LIMIT - 3) == overload
 
 
+def test_other_work_costs_a_build_no_more_than_the_cpu_time_it_took() -> None:
+    """A build that fills its 3 CPUs leaves only what others use, so all its wait counted as theirs (d2c43923)."""
+    meter = contention.Meter(0.0)
+    for now in range(0, 66, 2):
+        busy = {cpu: float(now) for cpu in range(3)}  # 2.85 of the build and 0.15 of others
+        meter.look(now or 0.001, 2.85 * now, {1: (2.85 * now, 2.0 * now)}, 24.0, None, None, busy)
+    assert meter.alone == pytest.approx(64 * 0.95, abs=0.1)
+
+
 def test_only_other_work_on_the_cpus_it_may_use_counts() -> None:
-    assert crowd.crowd({0: 5.0, 1: 5.0}, {0: 7.0, 1: 5.5, 2: 9.0}, 2.0, 1.0) == pytest.approx(0.5)
-    assert crowd.crowd({}, {0: 7.0}, 2.0, 1.0) == 1.0  # nobody counted
+    found = crowd.crowd({0: 5.0, 1: 5.0}, {0: 7.0, 1: 5.5, 2: 9.0}, 2.0, 1.0)
+    assert found == pytest.approx((0.5, 0.4))
+    assert crowd.crowd({}, {0: 7.0}, 2.0, 1.0) == (1.0, 0.0)  # nobody counted
     pid = os.getpid()
     assert crowd.cores([pid]).keys() == os.sched_getaffinity(pid)
 

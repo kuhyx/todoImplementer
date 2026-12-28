@@ -11,7 +11,8 @@ quota held it back (measured on 7.3.9: both add up to the wall time under a quot
   the CPUs the build may use (its cgroups' quota, else all);
 - a build's own threads queue for a CPU too, on a PC with nothing else to do: a cold APK build waited 21 s that way
   (2026-12-28). So other work has only its share of the wait: how much of the CPU time the build left over it used
-  (`crowd.py`). On a full PC that is all. One build of 61 s beside 2.8 busy CPUs of 24 had counted as a full PC;
+  (`crowd.py`). On a full PC that is all. One build of 61 s beside 2.8 busy CPUs of 24 had counted as a full PC.
+  And other work never costs a build more than the CPU time it took;
 - the time it stood still because other work kept the disk busy or had the memory goes, too: on 24 Dec the PC read
   215 MB per second, and a lint of 5 s took 102 s with 13 s of CPU. The states of its threads show the wait for a
   disk (`still`). The kernel's own count of it (`io.pressure`) is no use here: it shares a thread's wait out over the
@@ -232,8 +233,9 @@ class Meter:
         known = bool(tasks) and span <= GAP and ran >= SEEN * used
         memory, disk = self._still(counters, span, max(0.0, span - max(map(sum, each), default=0.0)))
         still = min(max(memory, disk), max(0.0, span - used / max(cpus, 0.01))) if known else 0.0
-        others = max(0.0, stood - own) * crowd(self.busy, busy or {}, span, used)
-        self.alone += alone(span - still, used, others, cpus) if known else span
+        share, least = crowd(self.busy, busy or {}, span, used)
+        took = alone(span - still, used, max(0.0, stood - own) * share, cpus)
+        self.alone += max(took, (span - still) * least) if known else span
         if disk > memory:
             self.disk += still
         else:
