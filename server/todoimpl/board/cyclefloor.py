@@ -26,6 +26,11 @@ def since(run: RunState | None) -> float:
     return _number(run, AT)
 
 
+def started(run: RunState | None) -> float | None:
+    """Return when the run's current cycle, or the run that never cycled, started; no later work moves it."""
+    return max((run.started_at if run is not None else None) or 0.0, since(run)) or None
+
+
 def seq(run: RunState | None) -> int:
     """Return the newest activity seq of the earlier cycles (0 when it never cycled)."""
     return int(_number(run, SEQ))

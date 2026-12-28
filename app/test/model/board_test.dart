@@ -236,6 +236,52 @@ void main() {
       );
     });
   });
+
+  test('Running stands by start; a picked sort is obeyed', () {
+    List<String> order(BoardSort sort, {int updated = 1}) {
+      final view = buildView(
+        Board.fromJson({
+          ...boardJson([
+            {
+              ...card(
+                'c',
+                column: 'running',
+                priority: 'high',
+                updated: updated,
+                title: 'a',
+              ),
+              'started': 30,
+            },
+            {
+              ...card('a', column: 'running', priority: 'low', title: 'b'),
+              'started': 10,
+            },
+            card('unknown', column: 'running', title: 'c', updated: 99),
+          ]),
+          'sessions': [
+            {'id': 's', 'column': 'running', 'title': 'd', 'started': 20},
+          ],
+        }),
+        ViewState(sort: sort),
+      );
+      return [
+        for (final t in view.firstWhere((v) => v.column.id == 'running').tiles)
+          t.card?.id ?? t.session!.id,
+      ];
+    }
+
+    for (final updated in [1, 500]) {
+      expect(order(BoardSort.effort, updated: updated), [
+        'a',
+        's',
+        'c',
+        'unknown',
+      ]);
+    }
+    expect(order(BoardSort.priority), ['c', 's', 'unknown', 'a']);
+    expect(order(BoardSort.updated, updated: 500).first, 'c');
+    expect(order(BoardSort.title), ['c', 'a', 'unknown', 's']);
+  });
 }
 
 Json _needs(String category, int effort) => {

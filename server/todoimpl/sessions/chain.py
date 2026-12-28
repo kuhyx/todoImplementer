@@ -36,15 +36,19 @@ class Chains:
                     newest[parent] = session
         self._child = {parent: child.id for parent, child in newest.items()}
 
-    def title(self, session_id: str) -> str:
-        """Return the title a row shows: the root session's own title for a continuation."""
+    def root(self, session_id: str) -> Session | None:
+        """Return the first session of the chain that is still there, the session itself when it continues none."""
         current, seen = session_id, {session_id}
         while (parent := self._parent.get(current)) is not None and parent in self._sessions:
             if parent in seen or len(seen) > MAX_DEPTH:
                 break
             seen.add(parent)
             current = parent
-        found = self._sessions.get(current)
+        return self._sessions.get(current)
+
+    def title(self, session_id: str) -> str:
+        """Return the title a row shows: the root session's own title for a continuation."""
+        found = self.root(session_id)
         return found.title if found is not None else ""
 
     def continues(self, session_id: str) -> dict[str, str] | None:

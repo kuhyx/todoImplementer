@@ -118,8 +118,15 @@ void main() {
     expect(opened, [_id]);
     await tester.tap(find.byKey(const ValueKey('col-running')));
     await tester.pumpAndSettle();
+    // What waits stays above what runs.
+    final running = find.byKey(const ValueKey('card-r1'));
+    expect(
+      tester.getBottomLeft(_sessionCard()).dy,
+      lessThan(tester.getTopLeft(running).dy),
+    );
+    await tester.tap(find.byKey(const ValueKey('col-done')));
+    await tester.pumpAndSettle();
     expect(_sessionCard(), findsNothing);
-    expect(find.byKey(const ValueKey('card-r1')), findsOneWidget);
   });
 
   testWidgets('tapping it turns to the Sessions page and opens its sheet', (

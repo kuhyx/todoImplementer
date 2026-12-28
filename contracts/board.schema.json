@@ -108,6 +108,7 @@
         "column": {"enum": ["running", "needs_you", "done"]},
         "current": {"type": "string"},
         "updated": {"type": "number"},
+        "started": {"type": ["number", "null"], "description": "The first time in its transcript, or in the one it continues; null while there is none."},
         "model": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
         "terminal": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
         "attach_command": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
@@ -116,7 +117,7 @@
         "open_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
         "device": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}], "description": "The other device the session is on (\"laptop kuchynet\", \"phone\"; DOCS-sessions-devices.md), null for this PC."}
       },
-      "required": ["id", "title", "project", "cwd", "kind", "column", "current", "updated", "model", "terminal", "attach_command", "resume_command", "send_reason", "open_reason", "device"],
+      "required": ["id", "title", "project", "cwd", "kind", "column", "current", "updated", "started", "model", "terminal", "attach_command", "resume_command", "send_reason", "open_reason", "device"],
       "additionalProperties": false
     }
   }

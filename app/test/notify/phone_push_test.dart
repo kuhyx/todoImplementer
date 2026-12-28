@@ -205,7 +205,7 @@ void main() {
       ]),
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('col-running')));
+    await tester.tap(find.byKey(const ValueKey('col-backlog')));
     await tester.pump();
     expect(find.byKey(const ValueKey('card-ask')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('nav-usage')));

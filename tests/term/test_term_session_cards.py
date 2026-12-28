@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from todoimpl.board import sessioncards
 from todoimpl.sessions import termsession, where
+from todoimpl.sessions.chain import Chains
 from todoimpl.sessions.parse import Session
+from todoimpl.sessions.started import started
 from todoimpl.term import capped, host, opener
 
 if TYPE_CHECKING:
@@ -129,6 +133,9 @@ def test_a_card_carries_where_it_runs_and_the_attach_line(
             del sid
             return "root title"
 
+        def root(self, sid: str) -> None:
+            del sid
+
         def continued_by(self, sid: str) -> dict[str, Any] | None:
             del sid
 
@@ -181,3 +188,21 @@ def test_done_refuses_a_session_whose_claude_is_busy(monkeypatch: pytest.MonkeyP
     got = termsession.done(SID)
     assert (got.ok, got.refused, got.summary) == (False, True, "Claude is still working: Done waits until it stops.")
     assert kills == []
+
+
+def test_a_session_starts_with_the_first_one_of_its_chain(tmp_path: Path) -> None:
+    def talk(ident: str, title: str, *times: str) -> Session:
+        path = tmp_path / f"{ident}.jsonl"
+        path.write_text('{"type":"mode"}\n' + "".join(f'{{"timestamp":"{t}"}}\n' for t in times), encoding="utf-8")
+        return replace(_session("/x"), id=ident, title=title, path=str(path))
+
+    first = talk(SID, "talk", "2026-12-14T08:00:00.000Z", "2026-12-14T09:00:00.000Z")
+    second = talk(SID.replace("1", "2"), f"cont-auto-{SID}", "2026-12-14T10:00:00.000Z")
+    chains = Chains({s.id: s for s in (first, second)})
+    start = datetime(2026, 12, 14, 8, tzinfo=UTC).timestamp()
+    assert sessioncards.card(second, None, chains)["started"] == start
+    alone = Chains({second.id: second})  # the first one is gone
+    assert sessioncards.card(second, None, alone)["started"] == start + 7200
+    empty = talk(SID.replace("1", "3"), "new")
+    assert started(empty.path) is None
+    assert started(str(tmp_path / "gone")) is None

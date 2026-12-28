@@ -11,6 +11,11 @@ import 'package:todo_implementer/ui/board/card_tile.dart';
 import 'package:todo_implementer/ui/board/session_card_tile.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 
+/// The least height of a tile that has its row alone: that of two side by
+/// side. By its own width it would be so tall that a half-width window shows
+/// half the cards.
+const kLoneTile = 108.0;
+
 /// The column grid.
 class BoardGrid extends StatelessWidget {
   /// Creates the grid.
@@ -29,6 +34,10 @@ class BoardGrid extends StatelessWidget {
   /// Tiles per row; by the window's width when null.
   final int? columns;
 
+  /// Tiles per row of a column that has the window's width.
+  static int across(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600 ? 2 : 4;
+
   /// The column's tiles, in order.
   final List<BoardTile> tiles;
 
@@ -43,8 +52,9 @@ class BoardGrid extends StatelessWidget {
     return MousePager(
       child: FitGrid(
         itemCount: tiles.length,
-        columns: columns ?? (MediaQuery.sizeOf(context).width < 600 ? 2 : 4),
-        minSquare: 0.6,
+        columns: columns ?? across(context),
+        minSquare: columns == 1 ? 0 : 0.6,
+        labelHeight: columns == 1 ? kLoneTile : 0,
         itemBuilder: (_, i) {
           final (:card, :session) = tiles[i];
           if (card != null) {

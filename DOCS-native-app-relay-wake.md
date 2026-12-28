@@ -136,3 +136,5 @@ He wants a tap to take him to the one card that waits.
 - The file `user.js` of his browser sets it.
 - The bar tells him when the browser fails to draw a note.
 - He must keep the page in a tab, or he gets no notes.
+- The tab shows a count of the cards that wait for him, like `(2) todoImplementer`.
+- The name of the page needs no tap.

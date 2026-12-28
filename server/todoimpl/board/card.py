@@ -233,6 +233,7 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         "tier": tier_badges(task, run),
         "resumes_at": resumes_at,
         "updated": _updated(run, status, tid, ctx),
+        "started": cyclefloor.started(run),  # Running stands in this order
         "actions": [a.to_dict() for a in buttons],
         "auto": TOKENOPT if run is not None and is_tokenopt_run(run) else None,
     }

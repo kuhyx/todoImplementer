@@ -60,6 +60,7 @@ class _Page {
 
   final _Browser browser;
   final FakeBar bar = FakeBar();
+  late final PageAddress address = PageAddress(bar);
   List<Json> tasks = [];
   List<Json> sessions = [];
   int reads = 0;
@@ -87,7 +88,7 @@ class _Page {
     await tester.pumpWidget(
       TodoImplementerApp(
         services: Future.value(services),
-        address: PageAddress(bar),
+        address: address,
         nightLock: false,
       ),
     );
@@ -201,6 +202,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(page.bar.current, '/#task=a');
     expect(find.byType(BottomSheet), findsOneWidget);
+    await page.close(tester);
+  });
+
+  testWidgets('the tab says how many wait, also out of view', (tester) async {
+    final page = _Page(_Browser())..tasks = [_asks('a'), _works('b')];
+    page.sessions = [
+      {'id': 's', 'column': 'needs_you', 'kind': 'finished', 'title': 'Talk'},
+    ];
+    await page.open(tester);
+    expect(page.bar.title, '(2) todoImplementer');
+
+    page.relay.hidden.value = true;
+    await page.next(tester); // the timer of the last read in view
+    page
+      ..tasks = [_works('a'), _works('b')]
+      ..sessions = [];
+    await page.next(tester, kPollAway);
+    expect(page.bar.title, 'todoImplementer');
+    page.tasks = [_asks('a'), _works('b')];
+    await page.next(tester, kPollAway);
+    expect(page.bar.title, '(1) todoImplementer');
+
+    // A new build of the app gives its name again.
+    page.relay.hidden.value = false;
+    await page.open(tester);
+    final title = tester.widget<Title>(find.byType(Title).first);
+    expect(title.title, '(1) todoImplementer');
     await page.close(tester);
   });
 

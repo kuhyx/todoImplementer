@@ -1,13 +1,15 @@
-/// One card in the grid: the note's title (kuhy's own content), its repo,
-/// and glyphs for status, what it needs, route and tier. Tapping opens the
-/// card sheet with the actions.
+/// One card in the grid: the note's title (kuhy's own content), its repo or
+/// its task ([cardLine]), and glyphs for status, what it needs, route and
+/// tier. Tapping opens the card sheet with the actions.
 library;
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// The grid cell of one card.
@@ -28,11 +30,12 @@ class CardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = context.shade(statusColor(card.status));
     final needs = card.needs;
-    final repo = card.repo;
+    final line = cardLine(card);
     return Semantics(
       button: true,
       label: [
         card.title,
+        if (line.isNotEmpty && line != card.current) line,
         card.current,
         if (card.openNotes > 1) '${card.openNotes} notes',
         ?needs?.text,
@@ -73,10 +76,11 @@ class CardTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (repo != null)
+            if (line.isNotEmpty)
               Text(
-                repo.split('/').last,
-                maxLines: 1,
+                line,
+                key: const Key('card-line'),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: context.shade(AppPalette.mutedOnDark),
@@ -156,6 +160,7 @@ class _Badges extends StatelessWidget {
           ),
         ],
         const Spacer(),
+        TileAge(card.updated),
         Icon(
           Icons.terminal,
           size: AppTextSize.body,

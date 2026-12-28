@@ -127,6 +127,16 @@ def test_a_narrow_page_opens_at_the_apps_column(columns: tuple[str, ...], shown:
     assert [c["id"] for c, is_on in zip(COLUMNS, on, strict=True) if is_on] == [shown]
 
 
+def test_the_picture_changes_its_layout_at_the_apps_widths() -> None:
+    ui = Path(__file__).parents[2] / "app" / "lib" / "ui" / "board"
+    page, grid = (ui / "board_page.dart").read_text(), (ui / "board_grid.dart").read_text()
+    wide = int(re.findall(r"kAllColumns = (\d+)\.0;", page)[0])
+    lone = int(re.findall(r"kLoneTile = (\d+)\.0;", grid)[0])
+    assert f"wide=w>={wide}&&" in stillart.SCRIPT
+    assert f"@media(max-width:{wide - 0.1}px)" in stillart.STYLE
+    assert f"m=n<2?{lone}:" in stillart.SCRIPT
+
+
 def test_a_tile_says_what_its_card_is() -> None:
     parts = [{"id": "a-1"}, {"id": "a-2"}, {"id": "b"}, {"id": "c", "state": "done"}]
     task = card("t1", status="needs_you", repo="x/demo", umbrella={"done": 1, "total": 3}, parts=parts)
@@ -134,12 +144,42 @@ def test_a_tile_says_what_its_card_is() -> None:
     talk, tile = re.findall(r"<li.*?</li>", page)
     assert tile == (
         '<li class="w"><a href="#task=t1">t1</a><i>demo</i><p><svg><use href="#g-n"/></svg>1/3'
-        '<svg><use href="#g-q"/></svg>2<svg class="e"><use href="#g-t"/></svg></p></li>'
+        '<svg><use href="#g-q"/></svg>2'
+        '<span class="e"><time datetime="1970-01-01T00:00:01Z"></time><svg><use href="#g-t"/></svg></span></p></li>'
     )
     assert talk == (
         '<li class="a"><a>s1</a><i>p</i><p><svg><use href="#g-r"/></svg>'
-        '<svg class="e"><use href="#g-p"/></svg></p></li>'
+        '<span class="e"><time datetime="1970-01-01T00:00:01Z"></time><svg><use href="#g-p"/></svg></span></p></li>'
     )
+
+
+def test_running_stands_by_start_and_no_update_moves_a_card() -> None:
+    for first, last in ((1, 9), (9, 1)):
+        page = still.draw(
+            board(
+                card("new", priority="high", started=30, updated=first),
+                card("old", priority="low", started=10, updated=last),
+                sessions=(session("talk", started=20, updated=5),),
+            )
+        )
+        assert titles(page) == ["old", "talk", "new"]
+
+
+@pytest.mark.parametrize(
+    ("more", "line"),
+    [
+        ({"title": "Fix it"}, "demo"),
+        ({"parts": [{"title": "next", "state": "todo"}, {"title": "now", "state": "working"}]}, "now"),
+        ({"parts": [{"title": "was", "state": "done"}, {"title": "next", "state": "todo"}]}, "next"),
+        ({"parts": [{"title": "a", "state": "done"}, {"title": "b", "state": "done"}]}, "b"),
+        ({"current": "last words"}, "last words"),
+        ({}, "demo"),
+    ],
+)
+def test_a_card_named_as_its_repo_says_its_task(more: dict[str, Any], line: str) -> None:
+    more["parts"] = [{"id": f"a-{i}", **part} for i, part in enumerate(more.get("parts", ()))]
+    page = still.draw(board(card("a", **{"title": "Demo", "repo": "x/demo", **more})))
+    assert re.findall(r"<i>([^<]*)</i>", page) == [line]
 
 
 def test_a_title_is_text_and_never_markup() -> None:

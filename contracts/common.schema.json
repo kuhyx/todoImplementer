@@ -171,6 +171,7 @@
         "tier": {"$ref": "#/$defs/tier_badges"}, "umbrella": {"$ref": "https://todoimplementer.local/contracts/umbrella.schema.json#/$defs/counts"},
         "resumes_at": {"anyOf": [{"$ref": "#/$defs/epoch"}, {"type": "null"}]},
         "updated": {"anyOf": [{"$ref": "#/$defs/epoch"}, {"type": "null"}]},
+        "started": {"anyOf": [{"$ref": "#/$defs/epoch"}, {"type": "null"}], "description": "When this cycle of the run started, null before a run: the order of the cards in Running."},
         "actions": {"$ref": "#/$defs/actions"},
         "auto": {"type": ["string", "null"], "description": "`tokenopt` on a run the reset watch started (token optimization after a usage reset, DOCS-credits.md); else null."},
         "app_error": {"type": "integer", "minimum": 1, "description": "Optional: how many tickets of the errors loop (`Error-Signature:` lines, DOCS-errors.md) the card holds."},
@@ -179,7 +180,7 @@
       },
       "required": [
         "id", "title", "repo", "priority", "lane", "assignee", "stage", "status", "column", "current", "needs",
-        "partial", "cost_usd", "route", "tier", "resumes_at", "updated", "actions", "auto"
+        "partial", "cost_usd", "route", "tier", "resumes_at", "updated", "started", "actions", "auto"
       ],
       "additionalProperties": false
     },

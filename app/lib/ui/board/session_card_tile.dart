@@ -8,6 +8,7 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -79,7 +80,7 @@ class SessionCardTile extends StatelessWidget {
             if (session.project.isNotEmpty)
               Text(
                 session.project,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: context.shade(AppPalette.mutedOnDark),
@@ -96,6 +97,7 @@ class SessionCardTile extends StatelessWidget {
                   color: tone,
                 ),
                 const Spacer(),
+                TileAge(session.updated),
                 if (session.device case final device?)
                   DeviceGlyph(device)
                 else

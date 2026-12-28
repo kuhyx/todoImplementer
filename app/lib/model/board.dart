@@ -16,6 +16,9 @@ export 'package:todo_implementer/model/repo_part.dart';
 /// session that says it is done waits in Needs you for kuhy's Done).
 const columnIds = ['backlog', 'running', 'needs_you', 'done'];
 
+/// A tile's start in epoch seconds; null when the PC does not know it.
+double? startedOf(Json j) => j['started'] is num ? numOf(j, 'started') : null;
+
 /// One board card (`common.schema.json#/$defs/task_card`).
 @immutable
 class TaskCard {
@@ -34,6 +37,7 @@ class TaskCard {
     this.needs,
     this.route,
     this.updated,
+    this.started,
     this.cheap = false,
     this.free = false,
     this.escalated = false,
@@ -61,6 +65,7 @@ class TaskCard {
       needs: needs == null ? null : Needs.fromJson(needs),
       route: strOr(j, 'route'),
       updated: intOr(j, 'updated'),
+      started: startedOf(j),
       cheap: flag(tier, 'cheap'),
       free: flag(tier, 'free'),
       escalated: flag(tier, 'escalated'),
@@ -119,6 +124,10 @@ class TaskCard {
 
   /// Last change (epoch s).
   final int? updated;
+
+  /// The start of its run's cycle (epoch s), which no update moves; null
+  /// before a run. Its place in Running.
+  final double? started;
 
   /// Sonnet manager.
   final bool cheap;
@@ -180,6 +189,7 @@ class BoardSession {
     this.terminal,
     this.device,
     this.updated,
+    this.started,
   });
 
   /// Parses one `sessions` entry.
@@ -193,6 +203,7 @@ class BoardSession {
     terminal: strOr(j, 'terminal'),
     device: strOr(j, 'device'),
     updated: intOr(j, 'updated'),
+    started: startedOf(j),
   );
 
   /// The session id (its transcript's uuid).
@@ -221,6 +232,10 @@ class BoardSession {
 
   /// Epoch seconds of its last write.
   final int? updated;
+
+  /// Epoch seconds of its start, a handoff's first session's; its place in
+  /// Running.
+  final double? started;
 }
 
 /// The whole board snapshot.
@@ -278,6 +293,12 @@ class Board {
       raw: j,
     );
   }
+
+  /// How many cards and sessions wait for him: the Needs you tab's count
+  /// with no filter.
+  int get waiting =>
+      tasks.where((t) => t.column == 'needs_you').length +
+      sessions.where((s) => s.column == 'needs_you').length;
 
   static final TaskCard Function(Json) _card = perRow(TaskCard.fromJson);
   static final BoardSession Function(Json) _session = perRow(

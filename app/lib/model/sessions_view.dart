@@ -194,7 +194,11 @@ List<String> projectsOf(List<Session> all, String keep) =>
 /// Compact idle time: 5m, 3h, 12d; '' when the transcript had no time.
 String ageLabel(Session s, DateTime now) {
   final ts = s.lastTs;
-  if (ts == null) return '';
+  return ts == null ? '' : ageOf(ts, now);
+}
+
+/// The time from [ts] to [now], compact: 5m, 3h, 12d.
+String ageOf(DateTime ts, DateTime now) {
   final minutes = now.difference(ts).inMinutes.clamp(0, 1 << 31);
   if (minutes < 60) return '${minutes}m';
   return minutes < 1440 ? '${minutes ~/ 60}h' : '${minutes ~/ 1440}d';

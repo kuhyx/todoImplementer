@@ -105,16 +105,23 @@ typedef _Key = ({
   int effort,
   int priority,
   double cost,
+  double start,
   int updated,
   String title,
   String id,
 });
+
+/// A tile's place in Running, by its start with the newest last: there every
+/// session updates all the time and none may move. 0 in the other columns.
+double _start(String column, double? started) =>
+    column == 'running' ? started ?? double.maxFinite : 0;
 
 _Key _cardKey(TaskCard c) => (
   question: c.needs?.category == 'questions' ? 0 : 1,
   effort: c.needs?.effort ?? 0,
   priority: _priorityRank[c.priority] ?? 4,
   cost: c.costUsd,
+  start: _start(c.column, c.started),
   updated: c.updated ?? 0,
   title: c.title.toLowerCase(),
   id: c.id,
@@ -127,6 +134,7 @@ _Key _sessionKey(BoardSession x) => (
   effort: 0,
   priority: _priorityRank['medium']!,
   cost: 0,
+  start: _start(x.column, x.started),
   updated: x.updated ?? 0,
   title: x.title.toLowerCase(),
   id: x.id,
@@ -134,6 +142,7 @@ _Key _sessionKey(BoardSession x) => (
 
 int _compare(BoardSort sort, _Key a, _Key b) {
   final priority = a.priority - b.priority;
+  final start = a.start.compareTo(b.start);
   final updated = b.updated - a.updated;
   final title = a.title.compareTo(b.title);
   for (final r in [
@@ -141,12 +150,13 @@ int _compare(BoardSort sort, _Key a, _Key b) {
       BoardSort.effort => [
         a.question - b.question,
         a.effort - b.effort,
+        start,
         priority,
       ],
-      BoardSort.priority => [priority],
+      BoardSort.priority => [priority, start],
       BoardSort.updated => const <int>[],
-      BoardSort.cost => [b.cost.compareTo(a.cost)],
-      BoardSort.title => [title],
+      BoardSort.cost => [b.cost.compareTo(a.cost), start],
+      BoardSort.title => [title, start],
     },
     updated,
     title,
@@ -162,7 +172,8 @@ List<T> _sorted<T>(Iterable<T> items, _Key Function(T) key, BoardSort sort) {
   return [for (final (_, x) in keyed) x];
 }
 
-/// [cards] in [sort] order, ties broken by update time, title and id.
+/// [cards] in [sort] order, ties broken by the start in Running, then update
+/// time, title and id.
 List<TaskCard> sortCards(List<TaskCard> cards, BoardSort sort) =>
     _sorted(cards, _cardKey, sort);
 
@@ -201,6 +212,18 @@ class ColumnView {
 
   /// Cards and sessions together (the tab's badge).
   int get total => tiles.length;
+}
+
+/// The line under a card's title: its repo, or the task it is on when the
+/// title is the repo's name already (kuhy, 2026-12-28); else its last words.
+String cardLine(TaskCard c) {
+  final repo = c.repo?.split('/').last ?? '';
+  if (repo.isEmpty || repo.toLowerCase() != c.title.toLowerCase()) return repo;
+  final part =
+      c.parts.where((p) => p.state == 'working').firstOrNull ??
+      c.parts.where((p) => !{'held', 'done'}.contains(p.state)).firstOrNull ??
+      c.parts.lastOrNull;
+  return [part?.title ?? '', c.current, repo].firstWhere((t) => t.isNotEmpty);
 }
 
 /// Every column with its filtered tiles in order: the picked sort, but

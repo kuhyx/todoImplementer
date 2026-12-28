@@ -42,7 +42,9 @@ class TodoImplementerApp extends StatelessWidget {
     final services = this.services;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'todoImplementer', // the browser tab's name
+      // The browser tab's name. Asked for again on each build of the app, so a
+      // later one keeps the count.
+      onGenerateTitle: (_) => address?.title ?? kPageTitle,
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       navigatorObservers: [?address],

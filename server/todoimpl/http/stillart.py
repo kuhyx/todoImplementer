@@ -76,7 +76,7 @@ align-items:center;background:var(--f);border:1px solid var(--e);border-radius:8
 #still h2 b{position:absolute;left:50%;top:8px;min-width:8px;text-align:center;color:var(--t);
 font:600 12px/16px Roboto,sans-serif;background:var(--e);border-radius:8px;padding:0 4px}
 #still h2.w b{background:#e2585f;color:#211d1b}
-@media(max-width:1499.9px){#still h2.on{background:#b8862e;border-radius:8px;color:#211d1b}}
+@media(max-width:899.9px){#still h2.on{background:#b8862e;border-radius:8px;color:#211d1b}}
 #still .q{height:var(--q);margin:4px 0;align-items:center}
 #still .q span{flex:1;min-width:0;display:flex;justify-content:center;padding:0 2px}
 #still .q b{box-sizing:border-box;height:min(34px,var(--q));max-width:100%;overflow:hidden;padding:0 8px;display:flex;
@@ -93,20 +93,23 @@ display:flex;flex-direction:column}
 text-overflow:ellipsis;flex:none}
 #still li p{margin:4px 0 0;display:flex;gap:4px}
 #still li svg{width:16px;height:16px}#still li p svg:first-child,#still li p [class]{color:var(--c,var(--m))}
-#still li p .e{margin-left:auto;color:var(--m)}
+#still li p .e{margin-left:auto;color:var(--m)}#still li p span{display:flex;gap:4px}
+#still li p .e svg{color:inherit}
+#still:not(.s) li i{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
 #still nav{position:absolute;inset:auto 0 0;height:80px;display:flex;color:var(--m)}
 #still nav span{flex:1;display:flex}
 #still nav svg{box-sizing:content-box;padding:4px 20px;margin:24px auto;border-radius:16px}
 #still nav .on svg{background:#b8862e;color:#211d1b}
 """.replace("\n", "")
 
-# Places the tiles as `FitGrid` does: as many rows as fit at `data-m` of a tile's width, stretched to fill the page.
+# Places the tiles as `FitGrid` does: as many rows as fit at `data-m` of a tile's width, stretched to fill the page;
+# a tile alone in its row is at least `kLoneTile` high (`board_grid.dart`).
 # Shrinks a chip's long count as its `FittedBox` does, and writes the idle times as `ageLabel` does: the picture
 # is drawn once per answer, so only the browser knows how late it is. A link to a card or session shows that one
 # first, never the list. The engine says "first frame" also for one the app holds back, so `todoimplHeld`
 # (`page_env_web.dart`) ends when the app has really drawn.
 SCRIPT: Final = """
-(()=>{const s=document.getElementById('still'),w=innerWidth,wide=w>=1500&&!s.className;
+(()=>{const s=document.getElementById('still'),w=innerWidth,wide=w>=900&&!s.className;
 if(location.hash.length>1)return s.remove();
 addEventListener('flutter-first-frame',async()=>{await window.todoimplHeld;s.remove()},{once:true});
 if(!wide)s.querySelectorAll('ul:not(.on)').forEach(u=>u.remove());
@@ -115,7 +118,7 @@ t.textContent=a<60?a+'m':a<1440?(a/60|0)+'h':(a/1440|0)+'d'}
 for(const i of s.querySelectorAll('.q i')){const z=(i.parentNode.clientWidth-16)/i.offsetWidth;if(z<1)i.style.zoom=z}
 for(const u of s.querySelectorAll('ul')){
 const n=wide?Math.min(4,Math.max(1,Math.floor(w/4/180))):w<600?2:4,
-m=s.dataset.m*(u.clientWidth-32-8*(n-1))/n,rows=h=>Math.max(1,Math.floor((h+8)/(m+8)));
+m=n<2?108:s.dataset.m*(u.clientWidth-32-8*(n-1))/n,rows=h=>Math.max(1,Math.floor((h+8)/(m+8)));
 let h=u.clientHeight,r=rows(h);
 if(+u.dataset.n>r*n)r=rows(h-=20);
 u.style.gridTemplate=`repeat(${r},${Math.max(m,(h+8)/r-8)}px)/repeat(${n},minmax(0,1fr))`;

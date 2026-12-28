@@ -15,6 +15,7 @@
     "cost_usd": 1.37,
     "resumes_at": null,
     "updated": 1793880000.5,
+    "started": 1793870000.5,
     "actions": [
       {
         "id": "cancel",

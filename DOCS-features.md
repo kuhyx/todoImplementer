@@ -56,3 +56,14 @@ Full run: `step 1`, `step 2`, `step 3`, `step 4` (repeat while exit 3), `step 5`
 work dir stays so the run can be inspected (`step 6` removes it).
 
 A note's repo `owner/name` runs in `~/src/<name>` or the `~/src` checkout whose origin is that repo. A `kuhyx/` repo or bare name needs only the clone; any other owner needs the origin to match (`board/repos.py` `is_clone_of`).
+
+## The board keeps each card in its place
+
+- The page shows all four lists side by side from `900 px`.
+- In a less wide page, the `running` tab shows the cards that wait first.
+- The start time sets the place of each card in the `running` list.
+- A new card takes the last place.
+- If he picks a sort, the list keeps that sort.
+- Some cards have the name of their repo.
+  Such a card shows its task in the next line.
+- Each card shows the time since its last change.

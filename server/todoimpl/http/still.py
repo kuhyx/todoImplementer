@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import html
 import logging
+import math
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 
 from todoimpl import fastjson
@@ -110,14 +112,19 @@ def _last(tile: Mapping[str, Any]) -> tuple[int, str, str]:
     return -int(tile.get("updated") or 0), str(tile.get("title") or "").lower(), str(tile["id"])
 
 
+def _place(tile: Mapping[str, Any]) -> float:
+    """Return a running tile's place, by its start, the newest last; 0 in the other columns."""
+    return float(tile.get("started") or math.inf) if tile.get("column") == "running" else 0.0
+
+
 def _card_key(card: Mapping[str, Any]) -> tuple[Any, ...]:
     needs = card.get("needs") or {}
     asks = 0 if needs.get("category") == "questions" else 1
-    return asks, int(needs.get("effort") or 0), _priority(card), *_last(card)
+    return asks, int(needs.get("effort") or 0), _place(card), _priority(card), *_last(card)
 
 
 def _session_key(session: Mapping[str, Any]) -> tuple[Any, ...]:
-    return 1, 0, PRIORITY["medium"], *_last(session)
+    return 1, 0, _place(session), PRIORITY["medium"], *_last(session)
 
 
 def _tile(tile: Mapping[str, Any]) -> str:
@@ -128,7 +135,8 @@ def _tile(tile: Mapping[str, Any]) -> str:
         sign, tone = KIND.get(tile.get("kind") or "", ("c", ""))
         device = tile.get("device")
         where = DEVICE_GLYPH.get(str(device).split(" ")[0], "m") if device else "t"
-        return box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), glyph(sign) + glyph(where, "e"))
+        ends = _ends(tile, glyph(where))
+        return box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), glyph(sign) + ends)
     status = str(tile["status"])
     marks = glyph(STATUS_GLYPH.get(status, "c"))
     if family := tile.get("umbrella"):
@@ -138,5 +146,23 @@ def _tile(tile: Mapping[str, Any]) -> str:
     if len(notes) > 1:
         marks += f"{glyph('q')}{len(notes)}"
     link = f'<a href="#task={html.escape(ident)}">{title}</a>'
-    repo = str(tile.get("repo") or "").split("/")[-1]
-    return box(STATUS_TONE.get(status, ""), link, repo, marks + glyph("t", "e"))
+    return box(STATUS_TONE.get(status, ""), link, _line(tile), marks + _ends(tile, glyph("t")))
+
+
+def _line(card: Mapping[str, Any]) -> str:
+    """Return the line under the title: the repo, or the task when the title is the repo's name (`cardLine`)."""
+    repo = str(card.get("repo") or "").split("/")[-1]
+    if not repo or repo.lower() != str(card.get("title") or "").lower():
+        return repo
+    parts = card.get("parts") or ()
+    now = [p for p in parts if p.get("state") == "working"]
+    now += [p for p in parts if p.get("state") not in {"held", "done"}]
+    part = next(iter(now), parts[-1] if parts else {})
+    return str(part.get("title") or card.get("current") or repo)[:160]
+
+
+def _ends(tile: Mapping[str, Any], where: str) -> str:
+    """Return the right end of the bottom row: how long ago the tile changed, and `where` it runs."""
+    at = tile.get("updated")
+    age = f'<time datetime="{datetime.fromtimestamp(int(at), UTC):%Y-%m-%dT%H:%M:%SZ}"></time>' if at else ""
+    return f'<span class="e">{age}{where}</span>'

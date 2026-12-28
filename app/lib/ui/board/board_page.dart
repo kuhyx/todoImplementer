@@ -31,8 +31,9 @@ import 'package:todo_implementer/ui/board/usage_week.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
-/// The width from which every column shows at once, its tab as its head.
-const kAllColumns = 1500.0;
+/// The width from which every column shows at once, its tab as its head: half
+/// of his screen (1,280 px) has what runs beside what waits for him.
+const kAllColumns = 900.0;
 
 /// The least width of a tile beside the other columns.
 const _tileWidth = 180;
@@ -119,6 +120,10 @@ class _BoardPageState extends State<BoardPage> {
   Json? _usage;
   StreamSubscription<Json>? _usageSub;
 
+  /// Draws the tiles' times again: a board that stays the same is not read
+  /// twice.
+  Timer? _minute;
+
   /// Cards whose Done manually tap the PC's board does not show yet.
   Set<String> _doneNow = {};
 
@@ -131,6 +136,9 @@ class _BoardPageState extends State<BoardPage> {
     });
     _usageSub = widget.usage?.listen((u) {
       _usage = u;
+      if (_shown) setState(() {});
+    });
+    _minute = Timer.periodic(const Duration(minutes: 1), (_) {
       if (_shown) setState(() {});
     });
     widget.openCard?.addListener(_wanted);
@@ -146,6 +154,7 @@ class _BoardPageState extends State<BoardPage> {
 
   @override
   void dispose() {
+    _minute?.cancel();
     widget.openCard?.removeListener(_wanted);
     widget.needsYou?.removeListener(_needsYou);
     unawaited(_boards?.cancel());
@@ -287,6 +296,27 @@ class _BoardPageState extends State<BoardPage> {
           columns: columns,
         );
 
+  /// The Running tab of a narrow window: what waits for him stays above what
+  /// runs, also on its next pages. Each part gets room by its rows.
+  Widget _pinned(List<ColumnView> view, ColumnView running) {
+    Widget part(ColumnView v) => Expanded(
+      // keyed: what runs keeps its page when the first card starts to wait
+      key: ValueKey('part-${v.column.id}'),
+      flex: (v.total / BoardGrid.across(context)).ceil().clamp(1, 3),
+      child: _column(v),
+    );
+    return Column(
+      children: [
+        for (final v in view)
+          if (v.column.id == 'needs_you' && v.total > 0) ...[
+            part(v),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        part(running),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final read = _live.value;
@@ -358,6 +388,8 @@ class _BoardPageState extends State<BoardPage> {
                         ),
                     ],
                   )
+                : active == 'running'
+                ? _pinned(view, shown)
                 : _column(shown),
           ),
         ],

@@ -43,26 +43,118 @@ Future<FakeRelay> _pump(WidgetTester tester, {double keyboard = 0}) async {
   return relay;
 }
 
+Future<FakeRelay> _window(WidgetTester tester, Size size) async {
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final relay = FakeRelay();
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildDarkTheme(),
+      home: Scaffold(body: BoardPage(relay: relay)),
+    ),
+  );
+  return relay;
+}
+
 void main() {
-  testWidgets('a wide window shows every column beside the others', (
+  for (final width in [900.0, 1280.0, 1600.0]) {
+    testWidgets('every column stands beside the others at $width px', (
+      tester,
+    ) async {
+      final relay = await _window(tester, Size(width, 900));
+      relay.push(_many(5));
+      await tester.pump();
+      for (final id in ['b0', 'b1', 'b2', 'b3', 'b4', 'n1', 'r1']) {
+        expect(find.byKey(ValueKey('card-$id')), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(899, 900), Size(412, 700)]) {
+    testWidgets('below 900 px what waits stands above what runs ($size)', (
+      tester,
+    ) async {
+      final relay = await _window(tester, size);
+      Json runs(int n, {bool waits = true}) => boardJson([
+        for (var i = 0; i < n; i++)
+          card('r$i', column: 'running', status: 'working', updated: n - i),
+        if (waits) card('n1', column: 'needs_you', status: 'needs_you'),
+      ]);
+      relay.push(runs(60, waits: false));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('col-running')));
+      await tester.pumpAndSettle();
+      final first = find.byKey(const ValueKey('card-r0'));
+      expect(first, findsOneWidget);
+      await tester.fling(first, const Offset(-300, 0), 2000);
+      await tester.pumpAndSettle();
+      expect(first, findsNothing);
+
+      // It starts to wait while he is on the second page: he stays there.
+      relay.push(runs(60));
+      await tester.pumpAndSettle();
+      final waits = find.byKey(const ValueKey('card-n1'));
+      expect(waits, findsOneWidget);
+      expect(first, findsNothing);
+      final running = find.byKey(const ValueKey('grid-running-effort'));
+      expect(
+        tester.getBottomLeft(waits).dy,
+        lessThan(tester.getTopLeft(running).dy),
+      );
+      expectNoVerticalScroll(tester);
+
+      relay.push(runs(0));
+      await tester.pumpAndSettle();
+      expect(waits, findsOneWidget);
+      expect(find.byKey(const Key('empty-column')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a running tile stays in its place and says its task', (
     tester,
   ) async {
-    tester.view
-      ..physicalSize = const Size(1600, 900)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final relay = FakeRelay();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildDarkTheme(),
-        home: Scaffold(body: BoardPage(relay: relay)),
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    Json runs(String id, double started, int ago, {String title = 'demo'}) => {
+      ...card(
+        id,
+        column: 'running',
+        status: 'working',
+        title: title,
+        updated: now - ago,
       ),
-    );
-    relay.push(_many(3));
-    await tester.pump();
-    for (final id in ['b0', 'n1', 'r1']) {
-      expect(find.byKey(ValueKey('card-$id')), findsOneWidget);
+      'started': started,
+      'parts': [
+        for (final (state, name) in [('todo', 'Later'), ('working', 'Now')])
+          {'id': '$id-$state', 'title': '$name $id', 'state': state},
+      ],
+    };
+    final relay = await _window(tester, const Size(1280, 900));
+    double top(String id) => tester.getTopLeft(find.byKey(ValueKey(id))).dy;
+    for (final (a, b) in [(200, 7300), (7300, 200)]) {
+      relay.push(
+        boardJson([
+          runs('new', 30, a),
+          runs('old', 10.5, b),
+          runs('mid', 20, 5, title: 'Own title'),
+        ]),
+      );
+      await tester.pump();
+      expect(top('card-old'), lessThan(top('card-mid')));
+      expect(top('card-mid'), lessThan(top('card-new')));
     }
+    Finder within(String id, String text) => find.descendant(
+      of: find.byKey(ValueKey('card-$id')),
+      matching: find.text(text),
+    );
+    expect(within('new', 'Now new'), findsOneWidget);
+    expect(within('new', '2h'), findsOneWidget);
+    expect(within('old', '3m'), findsOneWidget);
+    expect(within('mid', 'demo'), findsOneWidget); // its repo, said once
+    expect(within('mid', 'Now mid'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

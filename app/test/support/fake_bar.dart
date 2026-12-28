@@ -27,6 +27,9 @@ class FakeBar implements AddressBar {
   @override
   void listen(void Function(String address) onMove) => _onMove = onMove;
 
+  @override
+  String title = '';
+
   /// The Back button.
   void back() {
     _at--;

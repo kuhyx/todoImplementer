@@ -31,6 +31,9 @@ external _History get _history;
 @JS('addEventListener')
 external void _on(String event, JSFunction handler);
 
+@JS('document.title')
+external set _title(String name);
+
 @JS('location')
 external _Location get _location;
 
@@ -121,4 +124,7 @@ class _BrowserBar implements AddressBar {
   @override
   void listen(void Function(String address) onMove) =>
       _on('popstate', ((JSAny _) => onMove(current)).toJS);
+
+  @override
+  set title(String name) => _title = name;
 }

@@ -11,6 +11,7 @@ import 'package:crdt_sync_flutter/crdt_sync_flutter.dart'
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rtdb_relay/rtdb_relay.dart' show SignInOutcome;
+import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
@@ -64,6 +65,9 @@ class _AppGateState extends State<AppGate> {
   Timer? _keyRetry;
   Duration _keyWait = kKeyRetryFirst;
 
+  /// The boards the tab's name counts from, on the PC page only.
+  StreamSubscription<Board>? _waits;
+
   /// A session card tapped on the board: the shell shows the Sessions page,
   /// which opens that session's sheet and clears it.
   late final _jump = ValueNotifier<String?>(switch (widget.services.page) {
@@ -81,19 +85,24 @@ class _AppGateState extends State<AppGate> {
   void initState() {
     super.initState();
     widget.address?.wanted.addListener(_wish);
-    if ((widget.services.notes, widget.address) case (
-      final notes?,
-      final address?,
-    )) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => notes.start(address.go),
-      );
+    if (widget.address case final address?) {
+      // After the first frame: the board page's read comes first and counts
+      // for its loader.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.services.notes?.start(address.go);
+        _waits = widget.services.relay.boards().listen(
+          (board) => address.waits(board.waiting),
+          onError: (Object _) {}, // the board page says it
+        );
+      });
     }
   }
 
   @override
   void dispose() {
     _keyRetry?.cancel();
+    unawaited(_waits?.cancel());
     widget.address?.wanted.removeListener(_wish);
     _jump.dispose();
     _card.dispose();

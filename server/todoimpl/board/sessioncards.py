@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.sessions import api, devices, termsession
+from todoimpl.sessions.started import started
 from todoimpl.term import capped, host, needs
 
 if TYPE_CHECKING:
@@ -72,6 +73,7 @@ def card(session: Session, found: Live | None, chains: Chains, *, done: bool = F
         "column": {"working": "running", "done": "done"}.get(what, "needs_you"),
         "current": line,
         "updated": _epoch(session),
+        "started": started((chains.root(session.id) or session).path),  # a handoff keeps its place
         "model": session.model,
         "terminal": found.place.terminal if found is not None else None,
         "attach_command": host.attach_command(found.place.card)

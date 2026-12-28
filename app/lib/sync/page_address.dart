@@ -14,7 +14,13 @@ abstract interface class AddressBar {
   /// Calls [onMove] with the new address on Back, Forward and a hash typed
   /// by hand.
   void listen(void Function(String address) onMove);
+
+  /// The name of the tab, which is also the window's.
+  set title(String name);
 }
+
+/// The page's name while nothing waits for him.
+const kPageTitle = 'todoImplementer';
 
 /// The address of a card's sheet, a session's, and the pages over the shell.
 String cardAddress(String id) => '/#task=$id';
@@ -44,6 +50,17 @@ class PageAddress extends NavigatorObserver {
   /// An address to open: the browser went there and nothing shows it yet.
   /// Every move notifies, also one to the address wanted before.
   final wanted = AddressWish();
+
+  /// The tab's name now.
+  String title = kPageTitle;
+
+  /// Puts how many cards and sessions wait for him in the tab's name, so the
+  /// window says it from behind another one. Set at once and not with the
+  /// next frame: a tab out of view draws none.
+  void waits(int count) {
+    final name = count == 0 ? kPageTitle : '($count) $kPageTitle';
+    if (name != title) bar.title = title = name;
+  }
 
   String _tab = '/';
   final List<Route<dynamic>> _open = [];
