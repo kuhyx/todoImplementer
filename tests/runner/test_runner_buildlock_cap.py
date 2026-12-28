@@ -73,7 +73,8 @@ def test_the_fourth_build_comes_back_with_its_place_and_who_holds_the_slots(
     held = _holders(env, tmp_path)
     done, took = _run(env, "W")
     assert done.returncode == 75
-    assert int(CAP) <= took < int(CAP) + 3
+    # the wrapper adds the cap to bash's SECONDS, which counts whole seconds: up to 1 s of it may be gone
+    assert int(CAP) - 1 < took < int(CAP) + 3
     assert "queued: position 4 of 4" in done.stderr
     assert "run the same command again within 120 s" in done.stderr
     assert "(cargo H0)" in done.stderr
