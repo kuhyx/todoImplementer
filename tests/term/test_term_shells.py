@@ -171,3 +171,26 @@ def test_ed136740_an_answer_to_a_stop_hook_does_not_hide_what_he_was_asked(
 def test_a_refused_prompt_keeps_the_reply_before_it(tmp_path: Path) -> None:
     run = _session(tmp_path, [_user("go"), _reply(PIN), DONE, NOTICE, REFUSED], background=["shell"])
     assert status.read(run, alive=True, now=NOW, screen=lambda: ONE).kind == "needs"
+
+
+CALL = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {}}]}}
+RESULT = {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}}
+
+
+@pytest.mark.parametrize(
+    ("records", "age", "kind"),
+    [
+        ([_reply(PIN), DONE, _fed(DONE_YET), _reply("I'll follow the job."), CALL], 200.0, "needs"),  # his card
+        ([_reply(PIN), CALL], 200.0, "needs"),
+        ([_reply(PIN), CALL], 60.0, "working"),  # a short command
+        ([_reply("The build runs."), CALL], 900.0, "working"),  # it asked him nothing
+        ([_reply(PIN), DONE, _user("I unlocked it"), CALL], 900.0, "working"),  # he did it
+        ([_reply(PIN), CALL, RESULT], 200.0, "working"),  # Claude thinks
+    ],
+)
+def test_ed136740_a_command_that_waits_for_him_is_no_work(
+    tmp_path: Path, records: list[dict[str, Any]], age: float, kind: str
+) -> None:
+    """kuhy, 2026-12-28: "yes" to Needs you when Claude asked him and then sits on one command."""
+    run = _session(tmp_path, [_user("go"), *records], age=age)
+    assert status.read(run, alive=True, now=NOW, screen=lambda: ONE).kind == kind

@@ -17,6 +17,7 @@ This page shows how the board picks `Working` or `Needs you`.
 | `lost` | the board finds no transcript `30` seconds after the start | `Needs you` |
 | `permission` | the pane asks if it may run a command (`DOCS-term-asking.md`) | `Needs you` |
 | `limit` | the turn hit the plan limit | `Paused: plan limit` |
+| `needs` | he owes it a step, and one command runs for `3` minutes | `Needs you` |
 | `working` | no `turn_duration` came since the last prompt | `Working` |
 | `working` | a job or a peer woke Claude, and that turn runs | `Working` |
 | `working` | the transcript grew in the last `10` seconds | `Working` |

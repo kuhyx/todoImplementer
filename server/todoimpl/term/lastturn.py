@@ -174,9 +174,19 @@ def said(records: list[dict[str, Any]]) -> list[str]:
         out += [reply] if reply else []
         reply = ""
         stands = fed and any(h in text for h in STANDS) and not any(h in text for h in REWRITES)
-        if out and not stands:
+        if (out and not stands) or (not fed and _prompt(rec)):  # his own word settles what he was asked before
             return out
     return [*out, reply] if reply else out
+
+
+def on_command(records: list[dict[str, Any]]) -> bool:
+    """Say whether the session sits on a Bash command: its newest chat record is that call, with no result yet."""
+    for rec in records:
+        if rec.get("type") in {"user", "assistant"} and not rec.get("isSidechain"):
+            content = (rec.get("message") or {}).get("content")
+            blocks = content if rec["type"] == "assistant" and isinstance(content, list) else []
+            return any(b.get("type") == "tool_use" and b.get("name") == "Bash" for b in blocks if isinstance(b, dict))
+    return False
 
 
 def last_reply(transcript: str | None, limit: int = 6000) -> str:

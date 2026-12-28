@@ -64,6 +64,9 @@ SHELLS = re.compile(r"·\s*\d+ (?:shells?|monitors?)\s*(?:·|$)")
 # the session, a server it left on never does, and that card must reach him. Of 275 turns a shell woke in the
 # 8 days to 2026-12-24, 4 took longer than this.
 SHELLS_WAIT = 1200.0
+# How long a turn may sit on one command after it asked kuhy for something: then the command waits for him
+# (ed136740-0 asked for his PIN and ran `until grep` for the restarts; kuhy, 2026-12-28: "yes").
+ASKED_WAIT = 180.0
 # What the footer ends with while anything of the session's runs; a tool's own line has it in brackets.
 MANAGE = re.compile(r"·\s*↓ to manage")
 TIMER = "timer"  # hooks/ti_status.py TIMER: it always wakes the session, a shell may not
@@ -153,6 +156,10 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
     quiet = now - mtime
+    if state == "working" and now - lastturn.last_write(path) >= ASKED_WAIT:
+        asked = needs.of(lastturn.once(transcript, lastturn.said))
+        if asked and lastturn.once(transcript, lastturn.on_command):
+            return View("needs", "\n".join(asked)[:TEXT], sid, path)
     if state == "working" or quiet < FRESH:
         return View("working", "", sid, path)
     asked = needs.of(lastturn.once(transcript, lastturn.said))
