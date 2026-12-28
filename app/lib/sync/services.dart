@@ -105,6 +105,8 @@ class AppServices {
     start?.at(LoadStep.device);
     final dev = await deviceId();
 
+    final session =
+        store ?? secureCredentialStore('todoimpl.firebase.credentials');
     final auth = RelayAuth(
       config: config,
       googleToken: ({required serverClientId}) async {
@@ -112,7 +114,7 @@ class AppServices {
         LoadTrack.current?.at(LoadStep.exchange);
         return token;
       },
-      store: store ?? secureCredentialStore('todoimpl.firebase.credentials'),
+      store: session,
     );
     final client = RtdbClient(
       layout: kTodoImplLayout,
@@ -182,6 +184,7 @@ class AppServices {
           ? PhonePush(
               put: (node) =>
                   client.put(fullPath('presence/clients/$dev'), node),
+              login: () => wakeLogin(config, session),
             )
           : null,
     );

@@ -2,11 +2,14 @@
 // one turns the open app to Needs you.
 import 'dart:async';
 
+import 'package:crdt_sync/crdt_sync.dart'
+    show FirebaseCredentials, InMemoryCredentialStore;
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
@@ -27,32 +30,59 @@ void main() {
   var started = false;
   setUp(() => started = false);
 
+  /// The sign-ins app-store got, and whether it takes them.
+  final logins = <Object?>[];
+  Object? Function() takes = () => true;
+  setUp(() {
+    logins.clear();
+    takes = () => true;
+  });
+
   /// `MainActivity.kt` that answers `client` with [client].
-  void native(Object? Function() client) => messenger
-      .setMockMethodCallHandler(_channel, (call) async {
+  void native(Object? Function() client) =>
+      messenger.setMockMethodCallHandler(_channel, (call) async {
         if (call.method == 'tapped') return started;
-        expect(call.method, 'client');
+        if (call.method == 'login') {
+          logins.add(call.arguments);
+          return takes();
+        }
+        if (call.method != 'client') throw MissingPluginException();
         return client();
       });
 
-  Future<void> fromNative(String method) => messenger.handlePlatformMessage(
-    _channel.name,
-    _channel.codec.encodeMethodCall(MethodCall(method)),
-    (_) {},
-  );
-
   tearDown(() => messenger.setMockMethodCallHandler(_channel, null));
 
-  testWidgets('it asks once, registers, and again on a return or new token', (
-    tester,
-  ) async {
+  const config = FirebaseConfig(
+    apiKey: 'k',
+    databaseUrl: 'https://db.test',
+    syncUid: 'u',
+    serverClientId: 's',
+  );
+  const handover = {
+    'api_key': 'k',
+    'database_url': 'https://db.test',
+    'refresh_token': 'r1',
+  };
+  Future<Map<String, String>?> signedIn() async => handover;
+  Json node({required bool notify}) => {
+    'app': '1.2.0',
+    'build': 12,
+    'notify': notify,
+  };
+
+  void leaveAndReturn(WidgetTester tester) => tester.binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+  testWidgets('it asks once, registers, and again on a return', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    var token = 't1';
-    native(() => {'app': '1.2.0', 'build': 12, 'fcm': token});
+    var notify = true;
+    native(() => node(notify: notify));
     final put = <Json>[];
     var asked = 0;
     PhonePush push() => PhonePush(
       put: (node) async => put.add(node),
+      login: signedIn,
       ask: () async => asked++,
     );
     final first = push();
@@ -64,33 +94,95 @@ void main() {
       'app': '1.2.0',
       'build': 12,
       'seen': {'.sv': 'timestamp'},
-      'fcm': 't1',
+      'notify': true,
     });
 
-    token = 't2';
-    await fromNative('token');
+    notify = false; // he turned them off in the settings
+    leaveAndReturn(tester);
     await tester.pump();
-    expect(put.last['fcm'], 't2');
-
-    final before = put.length;
-    tester.binding
-      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    expect(put.length, before + 1);
+    expect(put, hasLength(2));
+    expect(put.last['notify'], isFalse);
 
     await push().start(); // the next start of the app
     expect(asked, 1);
   });
 
-  testWidgets('without a token now, the one the PC knows stays', (
+  testWidgets('app-store gets the sign-in on the start and on each return', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'todoimpl.notify_asked': true});
-    native(() => throw PlatformException(code: 'token'));
+    native(() => node(notify: true));
+    // The links of earlier tests hear the return too: count this one's.
+    final own = {...handover, 'refresh_token': 'r2'};
+    await PhonePush(
+      put: (_) async {},
+      login: () async => own,
+      ask: () async {},
+    ).start();
+    expect(logins, [own]);
+    leaveAndReturn(tester);
+    await tester.pump();
+    expect(logins.where((l) => '$l' == '$own'), hasLength(2));
+  });
+
+  for (final (name, answer) in <(String, Object? Function())>[
+    ('is not there', () => false),
+    ('answers nothing', () => null),
+    ('fails', () => throw PlatformException(code: 'login')),
+  ]) {
+    testWidgets('an app-store that $name leaves the app as it was', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'todoimpl.notify_asked': true});
+      native(() => node(notify: true));
+      takes = answer;
+      final put = <Json>[];
+      await PhonePush(
+        put: (node) async => put.add(node),
+        login: signedIn,
+        ask: () async {},
+      ).start();
+      expect(logins, hasLength(1));
+      expect(put, hasLength(1));
+    });
+  }
+
+  testWidgets('signed out, app-store gets nothing', (tester) async {
+    SharedPreferences.setMockInitialValues({'todoimpl.notify_asked': true});
+    native(() => node(notify: true));
+    final store = InMemoryCredentialStore();
+    final push = PhonePush(
+      put: (_) async {},
+      login: () => wakeLogin(config, store),
+      ask: () async {},
+    );
+    await push.start();
+    expect(logins, isEmpty);
+
+    await store.save(
+      FirebaseCredentials(
+        idToken: 'i',
+        refreshToken: 'r1',
+        expiresAt: DateTime(2027),
+      ),
+    );
+    await push.announce();
+    expect(logins, [handover]);
+  });
+
+  testWidgets('a failed read of the install keeps the node the PC has', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'todoimpl.notify_asked': true});
+    native(() => throw PlatformException(code: 'client'));
     var puts = 0;
-    await PhonePush(put: (_) async => puts++, ask: () async {}).start();
+    await PhonePush(
+      put: (_) async => puts++,
+      login: signedIn,
+      ask: () async {},
+    ).start();
     expect(puts, 0);
+    expect(logins, hasLength(1));
   });
 
   testWidgets('a tap turns the open app to Needs you', (tester) async {
@@ -187,7 +279,11 @@ void main() {
     SharedPreferences.setMockInitialValues({'todoimpl.notify_asked': true});
     started = true;
     native(() => null);
-    final push = PhonePush(put: (_) async {}, ask: () async {});
+    final push = PhonePush(
+      put: (_) async {},
+      login: () async => null,
+      ask: () async {},
+    );
     await push.start(); // before the board page is built
     final (_, _, pc) = await tapped(tester, tap: push.tap);
     pc.complete(Board.fromJson(boardJson([done('a')])));

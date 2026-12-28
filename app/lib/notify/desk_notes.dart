@@ -1,4 +1,4 @@
-/// The PC page's end of the board's pings (DOCS-native-app-relay-fcm.md,
+/// The PC page's end of the board's pings (DOCS-native-app-relay-wake.md,
 /// "Desktop"): a browser notification when a card newly asks kuhy something,
 /// says it is finished, or fails. The page compares the boards it reads, by
 /// the rules of the phone's pings (`server/todoimpl/relay/pinger.py`).

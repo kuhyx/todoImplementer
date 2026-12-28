@@ -4,15 +4,15 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import com.google.firebase.FirebaseApp
-import com.google.firebase.messaging.FirebaseMessaging
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
-import io.flutter.plugin.common.MethodChannel
+import android.util.Log
+import org.json.JSONException
+import org.json.JSONObject
 
-/** The phone's end of the board's pings (DOCS-native-app-relay-fcm.md). */
+/** The phone's end of the board's pings (DOCS-native-app-relay-wake.md). */
 object Push {
     /** Ids are versioned: Android keeps a channel's first settings, so a change means a new id. */
     private const val CHANNEL = "attention_v1"
@@ -25,29 +25,46 @@ object Push {
     @Volatile
     var watched = false
 
-    /** Firebase gave this install a new token while the app runs. */
-    @Volatile
-    var onToken: (() -> Unit)? = null
-
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-    /**
-     * What presence/clients says about this install. `fcm` is null when he turned notifications off or the build has
-     * no Firebase ids; a token Firebase cannot give now is an error, so the one the PC knows stays.
-     */
-    fun client(context: Context, result: MethodChannel.Result) {
+    /** What presence/clients says about this install; `notify` is false while he keeps notifications off. */
+    fun client(context: Context): Map<String, Any?> {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        val node = mapOf("app" to info.versionName, "build" to info.longVersionCode)
-        if (FirebaseApp.getApps(context).isEmpty() || !manager(context).areNotificationsEnabled()) {
-            return result.success(node + ("fcm" to null))
+        return mapOf(
+            "app" to info.versionName,
+            "build" to info.longVersionCode,
+            "notify" to manager(context).areNotificationsEnabled(),
+        )
+    }
+
+    /**
+     * Hands app-store the sign-in it reads the pings with (`api_key`, `database_url`, `refresh_token`). False when
+     * it did not take it: not installed, a version without the service, or signed with another key.
+     */
+    fun login(context: Context, extras: Map<String, String>): Boolean {
+        val service = Intent("com.kuhy.action.LOGIN")
+            .setComponent(ComponentName("com.kuhy.app_store", "com.kuhy.app_store.WakeService"))
+        extras.forEach { (key, value) -> service.putExtra(key, value) }
+        return try {
+            context.startForegroundService(service) != null
+        } catch (e: RuntimeException) { // SecurityException, or Android allows no start now
+            Log.w("TodoImpl", "app-store did not take the sign-in: ${e.javaClass.simpleName}")
+            false
         }
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                result.success(node + ("fcm" to task.result))
-            } else {
-                result.error("token", task.exception?.toString(), null)
-            }
-        }
+    }
+
+    /**
+     * Notes that the ping `data` arrived. Null when it is malformed or not newer than the last one; else whether it
+     * brings news he has not heard of: news itself, or a correction that took the place of news this phone missed.
+     */
+    fun received(context: Context, data: Map<String, String>): Boolean? {
+        val at = data["at"]?.toLongOrNull() ?: return null
+        val seen = context.getSharedPreferences("wake", Context.MODE_PRIVATE)
+        if (at <= seen.getLong("at", 0)) return null
+        val known = seen.getLong("news", 0)
+        val news = data["news"]?.toLongOrNull() ?: 0
+        seen.edit().putLong("at", at).putLong("news", maxOf(known, news)).apply()
+        return data["quiet"] != "1" || news > known
     }
 
     fun clear(context: Context) = manager(context).cancel(ID)
@@ -87,14 +104,19 @@ object Push {
     }
 }
 
-class PushService : FirebaseMessagingService() {
-    override fun onMessageReceived(message: RemoteMessage) {
-        // The PC sends news with high priority and a correction with normal (`relay/fcm.py`).
-        val quiet = message.originalPriority != RemoteMessage.PRIORITY_HIGH
-        if (!Push.watched) Push.show(this, message.data, quiet)
+/** App-store hands over the new state of this app's node (`relay/wake.py`), also while the app is not running. */
+class WakeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != "com.kuhy.action.WAKE") return
+        val data = strings(intent.getStringExtra("data")) ?: return
+        val loud = Push.received(context, data) ?: return
+        if (!Push.watched) Push.show(context, data, quiet = !loud)
     }
 
-    override fun onNewToken(token: String) {
-        Push.onToken?.invoke()
+    private fun strings(json: String?): Map<String, String>? = try {
+        json?.let(::JSONObject)?.let { all -> all.keys().asSequence().associateWith(all::getString) }
+    } catch (e: JSONException) {
+        Log.w("TodoImpl", "a malformed wake-up: ${e.message}")
+        null
     }
 }

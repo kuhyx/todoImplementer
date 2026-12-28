@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- A card that needs him or says it is finished (Push.kt); asked once (lib/notify). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Between kuhy's apps, all signed with one key: app-store wakes this app and takes its sign-in (Push.kt).
+         Both apps declare it, so either may be installed first. -->
+    <permission android:name="com.kuhy.permission.WAKE" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.kuhy.permission.WAKE"/>
     <application
         android:label="TodoImpl"
         android:name="${applicationName}"
@@ -39,13 +43,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service
-            android:name=".PushService"
-            android:exported="false">
+        <receiver
+            android:name=".WakeReceiver"
+            android:exported="true"
+            android:permission="com.kuhy.permission.WAKE">
             <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+                <action android:name="com.kuhy.action.WAKE"/>
             </intent-filter>
-        </service>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -58,6 +63,8 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Push.login starts its service. -->
+        <package android:name="com.kuhy.app_store"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

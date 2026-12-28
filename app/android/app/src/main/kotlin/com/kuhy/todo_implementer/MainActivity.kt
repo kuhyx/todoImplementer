@@ -13,17 +13,16 @@ class MainActivity : FlutterActivity() {
         push = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todoimpl/push").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "client" -> Push.client(this, result)
+                    "client" -> result.success(Push.client(this))
+                    "login" -> result.success(Push.login(this, call.arguments<Map<String, String>>().orEmpty()))
                     "tapped" -> result.success(startedByTap())
                     else -> result.notImplemented()
                 }
             }
-            Push.onToken = { runOnUiThread { channel.invokeMethod("token", null) } }
         }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        Push.onToken = null
         push = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
