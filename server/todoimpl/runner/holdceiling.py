@@ -22,6 +22,7 @@ from pathlib import Path
 from todoimpl.board import state as store
 
 from . import buildlock, buildqueue, buildroom, contention, heavybuild
+from .behind import Behind
 from .company import Company
 from .diskshare import DiskShare
 from .halves import Halves
@@ -112,14 +113,15 @@ class Ceiling:
         halves: Halves | None = None,
         disk: DiskShare | None = None,
         company: Company | None = None,
+        behind: Behind | None = None,
     ) -> None:
         """`sink` is the scheduler: its `bus` (when it has one) tells the holder's card.
 
         `halves` keeps the builds apart on the processor; None leaves them where they are.
-        `company` says how many may run at once.
+        `company` says how many may run at once. `behind` puts what terminal sessions compute behind them.
         """
         self._sink, self.quiet, self._every = sink, quiet, every
-        self._halves, self._disk, self._company = halves, disk, company
+        self._halves, self._disk, self._company, self._behind = halves, disk, company, behind
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
         self._stop = threading.Event()
@@ -173,6 +175,8 @@ class Ceiling:
         for key in [key for key in self._held if key not in live]:
             self._ended(self._held.pop(key))
         used = {(t.seq, t.pid): self._weigh(t, base) for t in held}
+        if self._behind is not None:  # before the halves: they keep what is behind off the builds' cores
+            self._behind.look({pid for pids, _ in used.values() for pid in pids})
         if self._halves is not None:
             # One that fills the PC runs with no other build (`buildroom.whole`): it needs both halves.
             whole = {(t.seq, t.pid) for t in held if buildroom.whole(t)}

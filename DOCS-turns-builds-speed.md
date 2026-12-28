@@ -157,6 +157,28 @@
 - With no live build, the group gets the full PC.
 - The board does this for each group with `cpu.idle` on.
 
+## `behind.py` lets a build go before your own sessions
+
+- You start some `claude` sessions by hand.
+- The PC puts these sessions in the group `app.slice`.
+- That group got `100` times the time of a build.
+- The board has no limit for `app.slice`.
+- One session ran `gitleaks` on 2026-12-28.
+- That took `17.7` of the `24` threads.
+- A build of `11 s` then took `60 s`.
+- The board now checks these sessions next to each build.
+- A command may take two threads for `3 s`.
+- Then the board puts it in the group `todoimplbehind.slice`.
+- That group gets only the time that no one else needs.
+- `halves.py` keeps it off the half of the build.
+- The command runs on, and no one stops it.
+- We timed a build of `17 s` next to `20` full threads.
+- It took `50 s` to `55 s` before.
+- It takes `21 s` to `24 s` now.
+- The board never moves `claude` or your own apps.
+- A moved command can start a build.
+- The board puts that build back in its old group.
+
 ## The board runs `ninja` with no other build
 
 - `cmake` and `ninja` start `26` jobs at once.
