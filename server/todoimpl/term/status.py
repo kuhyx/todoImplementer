@@ -156,9 +156,10 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     if state == "limit":
         return View("limit", reply[:TEXT], sid, path)
     quiet = now - mtime
-    if state == "working" and now - lastturn.last_write(path) >= ASKED_WAIT:
+    if state == "working" and (called := lastturn.once(transcript, lastturn.command_at)):
         asked = needs.of(lastturn.once(transcript, lastturn.said))
-        if asked and lastturn.once(transcript, lastturn.on_command):
+        # from the call, not the file: messages that queue up meanwhile write to it too
+        if asked and now - max(called, lastturn.last_write(path, main=False)) >= ASKED_WAIT:
             return View("needs", "\n".join(asked)[:TEXT], sid, path)
     if state == "working" or quiet < FRESH:
         return View("working", "", sid, path)

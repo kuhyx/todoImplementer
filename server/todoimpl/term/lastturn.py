@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -21,6 +22,7 @@ FEEDBACK = re.compile(r"\A(?:Stop hook feedback|<task-notification>\s*<summary>S
 # further summary than your last reply". Any other sends it back to work or to write the reply again.
 STANDS = ("Are we done now?", "Waiting detected")
 REWRITES = ("gives kuhy manual steps", "Yes, do it now", "yes commit and push")  # may come in the same feedback
+SENT = re.compile(r"\s*(?:<(?!pasted_content)|\[Cross-session)")  # a queued message that he did not type
 REFUSED = "UserPromptSubmit operation blocked by hook"  # the context cap refuses a prompt: no turn starts
 
 
@@ -92,6 +94,14 @@ def _woken(rec: dict[str, Any]) -> bool:
     if (rec.get("origin") or {}).get("kind") not in {None, "human"}:
         return True
     return _text((rec.get("message") or {}).get("content")).lstrip().startswith(NOTICE)
+
+
+def _mid_turn(rec: dict[str, Any]) -> bool:
+    """Say whether kuhy typed this while a turn ran: it still queues, or the turn took it in."""
+    taken = rec.get("attachment") or {}
+    if taken.get("type") == "queued_command":
+        return (taken.get("origin") or {}).get("kind") == "human"
+    return rec.get("operation") == "enqueue" and not SENT.match(str(rec.get("content") or "<"))
 
 
 def turn(records: list[dict[str, Any]]) -> tuple[str, str]:
@@ -169,24 +179,27 @@ def said(records: list[dict[str, Any]]) -> list[str]:
             reply = reply or text
             continue
         fed = rec.get("type") == "user" and not rec.get("isSidechain") and FEEDBACK.match(text) is not None
-        if not (fed or _prompt(rec) or _woken(rec)):
+        his = not fed and (_prompt(rec) or _mid_turn(rec))
+        if not (fed or his or _woken(rec)):
             continue
         out += [reply] if reply else []
         reply = ""
         stands = fed and any(h in text for h in STANDS) and not any(h in text for h in REWRITES)
-        if (out and not stands) or (not fed and _prompt(rec)):  # his own word settles what he was asked before
+        if (out and not stands) or his:  # his own word settles what he was asked before
             return out
     return [*out, reply] if reply else out
 
 
-def on_command(records: list[dict[str, Any]]) -> bool:
-    """Say whether the session sits on a Bash command: its newest chat record is that call, with no result yet."""
+def command_at(records: list[dict[str, Any]]) -> float:
+    """Return when the Bash command the session sits on was called (epoch), 0 when it sits on none."""
     for rec in records:
         if rec.get("type") in {"user", "assistant"} and not rec.get("isSidechain"):
             content = (rec.get("message") or {}).get("content")
             blocks = content if rec["type"] == "assistant" and isinstance(content, list) else []
-            return any(b.get("type") == "tool_use" and b.get("name") == "Bash" for b in blocks if isinstance(b, dict))
-    return False
+            bash = any(b.get("name") == "Bash" for b in blocks if isinstance(b, dict))
+            at = rec.get("timestamp") if bash else None
+            return datetime.fromisoformat(at).timestamp() if at else 0.0
+    return 0.0
 
 
 def last_reply(transcript: str | None, limit: int = 6000) -> str:
@@ -217,8 +230,8 @@ def _state(transcript: str | None) -> str:
         return ""
 
 
-def last_write(transcript: str | None) -> float:
-    """Return when the session or one of its subagents last wrote (epoch), 0 when nothing reads.
+def last_write(transcript: str | None, *, main: bool = True) -> float:
+    """Return when the session (unless not `main`) or a subagent of it last wrote (epoch), 0 when nothing reads.
 
     A background agent writes only its own `<session>/subagents/*.jsonl`: the main transcript stays still
     while it works (52aa4dbd-0 read as finished while its agent fixed the board, 2026-12-14).
@@ -226,7 +239,7 @@ def last_write(transcript: str | None) -> float:
     if not isinstance(transcript, str):
         return 0.0
     path = Path(transcript)
-    files = [path, *path.with_suffix("").joinpath("subagents").glob("*.jsonl")]
+    files = [*([path] if main else []), *path.with_suffix("").joinpath("subagents").glob("*.jsonl")]
     times = []
     for found in files:
         try:

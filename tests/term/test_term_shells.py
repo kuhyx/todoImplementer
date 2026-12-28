@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -173,24 +175,44 @@ def test_a_refused_prompt_keeps_the_reply_before_it(tmp_path: Path) -> None:
     assert status.read(run, alive=True, now=NOW, screen=lambda: ONE).kind == "needs"
 
 
-CALL = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {}}]}}
 RESULT = {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}}
+PEER = {"type": "queue-operation", "operation": "enqueue", "content": '<cross-session-message from="uds:/x">hi'}
+TYPED = {**PEER, "content": "I unlocked it"}
+TAKEN = {"type": "attachment", "attachment": {"type": "queued_command", "origin": {"kind": "human"}}}
+FROM_PEER = {"type": "attachment", "attachment": {"type": "queued_command", "origin": {"kind": "peer"}}}
+
+
+def _call(age: float) -> dict[str, Any]:
+    at = datetime.fromtimestamp(NOW - age, UTC).isoformat()
+    return {"type": "assistant", "timestamp": at, "message": {"content": [{"type": "tool_use", "name": "Bash"}]}}
 
 
 @pytest.mark.parametrize(
-    ("records", "age", "kind"),
+    ("records", "kind"),
     [
-        ([_reply(PIN), DONE, _fed(DONE_YET), _reply("I'll follow the job."), CALL], 200.0, "needs"),  # his card
-        ([_reply(PIN), CALL], 200.0, "needs"),
-        ([_reply(PIN), CALL], 60.0, "working"),  # a short command
-        ([_reply("The build runs."), CALL], 900.0, "working"),  # it asked him nothing
-        ([_reply(PIN), DONE, _user("I unlocked it"), CALL], 900.0, "working"),  # he did it
-        ([_reply(PIN), CALL, RESULT], 200.0, "working"),  # Claude thinks
+        ([_reply(PIN), DONE, _fed(DONE_YET), _reply("I'll follow the job."), _call(200)], "needs"),  # his card
+        ([_reply(PIN), _call(200)], "needs"),
+        ([_reply(PIN), _call(60)], "working"),  # a short command
+        ([_reply("The build runs."), _call(900)], "working"),  # it asked him nothing
+        ([_reply(PIN), DONE, _user("I unlocked it"), _call(900)], "working"),  # he did it
+        ([_reply(PIN), _call(200), RESULT], "working"),  # Claude thinks
+        ([_reply(PIN), _call(500), PEER], "needs"),  # another session wrote to it: the command still waits
+        ([_reply(PIN), _call(500), TYPED], "working"),  # he wrote while the command ran
+        ([_reply(PIN), _call(900), RESULT, TAKEN, _call(500)], "working"),  # and the turn took it in
+        ([_reply(PIN), _call(900), RESULT, FROM_PEER, _call(500)], "needs"),
     ],
 )
 def test_ed136740_a_command_that_waits_for_him_is_no_work(
-    tmp_path: Path, records: list[dict[str, Any]], age: float, kind: str
+    tmp_path: Path, records: list[dict[str, Any]], kind: str
 ) -> None:
     """kuhy, 2026-12-28: "yes" to Needs you when Claude asked him and then sits on one command."""
-    run = _session(tmp_path, [_user("go"), *records], age=age)
+    run = _session(tmp_path, [_user("go"), *records], age=5.0)  # queued messages keep the file fresh
     assert status.read(run, alive=True, now=NOW, screen=lambda: ONE).kind == kind
+
+
+def test_an_agent_at_work_keeps_the_command_working(tmp_path: Path) -> None:
+    run = _session(tmp_path, [_user("go"), _reply(PIN), _call(500)])
+    (agents := tmp_path / "t" / "subagents").mkdir(parents=True)
+    (agents / "a.jsonl").write_text("{}\n")
+    os.utime(agents / "a.jsonl", (NOW - 20, NOW - 20))
+    assert status.read(run, alive=True, now=NOW, screen=lambda: ONE).kind == "working"
