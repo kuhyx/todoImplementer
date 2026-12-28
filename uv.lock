@@ -1020,8 +1020,8 @@ wheels = [
 
 [[package]]
 name = "rtdb-relay"
-version = "0.2.3"
-source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.6#f79cc72f6e1b16f09e9bcd11d505825b9f2964c3" }
+version = "0.3.1"
+source = { git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.3.1#73ed0e2475bd953c63a2a223adc37ae62ceaad19" }
 dependencies = [
     { name = "crdt-sync" },
     { name = "httpx" },
@@ -1083,7 +1083,6 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "crdt-sync" },
-    { name = "cryptography" },
     { name = "httpx" },
     { name = "msgspec" },
     { name = "pillow" },
@@ -1106,11 +1105,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "crdt-sync", git = "https://github.com/kuhyx/utils?subdirectory=crdt-sync&rev=crdt-sync-v0.11.1" },
-    { name = "cryptography", specifier = "==51.0.1" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "pillow", specifier = "==13.0.0" },
-    { name = "rtdb-relay", git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.2.6" },
+    { name = "rtdb-relay", git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.3.1" },
 ]
 
 [package.metadata.requires-dev]
