@@ -25,7 +25,8 @@ Kinds, the first that fits wins:
   And a session the context cap ended, until the one that continues it starts (`capped.pending`).
 - `permission`: a `permission_prompt` notification came after the last transcript write, and the pane still
   shows the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
-- `needs`: the turn ended and its last reply hands kuhy work (`needs.lines`), or his No at a permission prompt
+- `needs`: the turn ended and its last reply hands kuhy work (`needs.of`; an answer to a Stop hook does not
+  hide the reply before it, `lastturn.said`: ed136740-0, 2026-12-28), or his No at a permission prompt
   ended it: Claude stops there and waits for his word (seen on 2.1.358, 2026-12-24).
 - `finished`: the turn ended with nothing for him.
 """
@@ -154,7 +155,8 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
     quiet = now - mtime
     if state == "working" or quiet < FRESH:
         return View("working", "", sid, path)
-    asks = state != "settled" or bool(needs.lines(reply))
+    asked = needs.of(lastturn.once(transcript, lastturn.said))
+    asks = state != "settled" or bool(asked)
     if screen is not None and at_work(term.get("background"), screen(), asks=asks, quiet=quiet):
         return View("working", "", sid, path)
     if state == "declined":
@@ -163,7 +165,7 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("working", "", sid, path)
     if screen is not None and now - float(term.get("ended_at") or now) > STARTUP:
         return _blocked(screen(), sid, path)  # a SessionStart would have dropped `ended_at`
-    return settled(reply, sid, path)
+    return settled(reply, asked, sid, path)
 
 
 def _unwritten(run_dir: Path, term: dict[str, Any], now: float, screen: Callable[[], str] | None) -> View:
@@ -226,9 +228,8 @@ def shown(screen: str) -> str:
     return "\n".join(kept)[-TEXT:]
 
 
-def settled(reply: str, sid: str | None, path: str | None) -> View:
-    """Return the view of a turn that ended: needs when its reply hands kuhy work, else finished."""
-    found = needs.lines(reply)
-    if found:
-        return View("needs", "\n".join(found)[:TEXT], sid, path)
+def settled(reply: str, asked: list[str], sid: str | None, path: str | None) -> View:
+    """Return the view of a turn that ended: needs when it handed kuhy work (`needs.of`), else finished."""
+    if asked:
+        return View("needs", "\n".join(asked)[:TEXT], sid, path)
     return View("finished", reply[-TEXT:], sid, path)

@@ -23,7 +23,7 @@ This page shows how the board picks `Working` or `Needs you`.
 | `working` | an agent still runs | `Working` |
 | `working` | a shell still runs, or a `timer` waits | `Working` |
 | `working` | a new session picks up the work (`capped.pending`) | `Working` |
-| `needs` | the turn is done, and its last words give him work | `Needs you` |
+| `needs` | the turn is done, and its last words to him give him work | `Needs you` |
 | `finished` | the turn is done, and it gives him no work | `Says done` |
 
 - For `blocked` and `lost`, the card shows the text of the pane.
@@ -51,4 +51,14 @@ This page shows how the board picks `Working` or `Needs you`.
 - A `Stop` hook that makes the turn go on keeps the card at `Working`.
 - A handoff in the same pane keeps it there too.
 - `term/needs.py` reads his work out of the last words.
+- A `Stop` hook can ask Claude `Are we done now?`.
+- Claude then writes its last words to the hook.
+- So the board reads the words before them too (`lastturn.said`).
+- `ed136740-0` asked him for his `PIN` on `2026-12-28`.
+- Then it told the hook `when he unlocks it`.
+- The card showed `Working` for `14` minutes.
+- A hook can make Claude write the steps again.
+- Then the board reads just the new steps.
+- Claude can also write `nothing you need to do`.
+- Then the board drops the old steps.
 - We took its rules from `~/.claude/hooks/manual_steps_stop.py`.

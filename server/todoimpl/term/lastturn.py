@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +16,11 @@ if TYPE_CHECKING:
 TAIL = 4 << 20  # bytes of the transcript read back from its end
 INTERRUPTED = "[Request interrupted by user for tool use]"
 NOTICE = "<task-notification"  # a background task that ended: Claude Code prompts the session with it
+FEEDBACK = re.compile(r"\A(?:Stop hook feedback|<task-notification>\s*<summary>Stop hook feedback</summary>)")
+# The Stop hooks of ~/.claude/hooks that only ask how it stands: Claude answers them, not kuhy, and one says "no
+# further summary than your last reply". Any other sends it back to work or to write the reply again.
+STANDS = ("Are we done now?", "Waiting detected")
+REWRITES = ("gives kuhy manual steps", "Yes, do it now", "yes commit and push")  # may come in the same feedback
 REFUSED = "UserPromptSubmit operation blocked by hook"  # the context cap refuses a prompt: no turn starts
 
 
@@ -146,6 +152,31 @@ def _last_reply(records: list[dict[str, Any]]) -> str:
         if main and (text := _text((rec.get("message") or {}).get("content")).strip()):
             return text
     return ""
+
+
+def said(records: list[dict[str, Any]]) -> list[str]:
+    """Return what the session last told kuhy, newest first: its last reply, and each one a Stop hook asked about.
+
+    ed136740-0 asked for his PIN, "Are we done now?" got "the job starts when he unlocks it", and the card read
+    that alone: Working (kuhy, 2026-12-28, "it is acutlaly waiting for me"). Of 2,137 turn ends in the week to
+    that day, 48 cards at rest hid what he was asked so.
+    """
+    out: list[str] = []
+    reply = ""
+    for rec in records:
+        text = _text((rec.get("message") or {}).get("content")).strip()
+        if rec.get("type") == "assistant" and not rec.get("isSidechain") and not rec.get("isApiErrorMessage"):
+            reply = reply or text
+            continue
+        fed = rec.get("type") == "user" and not rec.get("isSidechain") and FEEDBACK.match(text) is not None
+        if not (fed or _prompt(rec) or _woken(rec)):
+            continue
+        out += [reply] if reply else []
+        reply = ""
+        stands = fed and any(h in text for h in STANDS) and not any(h in text for h in REWRITES)
+        if out and not stands:
+            return out
+    return [*out, reply] if reply else out
 
 
 def last_reply(transcript: str | None, limit: int = 6000) -> str:
