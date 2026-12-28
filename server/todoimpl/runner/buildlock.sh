@@ -89,6 +89,8 @@ in_gate() {
 # resolves and unpacks packages and compiles nothing (8c36dae9). `dart format` is one short process that only
 # parses: two files, a second of work, stood 40th of 49. The Android SDK's own java tools (SDKTOOLS) download
 # or read packages: one fetched system image held a slot for 67 s (d17fae27). ASKS only print facts (556f758b).
+# `ninja -t <subtool>` builds nothing: CMake runs `-t recompact` and `-t restat` each time it writes a build, a
+# few ms each, and a wsg-grabber deploy stood 2 min for the two (2026-12-28).
 is_light() {
 	[[ "${1##*/} ${*:2:3} " =~ $ASKS ]] && return 0
 	[[ "${1##*/}" == java && " $* " =~ $SDKTOOLS ]] && return 0
@@ -99,6 +101,7 @@ is_light() {
 	[[ "${1##*/}" =~ ^(flutter|dart)$ && "${2:-} ${3:-}" == "pub get" ]] && return 0
 	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ && "${3:-} ${4:-}" == "pub get" ]] && return 0
 	[[ "${1##*/}" == uv && "$FETCHES" == *" ${2:-} "* ]] && return 0
+	[[ "${1##*/}" == ninja && " ${*:2}" == *" -t"* ]] && return 0
 	[[ "${1##*/}" == uv && "${2:-}" == run ]] || return 1
 	shift 2
 	while (($#)); do

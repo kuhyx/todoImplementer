@@ -28,7 +28,7 @@ def busy(tmp_path: Path) -> Iterator[dict[str, str]]:
     buildlock.ensure(base)
     fakebin = tmp_path / "fakebin"
     fakebin.mkdir()
-    for tool in ("uv", "flutter", "dart", "java", "fvm", "cargo"):
+    for tool in ("uv", "flutter", "dart", "java", "fvm", "cargo", "ninja"):
         executable(fakebin / tool, f'#!/bin/bash\necho "{tool} $* held=${{TODOIMPL_BUILD_LOCK_HELD:-0}}"\n')
     (base / buildlock.HOLDER).write_text("card-x (godot --import) since 12:00")
     with (base / buildlock.LOCK).open("a") as lock:
@@ -124,6 +124,30 @@ def test_556f758b_a_question_about_the_tools_holds_no_slot(busy: dict[str, str],
     done = _wrap(argv, busy, 5)
     assert done.returncode == 0
     assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["ninja", "-C", "build/linux/x64/release", "-t", "recompact"],
+        ["ninja", "-C", "build/linux/x64/release", "-t", "restat", "build.ninja"],
+        ["ninja", "-tcompdb"],
+    ],
+)
+def test_a_ninja_subtool_holds_no_slot(busy: dict[str, str], argv: list[str]) -> None:
+    """CMake runs two of them each time it writes a build: a wsg-grabber deploy stood 2 min for them."""
+    done = _wrap(argv, busy, 5)
+    assert done.returncode == 0
+    assert done.stdout == f"{' '.join(argv)} held=0\n"
+
+
+@WAITS
+@pytest.mark.parametrize(
+    "argv", [["ninja"], ["ninja", "-C", "build-tools", "test"], ["ninja", "-j4", "all-t"]]
+)
+def test_a_ninja_build_still_waits(busy: dict[str, str], argv: list[str]) -> None:
+    with pytest.raises(subprocess.TimeoutExpired):
+        _wrap(argv, busy, 1.5)
 
 
 def test_8c36dae9_a_dart_format_holds_no_slot(busy: dict[str, str]) -> None:

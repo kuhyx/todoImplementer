@@ -88,6 +88,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
 - `flutter|dart pub get` skips it too (also after `fvm`): it fetches packages and compiles nothing. One was
   26th of 29 in the queue (8c36dae9).
 - `dart format` skips it as `ruff format` does (8c36dae9).
+- `ninja -t` skips it too. It builds nothing and ends at once.
+  `cmake` runs it twice for each build.
 - `sdkmanager`, `avdmanager` and `apkanalyzer` skip it too (`SDKTOOLS`). They get or read files.
   They build no code. One held a slot for more than a minute.
 - Only the wrapper's bash holds the lock fds; the tool runs without them (in the background, so the wrapper hears
