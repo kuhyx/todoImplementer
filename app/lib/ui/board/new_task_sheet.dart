@@ -11,11 +11,15 @@ import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/model/sent_tasks.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
+import 'package:todo_implementer/ui/board/last_repo.dart';
 import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/new_task_text.dart';
@@ -33,6 +37,7 @@ class NewTaskSheet extends StatefulWidget {
     required this.relay,
     required this.onError,
     this.repo,
+    this.shares,
     super.key,
   });
 
@@ -48,18 +53,25 @@ class NewTaskSheet extends StatefulWidget {
   /// Preselected repo (the board's repo filter): counts as picked.
   final String? repo;
 
+  /// What other apps share: the page takes it into its box, also while open.
+  final ShareIn? shares;
+
   @override
   State<NewTaskSheet> createState() => _NewTaskSheetState();
 }
 
 class _NewTaskSheetState extends State<NewTaskSheet> {
   final _body = TextEditingController();
+  final _focus = FocusNode();
   late final _images = ImageAttach(_body);
   late RepoScope? _scope = widget.repo == null ? null : RepoScope.some;
   late final Set<String> _picked = {?widget.repo};
   late bool _open = widget.repo == null;
   LoadSteps? _load;
   RelayFailed? _failure;
+
+  /// What the PC said to each task sent from this page.
+  final List<Json> _answers = [];
   late final _draft = DraftKeeper(
     _body,
     _images,
@@ -74,19 +86,66 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   @override
   void initState() {
     super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
     // A refused send, a close or a killed app left this draft (T2493).
-    unawaited(
-      _draft.start(
-        (d) => setState(() {
-          _body.text = d.text;
-          _scope = d.scope;
-          _picked
-            ..clear()
-            ..addAll(d.picked);
-          _open = d.open;
-        }),
-      ),
+    await _draft.start(
+      (d) => setState(() {
+        _body.text = d.text;
+        _scope = d.scope;
+        _picked
+          ..clear()
+          ..addAll(d.picked);
+        _open = d.open;
+      }),
     );
+    if (!mounted) return;
+    widget.shares?.addListener(_takeShared);
+    await _takeShared();
+  }
+
+  /// Adds what other apps shared after what the box holds, picks the last
+  /// used repo when none is picked, and puts the cursor in the box. While a
+  /// task is going out the share waits: for this page if the send is refused,
+  /// else for the next one.
+  Future<void> _takeShared() async {
+    final shares = widget.shares;
+    if (_load != null || shares == null || !shares.waits) return;
+    final got = shares.take();
+    for (final text in [for (final s in got) s.text.trim()]) {
+      if (text.isEmpty) continue;
+      final held = _body.text.trimRight();
+      final all = held.isEmpty ? text : '$held\n$text';
+      _body.value = TextEditingValue(
+        text: all,
+        selection: TextSelection.collapsed(offset: all.length),
+      );
+    }
+    for (final (name, bytes) in [for (final s in got) ...s.files]) {
+      await _images.addFile(bytes, name);
+      if (!mounted) return;
+    }
+    if (got.any((s) => s.unread)) _images.refuse(ImageProblem.unavailable);
+    final last = await lastRepo();
+    if (!mounted) return;
+    _pick(() {
+      if (_scope != null || last == null || !widget.repos.contains(last)) {
+        return; // the draw below still sees the new text
+      }
+      _scope = RepoScope.some;
+      _picked.add(last);
+      _open = false;
+    });
+    if (_focus.hasFocus) {
+      // Android closed the keyboard when he left the app, and only a new
+      // focus opens it again.
+      _focus.unfocus();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    _focus.requestFocus();
   }
 
   /// Picks changed: [change] runs, then the draft keeps them.
@@ -97,9 +156,11 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
 
   @override
   void dispose() {
+    widget.shares?.removeListener(_takeShared);
     _draft.dispose();
     _images.dispose();
     _body.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -120,6 +181,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       _failure = null;
     });
     await load.run(_add);
+    if (mounted) await _takeShared();
   }
 
   Future<void> _add() async {
@@ -145,8 +207,12 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
         });
         return;
       }
+      if (out case RelayOk(:final data)) _answers.add(data);
       // Sent: a retry after a later refusal must not send it twice.
-      if (repo != null) _pick(() => _picked.remove(repo));
+      if (repo != null) {
+        _pick(() => _picked.remove(repo));
+        unawaited(keepLastRepo(repo));
+      }
     }
     if (failed != null) {
       if (!mounted) return;
@@ -158,7 +224,8 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     }
     await _draft.finish();
     if (!mounted) return;
-    await Navigator.of(context).maybePop();
+    await Navigator.of(context)
+        .maybePop(SentTasks(_answers, manual: title.startsWith(kManualTitle)));
   }
 
   Widget _send(bool ok) => Row(
@@ -183,8 +250,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
         newTaskValid(_body.text) && _targets().isNotEmpty && _load == null;
     return Scaffold(
       appBar: AppBar(leading: const CloseButton()),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(
+      // The send row stays above the navigation bar.
+      body: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,
@@ -217,6 +286,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                 child: TextField(
                   key: const Key('nt-body'),
                   controller: _body,
+                  focusNode: _focus,
                   contentInsertionConfiguration: _images.paste,
                   onChanged: (_) => setState(() {}),
                   onTap: () {

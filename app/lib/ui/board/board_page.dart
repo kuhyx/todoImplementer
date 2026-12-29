@@ -17,6 +17,7 @@ import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
+import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/backup_banner.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
@@ -25,7 +26,7 @@ import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
-import 'package:todo_implementer/ui/board/new_task_sheet.dart';
+import 'package:todo_implementer/ui/board/new_task_door.dart';
 import 'package:todo_implementer/ui/board/notes_banner.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
@@ -53,6 +54,7 @@ class BoardPage extends StatefulWidget {
     this.onSession,
     this.openCard,
     this.needsYou,
+    this.shares,
     this.notes,
     this.onGateway,
     this.header,
@@ -70,6 +72,9 @@ class BoardPage extends StatefulWidget {
   /// A tap on the notification: reads the board as it is now, turns to the
   /// Needs you column and, when one card alone waits, opens it.
   final AttentionTap? needsYou;
+
+  /// What other apps share: opens the new task form with it.
+  final ShareIn? shares;
 
   /// The PC page's notifications: a banner asks for them once.
   final DeskNotes? notes;
@@ -124,6 +129,16 @@ class _BoardPageState extends State<BoardPage> {
   /// twice.
   Timer? _minute;
 
+  /// The new task form.
+  late final _door = NewTaskDoor(
+    context: context,
+    relay: widget.relay,
+    shares: widget.shares,
+    board: () => _live.value,
+    onError: _record,
+    openCard: _open,
+  );
+
   /// Cards whose Done manually tap the PC's board does not show yet.
   Set<String> _doneNow = {};
 
@@ -133,6 +148,7 @@ class _BoardPageState extends State<BoardPage> {
     _boards = _wait.follow(widget.relay.boards()).listen((b) {
       _live.value = b;
       if (_shown) setState(() {});
+      _door.shared();
     });
     _usageSub = widget.usage?.listen((u) {
       _usage = u;
@@ -143,6 +159,10 @@ class _BoardPageState extends State<BoardPage> {
     });
     widget.openCard?.addListener(_wanted);
     widget.needsYou?.addListener(_needsYou);
+    if (widget.shares case final shares?) {
+      shares.addListener(_door.shared);
+      unawaited(shares.start());
+    }
     if (widget.needsYou != null) scheduleMicrotask(_needsYou);
   }
 
@@ -157,6 +177,7 @@ class _BoardPageState extends State<BoardPage> {
     _minute?.cancel();
     widget.openCard?.removeListener(_wanted);
     widget.needsYou?.removeListener(_needsYou);
+    widget.shares?.removeListener(_door.shared);
     unawaited(_boards?.cancel());
     unawaited(_usageSub?.cancel());
     _live.dispose();
@@ -264,21 +285,6 @@ class _BoardPageState extends State<BoardPage> {
     ),
   );
 
-  // The whole screen (T2349): a pushed full-screen route, not a half sheet.
-  void _newTask(Board board) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => NewTaskSheet(
-        repos: board.repos,
-        relay: widget.relay,
-        onError: _record,
-        repo: const {'', yours, suggested}.contains(_state.repo)
-            ? null
-            : _state.repo,
-      ),
-    ),
-  );
-
   Widget _column(ColumnView v, {int? columns}) => v.total == 0
       ? Center(
           child: Icon(
@@ -367,7 +373,11 @@ class _BoardPageState extends State<BoardPage> {
             board: board,
             state: _state,
             onChanged: (s) => setState(() => _state = s),
-            onNewTask: () => _newTask(board),
+            onNewTask: () => _door.open(
+              repo: const {'', yours, suggested}.contains(_state.repo)
+                  ? null
+                  : _state.repo,
+            ),
           ),
           ColumnTabs(
             view: view,

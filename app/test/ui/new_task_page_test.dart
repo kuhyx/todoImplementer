@@ -92,6 +92,18 @@ void main() {
     expect(_key('nt-title'), findsNothing); // T2350
   });
 
+  testWidgets('the send row stays above the navigation bar (7b9fab48-1)', (
+    tester,
+  ) async {
+    await _open(tester);
+    final view = tester.view;
+    final bar =
+        (view.physicalSize.height - view.padding.bottom) /
+        view.devicePixelRatio;
+    expect(view.padding.bottom, greaterThan(0));
+    expect(tester.getRect(_key('nt-send')).bottom, lessThanOrEqualTo(bar));
+  });
+
   testWidgets('[T2351] picking one repo folds the chooser; tap reopens', (
     tester,
   ) async {

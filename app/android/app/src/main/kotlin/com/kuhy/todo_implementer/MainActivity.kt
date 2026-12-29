@@ -1,15 +1,29 @@
 package com.kuhy.todo_implementer
 
 import android.content.Intent
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var push: MethodChannel? = null
+    private val share = Share(this)
+
+    /** A restored activity still holds the intent it began with: that share was taken then. */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) share.received(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onDestroy() {
+        share.close()
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        share.connect(flutterEngine.dartExecutor.binaryMessenger)
         push = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todoimpl/push").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -24,6 +38,7 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         push = null
+        share.disconnect()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -38,6 +53,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Push.TAP, false)) push?.invokeMethod("tap", null)
+        share.received(intent)
     }
 
     /** He looks at the board: what the notification said is on the screen. */

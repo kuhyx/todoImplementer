@@ -84,6 +84,26 @@ You add a task on a page of its own (`T2349` to `T2352`):
 - One text box holds the note, and its first line names it.
 - One row holds the image buttons, the images and send.
 
+### The app tells you where a task went
+
+- A repo has one card. A new task joins that card.
+- The board names the card after you send (`ui/board/new_task_door.dart`).
+- The board also tells you if Claude has the task.
+- You tap the button to see the card.
+- A search finds the card by the name of the task.
+- The card shows the count of tasks left.
+
+### You share an image into a new task
+
+- You can share an image or a text to the app.
+- The new task page then shows it (`sync/share_in.dart`, `Share.kt`).
+- The page picks the last repo you sent a task to.
+- You can start to type at once.
+- The page keeps a task you did not send.
+- It adds the share after that task.
+
+### The week graph shows what comes next
+
 The week graph also shows what comes next (`usage/forecast.py`; kuhy, 2026-12-24).
 It learns how much each hour of the day takes.
 It then adds the pace of the last hours and the sessions at work.

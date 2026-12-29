@@ -25,6 +25,7 @@ import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/snap_reader.dart';
 import 'package:todo_implementer/sync/step_client.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
@@ -58,6 +59,7 @@ class AppServices {
     this.page,
     this.push,
     this.notes,
+    this.shares,
   });
 
   /// The bundle of a page the server served (the PC window): this origin's
@@ -187,6 +189,9 @@ class AppServices {
               login: () => wakeLogin(config, session),
             )
           : null,
+      shares: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? ShareIn()
+          : null,
     );
   }
 
@@ -210,6 +215,9 @@ class AppServices {
 
   /// Registers the phone for the board's pings (null: not on Android).
   final PhonePush? push;
+
+  /// What other apps share into a new task (null: not on Android).
+  final ShareIn? shares;
 
   /// Raises the PC page's notifications (null: not in a browser that can).
   final DeskNotes? notes;

@@ -76,7 +76,9 @@ const _priorityRank = {
 };
 
 /// The texts of a tile a search looks in: a card's title, repo, id, last words
-/// and question; a session's title, project and last words.
+/// and question, and the titles of its parts (a repo has one card, so a task
+/// is found by its own words, kuhy, 2026-12-29); a session's title, project
+/// and last words.
 List<String?> searchTexts(BoardTile t) => switch (t) {
   (:final card?, session: _) => [
     card.title,
@@ -85,6 +87,7 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
     card.current,
     card.needs?.text,
     if (card.suggested) 'suggested by the Activity app',
+    for (final p in card.parts) p.title,
   ],
   (card: _, :final session?) => [
     session.title,
@@ -221,6 +224,7 @@ class ColumnView {
 
 /// The line under a card's title: its repo, or the task it is on when the
 /// title is the repo's name already (kuhy, 2026-12-28); else its last words.
+/// With more tasks still open, their number comes first.
 String cardLine(TaskCard c) {
   final repo = c.repo?.split('/').last ?? '';
   if (repo.isEmpty || repo.toLowerCase() != c.title.toLowerCase()) return repo;
@@ -228,7 +232,15 @@ String cardLine(TaskCard c) {
       c.parts.where((p) => p.state == 'working').firstOrNull ??
       c.parts.where((p) => !{'held', 'done'}.contains(p.state)).firstOrNull ??
       c.parts.lastOrNull;
-  return [part?.title ?? '', c.current, repo].firstWhere((t) => t.isNotEmpty);
+  final left = c.parts
+      .where((p) => !{'held', 'done', 'built'}.contains(p.state))
+      .length;
+  final line = [
+    part?.title ?? '',
+    c.current,
+    repo,
+  ].firstWhere((t) => t.isNotEmpty);
+  return left > 1 ? '$left tasks: $line' : line;
 }
 
 /// Every column with its filtered tiles in order: the picked sort, but

@@ -7,6 +7,9 @@ import 'dart:convert';
 /// The schema's title cap.
 const kMaxTitle = 200;
 
+/// How the title of work for kuhy himself starts (the server's `is_manual`).
+const kManualTitle = 'MANUAL WORK REQUIRED:';
+
 /// A note's cap: 15 KB of UTF-8, the server's `notesize.MAX_BYTES` (T2647).
 const kMaxNoteBytes = 15 * 1024;
 

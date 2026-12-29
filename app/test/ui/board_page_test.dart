@@ -173,11 +173,11 @@ void main() {
       of: find.byKey(ValueKey('card-$id')),
       matching: find.text(text),
     );
-    expect(within('new', 'Now new'), findsOneWidget);
+    expect(within('new', '2 tasks: Now new'), findsOneWidget);
     expect(within('new', '2h'), findsOneWidget);
     expect(within('old', '3m'), findsOneWidget);
     expect(within('mid', 'demo'), findsOneWidget); // its repo, said once
-    expect(within('mid', 'Now mid'), findsNothing);
+    expect(within('mid', '2 tasks: Now mid'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
