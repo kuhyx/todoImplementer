@@ -8,6 +8,7 @@ import pytest
 import sessfix as fx
 from contract_lib import validate
 from sessrunner import FakeRunner
+from todoimpl.board import sessioncards
 from todoimpl.sessions import api, live, where
 from todoimpl.term import host
 
@@ -170,3 +171,19 @@ def test_b6f1e5cb_a_row_carries_the_prompt_its_claude_waits_at_in_the_boards_pan
     shown = {k: v for k, v in (row["asking"] or {}).items() if k != "id"}
     assert shown == ({"command": "rm -rf /tmp/x", "reason": "It removes files."} if asks else {})
     validate("sessions", row, "session")
+
+
+def test_21b9c44a_a_test_session_is_in_no_list_and_on_no_board_yet_its_id_is_known(
+    sysroot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The notifications compare the board's cards, so a session that is none sends none."""
+    monkeypatch.setenv("TODOIMPL_HOME", str(tmp_path / "runs"))
+    records = fx.session("NEEDS ACTION: approve")
+    for record in records:
+        if "cwd" in record:
+            record["cwd"] = str(tmp_path / "runs" / api.TESTS / "allow")
+    fx.write(fx.projects_dir(sysroot), records)
+    assert _get()[1]["sessions"] == []
+    assert sessioncards.cards() == []
+    assert api.board_sessions()[:2] == ([], [])
+    assert api.find(fx.SID) is not None

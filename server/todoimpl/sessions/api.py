@@ -14,9 +14,10 @@ import os
 import time
 import uuid
 from datetime import UTC, datetime
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from todoimpl.board.state import run_root
 from todoimpl.sessions import devices, live, movable, phonestore, sendguard, where
 from todoimpl.sessions.chain import Chains
 from todoimpl.sessions.markstore import read_marks
@@ -27,8 +28,6 @@ from todoimpl.term import asking, doneword
 from todoimpl.tokens_api import paths
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from todoimpl.sessions.commands import CommandRunner
 
 __all__ = [
@@ -59,6 +58,16 @@ _GROUP = {"needs_action": 0, "question": 1, "untagged": 2, "running": 3}
 _DONE_GROUP = len(_GROUP)
 # `abandoned`: its claude is gone and its last turn never finished (sessions/live.py)
 _DONE_STATUSES = frozenset({"done", "continuing", live.ABANDONED})
+TESTS = "test-sessions"  # the folder of the run root where a card's agent starts a session only to test the board
+
+
+def throwaway(session: Session) -> bool:
+    """Say whether a session is only a test: no list, board or notification may show it, yet `find` knows it.
+
+    21b9c44a-0, 2026-12-29: one asked kuhy to allow its `rm` ("I get confused them with real cards").
+    """
+    root, cwd = run_root() / TESTS, Path(session.cwd)
+    return cwd == root or root in cwd.parents
 
 
 def _closed(session: Session, mark: dict[str, Any] | None) -> bool:
@@ -280,7 +289,8 @@ def listing(runner: CommandRunner) -> dict[str, Any]:
     marks = read_marks(marks_path())
     chains = Chains(view.sessions)
     ctx = sendguard.context(view.live, view.rows)
-    rows = _ordered([_row(runner, s, marks.get(s.id), chains, ctx) for s in view.sessions.values()])
+    listed = [s for s in view.sessions.values() if not throwaway(s)]
+    rows = _ordered([_row(runner, s, marks.get(s.id), chains, ctx) for s in listed])
     elapsed = (time.perf_counter() - started) * 1000
     return {"sessions": rows, "scanned": view.scanned, "scan_ms": round(elapsed, 1)}
 
@@ -317,6 +327,8 @@ def board_sessions() -> tuple[list[Session], list[Session], Chains]:
     done: list[Session] = []
     horizon_ns = time.time_ns() - DONE_DAYS * 86_400 * 1_000_000_000
     for s in view.sessions.values():
+        if throwaway(s):
+            continue
         if not _closed(s, marks.get(s.id)) or phonestore.waiting(view.rows.get(s.id)):
             shown.append(s)
         elif s.mtime_ns >= horizon_ns and chains.continued_by(s.id) is None:

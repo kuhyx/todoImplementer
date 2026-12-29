@@ -11,6 +11,9 @@ Split out of `DOCS-term.md` (cards as terminal sessions).
   - he closed it (Done, a `done` tag, or `yes we are done` as its last prompt): Done, in the Done column.
     Done shows the ones of the last 7 days, at most 100. A chain of handoffs shows once, as its newest session.
 - A board card's own session never shows here: its cwd is in the run root, or it runs in a `ti-<card>` pane.
+- The board and the app skip a test session. The phone gets no note of it.
+  You start a test in `~/.cache/todoImplementer/test-sessions`.
+  The server still finds it by its `id`.
 - `board/sessioncards.py` builds them into `sessions` of `/api/board` (`$defs/session_card`).
 - `sessions/where.py` tells where each claude runs from its parent chain in `/proc`:
   a pane of the board's tmux, or his terminal ("Terminator", "ssh", ...).

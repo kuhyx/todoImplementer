@@ -50,6 +50,9 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - **One server-computed status per task.** The page never computes status; actions are offered only when they can
   succeed and a disabled one carries its reason. A change shows within 100 ms; a wait of 1 s or more shows
   `LoadProgress`: the bar, the step that runs, how many steps, the time so far (`DOCS-page-load.md`).
+- **A test never shows on kuhy's board or phone** (kuhy, 2026-12-29: "I get confused them with real cards"). Start a
+  throwaway `claude` only in `~/.cache/todoImplementer/test-sessions/<name>`: the board, the app and the notifications
+  skip that folder. Never make a test note or card in his real todo app. Delete the test when its check is done.
 - Markdown: only `README.md`, `CLAUDE*.md`, `DOCS*.md`. Tasks live in the todo app, never in a TODO file.
 - Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
   plus `httpx`, `crdt-sync` and `rtdb_relay` for the relay worker (kuhy,
