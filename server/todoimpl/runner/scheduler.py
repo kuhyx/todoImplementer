@@ -105,6 +105,7 @@ class Scheduler(Engine):
     foldable = foldguard.foldable  # the repo's notes become one: may they now (21b9c44a-0)
     send_parts = partsend.send_parts  # Start: the parts its terminal session never saw
     send_new = partsend.send_new  # ...and those written in the todo app, by themselves
+    send_now = partsend.send_now  # ...and the one a form of the board just wrote
     rekey = foldguard.rekey  # ...and the new keys of the parts that moved
 
     def mark(self, card: str, key: str, value: dict[str, Any] | None) -> None:

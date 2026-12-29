@@ -64,6 +64,13 @@ def _send(backend: ServiceBackend, id8: str, text: str, legend: str) -> None:
     backend._click(id8, "send", lambda: backend.scheduler.send(id8, note))  # noqa: SLF001 - shared click path
 
 
+def tell(backend: ServiceBackend, id8: str, title: str = "") -> bool | None:
+    """Give the card's session the part a form just wrote; None when none runs (`runner/partsend.py`)."""
+    told: list[bool | None] = []
+    backend._act(lambda: told.append(backend.scheduler.send_now(id8, title)))  # noqa: SLF001 - its error codes
+    return told[0]
+
+
 def model(backend: ServiceBackend, id8: str, *, model: str) -> None:
     """Pin `model`, or drop the pin with `default` (the picker, POST /api/task/<id>/model)."""
     backend._click(id8, "model", lambda: backend.scheduler.set_model(id8, model))  # noqa: SLF001

@@ -236,6 +236,7 @@ class ServiceBackend:
 
     send = notes.send  # Send to Claude; a model note pins it (modelpick), a gate note drafts a lesson
     model = notes.model  # the model picker
+    tell = notes.tell  # a new part, into the running session
 
     def effort(self, id8: str, *, effort: str) -> None:
         """Pin the card's reasoning effort, or drop the pin with `default` (the effort picker, b5c887e4-0)."""

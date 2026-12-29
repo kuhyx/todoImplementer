@@ -29,11 +29,14 @@ Code: `http/newtask.py`, `newtask/service.py`, `newtask/images.py`.
 3. `add_task` appends `## title` with the details and one link per file, `![](<dufs url>)` for an image and
    `[name](<dufs url>)` for anything else (the todo app's format), to the repo's open note
    (or creates one). The cache is refreshed at once, so the card is there before the answer.
-4. The router then presses that card's Start through the very path of a Start click (`_action`): a new repo card or
-   one resting at Backlog starts; a card already at work refuses, and the section is simply a new part, worked by this
-   run or the next cycle (as with any part added in the todo app). The answer is `{ok, note, started, task}`; the page opens the card.
-   A `MANUAL WORK REQUIRED:` title joins the repo card as a human part and presses no Start (`started: false`), so
-   kuhy's own work never starts a run of the Claude parts beside it (T2114).
+4. The board then starts the card.
+   - A click on Start runs the same code (`_action`).
+   - It starts a new card and a card that waits.
+   - A card with a session gets the part in that session (`DOCS-term.md`, "New parts").
+   - The page gets `{ok, note, started, task}` and shows the card.
+   - `started` says that Claude has the task.
+   - `MANUAL WORK REQUIRED:` marks a part for kuhy.
+   - The board does not start the card for such a part.
 
 Sessions cannot log in to dufs, so every stage prompt rewrites those links to the local paths and adds one line
 asking the session to open each with Read (`prompts/texts.py`, `newtask/images.localize`); this covers files

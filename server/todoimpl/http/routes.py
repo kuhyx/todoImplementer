@@ -240,9 +240,8 @@ class Router:
         if (why := check_post(origin, token, expected=self.token, origins=self.origins)) is not None:
             return error_reply("forbidden", why)
         if path == newtask.PATH:  # create, then the card's own Start click through _action
-            reply = _guard(
-                lambda: newtask.handle(self.backend, raw, lambda card: _guard(partial(self.start_card, card)))
-            )
+            start = lambda *part: _guard(partial(self.start_card, *part))  # noqa: E731
+            reply = _guard(lambda: newtask.handle(self.backend, raw, start))
         elif board_wide := boardpost.route(path, self.backend, raw):  # credits toggle, OmniRoute panel
             reply = _guard(board_wide)
         elif (found := merge_http.POST_PATH.fullmatch(path)) and (api := self._merges()) is not None:
@@ -259,8 +258,16 @@ class Router:
             kept.wrote()
         return reply
 
-    def start_card(self, card: str) -> Reply:  # noqa: D102 - the card's own Start click
-        return self._action(f"/api/task/{card}/start", b"")
+    def start_card(self, card: str, title: str = "") -> Reply:
+        """Press the card's own Start; one with a terminal session offers none and takes the part `title`."""
+        tell = getattr(self.backend, "tell", None)
+        told = tell(card, title) if tell is not None else None
+        if told is None:
+            return self._action(f"/api/task/{card}/start", b"")
+        detail = self.backend.task(card, diff=False)
+        if not told or detail is None:
+            return error_reply("disabled", "its session takes no message now: it gets the part once it does")
+        return json_reply({"ok": True, "task": detail["card"]})
 
     def _request(self, path: str, raw: bytes) -> tuple[str, str, dict[str, Any]] | Reply:
         """Resolve route, task id and body into (id8, action, body), or the refusal to send."""

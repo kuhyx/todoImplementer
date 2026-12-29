@@ -1,8 +1,9 @@
 """A part written in the todo app goes into the card's running session by itself (DOCS-term.md, "New parts").
 
 kuhy, 2026-12-23 (21b9c44a-0): two asks he wrote in the todo app stood on their cards as "working" while the
-sessions had never been told; only the board's own ways to add a part press Start. One thread, started with the
-server, sends each new part once it has read the same for `QUIET` s (the todo app saves each keystroke).
+sessions had never been told. One thread, started with the server, sends each new part once it has read the same
+for `QUIET` s (the todo app saves each keystroke). A part from a form of the board waits only for the session
+(`quiet.py`, `runner/partsend.py` send_now).
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from todoimpl.runner.scheduler import RunnerError
 from todoimpl.term import parts as term_parts
 from todoimpl.term import watch
 from todoimpl.todo_mcp.model import TodoError
+
+from . import quiet as memory
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -34,7 +37,7 @@ class Sender(Protocol):
     """What the loop asks of the Scheduler."""
 
     def send_new(self, task: CardTask, quiet: Callable[[Part], bool]) -> list[str]:
-        """Send the card's new parts when all are quiet and its session takes typing."""
+        """Send the card's quiet new parts when its session takes typing."""
         ...
 
 
@@ -51,7 +54,6 @@ class NewParts:
     ) -> None:
         """Nothing runs until tick() or start(); `cards` gives the board's cards as last read."""
         self.runs, self.root, self.cards, self.clock = runs, root, cards, clock
-        self._since: dict[tuple[str, str], float] = {}  # (card, digest of a new part's text) -> first seen
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -72,11 +74,12 @@ class NewParts:
 
     def tick(self) -> dict[str, list[str]]:
         """Send what is ready; return the part keys sent per card."""
-        now, seen, sent = self.clock(), dict[tuple[str, str], float](), dict[str, list[str]]()
+        now, before = self.clock(), memory.load(self.root)
+        seen, sent = memory.Since(), dict[str, list[str]]()
 
         def quiet(card: str, part: Part) -> bool:
             key = (card, term_parts.digest(part))
-            seen[key] = self._since.get(key, now)
+            seen[key] = before.get(key, now)
             return now - seen[key] >= QUIET
 
         running = set(watch.cards(self.root))
@@ -92,5 +95,5 @@ class NewParts:
                 if keys:
                     sent[card] = keys
                     log.info("%s: sent the new parts %s into its session", card, ", ".join(keys))
-        self._since = seen
+        memory.keep(self.root, before, seen)
         return sent

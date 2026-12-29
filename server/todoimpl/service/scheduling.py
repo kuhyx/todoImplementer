@@ -23,6 +23,9 @@ class SchedulerLike(Protocol):
     def send(self, id8: str, text: str) -> None:  # noqa: D102
         ...
 
+    def send_now(self, card: str, title: str = "") -> bool | None:  # noqa: D102
+        ...
+
     def ship(self, id8: str) -> None:  # noqa: D102
         ...
 

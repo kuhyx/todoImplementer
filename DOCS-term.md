@@ -98,12 +98,20 @@ same transcript goes on:
 
 - A repo card's first prompt holds the parts it had then.
 - A part can land on the card later: the board's +, a moved session or a ticket.
-- Each of those presses Start on the card.
-- Start then types the new parts into the session, as he types a new ask (`term/parts.py`).
-  - A session that has quit resumes with them as its next prompt.
+- The board gives the session each new part at once.
+  - `runner/partsend.py` has the code (`send_now`).
+  - He types a new ask the same way (`term/parts.py`).
+  - He may have quit the session. The board then starts it again with the part.
+  - A session can not take a part while it asks him for a yes.
+  - It can not take one on top of his own draft.
+  - The board then keeps the part. `repotask/autosend.py` sends it later.
+  - `started` says that the session has the part.
+  - The board once pressed Start for this (kuhy, 2026-12-29).
+  - But a card with a session has no Start.
   - `run.extra["term_parts"]` keeps the keys the session was given.
-- A part written in the todo app presses no Start. `repotask/autosend.py` sends it (kuhy, 2026-12-23).
+- `repotask/autosend.py` sends a part he writes in the todo app (kuhy, 2026-12-23).
   - It waits until the part has read the same for 5 minutes, as he may still be typing.
+  - `new-parts.json` keeps that time when the board starts again (`repotask/quiet.py`).
   - The session must be at work, finished, or waiting for his answer. One that has quit waits for Start.
   - Its input box must be empty (`term/inputbox.py`). So no draft of his goes out, and no dialog is answered.
   - An error ticket is not sent so. Its own loop has a usage gate (`DOCS-errors.md`); Start still sends it.

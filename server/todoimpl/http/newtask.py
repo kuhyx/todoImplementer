@@ -109,8 +109,10 @@ def check(raw: bytes) -> NewTask | str:
     return attached if isinstance(attached, str) else NewTask(repo, title, text, *attached)
 
 
-def handle(backend: Backend, raw: bytes, start: Callable[[str], Reply]) -> Reply:
-    """Create the task, then press the card's Start (it refuses on a card already at work: still ok).
+def handle(backend: Backend, raw: bytes, start: Callable[[str, str], Reply]) -> Reply:
+    """Create the task, then press the card's Start; an open session on the card is told the part at once.
+
+    `started` says whether Claude has it. If not (the session shows a dialog, holds a draft) it follows.
 
     A MANUAL WORK REQUIRED task presses nothing: it joins the repo card beside Claude's parts (T2114). A task
     with no repo is a repo-less note that triage routes; the answer then has no `task` (T2347).
@@ -124,7 +126,7 @@ def handle(backend: Backend, raw: bytes, start: Callable[[str], Reply]) -> Reply
     note, card = api.create(task)
     if card is None:  # a repo-less note: triage files it (DOCS-triage.md); nothing to start (T2347)
         return json_reply({"ok": True, "note": note, "started": False})
-    started = None if is_manual(task.title) else start(card)
+    started = None if is_manual(task.title) else start(card, task.title)
     if started is not None and started.status == HTTPStatus.OK:
         return json_reply(
             {"ok": True, "note": note, "started": True, "task": json.loads(started.body)["task"]}
