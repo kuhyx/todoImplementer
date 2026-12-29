@@ -18,7 +18,7 @@ from .creating import overlay as being_created
 from .needs import needs
 from .norepo import is_yours
 from .partedit import with_edit
-from .parts import is_repo_task, kuhys, manual_ask, parts_of, told
+from .parts import is_repo_task, is_suggested, kuhys, manual_ask, parts_of, told
 from .status import (
     CYCLE_ENDS,
     SHIP_STEP,
@@ -241,6 +241,8 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         card["current"] = manual_ask(task)  # what kuhy must do, never "no repo" on a card that has one
     if (label := getattr(task, "triage", None)) is not None:
         card["triage"] = label  # an icon on the card (DOCS-triage.md)
+    if is_suggested(task):
+        card["suggested"] = True
     card.update(imagelinks.card_fields(task.title, task.body))  # T2535: the note's images, not their markdown
     if errors := len(signatures(task.body)):  # tickets of the errors loop on this card (a badge)
         card["app_error"] = errors

@@ -272,7 +272,9 @@ class _BoardPageState extends State<BoardPage> {
         repos: board.repos,
         relay: widget.relay,
         onError: _record,
-        repo: _state.repo.isEmpty || _state.repo == yours ? null : _state.repo,
+        repo: const {'', yours, suggested}.contains(_state.repo)
+            ? null
+            : _state.repo,
       ),
     ),
   );

@@ -37,6 +37,7 @@ Json card(
   String? route,
   String title = '',
   bool tiers = false,
+  bool suggested = false,
 }) => {
   'id': id,
   'title': title.isEmpty ? 'Title $id' : title,
@@ -56,6 +57,7 @@ Json card(
   'updated': updated,
   'actions': actions,
   'auto': null,
+  if (suggested) 'suggested': true,
 };
 
 /// A board JSON around [tasks].

@@ -23,6 +23,8 @@ TICKS = "parts_ticks"  # overlay of the run dir's parts-done.json: {"done": [...
 # (live_check, checks, gate, shipping, a failed or paused run) has only built the part. A new cycle clears
 # the ticks, so a part ticked in cycle N+1 is built again until that cycle ships.
 DEPLOYED = ("shipped", "done_manually")
+# What `~/src/personal-activity-tracker/pat/answers.py` writes under a task that kuhy started from its suggestions.
+SUGGESTED = "accepted this suggestion from personal-activity-tracker"
 
 
 def is_repo_task(task: TaskLike) -> bool:
@@ -73,7 +75,14 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
         else:
             state = "todo"
         out.append({"id": part.key, "title": part.title, "state": state, "steps": progress.get(part.key)})
+        if SUGGESTED in part.body:
+            out[-1]["suggested"] = True
     return out
+
+
+def is_suggested(task: TaskLike) -> bool:
+    """Say whether the Activity app suggested the card or a part of it (an icon, and a filter of the board)."""
+    return any(SUGGESTED in (body or "") for body in (task.body, *(p.body for p in getattr(task, "parts", ()))))
 
 
 def manual_ask(task: TaskLike) -> str:

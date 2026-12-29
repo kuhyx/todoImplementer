@@ -7,6 +7,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 
+/// Marks what the Activity app (personal-activity-tracker) suggested: a card,
+/// a part, the filter that shows only those.
+class SuggestedMark extends StatelessWidget {
+  /// Creates the mark.
+  const new({super.key});
+
+  /// What it says to a screen reader and in its tooltip.
+  static const word = 'suggested by the Activity app';
+
+  @override
+  Widget build(BuildContext context) => const Tooltip(
+    message: word,
+    child: Icon(
+      Icons.lightbulb_outline,
+      size: AppTextSize.body,
+      color: AppPalette.accent,
+    ),
+  );
+}
+
 /// Glyph of a card action id.
 IconData actionIcon(String id) => switch (id) {
   'start' => Icons.play_arrow,

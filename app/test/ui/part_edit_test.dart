@@ -73,6 +73,24 @@ String? _name(WidgetTester tester, String id) =>
     tester.widget<Text>(_key('part-name-$id')).data;
 
 void main() {
+  testWidgets('only the part the Activity app suggested has a bulb', (
+    tester,
+  ) async {
+    await _sheet(
+      tester,
+      parts: [
+        _part('aaaa1111-0', 'His own', _open),
+        {..._part('aaaa1111-1', 'An idea', _open), 'suggested': true},
+      ],
+    );
+    final bulb = find.byIcon(Icons.lightbulb_outline);
+    expect(bulb, findsOneWidget);
+    expect(
+      tester.getCenter(bulb).dy,
+      closeTo(tester.getCenter(_key('part-name-aaaa1111-1')).dy, 1),
+    );
+  });
+
   testWidgets('a pencil per part; a locked one says why and cannot open', (
     tester,
   ) async {

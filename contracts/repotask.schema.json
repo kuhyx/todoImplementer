@@ -18,6 +18,7 @@
           "required": ["done", "total"],
           "additionalProperties": false
         },
+        "suggested": {"const": true, "description": "Optional: kuhy started it from a suggestion of the Activity app (personal-activity-tracker)."},
         "edit": {"$ref": "#/$defs/edit"},
         "body": {"type": "string", "description": "The part's own text (its section's lines, or a section-less note's body); only in GET /api/task, the editor's start value."}
       },

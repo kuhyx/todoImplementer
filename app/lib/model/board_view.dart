@@ -9,6 +9,9 @@ import 'package:todo_implementer/model/board.dart';
 /// The repo filter value for cards without a repo.
 const yours = '__yours__';
 
+/// The repo filter value for cards that the Activity app suggested.
+const suggested = '__suggested__';
+
 /// Sort orders.
 enum BoardSort {
   /// Least effort: open questions first, then fewest clicks.
@@ -41,7 +44,7 @@ class ViewState {
   /// Search words.
   final String query;
 
-  /// Repo filter: '' all, [yours], or `owner/name`.
+  /// Repo filter: '' all, [yours], [suggested], or `owner/name`.
   final String repo;
 
   /// Sort order.
@@ -81,6 +84,7 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
     card.id,
     card.current,
     card.needs?.text,
+    if (card.suggested) 'suggested by the Activity app',
   ],
   (card: _, :final session?) => [
     session.title,
@@ -93,6 +97,7 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
 bool _inRepo(TaskCard c, ViewState s) => switch (s.repo) {
   '' => true,
   yours => c.repo == null,
+  suggested => c.suggested,
   final r => c.repo == r,
 };
 
@@ -263,7 +268,7 @@ List<ColumnView> buildView(Board board, ViewState s) {
 String activeColumn(List<ColumnView> view, ViewState s) {
   final chosen = s.column;
   final elsewhere =
-      s.query.trim().isNotEmpty &&
+      (s.query.trim().isNotEmpty || s.repo == suggested) &&
       view.any((v) => v.total > 0) &&
       !view.any((v) => v.column.id == chosen && v.total > 0);
   if (chosen != null && !elsewhere) return chosen;
@@ -276,12 +281,15 @@ String activeColumn(List<ColumnView> view, ViewState s) {
   return 'backlog';
 }
 
-/// Repo filter options: (value, card count), all first, then Yours.
+/// Repo filter options: (value, card count), all first, then Suggested and
+/// Yours when they have some.
 List<(String, int)> repoOptions(Board board) {
   int count(String? r) => board.tasks.where((c) => c.repo == r).length;
   final mine = count(null);
+  final ideas = board.tasks.where((c) => c.suggested).length;
   return [
     ('', board.tasks.length),
+    if (ideas > 0) (suggested, ideas),
     if (mine > 0) (yours, mine),
     for (final r in board.repos) (r, count(r)),
   ];

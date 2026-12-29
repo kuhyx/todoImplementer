@@ -45,6 +45,7 @@ class TaskCard {
     this.parts = const [],
     this.lane = 'kuhy',
     this.umbrella,
+    this.suggested = false,
   });
 
   /// Parses a card.
@@ -72,6 +73,7 @@ class TaskCard {
       images: objs(j, 'images').map(NoteImage.fromJson).toList(),
       parts: objs(j, 'parts').map(RepoPart.fromJson).toList(),
       lane: strOr(j, 'lane') ?? 'kuhy',
+      suggested: flag(j, 'suggested'),
       umbrella: switch (objOr(j, 'umbrella')) {
         final u? => (
           done: intOr(u, 'done') ?? 0,
@@ -85,6 +87,9 @@ class TaskCard {
   /// Who asked for the work the run starts with: `kuhy`, `board` or `app`
   /// (other apps' error reports); Backlog puts kuhy's first (T2580).
   final String lane;
+
+  /// The Activity app suggested it or a part of it.
+  final bool suggested;
 
   /// Item id.
   final String id;

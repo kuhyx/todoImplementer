@@ -60,6 +60,29 @@ Future<FakeRelay> _window(WidgetTester tester, Size size) async {
 
 void main() {
   for (final width in [900.0, 1280.0, 1600.0]) {
+    testWidgets('what the Activity app suggested has a bulb and a filter', (
+      tester,
+    ) async {
+      final relay = await _pump(tester);
+      relay.push(boardJson([card('own'), card('idea', suggested: true)]));
+      await tester.pumpAndSettle();
+      final bulb = find.byIcon(Icons.lightbulb_outline);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('card-idea')),
+          matching: bulb,
+        ),
+        findsOneWidget,
+      );
+      expect(bulb, findsOneWidget);
+      await tester.tap(find.byKey(const Key('repo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Suggested'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('card-own')), findsNothing);
+      expect(find.byKey(const ValueKey('card-idea')), findsOneWidget);
+    });
+
     testWidgets('every column stands beside the others at $width px', (
       tester,
     ) async {

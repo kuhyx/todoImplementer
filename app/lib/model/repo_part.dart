@@ -16,6 +16,7 @@ class RepoPart {
     required this.editable,
     this.reason,
     this.titleSource,
+    this.suggested = false,
   });
 
   /// Parses one part.
@@ -28,6 +29,7 @@ class RepoPart {
       editable: flag(edit, 'enabled'),
       reason: strOr(edit, 'reason'),
       titleSource: strOr(j, 'title_source'),
+      suggested: flag(j, 'suggested'),
     );
   }
 
@@ -50,6 +52,9 @@ class RepoPart {
 
   /// Why the pencil is locked; null while it works.
   final String? reason;
+
+  /// He started it from a suggestion of the Activity app.
+  final bool suggested;
 }
 
 /// The part texts in a `task_detail` result (`card.parts[].body`), by id.

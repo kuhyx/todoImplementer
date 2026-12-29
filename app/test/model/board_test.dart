@@ -219,6 +219,20 @@ void main() {
       ]);
     });
 
+    test('Suggested keeps the cards the Activity app asked for', () {
+      final some = Board.fromJson(
+        boardJson([card('x'), card('y', suggested: true)]),
+      );
+      expect(repoOptions(some).take(2), [('', 2), (suggested, 1)]);
+      final view = buildView(some, const ViewState(repo: suggested));
+      expect([for (final v in view) ...v.cards.map((c) => c.id)], ['y']);
+      // like a search: it never rests on an empty column
+      const at = ViewState(repo: suggested, column: 'done');
+      expect(activeColumn(view, at), 'backlog');
+      final found = buildView(some, const ViewState(query: 'suggested'));
+      expect([for (final v in found) ...v.cards.map((c) => c.id)], ['y']);
+    });
+
     test('full ties fall back to the id', () {
       final twins = Board.fromJson(
         boardJson([card('y', title: 'same'), card('x', title: 'same')]),

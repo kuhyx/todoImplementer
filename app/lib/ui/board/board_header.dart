@@ -204,7 +204,11 @@ class _RepoRow extends StatelessWidget {
         const Icon(Icons.select_all)
       else if (value == yours)
         const Icon(Icons.person_outline)
-      else
+      else if (value == suggested) ...[
+        const SuggestedMark(),
+        const SizedBox(width: AppSpacing.sm),
+        const Text('Suggested'),
+      ] else
         Text(value.split('/').last),
       const Spacer(),
       Text(

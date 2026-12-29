@@ -39,6 +39,7 @@ class CardTile extends StatelessWidget {
         card.current,
         if (card.openNotes > 1) '${card.openNotes} notes',
         ?needs?.text,
+        if (card.suggested) SuggestedMark.word,
       ].join('. '),
       excludeSemantics: true,
       child: AppCard(
@@ -129,6 +130,10 @@ class _Badges extends StatelessWidget {
           size: AppTextSize.body,
           color: color,
         ),
+        if (card.suggested) ...[
+          const SizedBox(width: AppSpacing.xs),
+          const SuggestedMark(),
+        ],
         if (card.umbrella case final u?) ...[
           const SizedBox(width: AppSpacing.xs),
           Text(

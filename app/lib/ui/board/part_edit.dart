@@ -253,6 +253,10 @@ class PartEditsState extends State<PartEdits> {
         for (final p in widget.card.parts) ...[
           Row(
             children: [
+              if (p.suggested) ...[
+                const SuggestedMark(),
+                const SizedBox(width: AppSpacing.xs),
+              ],
               Expanded(
                 child: Text(_label(p), key: ValueKey('part-name-${p.id}')),
               ),
