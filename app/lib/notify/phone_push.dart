@@ -21,6 +21,9 @@ const _askedKey = 'todoimpl.notify_asked';
 class AttentionTap extends ChangeNotifier {
   bool _waits = false;
 
+  /// Whether a tap waits for the board page.
+  bool get waits => _waits;
+
   /// Tells the pages; one that is not built yet asks [take].
   void tapped() {
     _waits = true;

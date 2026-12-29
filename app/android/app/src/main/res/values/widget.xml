@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget (Widget.kt) in the app's own colours: AppPalette of design_system. -->
+<resources>
+    <!-- Its list needs Android 12: an older phone is not offered the widget. -->
+    <bool name="has_widget">false</bool>
+    <color name="widget_back">#211D1B</color>
+    <color name="widget_row">#2B2624</color>
+    <color name="widget_text">#ECEAE9</color>
+    <color name="widget_muted">#AAA09A</color>
+    <color name="widget_accent">#B8862E</color>
+    <string name="widget_says">What runs, what needs you, what is done</string>
+</resources>

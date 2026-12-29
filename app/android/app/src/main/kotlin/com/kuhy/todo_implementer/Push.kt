@@ -110,7 +110,9 @@ class WakeReceiver : BroadcastReceiver() {
         if (intent.action != "com.kuhy.action.WAKE") return
         val data = strings(intent.getStringExtra("data")) ?: return
         val loud = Push.received(context, data) ?: return
-        if (!Push.watched) Push.show(context, data, quiet = !loud)
+        if (Push.watched) return
+        Push.show(context, data, quiet = !loud)
+        BoardWidget.refresh(context, goAsync())
     }
 
     private fun strings(json: String?): Map<String, String>? = try {

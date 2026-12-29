@@ -23,6 +23,7 @@ needs him. One Flutter codebase on both screens also ends the duplicate UI.
 | Relay code | The shared package `~/src/utils/rtdb_relay/` (Python worker half, Dart client half), extracted from the tutor. Its API: `~/src/utils/rtdb_relay/README.md`. This repo only adds the todoImplementer kinds and nodes |
 | Server deps | Runtime gains exact-pinned `httpx`, `crdt-sync` and `rtdb_relay` (was stdlib only) |
 | `Notes` | The phone shows a note with the counts (`DOCS-native-app-relay-wake.md`) |
+| `Widget` | The home screen shows what runs (`DOCS-native-app-widget.md`) |
 | Icon | Shared family (skill `app-icon`): charcoal field, `#B8862E` glyph of a card with a check and a play arrow |
 | Repo | Public (kuhyx/todoImplementer); release APK built and signed by kuhy's app store |
 | Retirement | kuhy, 2026-12-22 (639bd67e-0: "Make the desktop and mobnile version of todo implemetner use the same codebase ... make them both use dart/flutter"): Astro `web/` is gone; the PC page below replaced it. `agents.kuhy.duckdns.org` and the device gate stay until D8's OK |

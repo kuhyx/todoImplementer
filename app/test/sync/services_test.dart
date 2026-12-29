@@ -45,6 +45,8 @@ void main() {
     );
     expect(s.auth!.config, config);
     expect(s.sessions, isNotNull);
+    expect(s.home, isNotNull, reason: 'the widget has its board from here');
+    expect(s.lastTab!.page, isNull);
     expect(
       ((s.relay as OfflineRelay).inner as RtdbBoardRelay).moves(),
       isA<Stream<int>>(),

@@ -12,6 +12,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rtdb_relay/rtdb_relay.dart' show SignInOutcome;
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
@@ -81,10 +82,17 @@ class _AppGateState extends State<AppGate> {
     _ => null,
   });
 
+  /// A tap on the home screen's widget, for the shell and the board.
+  final _toBoard = BoardTap();
+
   @override
   void initState() {
     super.initState();
     widget.address?.wanted.addListener(_wish);
+    if (widget.services.home case final home?) {
+      home.addListener(_picked);
+      unawaited(home.start());
+    }
     if (widget.services.given case final given?) {
       given.addListener(_tapped);
       unawaited(given.start());
@@ -109,6 +117,8 @@ class _AppGateState extends State<AppGate> {
     unawaited(_waits?.cancel());
     widget.address?.wanted.removeListener(_wish);
     widget.services.given?.removeListener(_tapped);
+    widget.services.home?.removeListener(_picked);
+    _toBoard.dispose();
     _jump.dispose();
     _card.dispose();
     super.dispose();
@@ -266,6 +276,21 @@ class _AppGateState extends State<AppGate> {
     _card.value = widget.services.given?.tapped;
   }
 
+  /// A tap on the home screen's widget: its count opens that column, its row
+  /// the card or the session. An open sheet makes way for it.
+  void _picked() {
+    final tap = widget.services.home?.tapped;
+    if (tap == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (tap.what == 'session') {
+      _jump.value = tap.id;
+      return;
+    }
+    if (tap.what == 'card') _card.value = tap.id;
+    // Its rows are what runs now.
+    _toBoard.tapped(tap.what == 'column' ? tap.id : 'running');
+  }
+
   void _push(Widget page, String address) => Navigator.of(context)
       .push(
         MaterialPageRoute<void>(
@@ -285,10 +310,15 @@ class _AppGateState extends State<AppGate> {
     final page = s.page;
     final sessions = s.sessions;
     final usage = s.usage;
+    final last = s.lastTab;
+    // A tap that started the app wins over the tab he used last.
+    final tapped =
+        _toBoard.waits || _card.value != null || (s.push?.tap.waits ?? false);
     return Shell(
       jump: sessions == null ? null : _jump,
-      home: Listenable.merge([s.push?.tap, s.given]),
-      initial: page?.page,
+      home: Listenable.merge([s.push?.tap, s.given, _toBoard]),
+      initial: page?.page ?? (tapped ? null : last?.page),
+      onPage: last?.keepPage,
       first: page == null ? null : _first(page),
       address: widget.address,
       board: BoardPage(
@@ -297,6 +327,9 @@ class _AppGateState extends State<AppGate> {
         planWeeks: usage == null ? null : () => usage.tokens('/plan-weeks', ''),
         openCard: _card,
         needsYou: s.push?.tap,
+        toColumn: _toBoard,
+        column: last?.column,
+        onColumn: last?.keepColumn,
         shares: s.shares,
         notes: s.notes,
         onGateway: page == null ? null : () => _push(_gateway(), '/gateway'),

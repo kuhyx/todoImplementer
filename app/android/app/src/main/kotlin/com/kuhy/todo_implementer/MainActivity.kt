@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var push: MethodChannel? = null
+    private var widget: MethodChannel? = null
     private val share = Share(this)
 
     /** A restored activity still holds the intent it began with: that share was taken then. */
@@ -24,6 +25,9 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         share.connect(flutterEngine.dartExecutor.binaryMessenger)
+        widget = WidgetBoard.connect(applicationContext, flutterEngine.dartExecutor.binaryMessenger) {
+            picked(intent, first = true)
+        }
         push = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todoimpl/push").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -38,6 +42,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         push = null
+        widget = null
+        WidgetBoard.disconnect()
         share.disconnect()
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -50,9 +56,19 @@ class MainActivity : FlutterActivity() {
         return tap
     }
 
+    /** What a tap on the widget asks for; null for any other intent. Taken once, as [startedByTap] is. */
+    private fun picked(intent: Intent, first: Boolean = false): Map<String, String>? {
+        val what = intent.getStringExtra(BoardWidget.WHAT) ?: return null
+        val id = intent.getStringExtra(BoardWidget.ID) ?: return null
+        intent.removeExtra(BoardWidget.WHAT)
+        if (first && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return mapOf("what" to what, "id" to id)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Push.TAP, false)) push?.invokeMethod("tap", null)
+        picked(intent)?.let { widget?.invokeMethod("open", it) }
         share.received(intent)
     }
 
@@ -61,10 +77,12 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         Push.watched = true
         Push.clear(this)
+        BoardWidget.arm(this)
     }
 
     override fun onPause() {
         Push.watched = false
+        BoardWidget.draw(this)
         super.onPause()
     }
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material's autorenew, as in the app (lib/ui/board/glyphs.dart, columnIcon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12 6V9L15.98 5.02L12 0.98V3.98C7.59 3.98 3.98 7.59 3.98 12C3.98 13.55 4.45 15.05 5.25 16.27L6.7 14.81C6.23 13.97 6 13.03 6 12C6 8.67 8.67 6 12 6ZM18.75 7.73 17.3 9.19C17.72 10.03 18 10.97 18 12C18 15.33 15.33 18 12 18V15L8.02 18.98L12 23.02V20.02C16.41 20.02 20.02 16.41 20.02 12C20.02 10.45 19.55 8.95 18.75 7.73Z" />
+</vector>

@@ -6,6 +6,7 @@ import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/site/site_shell.dart';
 import 'package:todo_implementer/sync/click_names.dart';
+import 'package:todo_implementer/sync/home_widget.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
@@ -41,4 +42,9 @@ void main() {
     ),
   );
 }
+
+/// The home screen widget's own start (`Widget.kt`): no page, one read of the
+/// board for each ask.
+@pragma('vm:entry-point')
+void widgetMain() => serveWidget(FirebaseConfig.compiled);
 // coverage:ignore-end

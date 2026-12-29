@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material's bedtime, as in the app (lib/ui/board/glyphs.dart, columnIcon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12.33 2.02C6.61 1.83 2.02 6.42 2.02 12C2.02 17.53 6.47 21.98 12 21.98C15.7 21.98 18.94 19.97 20.67 16.97C13.17 16.73 8.58 8.53 12.33 2.02Z" />
+</vector>

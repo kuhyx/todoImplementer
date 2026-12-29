@@ -14,6 +14,7 @@ import 'package:todo_implementer/model/done_now.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
+import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -46,6 +47,9 @@ class BoardPage extends StatefulWidget {
     this.onSession,
     this.openCard,
     this.needsYou,
+    this.toColumn,
+    this.column,
+    this.onColumn,
     this.shares,
     this.notes,
     this.onGateway,
@@ -65,6 +69,15 @@ class BoardPage extends StatefulWidget {
   /// A tap on the notification: reads the board as it is now, turns to the
   /// Needs you column and, when one card alone waits, opens it.
   final AttentionTap? needsYou;
+
+  /// A tap on the home screen's widget: turns to the column it names.
+  final BoardTap? toColumn;
+
+  /// The column to open on; null picks one (see [activeColumn]).
+  final String? column;
+
+  /// Told each column he turns to.
+  final ValueChanged<String>? onColumn;
 
   /// What other apps share: opens the new task form with it.
   final ShareIn? shares;
@@ -112,7 +125,9 @@ class _BoardPageState extends State<BoardPage> {
 
   /// Whether the page is on screen: a hidden one is not drawn again.
   bool _shown = true;
-  ViewState _state = const ViewState();
+  late ViewState _state = ViewState(
+    column: widget.toColumn?.take() ?? widget.column,
+  );
   final List<RelayFailed> _errors = [];
   RelayFailed? _last;
   Json? _usage;
@@ -152,6 +167,7 @@ class _BoardPageState extends State<BoardPage> {
     });
     widget.openCard?.addListener(_wanted);
     widget.needsYou?.addListener(_needsYou);
+    widget.toColumn?.addListener(_toColumn);
     if (widget.shares case final shares?) {
       shares.addListener(_door.shared);
       unawaited(shares.start());
@@ -170,11 +186,21 @@ class _BoardPageState extends State<BoardPage> {
     _minute?.cancel();
     widget.openCard?.removeListener(_wanted);
     widget.needsYou?.removeListener(_needsYou);
+    widget.toColumn?.removeListener(_toColumn);
     widget.shares?.removeListener(_door.shared);
     unawaited(_boards?.cancel());
     unawaited(_usageSub?.cancel());
     _live.dispose();
     super.dispose();
+  }
+
+  void _turn(String column) {
+    setState(() => _state = _state.copyWith(column: column));
+    widget.onColumn?.call(column);
+  }
+
+  void _toColumn() {
+    if (widget.toColumn?.take() case final column?) _turn(column);
   }
 
   Future<void> _needsYou() async {
@@ -341,7 +367,7 @@ class _BoardPageState extends State<BoardPage> {
             view: view,
             active: wide ? null : active,
             strips: strips,
-            onPick: (c) => setState(() => _state = _state.copyWith(column: c)),
+            onPick: _turn,
           ),
           Expanded(
             child: BoardColumns(

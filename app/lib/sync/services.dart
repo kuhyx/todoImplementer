@@ -13,10 +13,12 @@ import 'package:todo_implementer/config/firebase_config.dart';
 import 'package:todo_implementer/notify/desk_alerts.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
+import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/early_client.dart';
 import 'package:todo_implementer/sync/given_tasks.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
+import 'package:todo_implementer/sync/home_widget.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
@@ -62,6 +64,8 @@ class AppServices {
     this.notes,
     this.shares,
     this.given,
+    this.home,
+    this.lastTab,
   });
 
   /// The bundle of a page the server served (the PC window): this origin's
@@ -142,8 +146,9 @@ class AppServices {
     // queue.
     start?.at(LoadStep.kept);
     final backup = sdcardBackup;
+    final prefs = await SharedPreferences.getInstance();
     final local = PrefsLocalCopy(
-      await SharedPreferences.getInstance(),
+      prefs,
       mirror: backup.writeOutbox,
       gap: kKeepGap,
     );
@@ -167,14 +172,18 @@ class AppServices {
       _ => null,
     });
     start?.done();
-    final given = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? GivenTasks()
-        : null;
-    final relay = OfflineRelay(
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    late final OfflineRelay relay;
+    final given = android ? GivenTasks() : null;
+    final home = android ? HomeWidget(read: () => relay.fresh()) : null;
+    relay = OfflineRelay(
       live,
       local,
       restored: backup.restored,
-      onBoard: given == null ? null : (board) => unawaited(given.from(board)),
+      onBoard: (board) {
+        unawaited(given?.from(board));
+        unawaited(home?.from(board));
+      },
     );
     AppLifecycleListener(onHide: relay.hidden, onShow: relay.shown);
     return AppServices(
@@ -193,17 +202,17 @@ class AppServices {
         moves: () => rev.changesOf('usage'),
         local: local,
       ),
-      push: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      push: android
           ? PhonePush(
               put: (node) =>
                   client.put(fullPath('presence/clients/$dev'), node),
               login: () => wakeLogin(config, session),
             )
           : null,
-      shares: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-          ? ShareIn()
-          : null,
+      shares: android ? ShareIn() : null,
       given: given,
+      home: home,
+      lastTab: LastTab(prefs),
     );
   }
 
@@ -233,6 +242,12 @@ class AppServices {
 
   /// Gives his manual work to his Tasks app (null: not on Android).
   final GivenTasks? given;
+
+  /// Keeps the widget on his home screen (null: not on Android).
+  final HomeWidget? home;
+
+  /// The tab to open on (null: the PC page, whose address says it).
+  final LastTab? lastTab;
 
   /// Raises the PC page's notifications (null: not in a browser that can).
   final DeskNotes? notes;

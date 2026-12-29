@@ -43,14 +43,18 @@ class Shell extends StatefulWidget {
     this.jump,
     this.home,
     this.initial,
+    this.onPage,
     this.first,
     this.address,
     super.key,
   });
 
-  /// Key of the page to open first (the PC page's URL path); null or a name
-  /// no page has is the board.
+  /// Key of the page to open first (the PC page's URL path, the phone's last
+  /// tab); null or a name no page has is the board. A session in [jump] wins.
   final String? initial;
+
+  /// Told each page he turns to.
+  final ValueChanged<String>? onPage;
 
   /// A page to push over the shell on its first frame (the PC page's
   /// `/issues`, `/gateway` or `#umbrella=`).
@@ -83,7 +87,10 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   late int _index = max(
     0,
-    shellPages.indexWhere((p) => p.key == widget.initial),
+    shellPages.indexWhere(
+      (p) =>
+          p.key == (widget.jump?.value == null ? widget.initial : 'sessions'),
+    ),
   );
 
   /// Pages opened so far. A page is built the first time its tab is picked
@@ -136,6 +143,7 @@ class _ShellState extends State<Shell> {
       _opened.add(i);
     });
     widget.address?.tab(_path(i));
+    widget.onPage?.call(shellPages[i].key);
   }
 
   void _home() => _go(0);

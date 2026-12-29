@@ -45,6 +45,9 @@ terms:
   resume:
     forms: [resume, resumes]
     means: To resume a Claude session is to go on with it from its transcript.
+  widget:
+    forms: [widget, widgets]
+    means: A widget shows a small part of the app on the home screen.
 names:
   Haiku: Haiku is the small, cheap Claude model.
   kuhy: kuhy owns this repo.
