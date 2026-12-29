@@ -7,6 +7,9 @@ app's signed release APK and puts it on the shelf the phone's App Store app inst
 
 The paragraph is added only when the session can act on it: the store's checkout is there and the worktree holds a
 Flutter app with an `android/` folder whose package is kuhy's own (the shelf refuses any other).
+
+kuhy, 2026-12-29: "you install it, if you can't install figure out a way of installing it permanently for all future
+sessions". A session had told him to install a build that was on his phone already, so the paragraph says who installs.
 """
 
 from __future__ import annotations
@@ -63,7 +66,9 @@ def hint(cwd: Path) -> str | None:
         f"kuhy's app store: this repo's Android app ({package}) goes on his personal store, which his phone "
         "installs and updates from. Once a change to the app is committed and pushed, put its newest build there:\n"
         f"{script} release {app} --detach\n"
-        "It builds the signed release APK in the background and prints its log; follow the log until it says "
-        "'on the shelf'. A refusal names its reason (key, package or versionCode). Skip it when nothing in the app "
-        "changed."
+        "It builds the signed release APK in the background and prints its log; follow the log until the unit ends. "
+        "'on the shelf' means the build is in the store, and the last line says what his phone runs. The phone "
+        "installs an update by itself: never tell him to install or update an app. If he wants an app that his phone "
+        f"lacks, you install it: {script} install {package}\n"
+        "A refusal names its reason (key, package or versionCode). Skip it when nothing in the app changed."
     )

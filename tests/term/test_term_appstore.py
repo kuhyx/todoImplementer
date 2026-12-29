@@ -31,6 +31,8 @@ def test_the_app_is_found_where_store_sh_finds_it(tmp_path: Path, script: Path, 
     assert text is not None
     assert f"{script} release {app} --detach" in text
     assert "com.kuhy.demo" in text
+    assert "never tell him to install" in text  # his phone does it, or the session (kuhy, 2026-12-29)
+    assert f"{script} install com.kuhy.demo\n" in text
 
 
 def test_groovy_gradle_and_kuhys_other_prefixes(tmp_path: Path, script: Path) -> None:

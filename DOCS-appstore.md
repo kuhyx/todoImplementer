@@ -26,7 +26,11 @@ Each card's session should add the last build of its Android app.
 - The block names the command: `~/src/app-store/scripts/store.sh release <app dir> --detach`.
 - The session runs it once it has pushed a change to the app.
 - `systemd` runs the build in the back as a job.
-- The session reads its log until the log says `on the shelf`.
+- The session reads its log until the job ends.
+- The last line of the log says what his phone runs.
+- The block says that kuhy never has to install an app.
+  - His phone gets each new build on its own.
+  - `store.sh install <package>` puts an app on it that it lacks.
 
 The session gets the block in one case:
 
