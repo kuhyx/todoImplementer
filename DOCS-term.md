@@ -12,6 +12,7 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
 - One tmux server runs on its own socket: `tmux -L todoimpl`.
 - The user unit `todoimpl-tmux.service` runs it, in `todoimpl.slice`.
   - It reads its setup from `deploy/todoimpl-tmux.conf`.
+  - Its `copy-command` copies the text he marks with the mouse.
   - `scripts/deploy.sh` puts the unit in place and starts it.
   - The deploy never starts it again: that would end each session.
   - The server lives on through a new board, a deploy and the night lock.
