@@ -26,13 +26,12 @@ from todoimpl.repotask.files import overlay as ticks_overlay
 from todoimpl.runner import modelswitch, prepin
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.stall.scan import card_activity
-from todoimpl.term import opener
 from todoimpl.todo_mcp.model import TodoError, upstream_text
 from todoimpl.umbrella.view import overlay_for
 from todoimpl.usage import hold, limit_state
 from todoimpl.usage.interventions import record
 
-from . import dropping, livefeed, notes, permission, priorities, shots, tracking
+from . import dropping, livefeed, notes, opens, permission, priorities, shots, tracking
 from .settings import credits_fallback as _credits_fallback
 from .settings import run_override as _run_override
 
@@ -257,12 +256,9 @@ class ServiceBackend:
         """Cancel click."""
         self._click(id8, "cancel", lambda: self.scheduler.cancel(id8))
 
-    def open(self, id8: str) -> None:
-        """Open in terminal: a Terminator window attached to the card's tmux session (DOCS-term.md)."""
-        try:
-            opener.open_window(id8)
-        except RuntimeError as exc:
-            raise BackendError(CONFLICT, str(exc)) from exc
+    open = opens.terminal
+    open_file = opens.file  # the file its session made (term/madefiles.py)
+    open_folder = opens.folder
 
     def go(self, id8: str) -> None:
         """Go click: run the card's one-line command as kuhy, rerun the blocked stage on exit 0."""

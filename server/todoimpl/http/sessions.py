@@ -179,12 +179,16 @@ def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - o
     if not isinstance(body, dict):
         return "body must be a JSON object"
     required = {"term": {"id", "text"}, "answer": {"id", "ask", "allow"}}.get(verb, {"id"})
-    bad = _keys(body, required, {"images"} if verb == "term" else set())
+    bad = _keys(body, required, {"term": {"images"}, "open": {"what"}}.get(verb, set()))
     if bad is not None or (verb == "term" and (bad := _text(body)) is not None):
         return bad
     sid = api.canonical_id(body["id"])
     if sid is None:
         return "id must be a session id"
+    if verb == "open" and "what" in body:
+        if body["what"] not in ("file", "folder"):
+            return "what must be file or folder"
+        return to_payload(termsession.open_made(sid, folder=body["what"] == "folder"))
     if verb == "open":
         return to_payload(termsession.open_window(sid))
     if verb == "answer":

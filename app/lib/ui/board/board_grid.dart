@@ -68,6 +68,7 @@ class BoardGrid extends StatelessWidget {
           return SessionCardTile(
             key: ValueKey('session-card-${session!.id}'),
             session: session,
+            relay: relay,
             onOpen: () => onSession?.call(session.id),
           );
         },

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.board import state as store
 
-from . import deliver, held, host, leftovers, revive, status
+from . import deliver, held, host, leftovers, madefiles, revive, status
 from .driver import STAGE
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("todoimpl.term")
 EVERY = 3.0
 KEY = "term"
+MADE = "made"  # the newest file its session made: a later turn that names none keeps it
 
 
 def cards(root: Path) -> list[str]:
@@ -47,13 +48,16 @@ def refresh(root: Path, card: str, now: float, publish: Callable[[str, dict[str,
     seen = store.peek(run_dir)
     if view["kind"] == "ended":
         view |= revive.killed(run_dir, card, now, seen.extra if seen is not None else {})
-    if seen is not None and seen.stage == STAGE and seen.extra.get(KEY) == view:
+    made = madefiles.newest(view.get("transcript"), run_dir / "wt") or (seen.extra.get(MADE) if seen else None)
+    if seen is not None and seen.stage == STAGE and seen.extra.get(KEY) == view and seen.extra.get(MADE) == made:
         return False
     with lock or threading.Lock():
         st = store.load(run_dir)
-        if st is None or st.stage != STAGE or st.extra.get(KEY) == view:
+        if st is None or st.stage != STAGE or (st.extra.get(KEY) == view and st.extra.get(MADE) == made):
             return False
         st.extra[KEY] = view
+        if made:
+            st.extra[MADE] = made
         st.updated = now
         store.save(run_dir, st)
     publish(card, {"type": "stage", "stage": STAGE, "term": view["kind"]})

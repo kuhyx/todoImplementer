@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
-from todoimpl.term import asking, host, keys, opener, shellpane
+from todoimpl.term import asking, host, keys, madefiles, opener, shellpane
 
 from . import api, devices, live, mark, markstore, phonestore, phoneturn, remote, sendguard, takeover, where
 from .chain import Chains
@@ -184,6 +184,17 @@ def open_window(session_id: str) -> MutationResult:
     assert found.place.card is not None  # noqa: S101 - open_reason checked it
     try:
         opener.open_window(found.place.card)
+    except (RuntimeError, OSError) as exc:
+        return _refused(str(exc), session_id)
+    return MutationResult(ok=True, refused=False, summary="Opened.", session=session_id)
+
+
+def open_made(session_id: str, *, folder: bool) -> MutationResult:
+    """Open the newest file the session made, or its folder, on kuhy's display (term/madefiles.py)."""
+    session = api.find(session_id)
+    path = madefiles.newest(session.path) if session is not None and devices.of(session.path) is None else None
+    try:
+        madefiles.show(path or "", folder=folder)
     except (RuntimeError, OSError) as exc:
         return _refused(str(exc), session_id)
     return MutationResult(ok=True, refused=False, summary="Opened.", session=session_id)

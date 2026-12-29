@@ -42,6 +42,7 @@ const _sessionVerbs = {
   'new',
   'stop',
   'answer',
+  'open',
 };
 
 String _seg(Json body, String key) => Uri.encodeComponent('${body[key] ?? ''}');

@@ -8,6 +8,8 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/board/file_buttons.dart';
 import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 import 'package:todo_implementer/ui/shade.dart';
@@ -37,7 +39,12 @@ String sessionKindName(String kind) => switch (kind) {
 /// The grid cell of one session card.
 class SessionCardTile extends StatelessWidget {
   /// Creates the tile.
-  const new({required this.session, required this.onOpen, super.key});
+  const new({
+    required this.session,
+    required this.onOpen,
+    this.relay,
+    super.key,
+  });
 
   /// The session.
   final BoardSession session;
@@ -45,9 +52,13 @@ class SessionCardTile extends StatelessWidget {
   /// Opens it on the Sessions page.
   final VoidCallback onOpen;
 
+  /// Opens the file it made.
+  final BoardRelay? relay;
+
   @override
   Widget build(BuildContext context) {
     final tone = context.shade(sessionKindTone(session.kind));
+    final file = MadeFile.ofSession(relay, session);
     final asks = session.kind == 'needs' && session.current.isNotEmpty;
     return Semantics(
       button: true,
@@ -59,6 +70,7 @@ class SessionCardTile extends StatelessWidget {
         session.device ?? session.terminal ?? 'not running',
       ].where((t) => t.isNotEmpty).join('. '),
       excludeSemantics: true,
+      customSemanticsActions: file?.spoken,
       child: AppCard(
         onTap: onOpen,
         padding: const EdgeInsets.all(AppSpacing.sm),
@@ -114,6 +126,7 @@ class SessionCardTile extends StatelessWidget {
                   color: tone,
                 ),
                 const Spacer(),
+                if (file != null) FileButtons(file: file, small: true),
                 TileAge(session.updated),
                 if (session.device case final device?)
                   DeviceGlyph(device)

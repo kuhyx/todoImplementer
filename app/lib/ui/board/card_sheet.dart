@@ -35,12 +35,13 @@ import 'package:todo_implementer/ui/board/card_head.dart';
 import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/card_picks.dart';
 import 'package:todo_implementer/ui/board/done_when_row.dart';
+import 'package:todo_implementer/ui/board/file_buttons.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
-import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 import 'package:todo_implementer/ui/board/prompt_buttons.dart';
+import 'package:todo_implementer/ui/board/send_strip.dart';
 import 'package:todo_implementer/ui/board/start_confirm.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/track/track_page.dart';
@@ -351,40 +352,26 @@ class _CardSheetState extends State<CardSheet> {
                 ),
               ),
               if (failure != null) failureWords(failure),
+              if (MadeFile.ofCard(widget.relay, card) case final file?)
+                FileButtons(file: file, onError: widget.onError),
               if (offers['send'] case final send?) ...[
                 if (panel) ..._picks.lines(offers['model'], offers['effort']),
                 if (slim && panel) actions,
-                ActionLine(
-                  // keyed: the box keeps its focus as the rows above change
+                SendStrip(
                   key: const Key('sheet-strip'),
-                  action: send,
+                  send: send,
                   onRun: _run,
-                  row: (button, run) => ImageStrip(
-                    attach: _images,
-                    prefix: 'sheet',
-                    onSend: run,
-                    field: TextField(
-                      key: const Key('send-text'),
-                      controller: _message,
-                      contentInsertionConfiguration: _images.paste,
-                      minLines: 1,
-                      maxLines: 5,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (slim) ?glyph,
-                        button,
-                        if (slim)
-                          MoreButton(
-                            prefix: 'sheet',
-                            open: _more,
-                            alert: alertOf(card),
-                            onTap: () => setState(() => _more = !_more),
-                          ),
-                      ],
-                    ),
-                  ),
+                  images: _images,
+                  message: _message,
+                  before: slim ? glyph : null,
+                  after: slim
+                      ? MoreButton(
+                          prefix: 'sheet',
+                          open: _more,
+                          alert: alertOf(card),
+                          onTap: () => setState(() => _more = !_more),
+                        )
+                      : null,
                 ),
               ] else ...[
                 if (offers['done-when'] case final done?)

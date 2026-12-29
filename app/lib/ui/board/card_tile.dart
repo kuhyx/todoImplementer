@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/board/file_buttons.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/shade.dart';
@@ -31,6 +32,7 @@ class CardTile extends StatelessWidget {
     final color = context.shade(statusColor(card.status));
     final needs = card.needs;
     final line = cardLine(card);
+    final file = MadeFile.ofCard(relay, card);
     return Semantics(
       button: true,
       label: [
@@ -42,6 +44,7 @@ class CardTile extends StatelessWidget {
         if (card.suggested) SuggestedMark.word,
       ].join('. '),
       excludeSemantics: true,
+      customSemanticsActions: file?.spoken,
       child: AppCard(
         onTap: onOpen,
         padding: const EdgeInsets.all(AppSpacing.sm),
@@ -89,7 +92,7 @@ class CardTile extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: AppSpacing.xs),
-            _Badges(card: card, color: context.shade(color)),
+            _Badges(card: card, color: context.shade(color), file: file),
           ],
         ),
       ),
@@ -115,10 +118,11 @@ IconData cardStatusIcon(String status) => switch (status) {
 
 /// The session tile's bottom row: the status glyph, then the terminal glyph.
 class _Badges extends StatelessWidget {
-  const new({required this.card, required this.color});
+  const new({required this.card, required this.color, this.file});
 
   final TaskCard card;
   final Color color;
+  final MadeFile? file;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +169,7 @@ class _Badges extends StatelessWidget {
           ),
         ],
         const Spacer(),
+        if (file case final file?) FileButtons(file: file, small: true),
         TileAge(card.updated),
         Icon(
           Icons.terminal,

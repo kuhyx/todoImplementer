@@ -55,7 +55,7 @@ const _codeOf = {
 };
 
 /// Board, sessions and usage over this origin's HTTP API.
-class HttpRelay implements BoardRelay, UsageRelay {
+class HttpRelay implements PcRelay, UsageRelay {
   /// Creates the relay; [base] is the page's origin.
   new({required this.client, required this.base, required this.csrf}) {
     hidden.addListener(() {
@@ -205,24 +205,21 @@ class HttpRelay implements BoardRelay, UsageRelay {
     _boards.add(out);
     if (_board case final shown?) out.add(shown);
     _boardRead ??=
-        node(
-          '/api/board',
-          kPollBoard,
-          held: true,
-          away: () => boardAway,
-        ).map(Board.fromJson).listen(
-          (board) {
-            _board = board;
-            for (final each in _boards.toList()) {
-              each.add(board);
-            }
-          },
-          onError: (Object error, StackTrace trace) {
-            for (final each in _boards.toList()) {
-              each.addError(error, trace);
-            }
-          },
-        );
+        node('/api/board', kPollBoard, held: true, away: () => boardAway)
+            .map(Board.fromJson)
+            .listen(
+              (board) {
+                _board = board;
+                for (final each in _boards.toList()) {
+                  each.add(board);
+                }
+              },
+              onError: (Object error, StackTrace trace) {
+                for (final each in _boards.toList()) {
+                  each.addError(error, trace);
+                }
+              },
+            );
     out.onCancel = () {
       _boards.remove(out);
       if (_boards.isNotEmpty) return null;

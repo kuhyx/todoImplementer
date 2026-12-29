@@ -22,6 +22,8 @@ void main() {
       'cancel',
       'lesson-approve',
       'copy-resume',
+      'open-file',
+      'open-folder',
       'go',
       'copy-fix',
       'rerun',

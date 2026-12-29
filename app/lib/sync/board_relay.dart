@@ -81,6 +81,9 @@ abstract interface class BoardRelay {
   Json? cachedDetail(String card);
 }
 
+/// A relay whose page is on the PC itself: a click may open a window there.
+abstract interface class PcRelay implements BoardRelay {}
+
 const _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /// A ULID: 48-bit milliseconds then 80 random bits, Crockford base32, so

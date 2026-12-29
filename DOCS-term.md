@@ -92,6 +92,14 @@ same transcript goes on:
 - Send wakes a Done card's session (`DOCS-manual.md`).
 - "Open in terminal" opens a Terminator window on the session, never as a child of the board.
 - With no X display (the night lock), that button is grey: "night lockdown: no display".
+- The `Open` button shows the last file that the session sent or named.
+  - A small button next to it shows the folder of that file.
+  - `term/madefiles.py` finds the file in the transcript. The watch saves its path on the card.
+  - The server shows the path that it saved. A request never names a path.
+  - `VIEWED` lists the kinds of file that count.
+    It holds no script, for `xdg-open` could run one.
+  - The server skips a file from the card's own source tree.
+  - Only the PC page has these buttons.
 - The "Copy attach command" button gives `tmux -L todoimpl attach -t '=ti-<card>'`.
 - `C-b d` leaves the session, which goes on.
 

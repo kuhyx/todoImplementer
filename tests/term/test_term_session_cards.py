@@ -215,7 +215,8 @@ def test_term_routes_check_their_bodies_exactly(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(termsession, "send", answer("send"))
     monkeypatch.setattr(termsession, "open_window", answer("open"))
     monkeypatch.setattr(termsession, "done", answer("end"))
-    assert route._term("open", {"id": SID, "text": "x"}) == "body must be exactly {id}"
+    assert route._term("open", {"id": SID, "text": "x"}) == "body must be exactly {id, what?}"
+    assert route._term("open", {"id": SID, "what": "/etc/passwd"}) == "what must be file or folder"
     assert route._term("end", {"id": "nope"}) == "id must be a session id"
     assert route._term("term", {"id": SID}) == "body must be exactly {id, text, images?}"
     assert route._term("term", {"id": SID, "text": ""}) == f"text must be 1..{route.MAX_TEXT} characters"

@@ -33,10 +33,12 @@ ACTIONS = (
     "effort",
     "priority",
     "open",
+    "open-file",
+    "open-folder",
     "done-when",
 )
 # Clicks that act on the PC's own screen, so the phone relay never offers them (term/opener.py).
-PC_ONLY = frozenset({"open"})
+PC_ONLY = frozenset({"open", "open-file", "open-folder"})
 
 
 def parse(raw: bytes) -> dict[str, Any] | str:

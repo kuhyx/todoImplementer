@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import effortpick, modelpick, runoverride
 from todoimpl.runner.freeok import may_go_free
-from todoimpl.term import opener
+from todoimpl.term import madefiles, opener
 from todoimpl.term.effort import effort_of
 from todoimpl.term.host import attach_command
 
@@ -109,7 +109,19 @@ def actions(  # noqa: PLR0913 - the signature of the interface plus keyword-only
     out += _prestart(out, run, status, pin, effort, usual) + prioaction.action(task, status)
     if run is not None and run.lesson and run.lesson.get("state") == "drafted":
         out.append(Action("lesson-approve", "Approve lesson"))
-    return out
+    return out + _made(run)
+
+
+def _made(run: RunState | None) -> list[Action]:
+    """Return Open and Open folder for the file its session made (term/madefiles.py), on a done card too."""
+    path = run.extra.get("made") if run is not None else None
+    if not isinstance(path, str):
+        return []
+    why = madefiles.reason(path)
+    return [
+        Action("open-file", "Open", why is None, why, value=path),
+        Action("open-folder", "Open folder", why is None, why, value=path),
+    ]
 
 
 def _primary(  # noqa: PLR0911 - one branch per status keeps the table readable

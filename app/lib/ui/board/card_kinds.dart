@@ -13,12 +13,14 @@ const kDetailPatience = Duration(seconds: 15);
 /// Actions drawn in their own place (the message box's send, the pickers)
 /// or not at all (`open` is a window on the PC: no relay kind; the spec
 /// answers form went with the old drawer, as on the web; `done-when` is
-/// its own field).
+/// its own field; the file's two are `file_buttons.dart`).
 const kPlaced = {
   'model',
   'effort',
   'priority',
   'open',
+  'open-file',
+  'open-folder',
   'send',
   'spec-answers',
   'done-when',

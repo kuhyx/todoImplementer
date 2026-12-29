@@ -35,6 +35,15 @@ void main() {
       expect(call?.target, row['target'], reason: '${row['kind']}');
       expect(call?.body, row['sent'], reason: '${row['kind']}');
     }
+    // The PC's own clicks: no phone relay kind, so no row in the table.
+    for (final (kind, body, target) in [
+      ('task_open_file', {'card': 'a'}, '/api/task/a/open-file'),
+      ('task_open_folder', {'card': 'a'}, '/api/task/a/open-folder'),
+      ('session_open', const <String, dynamic>{}, '/api/sessions/open'),
+    ]) {
+      expect(callOf(kind, body)?.target, target);
+      expect(rows.any((r) => (r as Json)['kind'] == kind), isFalse);
+    }
     expect(callOf('notify_test', const {}), isNull);
     expect(callOf('ask_nothing', const {'card': 'a'}), isNull);
   });

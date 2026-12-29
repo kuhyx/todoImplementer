@@ -30,12 +30,16 @@ def display() -> str | None:
 
 def argv(card: str, shown: str) -> list[str]:
     """Return the command that opens the card's session in a Terminator window on display `shown`."""
+    window = ["terminator", "--title", host.name(card), "-e", host.attach_command(card)]
+    return [*_unit(host.name(card), shown), *window]
+
+
+def _unit(name: str, shown: str) -> list[str]:
+    """Return the `systemd-run` words that start a program on display `shown`, outside the board."""
     xauth = os.environ.get("XAUTHORITY") or str(Path.home() / ".Xauthority")
-    unit = f"todoimpl-open-{host.name(card)}-{uuid.uuid4().hex[:6]}"
     return [
-        "systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}",
+        "systemd-run", "--user", "--quiet", "--collect", f"--unit=todoimpl-open-{name}-{uuid.uuid4().hex[:6]}",
         f"--setenv=DISPLAY={shown}", f"--setenv=XAUTHORITY={xauth}",
-        "terminator", "--title", host.name(card), "-e", host.attach_command(card),
     ]  # fmt: skip
 
 
@@ -50,7 +54,23 @@ def open_window(card: str) -> None:
     if shutil.which("terminator") is None:
         msg = "terminator is not installed"
         raise RuntimeError(msg)
-    done = subprocess.run(argv(card, shown), capture_output=True, text=True, timeout=15, check=False)  # noqa: S603
+    _run(argv(card, shown))
+
+
+def open_path(path: str) -> None:
+    """Open a file or folder with its own program (`xdg-open`). Raises RuntimeError with the reason it cannot."""
+    shown = display()
+    if shown is None:
+        raise RuntimeError(NO_DISPLAY)
+    if shutil.which("xdg-open") is None:
+        msg = "xdg-open is not installed"
+        raise RuntimeError(msg)
+    # KillMode: xdg-open may end before the program it started
+    _run([*_unit("file", shown), "--property=KillMode=process", "xdg-open", path])
+
+
+def _run(command: list[str]) -> None:
+    done = subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)  # noqa: S603
     if done.returncode != 0:
         msg = f"systemd-run failed: {done.stderr.strip()[:300]}"
         raise RuntimeError(msg)

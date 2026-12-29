@@ -25,6 +25,8 @@ Split out of `DOCS-term.md` (cards as terminal sessions).
     - Its claude quit: `claude --resume <id> <text>` in a new tmux session `ti-s-<id8>`, in its cwd.
       From then on the board hosts it, with no `TODOIMPL_*` env, so the status hook stays off.
   - Open (`/open`) shows a board-hosted session in Terminator; Copy gives its attach line, else the resume line.
+  - A session that made a file has two buttons on its board card.
+    They call `/open` with `what`: `file` or `folder`. `DOCS-term.md` holds the rules.
   - Done (`/end`) marks it done; a board-hosted one is also ended.
   - Move to board (`/handoff`) makes it a todo task and starts its card, as the old `/sessions` page did.
     The server says no to a session it cannot move, and the drawer shows why.

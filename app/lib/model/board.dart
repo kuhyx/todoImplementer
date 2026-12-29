@@ -198,6 +198,7 @@ class BoardSession {
     this.project = '',
     this.terminal,
     this.device,
+    this.file,
     this.updated,
     this.started,
   });
@@ -212,6 +213,7 @@ class BoardSession {
     project: str(j, 'project'),
     terminal: strOr(j, 'terminal'),
     device: strOr(j, 'device'),
+    file: strOr(j, 'file'),
     updated: intOr(j, 'updated'),
     started: startedOf(j),
   );
@@ -239,6 +241,9 @@ class BoardSession {
 
   /// The other device it is on ("laptop kuchynet", "phone"); null: this PC.
   final String? device;
+
+  /// The newest file it sent or named that is still on this PC.
+  final String? file;
 
   /// Epoch seconds of its last write.
   final int? updated;
