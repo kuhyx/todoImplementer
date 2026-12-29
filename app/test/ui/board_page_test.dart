@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 
@@ -96,6 +97,49 @@ void main() {
     });
   }
 
+  testWidgets('a column with no cards is a strip until a card arrives', (
+    tester,
+  ) async {
+    final relay = await _window(tester, const Size(1280, 900));
+    double wide(String id) => tester.getSize(find.byKey(ValueKey(id))).width;
+    Json now({required bool waits}) => boardJson([
+      for (var i = 0; i < 9; i++) card('b$i'),
+      card('r1', column: 'running', status: 'working'),
+      if (waits) card('n1', column: 'needs_you', status: 'needs_you'),
+    ]);
+    relay.push(now(waits: false));
+    await tester.pumpAndSettle();
+    for (final id in ['needs_you', 'done']) {
+      expect(wide('side-$id'), kStrip);
+      final strip = find.byKey(ValueKey('strip-$id'));
+      expect(
+        find.descendant(of: strip, matching: find.text('0')),
+        findsOneWidget,
+      );
+      // its head stands over it
+      expect(
+        tester.getTopLeft(strip).dx,
+        tester.getTopLeft(find.byKey(ValueKey('side-$id'))).dx,
+      );
+    }
+    final free = wide('side-backlog');
+    expect(free, wide('side-running'));
+    expect(free, greaterThan(1280 / 4));
+    expect(find.byKey(const Key('empty-column')), findsNothing);
+
+    relay.push(now(waits: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('strip-needs_you')), findsNothing);
+    expect(wide('side-needs_you'), wide('side-backlog'));
+    expect(find.byKey(const ValueKey('card-n1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    relay.push(boardJson([]));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing waits for you'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in const [Size(899, 900), Size(412, 700)]) {
     testWidgets('below 900 px what waits stands above what runs ($size)', (
       tester,
@@ -156,7 +200,12 @@ void main() {
       ],
     };
     final relay = await _window(tester, const Size(1280, 900));
-    double top(String id) => tester.getTopLeft(find.byKey(ValueKey(id))).dy;
+    // the reading order: row by row, then from the left
+    double place(String id) {
+      final at = tester.getTopLeft(find.byKey(ValueKey(id)));
+      return at.dy * 10000 + at.dx;
+    }
+
     for (final (a, b) in [(200, 7300), (7300, 200)]) {
       relay.push(
         boardJson([
@@ -166,8 +215,8 @@ void main() {
         ]),
       );
       await tester.pump();
-      expect(top('card-old'), lessThan(top('card-mid')));
-      expect(top('card-mid'), lessThan(top('card-new')));
+      expect(place('card-old'), lessThan(place('card-mid')));
+      expect(place('card-mid'), lessThan(place('card-new')));
     }
     Finder within(String id, String text) => find.descendant(
       of: find.byKey(ValueKey('card-$id')),
@@ -209,7 +258,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('col-done')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('empty-column')), findsOneWidget);
+    expect(find.text('Nothing is done yet'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('col-backlog')));
     await tester.enterText(find.byKey(const Key('search')), 'b2');
     await tester.pumpAndSettle();

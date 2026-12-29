@@ -63,7 +63,11 @@ You see your cards before the app loads.
   A change to `card_tile.dart`, `board_view.dart` or `fit_grid.dart` needs a change to `still.py`.
   A change to `session_tile.dart` or `sessions_toolbar.dart` needs a change to `still_sessions.py`.
 - Both show four lists side by side from `900 px`.
-  `board_page.dart` holds this width in `kAllColumns`, and `stillart.py` holds it in two spots.
+  `board_columns.dart` holds this width in `kAllColumns`, and `stillart.py` holds it in three spots.
+- An empty list takes just `40 px` (kuhy, 2026-12-29).
+  It shows a small mark and a `0`.
+  The full lists share its room.
+  `board_header.dart` holds this width in `kStrip`, and `stillart.py` holds it in the `.z` look.
 - `started` sets the place of each card in the `running` list.
   So a card keeps its place when its session writes.
 - `stillart.py` holds the marks and the looks for both views.

@@ -85,6 +85,8 @@ align-items:center;border:1px solid var(--e);border-radius:8px;background:var(--
 #still .q svg{width:16px;height:16px;margin:2px 0;color:var(--c,var(--m))}
 #still ul{flex:1 1 0;min-width:0;margin:0;padding:0 16px;display:grid;gap:8px;list-style:none;align-content:start;
 overflow:hidden}
+@media(min-width:900px){#still .z{flex:none;width:40px;padding:0}#still h2.z{flex-direction:column}
+#still h2.z svg{width:16px;height:16px}#still h2.z:after{content:'0';font:12px/17px Roboto,sans-serif}}
 #still li{border-radius:12px;background:var(--k);padding:8px;min-width:0;overflow:hidden;box-sizing:border-box;
 display:flex;flex-direction:column}
 #still .a{--c:#b8862e}#still .w{--c:#e0a63c}#still .d{--c:#e2585f}#still .g{--c:#8a9a3c}
@@ -117,7 +119,7 @@ for(const t of s.querySelectorAll('time')){const a=Math.max(0,(Date.now()-Date.p
 t.textContent=a<60?a+'m':a<1440?(a/60|0)+'h':(a/1440|0)+'d'}
 for(const i of s.querySelectorAll('.q i')){const z=(i.parentNode.clientWidth-16)/i.offsetWidth;if(z<1)i.style.zoom=z}
 for(const u of s.querySelectorAll('ul')){
-const n=wide?Math.min(4,Math.max(1,Math.floor(w/4/180))):w<600?2:4,
+const n=wide?Math.min(8,Math.max(1,Math.floor(u.clientWidth/180))):w<600?2:4,
 m=n<2?108:s.dataset.m*(u.clientWidth-32-8*(n-1))/n,rows=h=>Math.max(1,Math.floor((h+8)/(m+8)));
 let h=u.clientHeight,r=rows(h);
 if(+u.dataset.n>r*n)r=rows(h-=20);

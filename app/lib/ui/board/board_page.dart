@@ -20,7 +20,7 @@ import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/backup_banner.dart';
-import 'package:todo_implementer/ui/board/board_grid.dart';
+import 'package:todo_implementer/ui/board/board_columns.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_kinds.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
@@ -30,14 +30,6 @@ import 'package:todo_implementer/ui/board/new_task_door.dart';
 import 'package:todo_implementer/ui/board/notes_banner.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
-import 'package:todo_implementer/ui/shade.dart';
-
-/// The width from which every column shows at once, its tab as its head: half
-/// of his screen (1,280 px) has what runs beside what waits for him.
-const kAllColumns = 900.0;
-
-/// The least width of a tile beside the other columns.
-const _tileWidth = 180;
 
 /// How long a tap on the notification waits for the board as it is now; then
 /// the kept one answers it.
@@ -288,46 +280,6 @@ class _BoardPageState extends State<BoardPage> {
     ),
   );
 
-  Widget _column(ColumnView v, {int? columns}) => v.total == 0
-      ? Center(
-          child: Icon(
-            columnIcon(v.column.id),
-            key: const Key('empty-column'),
-            size: AppSpacing.xxl * 2,
-            color: context.shade(AppPalette.lineDark),
-          ),
-        )
-      : BoardGrid(
-          // the sort is in the key: a new order starts on its first page
-          key: ValueKey('grid-${v.column.id}-${_state.sortOf(v.column.id).name}'),
-          tiles: v.tiles,
-          onOpen: _open,
-          relay: widget.relay,
-          onSession: widget.onSession,
-          columns: columns,
-        );
-
-  /// The Running tab of a narrow window: what waits for him stays above what
-  /// runs, also on its next pages. Each part gets room by its rows.
-  Widget _pinned(List<ColumnView> view, ColumnView running) {
-    Widget part(ColumnView v) => Expanded(
-      // keyed: what runs keeps its page when the first card starts to wait
-      key: ValueKey('part-${v.column.id}'),
-      flex: (v.total / BoardGrid.across(context)).ceil().clamp(1, 3),
-      child: _column(v),
-    );
-    return Column(
-      children: [
-        for (final v in view)
-          if (v.column.id == 'needs_you' && v.total > 0) ...[
-            part(v),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-        part(running),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final read = _live.value;
@@ -341,9 +293,10 @@ class _BoardPageState extends State<BoardPage> {
     final board = doneNow(read, _doneNow);
     final view = buildView(board, _state);
     final active = activeColumn(view, _state);
-    final shown = view.firstWhere((v) => v.column.id == active);
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= kAllColumns;
+    // with no card at all there is no room to give away
+    final strips = wide && view.any((v) => v.total > 0);
     final last = _last;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -387,27 +340,20 @@ class _BoardPageState extends State<BoardPage> {
           ColumnTabs(
             view: view,
             active: wide ? null : active,
+            strips: strips,
             onPick: (c) => setState(() => _state = _state.copyWith(column: c)),
           ),
           Expanded(
-            child: wide
-                ? Row(
-                    children: [
-                      for (final v in view)
-                        Expanded(
-                          child: _column(
-                            v,
-                            columns: (width / view.length ~/ _tileWidth).clamp(
-                              1,
-                              4,
-                            ),
-                          ),
-                        ),
-                    ],
-                  )
-                : active == 'running'
-                ? _pinned(view, shown)
-                : _column(shown),
+            child: BoardColumns(
+              view: view,
+              state: _state,
+              active: wide ? null : active,
+              strips: strips,
+              width: width - 2 * AppSpacing.sm,
+              relay: widget.relay,
+              onOpen: _open,
+              onSession: widget.onSession,
+            ),
           ),
         ],
       ),

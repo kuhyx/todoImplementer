@@ -230,8 +230,13 @@ class ColumnTabs extends StatelessWidget {
     required this.view,
     required this.active,
     required this.onPick,
+    this.strips = false,
     super.key,
   });
+
+  /// All columns are on screen: the head of an empty one is as narrow as its
+  /// strip ([kStrip]), a picture and no button.
+  final bool strips;
 
   /// Filtered columns.
   final List<ColumnView> view;
@@ -246,32 +251,73 @@ class ColumnTabs extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       for (final v in view)
-        Expanded(
-          child: Semantics(
-            label: v.column.label,
-            selected: v.column.id == active,
-            excludeSemantics: true,
-            child: (v.column.id == active ? IconButton.filled : IconButton.new)(
-              key: ValueKey('col-${v.column.id}'),
-              isSelected: v.column.id == active,
-              tooltip: columnTooltip(v.column.id),
-              onPressed: () => onPick(v.column.id),
-              icon: Badge.count(
-                count: v.total,
-                isLabelVisible: v.total > 0,
-                // one-look: only the column that needs him has the alert
-                // dot; the other counts are no alerts and stay quiet
-                backgroundColor: v.column.id == 'needs_you'
-                    ? null
-                    : Theme.of(context).colorScheme.outline,
-                textColor: v.column.id == 'needs_you'
-                    ? null
-                    : Theme.of(context).colorScheme.onSurface,
-                child: Icon(columnIcon(v.column.id)),
-              ),
+        if (strips && v.total == 0)
+          _StripHead(v)
+        else
+          Expanded(
+            child: Semantics(
+              label: v.column.label,
+              selected: v.column.id == active,
+              excludeSemantics: true,
+              child:
+                  (v.column.id == active ? IconButton.filled : IconButton.new)(
+                    key: ValueKey('col-${v.column.id}'),
+                    isSelected: v.column.id == active,
+                    tooltip: columnTooltip(v.column.id),
+                    onPressed: () => onPick(v.column.id),
+                    icon: Badge.count(
+                      count: v.total,
+                      isLabelVisible: v.total > 0,
+                      // one-look: only the column that needs him has the alert
+                      // dot; the other counts are no alerts and stay quiet
+                      backgroundColor: v.column.id == 'needs_you'
+                          ? null
+                          : Theme.of(context).colorScheme.outline,
+                      textColor: v.column.id == 'needs_you'
+                          ? null
+                          : Theme.of(context).colorScheme.onSurface,
+                      child: Icon(columnIcon(v.column.id)),
+                    ),
+                  ),
             ),
           ),
-        ),
     ],
   );
+}
+
+/// The width of a column with no cards beside the others (`stillart.py` draws
+/// the same strip).
+const kStrip = 40.0;
+
+/// The head of an empty column: its small icon over a 0.
+class _StripHead extends StatelessWidget {
+  const new(this.view);
+
+  final ColumnView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.shade(AppPalette.mutedOnDark);
+    return Semantics(
+      label: '${view.column.label}, 0',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: columnTooltip(view.column.id),
+        child: SizedBox(
+          key: ValueKey('strip-${view.column.id}'),
+          width: kStrip,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(columnIcon(view.column.id), size: 16, color: color),
+              Text(
+                '0',
+                style: TextStyle(color: color, fontSize: AppTextSize.caption),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

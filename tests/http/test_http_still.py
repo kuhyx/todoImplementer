@@ -141,12 +141,16 @@ def test_a_narrow_page_opens_at_the_apps_column(columns: tuple[str, ...], shown:
 
 def test_the_picture_changes_its_layout_at_the_apps_widths() -> None:
     ui = Path(__file__).parents[2] / "app" / "lib" / "ui" / "board"
-    page, grid = (ui / "board_page.dart").read_text(), (ui / "board_grid.dart").read_text()
-    wide = int(re.findall(r"kAllColumns = (\d+)\.0;", page)[0])
+    lists, grid = (ui / "board_columns.dart").read_text(), (ui / "board_grid.dart").read_text()
+    strip = int(re.findall(r"kStrip = (\d+)\.0;", (ui / "board_header.dart").read_text())[0])
+    across, tile = (int(re.findall(rf"{name} = (\d+);", lists)[0]) for name in ("_mostAcross", "_tileWidth"))
+    wide = int(re.findall(r"kAllColumns = (\d+)\.0;", lists)[0])
     lone = int(re.findall(r"kLoneTile = (\d+)\.0;", grid)[0])
     assert f"wide=w>={wide}&&" in stillart.SCRIPT
     assert f"@media(max-width:{wide - 0.1}px)" in stillart.STYLE
     assert f"m=n<2?{lone}:" in stillart.SCRIPT
+    assert f"wide?Math.min({across},Math.max(1,Math.floor(u.clientWidth/{tile})))" in stillart.SCRIPT
+    assert f"@media(min-width:{wide}px){{#still .z{{flex:none;width:{strip}px;" in stillart.STYLE
 
 
 def test_a_tile_says_what_its_card_is() -> None:
@@ -220,3 +224,11 @@ def test_every_glyph_a_tile_names_is_in_the_page() -> None:
     assert set(re.findall(r'href="#g-(\w)"', page)) <= set(re.findall(r'<symbol id="g-(\w)"', page))
     used = {*still.COLUMN_GLYPH.values(), *still.STATUS_GLYPH.values(), *stillart.DEVICE_GLYPH.values()}
     assert used <= set(stillart.GLYPHS)
+
+
+def test_an_empty_list_is_a_strip_beside_full_ones_only() -> None:
+    page = still.draw(board(card("r1")))
+    strips = re.findall(r'<h2 class="[^"]*\bz" aria-label="(\w+)"', page)
+    assert strips == ["backlog", "needs_you", "done"]
+    assert len(re.findall(r'<ul class="[^"]*\bz" data-n="0"', page)) == len(strips)
+    assert not re.search(r'class="[^"]*\bz"', still.draw(board()))
