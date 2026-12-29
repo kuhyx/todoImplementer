@@ -42,6 +42,7 @@ ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written bef
 TICKET_LIB = "buildlock_tickets.sh"  # sourced by the queue lib too
 GRADLE_LIB = "buildlock_gradle.sh"  # sourced by the wrapper, like the queue lib
 SERVES_LIB = "buildlock_serves.sh"  # the same: which command needs a slot
+RAM_LIB = "buildlock_ram.sh"  # the same: the temp folder of a `flutter test`
 QUEUE_LIB = "buildlock_queue.sh"  # the wrapper sources it; written first: a new wrapper never sees an old one
 # The wrapper runs a big one-compile test suite through the last one, which reads the others.
 PARTS = (
@@ -115,7 +116,7 @@ def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
     tuned = shlex.quote(TUNING["GRADLE_OPTS"])
-    for lib in (WEB_LIB, ROOM_LIB, TICKET_LIB, QUEUE_LIB, GRADLE_LIB, SERVES_LIB):
+    for lib in (WEB_LIB, ROOM_LIB, TICKET_LIB, QUEUE_LIB, GRADLE_LIB, SERVES_LIB, RAM_LIB):
         _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8").replace(GRADLE_MARK, tuned), 0o644)
     for part in PARTS:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)

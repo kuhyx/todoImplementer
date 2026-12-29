@@ -82,3 +82,17 @@ def test_other_dirs_and_a_name_that_only_starts_alike_are_left(tmp_path: Path) -
     assert disktmp.sweep(root, NOW, proc) == 1
     assert mine.exists()
     assert not dead.exists()
+
+
+def test_d2c43923_a_killed_runs_ram_dir_goes_at_once_and_a_live_ones_stays(tmp_path: Path) -> None:
+    root = tmp_path / "shm"
+    dead = _dir(root, "todoimpl-test.7.AAAAAA", 1)
+    live = _dir(root, "todoimpl-test.100.BBBBBB", 1)
+    orphan = _dir(root, "todoimpl-test.8.CCCCCC", 1)  # its wrapper was killed, its compiler runs on
+    other = _dir(root, "somebody-else", 1)
+    proc = _proc(tmp_path, "flutter", f"frontend_server --output-dill {orphan}/flutter_tools.X/output.dill")
+    assert disktmp.sweep_ram(root, proc) == 1
+    assert not dead.exists()
+    assert live.exists()
+    assert orphan.exists()
+    assert other.exists()

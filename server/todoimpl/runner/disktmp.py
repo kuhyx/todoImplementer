@@ -16,6 +16,10 @@ within minutes: of 30 dirs, 2 were in use. So a dir now goes once nothing in it 
 no process names it (cmdline, cwd, open file or mapped file). The flutter tool itself never names its dir,
 but its compiler (`frontend_server --output-dill <dir>/...`) and each `flutter_tester` do; `GRACE` covers the
 gap between them. A dir untouched for `STALE` s goes even while a (hung) process still names it.
+
+2026-12-29: the drive itself slowed down after such runs wrote 80 GB and more in half an hour, so a plain
+`flutter test` now gets a small dir of its own in RAM (buildlock_ram.sh, d2c43923). The build wrapper removes it, and
+`sweep_ram` does that for a killed run: at once, since the dir's name says which process it belongs to.
 """
 
 from __future__ import annotations
@@ -34,6 +38,8 @@ STALE = 6 * 3600.0
 GRACE = 900.0  # a dir written to this recently may be between two of its run's processes
 EVERY = 300.0
 PROC = Path("/proc")
+RAM = Path("/dev/shm")  # noqa: S108 - buildlock_ram.sh makes its dirs there
+RAM_DIRS = ("todoimpl-test.*",)  # todoimpl-test.<pid of the run>.<random>
 
 
 def target(env: dict[str, str] | os._Environ[str] | None = None) -> Path | None:
@@ -85,9 +91,9 @@ def _refs(pid: Path) -> list[str]:
     return out
 
 
-def in_use(root: Path, proc: Path = PROC) -> set[str]:
-    """Return the names of the `LEFTOVERS` dirs under `root` that a running process names."""
-    prefixes = "|".join(re.escape(p.removesuffix("*")) for p in LEFTOVERS)
+def in_use(root: Path, proc: Path = PROC, patterns: tuple[str, ...] = LEFTOVERS) -> set[str]:
+    """Return the names of the `patterns` dirs under `root` that a running process names."""
+    prefixes = "|".join(re.escape(p.removesuffix("*")) for p in patterns)
     found = re.compile(re.escape(str(root)) + rf"/((?:{prefixes})[^/\s\0]*)")
     names: set[str] = set()
     for pid in proc.iterdir():
@@ -122,14 +128,28 @@ def sweep(root: Path, now: float | None = None, proc: Path = PROC) -> int:
     return gone
 
 
+def sweep_ram(root: Path = RAM, proc: Path = PROC) -> int:
+    """Remove the `RAM_DIRS` under `root` whose run is gone and that no process names; return how many went."""
+    dead = [
+        path
+        for path in root.glob(RAM_DIRS[0])
+        if path.is_dir() and not path.is_symlink() and not (proc / path.name.split(".")[1]).exists()
+    ]
+    users = in_use(root, proc, RAM_DIRS) if dead else set()
+    gone = [path for path in dead if path.name not in users]
+    for path in gone:
+        shutil.rmtree(path, ignore_errors=True)
+    return len(gone)
+
+
 def start_sweeper(root: str | None) -> None:
-    """Sweep `root` now and every `EVERY` s in a daemon thread; nothing when `apply` changed nothing."""
-    if root is None:
-        return
+    """Sweep `root` (None when `apply` changed nothing) and the RAM dirs now and every `EVERY` s in a daemon thread."""
 
     def loop() -> None:
         while True:
-            sweep(Path(root))
+            if root is not None:
+                sweep(Path(root))
+            sweep_ram()
             time.sleep(EVERY)
 
     threading.Thread(target=loop, name="disktmp-sweep", daemon=True).start()

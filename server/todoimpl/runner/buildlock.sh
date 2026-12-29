@@ -55,6 +55,8 @@ source "$HERE/buildlock_queue.sh"
 source "$HERE/buildlock_gradle.sh"
 # shellcheck source-path=SCRIPTDIR source=buildlock_serves.sh
 source "$HERE/buildlock_serves.sh"
+# shellcheck source-path=SCRIPTDIR source=buildlock_ram.sh
+source "$HERE/buildlock_ram.sh"
 
 # find_real NAME: set REAL to the first NAME on PATH that is not one of our shims.
 find_real() {
@@ -173,7 +175,8 @@ one_compile() {
 # (also `fvm flutter test`) unless the caller already set a width (-j, --concurrency): an unbounded run starts
 # one flutter_tester per half the cores, about 12 on this PC, for every card at once. A package that asks for it
 # gets one compile for all its test files (one_compile), and flutter_parts.py then runs a big suite as several
-# flutter runs side by side, since one compile also means one thread for all tests (1b05a45d).
+# flutter runs side by side, since one compile also means one thread for all tests (1b05a45d). Any other run compiles
+# each file on its own and gets its temp folder in RAM (ram_tmp).
 tune() {
 	local -a words=("$@") extra=()
 	local at=0 i wide=0
@@ -198,6 +201,7 @@ tune() {
 	elif [[ " ${words[*]:at+1} " == *" --coverage"* ]] && grep -qsxE '# buildlock: (one-bundle-coverage|coverage-parts)' dart_test.yaml; then
 		PARTS=("${parts[@]}") # the faster mode cannot measure coverage: one generated test file does (2637d18d)
 	fi
+	[[ " ${extra[*]} " == *" --experimental-faster-testing "* ]] || ram_tmp
 	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")
 }
 
@@ -248,6 +252,7 @@ run_locked() {
 		break
 	done
 	release
+	drop_ram
 	exit "$rc"
 }
 

@@ -118,6 +118,7 @@ def _room_for_builds(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pinned: Path = _scratch / "build-room"
     pinned.write_text("100000\n", encoding="utf-8")
     monkeypatch.setenv("TODOIMPL_BUILD_ROOM_FILE", str(pinned))
+    monkeypatch.setenv("TODOIMPL_BUILD_RAM", "")  # no test writes to the PC's RAM disk (buildlock_ram.sh)
 
 
 @pytest.fixture(autouse=True)

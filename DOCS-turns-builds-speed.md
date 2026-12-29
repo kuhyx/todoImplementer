@@ -271,6 +271,25 @@
 - Its server then read it again and again.
 - The board drops the rest each `2 s`.
 
+## `buildlock_ram.sh` keeps test files off the drive
+
+- `flutter test` builds one big file for each test file.
+- That file takes `154 MB`, and `flutter` soon drops it.
+- A run of `91` test files wrote `14 GB` to `17 GB` in `25 s`.
+- `7` such runs in half an hour made the drive slow.
+- It then wrote `50 MB` each second, and all builds had to wait.
+- Now such a run gets its own `TMPDIR` in `/dev/shm`.
+- The PC keeps that folder in RAM.
+- `8` test files wrote `1229 MB` to the drive before.
+- They now write `121 MB`.
+- The run takes `0.5 GB` of RAM for this.
+- The run needs `6 GB` of free RAM for this.
+- With less, it keeps its files on the disk.
+- `capped.sh` keeps them on the disk too.
+- The mode with one build for all files does not need this.
+- The lock drops the folder when the run ends.
+- `disktmp.py` drops the folder of a killed run.
+
 ## The board blames the PC only for the work of other jobs
 
 - `capped.sh` gives a job `2.4` threads.
