@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import contextvars
 import json
+import logging
 import time
 from collections import deque
 from typing import TYPE_CHECKING, Any, Final
@@ -40,6 +41,9 @@ MAX_AGE_MS: Final = 24 * 3600 * 1000
 WRITES_PER_MIN: Final = 30
 READ_LANES: Final = 4
 RESCAN_S: Final = 60.0
+SLOW_MS: Final = 5000  # a request on its way for longer is logged (kuhy, 2026-12-29: 7fedabfb-4)
+
+log = logging.getLogger("todoimpl.relay")
 
 
 class RelayServer(RequestServer):
@@ -93,6 +97,9 @@ class RelayServer(RequestServer):
         req = envelope.normalized(req)
         if (refused := self.refuse(kind, req)) is not None:
             return self._remember(lease.rid, kind, refused)
+        # the database's clock against the phone's: the app's step 'Sending the request'
+        if (took := req.get("created", 0) - req["sent_at"]) > SLOW_MS:
+            log.warning("relay: %s took %.1f s from the phone to the database", kind, took / 1000)
         token = CURRENT.set(req)
         try:
             if kinds.lane_of(kind) == "act":

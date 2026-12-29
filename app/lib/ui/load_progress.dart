@@ -1,5 +1,6 @@
-/// How far a wait is: a bar, the step that runs, how many there are and the
-/// time so far. The one loader of the app: no page draws a bare spinner
+/// How far a wait is: a bar, the step that runs, how many there are, the time
+/// so far and the step's own. A tap opens the live log (`load_log.dart`). The
+/// one loader of the app: no page draws a bare spinner
 /// (`test/ui/load_progress_test.dart` holds that).
 library;
 
@@ -8,6 +9,7 @@ import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/ui/load_log.dart';
 
 /// Rebuilds with every step of [steps] and once a second for the time.
 class _Follow extends StatefulWidget {
@@ -79,43 +81,66 @@ class LoadProgress extends StatelessWidget {
       final small = theme.textTheme.bodySmall;
       final count = 'Step ${steps.number} of ${steps.total}';
       final time = loadTime(steps.elapsed);
-      return Semantics(
-        label: ['Loading', ?what].join(' '),
-        value: '$count, ${steps.words}, $time',
-        excludeSemantics: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: maxWidth),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.xs,
-            children: [
-              Row(
-                spacing: AppSpacing.sm,
-                children: [
-                  Expanded(
-                    child: Text(
-                      count,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small,
-                    ),
-                  ),
-                  Text(time, maxLines: 1, style: small),
-                ],
+      final running = steps.running;
+      void open() => unawaited(_openLog(context));
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: maxWidth),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              label: ['Loading', ?what].join(' '),
+              value: '$count, ${steps.words}, $time',
+              hint: 'Opens the live log',
+              onTap: open,
+              excludeSemantics: true,
+              child: AppTap(
+                onTap: open,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    _line(small, count, time),
+                    LinearProgressIndicator(value: steps.value),
+                    _line(small, steps.words, switch (running) {
+                      final track? => loadTime(track.stepElapsed),
+                      null => null,
+                    }),
+                  ],
+                ),
               ),
-              LinearProgressIndicator(value: steps.value),
-              Text(
-                steps.words,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small,
-              ),
-            ],
-          ),
+            ),
+            if (running != null && runsSlow(steps)) LoadButtons(running),
+          ],
         ),
       );
     },
+  );
+
+  static Widget _line(TextStyle? style, String words, String? time) => Row(
+    spacing: AppSpacing.sm,
+    children: [
+      Expanded(
+        child: Text(
+          words,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      ),
+      if (time != null) Text(time, maxLines: 1, style: style),
+    ],
+  );
+
+  Future<void> _openLog(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _Follow(steps: steps, builder: (_) => LoadLog(steps)),
   );
 }
 

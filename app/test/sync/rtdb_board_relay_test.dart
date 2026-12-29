@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:rtdb_relay/rtdb_relay.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
+import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/rtdb_board_relay.dart';
 
 import '../support/fakes.dart';
@@ -22,6 +23,7 @@ void main() {
   late StreamController<int> moves;
   var putFails = false;
   var drops = 0;
+  var hangs = false;
 
   RtdbBoardRelay relay({Duration gap = Duration.zero}) => RtdbBoardRelay(
     client: RtdbClient(
@@ -32,6 +34,7 @@ void main() {
         final path = req.url.path.replaceAll('.json', '').substring(1);
         calls.add((req.method, path));
         if (req.method == 'PUT') {
+          if (hangs) await Completer<void>().future;
           if (drops-- > 0) {
             throw http.ClientException('connection abort', req.url);
           }
@@ -56,6 +59,7 @@ void main() {
     moves = StreamController<int>();
     putFails = false;
     drops = 0;
+    hangs = false;
   });
 
   test('send writes a sealed-path req and returns the result', () async {
@@ -135,6 +139,29 @@ void main() {
     final path = fullPath('requests/$rid/req');
     expect(calls, [('PUT', path), ('PUT', path)]);
     watches[rid]!.add({
+      'result': {'ok': true, 'at': 1},
+    });
+    expect(await out, isA<RelayOk>());
+  });
+
+  test('a request he cancelled is no offline one: it is not kept', () async {
+    hangs = true;
+    final load = LoadSteps();
+    final out = load.run(() => relay().send('task_go', const {'card': 'c'}));
+    await pumpEventQueue();
+    load.running!.cancel!();
+    expect(
+      await out,
+      isA<RelayFailed>().having((f) => f.code, 'code', 'cancelled'),
+    );
+  });
+
+  test('a result ends a request whose PUT got no answer', () async {
+    hangs = true;
+    final load = LoadSteps();
+    final out = load.run(() => relay().send('task_go', const {'card': 'c'}));
+    await pumpEventQueue();
+    watches.values.single.add({
       'result': {'ok': true, 'at': 1},
     });
     expect(await out, isA<RelayOk>());

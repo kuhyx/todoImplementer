@@ -16,6 +16,7 @@ import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/pace.dart';
 import 'package:todo_implementer/sync/pack_codec.dart';
+import 'package:todo_implementer/sync/send_tries.dart';
 import 'package:todo_implementer/sync/snap_reader.dart';
 
 /// Follows `requests/<rid>` (production: `RequestHub.watch`).
@@ -144,10 +145,14 @@ class RtdbBoardRelay implements BoardRelay {
     final now = _clock();
     rid ??= ulid(now: now);
     final result = Completer<Json>();
+    final seen = Completer<void>(); // the request is in the database
     final track = LoadSteps.current?.track(Steps.phoneRequest);
     final sub = watch(rid).listen((node) {
       if (node is! Json) return;
       final r = objOr(node, 'result');
+      if ((r ?? node['claim'] ?? node['req']) != null && !seen.isCompleted) {
+        seen.complete();
+      }
       if (r != null) {
         track?.done();
         if (!result.isCompleted) result.complete(r);
@@ -166,7 +171,7 @@ class RtdbBoardRelay implements BoardRelay {
       'z': 1, // a read's answer may come packed (`relay/packs.py`)
     });
     try {
-      await (track == null ? put() : track.run(put));
+      await (track == null ? put() : sendTries(put, track, seen: seen.future));
       track?.at(LoadStep.claim);
       final answer = timeout == null
           ? result.future
@@ -185,6 +190,8 @@ class RtdbBoardRelay implements BoardRelay {
         error: 'no answer to $kind from the PC worker in $timeout',
         retry: true,
       );
+    } on SendCancelled {
+      return const RelayFailed(code: 'cancelled', error: 'cancelled');
     } on Object catch (error) {
       // `on Object`: transport Errors and Exceptions both reach the user.
       return RelayFailed(code: 'offline', error: '$error', retry: true);

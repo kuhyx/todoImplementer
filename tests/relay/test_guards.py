@@ -199,3 +199,15 @@ def test_only_the_newest_answers_are_kept(
     monkeypatch.setattr(donelog, "KEPT", 1)
     results = answer(fake, board_handlers(router), [req("task_detail", {"card": backend.task_id})] * 2)
     assert all(r["ok"] for r in results)
+
+
+def test_a_request_slow_on_its_way_is_logged(
+    fake: FakeRtdb, router: Router, caplog: pytest.LogCaptureFixture
+) -> None:
+    sent = req("task_go", {"card": "abcd1234-0", "args": {}})
+    late = {**sent, "created": sent["sent_at"] + 9300}
+    soon = {**sent, "created": sent["sent_at"] + 300}
+    answer(fake, board_handlers(router), [soon, late])
+    assert [r.getMessage() for r in caplog.records if "from the phone" in r.getMessage()] == [
+        "relay: task_go took 9.3 s from the phone to the database"
+    ]

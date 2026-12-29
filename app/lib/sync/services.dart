@@ -31,6 +31,7 @@ import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/snap_reader.dart';
 import 'package:todo_implementer/sync/step_client.dart';
+import 'package:todo_implementer/sync/step_times.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/sync/usage_relay.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
@@ -147,6 +148,7 @@ class AppServices {
     start?.at(LoadStep.kept);
     final backup = sdcardBackup;
     final prefs = await SharedPreferences.getInstance();
+    LoadTrack.onEnd = (StepTimes.here = StepTimes(prefs)).add;
     final local = PrefsLocalCopy(
       prefs,
       mirror: backup.writeOutbox,

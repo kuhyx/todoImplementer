@@ -258,10 +258,13 @@ class _BoardPageState extends State<BoardPage> {
     });
   }
 
-  void _record(RelayFailed f) => setState(() {
-    _errors.add(f);
-    _last = f;
-  });
+  void _record(RelayFailed f) {
+    if (f.code == 'cancelled') return; // he gave it up himself: no error
+    setState(() {
+      _errors.add(f);
+      _last = f;
+    });
+  }
 
   Future<void> _global(String kind, Map<String, dynamic> body) async {
     final out = await widget.relay.send(kind, body);

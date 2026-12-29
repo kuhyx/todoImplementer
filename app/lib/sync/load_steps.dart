@@ -79,6 +79,23 @@ enum LoadStep {
   final String words;
 }
 
+/// What [LoadStep.write] waits for (kuhy, 2026-12-29: 7fedabfb-4).
+enum SendPhase {
+  /// No connection yet: a new one, or the phone's network is away.
+  connect('connecting'),
+
+  /// The body goes out.
+  upload('uploading'),
+
+  /// All of it is out, the database said nothing yet.
+  reply('waiting for the first reply');
+
+  const new(this.words);
+
+  /// What the user reads.
+  final String words;
+}
+
 /// The steps of the waits this app knows.
 abstract final class Steps {
   /// A request the PC worker answers over the database.
@@ -126,7 +143,7 @@ abstract final class Steps {
 
 /// One request's way through its [steps]; made by [LoadSteps.track].
 class LoadTrack {
-  new _(this._owner, this.steps);
+  new _(this._owner, this.steps) : _began = _owner._clock();
 
   final LoadSteps _owner;
 
@@ -136,6 +153,66 @@ class LoadTrack {
   int _at = 0;
   int _bytes = 0;
   int? _of;
+  SendPhase? _phase;
+  DateTime _began;
+
+  /// How long each step behind it took; one that was skipped has none.
+  final Map<LoadStep, Duration> lengths = {};
+
+  /// Told each step that ended and its length (`step_times.dart`).
+  static void Function(LoadStep step, Duration length)? onEnd;
+
+  /// The step that runs; null once every step is behind.
+  LoadStep? get step => isDone ? null : steps[_at];
+
+  /// How long the step that runs takes so far.
+  Duration get stepElapsed => _owner._clock().difference(_began);
+
+  /// What the sending waits for, while it runs.
+  SendPhase? get phase => _phase;
+
+  void _end() {
+    final now = _owner._clock();
+    final took = lengths[steps[_at]] = now.difference(_began);
+    onEnd?.call(steps[_at], took);
+    _began = now;
+    _bytes = 0;
+    _of = null;
+    _phase = null;
+  }
+
+  /// Sends the request once more over a new connection; null when the one
+  /// who sends it cannot.
+  VoidCallback? retry;
+
+  /// Gives the request up; null when the one who sends it cannot.
+  VoidCallback? cancel;
+
+  /// Told each time the sending moves on.
+  VoidCallback? onMoved;
+
+  final Completer<void> _dropped = Completer();
+
+  /// Completes when what still goes out for it is of no use any more.
+  Future<void> get dropped => _dropped.future;
+
+  /// Whether nothing more may go out for it.
+  bool get isDropped => _dropped.isCompleted;
+
+  /// Stops what still goes out for it.
+  void drop() {
+    if (!isDropped) _dropped.complete();
+  }
+
+  /// The sending is at [phase]; [bytes] of [of] are out.
+  void sending(SendPhase phase, {int bytes = 0, int? of}) {
+    if (step != LoadStep.write) return;
+    _phase = phase;
+    _bytes = bytes;
+    _of = of;
+    onMoved?.call();
+    _owner._changed();
+  }
 
   /// The track the running code reports to, null outside one.
   static LoadTrack? get current => Zone.current[#loadTrack] as LoadTrack?;
@@ -151,9 +228,8 @@ class LoadTrack {
   void at(LoadStep step) {
     final index = steps.indexOf(step);
     if (index <= _at) return;
+    _end();
     _at = index;
-    _bytes = 0;
-    _of = null;
     _owner._changed();
   }
 
@@ -175,6 +251,7 @@ class LoadTrack {
   /// Every step is done.
   void done() {
     if (isDone) return;
+    _end();
     _at = steps.length;
     _owner._changed();
   }
@@ -185,7 +262,7 @@ class LoadTrack {
   };
 
   String get _words {
-    final words = steps[_at].words;
+    final words = [steps[_at].words, ?_phase?.words].join(': ');
     if (_bytes == 0) return words;
     return switch (_of) {
       final of? => '$words, ${_kb(_bytes)} of ${_kb(of)} KB',
@@ -320,6 +397,12 @@ class LoadSteps extends ChangeNotifier {
     }
     return null;
   }
+
+  /// The requests of this wait so far, in the order they were sent.
+  List<LoadTrack> get tracks => List.unmodifiable(_tracks);
+
+  /// The request that runs; null between two and once the wait is over.
+  LoadTrack? get running => _finished ? null : _running;
 
   /// The running step's number, from 1.
   int get number => behind < total ? behind + 1 : total;

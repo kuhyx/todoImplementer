@@ -46,6 +46,20 @@ kuhy wants a bar with steps and the time (2026-12-24).
 - `app/web/index.html` shows the same bar before the app runs.
   The page draws the bar after `0.4 s`.
   A page with a first view draws it after `1 s`.
+- The step that runs shows its own time next to its words.
+- `Sending the request` says what it waits for.
+  It names the line, the file on its way, or the first word back.
+- A tap on the bar shows the live log.
+  `load_log.dart` lists each step and its time.
+  It also shows the time that step takes most days.
+- `StepTimes` keeps the last `20` times of each step on the phone.
+  A slow step takes more than `5 s`.
+  It must also take three times as long as most days.
+- A slow step shows `Retry` and `Cancel` while the request goes out.
+- `sendTries` sends a request again after `8 s` with no move.
+  The new try has the same name, so the PC runs it once.
+- The PC logs each request that took more than `5 s` to get there.
+  You can find `from the phone to the database` in the log.
 - `load_progress_test.dart` stops a page that draws its own ring or bar.
 
 ## The page holds a first view

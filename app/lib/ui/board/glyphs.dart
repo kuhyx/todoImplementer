@@ -139,6 +139,7 @@ IconData codeIcon(String code) => switch (code) {
   'unsealed' || 'forbidden' => Icons.lock_outline,
   'not_found' => Icons.search_off,
   'conflict' => Icons.sync_problem,
+  'cancelled' => Icons.cancel_outlined,
   _ => Icons.error_outline,
 };
 
@@ -162,7 +163,8 @@ Widget failureGlyph(RelayFailed f, {required Key key}) => tapTip(
   Icon(
     codeIcon(f.code),
     key: key,
-    color: AppPalette.danger,
+    // null: he gave it up himself, which is no error
+    color: f.code == 'cancelled' ? null : AppPalette.danger,
     semanticLabel: f.error,
   ),
 );
