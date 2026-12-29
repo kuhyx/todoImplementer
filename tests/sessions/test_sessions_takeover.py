@@ -42,6 +42,8 @@ def test_only_a_claude_that_does_nothing_is_taken_over(tmp_path: Path) -> None:
     working = "Claude is working in Terminator on the PC: Send takes it over once it stops"
     assert takeover.blocker(PID, "Terminator", _proc(tmp_path / "b", "busy")) == working
     assert takeover.blocker(PID, "Terminator", _proc(tmp_path / "s", "shell")) == working
+    asks = "Claude waits at a question in Terminator on the PC: answer it there"
+    assert takeover.blocker(PID, "Terminator", _proc(tmp_path / "q", "waiting")) == asks
     bash = {SHELL: ["/usr/bin/zsh", "-c", "source snapshot.sh && make test"]}
     assert takeover.blocker(PID, "Terminator", _proc(tmp_path / "z", kids=bash)) == working  # a background command
     watcher = {SHELL: ["/usr/bin/python3", "/home/k/.claude/scripts/agent_watchdog.py", "watch"]}

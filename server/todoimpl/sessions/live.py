@@ -4,9 +4,10 @@ Sessions no longer end on a status tag (`D:` `Q:` ...), so most rows read "untag
 sessions that were done long ago or had run out of context and gone on in a `cont-auto-<id>` session. kuhy
 wants the page close to empty: each session done or abandoned, the one or two that still run left open.
 
-Claude Code writes `~/.claude/sessions/<pid>.json` for each live claude (`sessionId`, `kind`, `status` busy or
-idle, `procStart`). A file counts only while that pid lives with the same start time, so a stale file of a
-dead claude (a reboot, a kill) counts for nothing. No model and no network: a handful of small reads.
+Claude Code writes `~/.claude/sessions/<pid>.json` for each live claude (`sessionId`, `kind`, `procStart`, and
+`status`: busy, idle, or waiting, which is at a prompt of its own, `waitingFor` "permission prompt"). A file
+counts only while that pid lives with the same start time, so a stale file of a dead claude (a reboot, a kill)
+counts for nothing. No model and no network: a handful of small reads.
 
 - `cont-auto-<id>` names the session the context gate started for `<id>`: `<id>` is `continuing`, live or not.
 - A live session keeps its tag; with none it is `running` while busy and `untagged` (waits for kuhy) while idle.
@@ -37,6 +38,7 @@ _KEEP_WHEN_DEAD = frozenset({"done", "continuing"})
 
 
 HEADLESS = frozenset({"-p", "--print"})
+STATES = frozenset({"busy", "waiting"})  # any other status is a claude at rest: idle
 
 
 def _headless(pid: int, proc: Path) -> bool:
@@ -68,12 +70,12 @@ def _start_time(pid: int, proc: Path) -> str | None:
 
 
 def running(folder: Path | None = None, proc: Path | None = None) -> dict[str, str]:
-    """Return {session id: busy|idle} of each live interactive claude (one in a terminal, not `claude -p`)."""
+    """Return {session id: busy|waiting|idle} of each live interactive claude (in a terminal, not `claude -p`)."""
     return {sid: state for sid, (_, state) in processes(folder, proc).items()}
 
 
 def processes(folder: Path | None = None, proc: Path | None = None) -> dict[str, tuple[int, str]]:
-    """Return {session id: (pid, busy|idle)} of each live interactive claude (one in a terminal)."""
+    """Return {session id: (pid, busy|waiting|idle)} of each live interactive claude (one in a terminal)."""
     from pathlib import Path  # noqa: PLC0415 - runtime only here
 
     folder = folder or sessions_dir()
@@ -98,7 +100,8 @@ def processes(folder: Path | None = None, proc: Path | None = None) -> dict[str,
             continue
         if _headless(pid, proc):
             continue
-        found[sid] = (pid, "busy" if data.get("status") == "busy" else "idle")
+        state = data.get("status")
+        found[sid] = (pid, state if state in STATES else "idle")
     return found
 
 

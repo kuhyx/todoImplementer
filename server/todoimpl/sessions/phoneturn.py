@@ -33,7 +33,7 @@ from todoimpl.board.state import run_root
 from todoimpl.newtask import noteimages, uploads
 from todoimpl.runner import claude, launch, orphans, policy
 from todoimpl.runner.files import NeedsYouError
-from todoimpl.term import keys
+from todoimpl.term import asking, keys
 
 from . import api, devices, live, mark, markstore, phonestore, remote, sendguard, takeover, where
 from .chain import Chains
@@ -187,6 +187,7 @@ def _type(
         return MutationResult(False, False, str(exc), session=session_id)
     try:
         keys.send(pane, prompt)
+        asking.dismiss(pane)  # else it waits behind a prompt, whose 2 minutes it just started again
     except (RuntimeError, OSError) as exc:
         return MutationResult(
             False, False, "Could not type into its terminal.", stderr=str(exc), session=session_id

@@ -53,7 +53,7 @@ class Proc:
     sessions: Callable[[], Path] = live.sessions_dir
 
     def status(self, pid: int) -> str | None:
-        """Return Claude Code's own status of the claude at `pid` (`idle`, `busy`, `shell`), None when unknown."""
+        """Return Claude Code's own status of the claude at `pid` (`idle`, `busy`, `waiting`, `shell`), None when unknown."""
         try:
             data = json.loads((self.sessions() / f"{pid}.json").read_text(encoding="utf-8"))
         except OSError, ValueError:
@@ -126,7 +126,10 @@ def blocker(pid: int | None, terminal: str, proc: Proc | None = None) -> str | N
     proc = proc or PROC
     if pid is None:
         return f"it runs in {terminal} on the PC: type there"
-    if proc.status(pid) != "idle" or _working(pid, proc):
+    status = proc.status(pid)
+    if status == "waiting":
+        return f"Claude waits at a question in {terminal} on the PC: answer it there"
+    if status != "idle" or _working(pid, proc):
         return f"Claude is working in {terminal} on the PC: Send takes it over once it stops"
     return None
 

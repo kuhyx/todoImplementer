@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from todoimpl.board import sessioncards
-from todoimpl.sessions import termsession, where
+from todoimpl.sessions import live, termsession, where
 from todoimpl.sessions.chain import Chains
 from todoimpl.sessions.parse import Session
 from todoimpl.sessions.started import started
 from todoimpl.term import capped, host, opener
+
+from test_term_asking import pane
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -74,6 +77,20 @@ def test_send_goes_into_a_board_pane_or_a_dead_session_never_his_terminal(tmp_pa
     assert termsession.send_reason(gone, None, None) == f"its folder {tmp_path / 'gone'} no longer exists"
 
 
+def test_b6f1e5cb_send_from_the_board_says_no_to_the_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ours = termsession.Live("waiting", where.Place("tmux", "ti-s-11111111"), 7)
+    monkeypatch.setattr(termsession.api, "scan_all", lambda: {SID: _session(str(tmp_path))})
+    monkeypatch.setattr(termsession, "lives", lambda: {SID: ours})
+    monkeypatch.setattr(termsession.shellpane, "held", lambda _card: False)
+    did: list[tuple[str, ...]] = []
+    monkeypatch.setattr(termsession.asking, "dismiss", lambda card: did.append(("no", card)))
+    monkeypatch.setattr(termsession.keys, "send", lambda card, text: did.append(("type", card, text)))
+    assert termsession.send(SID, "then do it").ok
+    assert did == [("type", "s-11111111", "then do it"), ("no", "s-11111111")]
+
+
 def test_open_only_shows_a_board_hosted_session_with_a_display(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(opener, "display", lambda: ":0")
     assert termsession.open_reason(None) == "its claude is not running: Send resumes it"
@@ -121,6 +138,36 @@ def test_21b9c44a_a_session_that_hands_off_is_working(
     assert sessioncards.kind(_session("/x"), found)[0] == "finished"
     (tmp_path / f"auto-{SID}.md").write_text("# Continue\n", encoding="utf-8")
     assert sessioncards.kind(_session("/x"), found)[0] == "working"
+
+
+def test_b6f1e5cb_a_session_at_a_prompt_shows_what_it_asks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It read "says done" in the middle of its work: Claude Code asked if it may remove files (2026-12-29)."""
+    session = _session(str(tmp_path), reply="Yes, I think so. I'm saving notes first.")
+    screens = {"up": pane("rm -f $O/*.class"), "gone": "● Working"}
+    shown = "up"
+    monkeypatch.setattr(host, "screen", lambda _card: screens[shown])
+    ours = termsession.Live("waiting", where.Place("tmux", "ti-s-11111111"))
+    what, line = sessioncards.kind(session, ours)
+    assert what == "needs"
+    assert line.splitlines()[:2] == [sessioncards.MAY_RUN, "rm -f $O/*.class"]
+    shown = "gone"
+    assert sessioncards.kind(session, ours) == ("needs", sessioncards.WAITS)
+    his = termsession.Live("waiting", where.Place("Terminator"))
+    assert sessioncards.kind(session, his) == ("needs", sessioncards.WAITS)
+
+
+@pytest.mark.parametrize(
+    ("status", "state"), [("waiting", "waiting"), ("busy", "busy"), ("idle", "idle"), ("new", "idle")]
+)
+def test_b6f1e5cb_a_claude_at_a_prompt_is_not_idle(tmp_path: Path, status: str, state: str) -> None:
+    (tmp_path / "7").mkdir()
+    (tmp_path / "7" / "stat").write_text("7 (claude) S " + " ".join(["0"] * 18) + " 99 0\n")
+    (tmp_path / "7" / "cmdline").write_bytes(b"claude\0")
+    said = {"pid": 7, "sessionId": SID, "status": status, "procStart": "99"}
+    (tmp_path / "7.json").write_text(json.dumps(said))
+    assert live.processes(tmp_path, tmp_path) == {SID: (7, state)}
 
 
 def test_a_card_carries_where_it_runs_and_the_attach_line(

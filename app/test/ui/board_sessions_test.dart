@@ -92,6 +92,34 @@ void main() {
     );
   });
 
+  testWidgets('one that needs him says what for, one that is done does not', (
+    tester,
+  ) async {
+    const asks = 'May it run this? It picks No after 2 minutes:\nrm -f x/*';
+    Future<void> show(String kind) => tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 170, // a phone's tile
+            child: SessionCardTile(
+              session: BoardSession.fromJson({
+                ..._session(kind: kind),
+                'title': 'A title that is long enough to take three lines here',
+                'current': '$asks ${'and more ' * 40}',
+              }),
+              onOpen: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await show('needs');
+    expect(find.textContaining('rm -f x/*'), findsOneWidget);
+    expect(tester.takeException(), isNull); // it fits the tile
+    await show('finished');
+    expect(find.byKey(const Key('session-asks')), findsNothing);
+  });
+
   testWidgets('a session card sits in its column; a tap asks to open it', (
     tester,
   ) async {

@@ -5,6 +5,7 @@ Split out of `DOCS-term.md` (cards as terminal sessions).
 - The board shows each of his own open sessions as a card, and his recently done ones (`sessions/api.board_sessions`).
 - They sit above the note cards, in a "Your sessions" group, by the same rules:
   - its claude is busy: Working, in Running;
+  - its claude asks if it may run a command: Needs you (`DOCS-term-asking.md`);
   - its turn is over and hands him work, or has an `A:` or `Q:` tag: Needs you;
   - its turn is over with nothing for him: Says done, in Needs you, for him to check;
   - he closed it (Done, a `done` tag, or `yes we are done` as its last prompt): Done, in the Done column.

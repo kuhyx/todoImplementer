@@ -48,6 +48,22 @@ This page shows how the card lets you say Yes or No.
 - The server hits `y` when you tap `allow`.
 - The server hits `n` when you tap `deny`.
 
+## Your own session asks you too
+
+- You wrote this on `2026-12-29`: `shows in needs you but it seems to work on something`.
+- You saw this on the card of your own session `b6f1e5cb`.
+- `claude` had asked you if it may wipe files.
+- It still had work to do.
+- The board took this for the end of its turn.
+- So the card showed you the tick of a done session.
+- Now `sessions/live.py` tells `waiting` from `idle`.
+- The card moves to `Needs you` and shows the command and the cause.
+- The board can't read your own windows.
+- So there the card just says that `claude` waits.
+- If you send a message, the board hits No.
+- This card has no buttons yet.
+- You hit `1` in its pane for Yes.
+
 ## The app does this
 
 - `prompt_buttons.dart` draws the two buttons.

@@ -11,7 +11,7 @@ import sessfix as fx
 from todoimpl.runner import launch, orphans
 from todoimpl.sessions import live, phonestore, phoneturn, sendguard, where
 from todoimpl.sessions.parse import Session
-from todoimpl.term import keys
+from todoimpl.term import asking, keys
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -229,6 +229,22 @@ def test_a_refused_send_is_the_tiles_failed_turn_unless_one_runs(
     assert phoneturn.send(fx.SID, "now from the phone").ok
     assert phoneturn.send(fx.SID, "a second one").summary == sendguard.RUNNING
     assert phonestore.load()[fx.SID]["state"] == phonestore.RUNNING
+
+
+def test_b6f1e5cb_a_send_says_no_to_the_prompt_it_would_wait_behind(
+    sysroot: Path, launches: _Launches, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """His "then do it" waited 2 more minutes behind Claude Code's prompt (2026-12-29)."""
+    (sysroot / fx.CWD.lstrip("/")).mkdir(parents=True)
+    fx.write(fx.projects_dir(sysroot), fx.session("DONE: ok"))
+    did: list[tuple[str, ...]] = []
+    monkeypatch.setattr(asking, "dismiss", lambda pane: did.append(("no", pane)))
+    monkeypatch.setattr(keys, "send", lambda pane, text: did.append(("type", pane, text)))
+    monkeypatch.setattr(live, "running", lambda *_a: {fx.SID: "waiting"})
+    monkeypatch.setattr(sendguard, "places", lambda *_a: {fx.SID: PANE})
+    assert phoneturn.send(fx.SID, "then do it").ok
+    assert did == [("type", "1a0b134a-0", "then do it"), ("no", "1a0b134a-0")]  # queued, then read at once
+    assert not launches.calls
 
 
 def test_a_send_to_a_claude_in_a_board_pane_is_typed_into_it(

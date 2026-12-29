@@ -2,7 +2,8 @@
 
 Each session the sessions list shows open (`sessions/api.board_sessions`) becomes a small card in the same
 columns, by the terminal-card rules (`term/status.py`): its claude busy, or its handoff on the way
-(`term/capped.py`), is Working (Running); a turn that
+(`term/capped.py`), is Working (Running); one at a prompt of Claude Code's own is Needs you with what it asks
+(b6f1e5cb, 2026-12-29: it read "says done" in the middle of its work); a turn that
 ended and hands him work (`term/needs.py`) or carries an `A:`/`Q:` tag is Needs you; one that ended with
 nothing for him says it is done (kind `finished`), and that too is Needs you: kuhy reads its last turns,
 then clicks Done or types "yes we are done" (term/doneword.py; kuhy, 2026-12-15: "I think 'Finished' column
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.sessions import api, devices, termsession
 from todoimpl.sessions.started import started
-from todoimpl.term import capped, host, needs
+from todoimpl.term import asking, capped, host, needs
 
 if TYPE_CHECKING:
     from todoimpl.sessions.chain import Chains
@@ -30,6 +31,8 @@ log = logging.getLogger(__name__)
 CURRENT = 200  # characters of the card's line
 ASKS = 1000  # characters of what a resting session hands him: a heading and the steps under it
 ASKING = frozenset({"needs_action", "question"})  # the old status tags that wait for him
+MAY_RUN = "May it run this? It picks No after 2 minutes:"
+WAITS = "Claude waits at a question in its terminal."
 
 
 def _epoch(session: Session) -> float:
@@ -47,8 +50,19 @@ def _last_line(text: str) -> str:
     return lines[-1][:CURRENT] if lines else ""
 
 
+def _asks(found: Live) -> str:
+    """Return what a claude at a prompt of its own asks; only a pane of the board's can be read."""
+    card = found.place.card
+    ask = asking.read(host.screen(card)) if card is not None else None
+    if ask is None:
+        return WAITS
+    return "\n".join(part for part in (MAY_RUN, ask.command, ask.reason) if part)[:ASKS]
+
+
 def kind(session: Session, found: Live | None) -> tuple[str, str]:
     """Return (kind, card line): working, needs or finished, as a terminal card reads."""
+    if found is not None and found.state == "waiting":
+        return "needs", _asks(found)
     busy = found.state == "busy" if found is not None else session.status == "running"
     if busy or capped.pending(session.id):
         return "working", _last_line(session.last_user)

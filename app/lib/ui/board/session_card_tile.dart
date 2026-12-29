@@ -48,6 +48,7 @@ class SessionCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = context.shade(sessionKindTone(session.kind));
+    final asks = session.kind == 'needs' && session.current.isNotEmpty;
     return Semantics(
       button: true,
       label: [
@@ -69,7 +70,7 @@ class SessionCardTile extends StatelessWidget {
                 session.title.isEmpty
                     ? session.id.substring(0, 8)
                     : session.title,
-                maxLines: 4,
+                maxLines: asks ? 2 : 4,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: context.shade(AppPalette.textOnDark),
@@ -77,6 +78,22 @@ class SessionCardTile extends StatelessWidget {
                 ),
               ),
             ),
+            // what it waits for: a card in Needs you with no reason looked
+            // like one that still works (kuhy, 2026-12-29)
+            if (asks)
+              Flexible(
+                flex: 2,
+                child: Text(
+                  session.current,
+                  key: const Key('session-asks'),
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.shade(AppPalette.mutedOnDark),
+                    fontSize: AppTextSize.caption,
+                  ),
+                ),
+              ),
             if (session.project.isNotEmpty)
               Text(
                 session.project,

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from todoimpl.board.state import run_root
-from todoimpl.term import host, keys, opener, shellpane
+from todoimpl.term import asking, host, keys, opener, shellpane
 
 from . import api, devices, live, mark, markstore, phonestore, phoneturn, remote, sendguard, takeover, where
 from .chain import Chains
@@ -35,7 +35,7 @@ SESSION_PREFIX = "s-"  # host key `s-<id8>`: tmux session `ti-s-<id8>`, never a 
 
 @dataclass(frozen=True, slots=True)
 class Live:
-    """A live claude of one session: its state (busy, idle) and where it runs."""
+    """A live claude of one session: its state (busy, waiting at a prompt, idle) and where it runs."""
 
     state: str
     place: where.Place
@@ -138,6 +138,7 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
                     host.start(found.place.card, Path(session.cwd), None, line)
                     return MutationResult(ok=True, refused=False, summary="Resumed.", session=session_id)
                 keys.send(found.place.card, text)
+                asking.dismiss(found.place.card)  # else it waits behind a prompt, as in term/deliver.py
                 return MutationResult(ok=True, refused=False, summary="Sent.", session=session_id)
             if found is not None and found.pid is not None:  # in his own terminal, doing nothing
                 done = takeover.move(session_id, session.cwd, found.pid, found.place.terminal, text)
