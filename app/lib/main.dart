@@ -5,6 +5,7 @@ import 'package:todo_implementer/shell/error_tile.dart';
 import 'package:todo_implementer/site/site_app.dart';
 import 'package:todo_implementer/site/site_relay.dart';
 import 'package:todo_implementer/site/site_shell.dart';
+import 'package:todo_implementer/sync/click_names.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
@@ -27,6 +28,7 @@ void main() {
     firstPicture.hold(still: page.still);
     holdPage(firstPicture.drawn);
   }
+  if (page != null) tellClicks(Uri.base);
   final start = LoadSteps(last: const []);
   runApp(
     TodoImplementerApp(
