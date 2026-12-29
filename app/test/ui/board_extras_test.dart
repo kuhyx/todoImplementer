@@ -98,8 +98,9 @@ void main() {
       expect(at.dy - page.dy, inInclusiveRange(0, 40), reason: key);
     }
 
-    await pick(Icons.schedule);
+    // last done first, with no pick, and the button says so
     first('session-card-session-0');
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
     // a new order starts on its first page
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await _settle(tester);

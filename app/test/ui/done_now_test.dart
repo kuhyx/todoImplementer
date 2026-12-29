@@ -49,6 +49,9 @@ void main() {
       (b1.column, b1.status, b1.actions.isEmpty),
       ('done', 'done_manually', true),
     );
+    // done just now, so it is the first in Done
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    expect(b1.updated, closeTo(now, 60));
     final counts = {for (final c in board.columns) c.id: c.count};
     expect((counts['backlog'], counts['done']), (1, 1));
     expect(stillPending(board, {'b1'}), isEmpty);

@@ -100,6 +100,8 @@ def _tiles(board: Mapping[str, Any], column: str) -> list[dict[str, Any]]:
     if column == "backlog":
         cards.sort(key=lambda c: (_priority(c), LANE.get(c.get("lane") or "kuhy", 0)))
         return [*sorted(sessions, key=_session_key), *cards]
+    if column == "done":  # last done first (`ViewState.sortOf`)
+        return sorted([*cards, *sessions], key=_last)
     keyed = [(_card_key(c), c) for c in cards] + [(_session_key(x), x) for x in sessions]
     return [tile for _, tile in sorted(keyed, key=lambda pair: pair[0])]
 

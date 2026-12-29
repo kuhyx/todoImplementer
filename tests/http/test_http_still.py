@@ -105,6 +105,18 @@ def test_tiles_stand_in_the_apps_order() -> None:
     assert titles(page) == ["asks", "new", "old", "talk", "low"]
 
 
+def test_done_stands_by_last_done() -> None:
+    page = still.draw(
+        board(
+            card("urgent", "done", priority="urgent", updated=1),
+            card("new", "done", priority="low", updated=9),
+            card("unknown", "done", updated=None),
+            sessions=(session("talk", "done", updated=5),),
+        )
+    )
+    assert titles(page) == ["new", "talk", "urgent", "unknown"]
+
+
 def test_the_backlog_shows_sessions_first_then_kuhys_cards() -> None:
     page = still.draw(
         board(

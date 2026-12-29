@@ -120,6 +120,7 @@ class Toolbar extends StatelessWidget {
   const new({
     required this.board,
     required this.state,
+    required this.sort,
     required this.onChanged,
     this.onNewTask,
     super.key,
@@ -133,6 +134,9 @@ class Toolbar extends StatelessWidget {
 
   /// Current selection.
   final ViewState state;
+
+  /// The order the shown column stands in, picked or its own.
+  final BoardSort sort;
 
   /// Reports a new selection.
   final ValueChanged<ViewState> onChanged;
@@ -166,7 +170,7 @@ class Toolbar extends StatelessWidget {
       PopupMenuButton<BoardSort>(
         key: const Key('sort'),
         tooltip: 'sort',
-        icon: Icon(sortIcon(state.sort)),
+        icon: Icon(sortIcon(sort)),
         onSelected: (s) => onChanged(state.copyWith(sort: s)),
         itemBuilder: (_) => [
           for (final s in BoardSort.values)
@@ -175,7 +179,7 @@ class Toolbar extends StatelessWidget {
               child: SortRow(
                 icon: sortIcon(s),
                 word: sortWord(s),
-                color: s == state.sort ? AppPalette.accent : null,
+                color: s == sort ? AppPalette.accent : null,
               ),
             ),
         ],

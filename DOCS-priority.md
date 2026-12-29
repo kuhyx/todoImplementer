@@ -24,6 +24,11 @@ sessions as one list; none groups by repo (the repo filter does that). A session
 free. Letter case does not count in A-Z. A new sort starts on page 1. In Done and Running nothing needs effort, so
 Least effort gives the Priority order there.
 
+The `Done` tab puts the last done card on top (kuhy, 2026-12-29).
+`ViewState.sortOf` does this until he picks a sort.
+His pick then sets each tab.
+`http/still.py` does the same.
+
 ## The note check on Start (kuhy, 2026-11-28)
 
 `board/precheck.py`, no LLM, run inside `board/actions.py` so the card's Start and the POST refusal share one reason.

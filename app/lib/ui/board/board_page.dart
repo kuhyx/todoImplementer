@@ -299,7 +299,7 @@ class _BoardPageState extends State<BoardPage> {
         )
       : BoardGrid(
           // the sort is in the key: a new order starts on its first page
-          key: ValueKey('grid-${v.column.id}-${_state.sort.name}'),
+          key: ValueKey('grid-${v.column.id}-${_state.sortOf(v.column.id).name}'),
           tiles: v.tiles,
           onOpen: _open,
           relay: widget.relay,
@@ -375,6 +375,8 @@ class _BoardPageState extends State<BoardPage> {
           Toolbar(
             board: board,
             state: _state,
+            // with all columns on screen the button is not Done's
+            sort: _state.sortOf(wide ? '' : active),
             onChanged: (s) => setState(() => _state = s),
             onNewTask: () => _door.open(
               repo: const {'', yours, suggested}.contains(_state.repo)

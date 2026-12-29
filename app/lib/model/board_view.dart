@@ -37,7 +37,7 @@ class ViewState {
   const new({
     this.query = '',
     this.repo = '',
-    this.sort = BoardSort.effort,
+    this.sort,
     this.column,
   });
 
@@ -47,11 +47,17 @@ class ViewState {
   /// Repo filter: '' all, [yours], [suggested], or `owner/name`.
   final String repo;
 
-  /// Sort order.
-  final BoardSort sort;
+  /// The picked sort order, for every column; null until he picks one: each
+  /// column then has its own (see [sortOf]).
+  final BoardSort? sort;
 
   /// Chosen column; null picks one (see [activeColumn]).
   final String? column;
+
+  /// The order [column] stands in: the picked one, else last done first in
+  /// Done (kuhy, 2026-12-29) and least effort in the others.
+  BoardSort sortOf(String column) =>
+      sort ?? (column == 'done' ? BoardSort.updated : BoardSort.effort);
 
   /// A copy with the given fields replaced.
   ViewState copyWith({
@@ -243,7 +249,7 @@ String cardLine(TaskCard c) {
   return left > 1 ? '$left tasks: $line' : line;
 }
 
-/// Every column with its filtered tiles in order: the picked sort, but
+/// Every column with its filtered tiles in order ([ViewState.sortOf]), but
 /// Backlog keeps its own ([backlogOrder]; the server puts no session there).
 /// A session shows only with no repo filter (it has no note). The search runs
 /// over all columns at once and always keeps at least the closest tile.
@@ -261,7 +267,7 @@ List<ColumnView> buildView(Board board, ViewState s) {
       ColumnView(col, switch (sortTiles(
         visible.where((c) => c.column == col.id),
         sessions.where((x) => x.column == col.id),
-        s.sort,
+        s.sortOf(col.id),
       )) {
         final tiles when col.id == 'backlog' => [
           for (final t in tiles)

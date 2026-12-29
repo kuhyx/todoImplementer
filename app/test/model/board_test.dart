@@ -163,7 +163,7 @@ void main() {
           },
         ),
       );
-      List<String> tiles(BoardSort s) => [
+      List<String> tiles(BoardSort? s) => [
         for (final t in buildView(
           board,
           ViewState(sort: s),
@@ -178,6 +178,11 @@ void main() {
       final byPriority = ['Alpha', 's1', 'gamma', 's2', 'beta'];
       expect(tiles(BoardSort.priority), byPriority);
       expect(tiles(BoardSort.effort), byPriority);
+      // until he picks one, Done stands by last done, the others by effort
+      expect(tiles(null), tiles(BoardSort.updated));
+      expect(const ViewState().sortOf('running'), BoardSort.effort);
+      const picked = ViewState(sort: BoardSort.cost);
+      expect(picked.sortOf('done'), BoardSort.cost);
     });
 
     test('repo filter and fuzzy search', () {

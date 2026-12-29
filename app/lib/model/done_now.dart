@@ -8,7 +8,8 @@ library;
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 
-/// [board] with each card in [ids] moved to Done as Done manually leaves it.
+/// [board] with each card in [ids] moved to Done as Done manually leaves it,
+/// done just now: first in Done, which stands by last done.
 Board doneNow(Board board, Set<String> ids) {
   if (ids.isEmpty || board.raw.isEmpty) return board;
   final tasks = objs(board.raw, 'tasks');
@@ -18,6 +19,7 @@ Board doneNow(Board board, Set<String> ids) {
         str(t, 'id'): str(t, 'column'),
   };
   if (moved.isEmpty) return board;
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final raw = Map<String, dynamic>.of(board.raw)
     ..['tasks'] = [
       for (final t in tasks)
@@ -27,6 +29,7 @@ Board doneNow(Board board, Set<String> ids) {
             ..['status'] = 'done_manually'
             ..['stage'] = 'done_manually'
             ..['current'] = 'done manually'
+            ..['updated'] = now
             ..['needs'] = null
             ..['actions'] = const <Object>[]
         else
