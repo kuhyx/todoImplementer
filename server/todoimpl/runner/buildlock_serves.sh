@@ -5,6 +5,8 @@
 readonly SERVES=" dev serve start preview watch mcp-server attach "
 # a Dart file that serves: it binds a socket, or waits for Ctrl+C (a `.listen` or `.then` there only cleans up)
 readonly DART_SERVES='\b(HttpServer|ServerSocket|SecureServerSocket)\.bind(Secure)?\(|\bProcessSignal\.sig[a-z]+\.watch\(\)\.first([^.]|$)'
+# a Dart file that waits by the clock, for seconds or minutes: other programs do the work it looks at (dart_waits)
+readonly DART_WAITS='\b(sleep|delayed)\([[:space:]]*(const )?Duration\([[:space:]]*(seconds|minutes):'
 # a Python file that serves: it makes the call itself. A test or a browser run that hands `server.serve_forever` to a
 # thread (no call) does its own work beside the server, so it is a build
 readonly PY_SERVES='^[^#]*(\.serve_forever|\buvicorn\.run)\('
@@ -42,12 +44,21 @@ uv_serves() {
 	[[ "${1:-}" == *.py ]] && grep -qsE "$PY_SERVES" -- "$1"
 }
 
+# dart_waits FILE: true for a Dart script that waits by the clock and starts no process itself: it clicks through an
+# app that already runs, or polls one. Two such scripts of pacman-yay-gui held a slot for 60 to 117 s at 1 to 2 s of
+# CPU, while a real session did the work (828c60c7, 8c708062). A build that it starts through a helper asks for a
+# slot of its own. A test file is a build: `dart run` of one runs the tests.
+dart_waits() {
+	[[ "$1" == *.dart && "$1" != *_test.dart && -f "$1" ]] || return 1
+	grep -qzE "$DART_WAITS" -- "$1" && ! grep -qE '\bProcess\.(start|run|runSync)\b' -- "$1"
+}
+
 # needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
 # lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server`, `attach` (also after
 # `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
 # emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
-# FILE.dart` when FILE itself binds a server socket or waits for a stop signal (393f9685), and `uv run` of a
-# Python server (uv_serves). `fvm flutter|dart` is read as the tool it runs.
+# FILE.dart` when FILE itself binds a server socket, waits for a stop signal (393f9685) or waits by the clock
+# (dart_waits), and `uv run` of a Python server (uv_serves). `fvm flutter|dart` is read as the tool it runs.
 needs_lock() {
 	[[ "${1##*/}" == fvm && "${2:-}" =~ ^(flutter|dart)$ ]] && shift
 	local tool="${1##*/}" sub word bin=""
@@ -69,6 +80,7 @@ needs_lock() {
 		for word in "$@"; do
 			[[ "$word" == run || "$word" == -* ]] && continue
 			[[ "$word" == *.dart ]] && grep -qsE "$DART_SERVES" "$word" && return 1
+			dart_waits "$word" && return 1
 			return 0
 		done
 		return 0

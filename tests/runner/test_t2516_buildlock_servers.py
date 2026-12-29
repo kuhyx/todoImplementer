@@ -119,6 +119,44 @@ def test_393f9685_a_dart_build_that_only_cleans_up_on_ctrl_c_still_waits(
     test_t2516_builds_still_wait_for_the_lock(busy, ["dart", "run", str(script)])
 
 
+POLL = "    await Future<void>.delayed(const Duration(seconds: 1));\n"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"  for (var i = 0; i < 240 && !done(); i++) {{\n{POLL}  }}\n",
+        "  Future<void> wait(int s) => Future<void>.delayed(Duration(seconds: s));\n  await wait(100);\n",
+        "  sleep(\n    const Duration(minutes: 1),\n  );\n",
+    ],
+)
+def test_828c60c7_a_dart_script_that_waits_by_the_clock_skips_a_busy_build_lock(
+    busy: dict[str, str], tmp_path: Path, body: str
+) -> None:
+    """pacman-yay-gui's live checks held a slot for 60 to 117 s at 2 s of CPU: a real session did the work."""
+    script = tmp_path / "live_tmp.dart"
+    script.write_text(f"import 'e2e.dart';\nmain() async {{\n{body}  await d.tap('Run again');\n}}\n")
+    for argv in (["dart", "run", str(script), ":97"], ["dart", str(script)], ["fvm", "dart", "run", str(script)]):
+        assert _wrap(argv, busy, 3) == f"{' '.join(argv)} held=0\n"
+
+
+@under_lock
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("gen.dart", f"  await Process.run('gcc', ['a.c']);\n{POLL}"),  # it starts the work it waits for
+        ("gen.dart", "  await Future<void>.delayed(const Duration(milliseconds: 50));\n  Process.runSync('a', []);\n"),
+        ("live_test.dart", f"  test('a', () async {{\n{POLL}  }});\n"),
+    ],
+)
+def test_828c60c7_a_dart_build_that_also_waits_still_takes_a_slot(
+    busy: dict[str, str], tmp_path: Path, name: str, body: str
+) -> None:
+    script = tmp_path / name
+    script.write_text(f"import 'package:test/test.dart';\nmain() async {{\n{body}}}\n")
+    test_t2516_builds_still_wait_for_the_lock(busy, ["dart", "run", str(script)])
+
+
 @under_lock
 @pytest.mark.parametrize("words", [["run"], ["compile", "exe"], ["run", "build_runner", "build"]])
 def test_29615ef4_other_dart_runs_still_wait(busy: dict[str, str], tmp_path: Path, words: list[str]) -> None:

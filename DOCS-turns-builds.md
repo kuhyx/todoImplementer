@@ -82,6 +82,9 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   (`HttpServer.bind`: google-calendar-client's demo server held a slot for as long as it was used, 29615ef4).
 - The build queue reads `fvm dart` as `dart`. So a server that starts with `fvm` holds no slot.
 - The queue reads a Dart file that waits for you as a server. It holds no slot.
+- The queue reads a Dart script with a long sleep. Such a script checks a live app.
+  It holds no slot.
+  A Dart script that starts a process holds a slot. A test file holds a slot.
 - The queue reads a Python server that `uv run` starts as a server too.
   The file calls `serve_forever()` or `uvicorn.run()`. It holds no slot.
   A test can run its server in a thread. That test holds a slot.
