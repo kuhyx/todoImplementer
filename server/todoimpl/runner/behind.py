@@ -15,8 +15,9 @@ what is below a `claude` counts. A build that starts below a moved command goes 
 The cards' commands go the same way, to `CARDS`, a group of that class inside the board's slice, so its memory limit
 still holds. On 2026-12-29 a test of a card left 36 endless loops behind: 18 CPUs for 11 minutes. They reached the
 CPU quota of that slice in 98 % of its periods, so every card stood still, and a build of 9 s took 73 s. So `CARDS` gets
-`MOST` CPUs at most, as the side jobs do, and what a command left running (`_orphan`) counts too. An emulator stays
-where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
+`MOST` CPUs at most, as the side jobs do. All that the commands of one terminal left running (`_orphan`) counts as one:
+each of those loops had half a CPU. Of these only what computes goes: an `adb` server that another card started
+serves all. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from .halves import EMULATOR, MANAGER
 from .walks import BEHIND, SLICE
@@ -42,8 +43,18 @@ MOST = "800000 100000"  # `cpu.max` of `CARDS`: 8 CPUs, as `deploy/todoimpl-side
 PROCS = "cgroup.procs"
 TICK = os.sysconf("SC_CLK_TCK")
 FULL = 2.0  # CPUs
+IDLE = 0.1  # a part of a busy command that used less than this share of the average stays
 WINDOW = 3.0  # s at least; it ends with the next look
 USED = slice(11, 15)  # utime stime cutime cstime, after the `)` that closes the command name
+
+
+class _Command(NamedTuple):
+    """What a session, or a command of it that ended, runs."""
+
+    ticks: int  # it used so far
+    tree: list[int]  # its processes
+    goes: str  # the group for it
+    counts: int | Path  # the commands that count as one: itself, or the group it was left in
 
 
 def _read(path: Path) -> str:
@@ -88,7 +99,7 @@ class Behind:
         self._manager, self._clock, self.write = manager, clock, _write
         self._at = clock()
         self._seen: dict[int, int] = {}  # the shell of a command -> the ticks it had used at `_at`
-        self._busy: set[int] = set()  # the shells that were busy in the window before
+        self._busy: set[int | Path] = set()  # the commands that were busy in the window before
         self._homes: dict[int, Path] = {}  # a moved process -> the group it came from
 
     def look(self, builds: Collection[int]) -> None:
@@ -103,16 +114,21 @@ class Behind:
         if (passed := now - self._at) < WINDOW:
             return
         commands = self._commands(frozenset(builds)) if builds else {}
-        seen = {top: ticks for top, (ticks, _, _) in commands.items()}
-        busy = {top for top, ticks in seen.items() if ticks - self._seen.get(top, ticks) >= FULL * TICK * passed}
-        for top in busy & self._busy:
-            _, tree, group = commands[top]
-            self._homes |= {pid: self._group(pid) for pid in tree}
-            self._move(tree, self._manager / group)
+        used = {top: one.ticks - self._seen.get(top, one.ticks) for top, one in commands.items()}
+        parts: dict[int | Path, list[int]] = {}
+        for top, one in commands.items():
+            parts.setdefault(one.counts, []).append(top)
+        busy = {key for key, tops in parts.items() if sum(used[top] for top in tops) >= FULL * TICK * passed}
+        for key in busy & self._busy:
+            fair = sum(used[top] for top in parts[key]) / len(parts[key])
+            for one in (commands[top] for top in parts[key] if used[top] >= IDLE * fair):
+                self._homes |= {pid: self._group(pid) for pid in one.tree}
+                self._move(one.tree, self._manager / one.goes)
+        seen = {top: one.ticks for top, one in commands.items()}
         self._at, self._seen, self._busy = now, seen, busy
 
-    def _commands(self, builds: frozenset[int]) -> dict[int, tuple[int, list[int], str]]:
-        """Return each command of the sessions: its first process, the ticks it used, its processes, where it goes."""
+    def _commands(self, builds: frozenset[int]) -> dict[int, _Command]:
+        """Return each command of the sessions by its first process."""
         found = {}
         for scope in (self._manager / TERMINALS).glob("*.scope"):
             found |= self._below(_pids(scope), builds, GROUP)
@@ -121,8 +137,7 @@ class Behind:
         cards = [pid for scope in (*board.glob(SCOPES), board / WALKS) for pid in _pids(scope)]
         return found | self._below(cards, builds, CARDS)
 
-    @staticmethod
-    def _below(pids: list[int], builds: frozenset[int], group: str) -> dict[int, tuple[int, list[int], str]]:
+    def _below(self, pids: list[int], builds: frozenset[int], group: str) -> dict[int, _Command]:
         sessions = {pid for pid in pids if _session(pid)}
         if not sessions and group == GROUP:
             return {}  # a program of kuhy's own
@@ -131,15 +146,16 @@ class Behind:
         for pid, (parent, _) in stats.items():
             if pid not in sessions and pid not in builds and not (group == CARDS and _emulator(pid)):
                 kids.setdefault(parent, []).append(pid)
-        tops = [kid for session in sessions for kid in kids.get(session, [])]
+        tops: dict[int, int | Path] = {kid: kid for session in sessions for kid in kids.get(session, [])}
         if group == CARDS:
-            tops += [kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent]]
+            left = (kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent])
+            tops |= {pid: self._group(pid) for pid in left}
         found = {}
-        for top in tops:
+        for top, counts in tops.items():
             tree = [top]
             for pid in tree:  # it grows while it is read
                 tree.extend(kids.get(pid, []))
-            found[top] = sum(stats[pid][1] for pid in tree), tree, group
+            found[top] = _Command(sum(stats[pid][1] for pid in tree), tree, group, counts)
         return found
 
     def _group(self, pid: int) -> Path:

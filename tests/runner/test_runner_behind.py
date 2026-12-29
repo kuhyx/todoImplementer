@@ -157,10 +157,25 @@ def test_a_command_of_a_card_goes_behind_with_the_limit_of_the_side_jobs(card: C
     assert f"CPUQuota={percent}%" in (DEPLOY / "todoimpl-side.slice").read_text()
 
 
-def test_loops_that_a_command_left_running_go_behind(card: Card) -> None:
-    for pid in (40, 41):  # what started them has ended, and systemd took them over
+def test_loops_that_a_command_left_running_count_together_and_an_idle_server_stays(card: Card) -> None:
+    loops = range(40, 76)  # 36 with half a CPU each; what started them has ended, and systemd took them over
+    for pid in (*loops, 80):
         card.add(pid, 2, "sh")
-    assert card.busy(40, 2) == [40]
+    for step in range(3):
+        for pid in loops:
+            card.uses(pid, step * ENOUGH // 4, 2)
+        moved = card.cards(BUILD)
+    assert moved == [*loops]
+
+
+def test_what_two_cards_left_running_does_not_count_together(card: Card) -> None:
+    (card.manager / walks.SLICE / "tmux-spawn-2.scope").mkdir()
+    card.add(40, 2, "sh")
+    card.add(41, 2, "sh", f"{walks.SLICE}/tmux-spawn-2.scope")
+    for step in range(3):
+        for pid in (40, 41):
+            card.uses(pid, step * ENOUGH // 2, 2)
+        assert card.cards(BUILD) == []
 
 
 def test_a_loop_goes_behind_from_the_group_of_the_walks_also_without_a_session(card: Card) -> None:

@@ -187,6 +187,10 @@
 - `todoimpl.slice` holds that group and limits its RAM.
 - The board gives that group `8` threads at most.
 - The board also moves a loop that has lost its shell.
+- Each of the `36` loops used only half a thread.
+- So the board adds up all the loops of one card.
+- It moves each loop that takes time.
+- It does not move a server that does no work.
 - The board never moves a `qemu` of a card.
 
 ## `contention.py` tells a slow build from a full PC
