@@ -1,4 +1,4 @@
-"""How the last turn in a session's transcript stands: open, ended, stopped by his No, or at the plan limit.
+"""How the last turn in a session's transcript stands: open, ended, stopped by his No or an error, or at the plan limit.
 
 `term/status.py` folds it into a card's view; `revive` and `autopilot` ask it by the transcript's path.
 """
@@ -105,12 +105,14 @@ def _mid_turn(rec: dict[str, Any]) -> bool:
 
 
 def turn(records: list[dict[str, Any]]) -> tuple[str, str]:
-    """Return (state, last reply) of the newest turn: state is working, settled, declined or limit.
+    """Return (state, last reply) of the newest turn: state is working, settled, declined, failed or limit.
 
     A limit with a model reply after it is over: the reset's auto-continue is a meta prompt, not a typed one,
     so the walk would reach the old `rate_limit` record (1a0b134a-0 read "plan limit" for hours, working).
     An end with a model reply or a `_woken` prompt after it is an older turn's: a build that ended had woken
     60082af4-0, and it read "says done" through each command of 10 s or more (kuhy, 2026-12-27).
+    An API error ends its turn with no `turn_duration` and no Stop hook: with no chat record after it the turn is
+    `failed` (6cf0c979-0 read Working for 5 h on a 400, and Done was off; 2026-12-29).
     """
     reply, answered, chat, woken, refused = "", False, False, False, False
     for at, rec in enumerate(records):
@@ -121,11 +123,13 @@ def turn(records: list[dict[str, Any]]) -> tuple[str, str]:
             return "settled", reply or _last_reply(records)
         refused = refused or (kind == "system" and str(rec.get("content") or "").startswith(REFUSED))
         woken = woken or (not refused and _woken(rec))
-        chat = chat or kind in {"user", "assistant"}
+        later, chat = chat, chat or kind in {"user", "assistant"}
         if kind == "assistant" and not rec.get("isSidechain"):
             text = _text((rec.get("message") or {}).get("content"))
             if rec.get("isApiErrorMessage") and rec.get("error") == "rate_limit":
                 return ("working", reply) if answered else ("limit", text)
+            if rec.get("isApiErrorMessage") and not later:
+                return "failed", text
             answered = answered or not rec.get("isApiErrorMessage")
             reply = reply or text
         if _prompt(rec):
@@ -213,8 +217,8 @@ def last_reply(transcript: str | None, limit: int = 6000) -> str:
 
 
 def open_turn(transcript: str | None) -> bool:
-    """Say whether the transcript ends inside a turn: no end came after the last prompt."""
-    return _state(transcript) == "working"
+    """Say whether the transcript ends inside a turn: no end came after the last prompt, or an API error cut it."""
+    return _state(transcript) in {"working", "failed"}
 
 
 def declined(transcript: str | None) -> bool:

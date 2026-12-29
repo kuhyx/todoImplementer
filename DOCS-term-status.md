@@ -24,6 +24,7 @@ This page shows how the board picks `Working` or `Needs you`.
 | `working` | an agent still runs | `Working` |
 | `working` | a shell still runs, or a `timer` waits | `Working` |
 | `working` | a new session picks up the work (`capped.pending`) | `Working` |
+| `needs` | an API error ended the turn, and no job wakes Claude | `Needs you` |
 | `needs` | the turn is done, and its last words to him give him work | `Needs you` |
 | `finished` | the turn is done, and it gives him no work | `Says done` |
 
@@ -51,6 +52,8 @@ This page shows how the board picks `Working` or `Needs you`.
 - A hook can block that prompt, and then Claude stays at rest.
 - A `Stop` hook that makes the turn go on keeps the card at `Working`.
 - A handoff in the same pane keeps it there too.
+- An API error ends a turn with no `turn_duration` and no `Stop`.
+- `6cf0c979-0` showed `Working` for 5 hours on such an error, and `Done` was off (`2026-12-29`).
 - `term/needs.py` reads his work out of the last words.
 - A `Stop` hook can ask Claude `Are we done now?`.
 - Claude then writes its last words to the hook.

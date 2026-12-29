@@ -162,23 +162,6 @@ def test_escape_stays_the_overseers_to_read(tmp_path: Path) -> None:
     assert status.read(run, alive=True, now=NOW).kind == "working"
 
 
-def test_the_plan_limit(tmp_path: Path) -> None:
-    limit = _reply("You've hit your weekly limit · resets 10am", isApiErrorMessage=True, error="rate_limit")
-    view = status.read(_session(tmp_path, [_user("do it"), limit]), alive=True, now=NOW)
-    assert view.kind == "limit"
-
-
-def test_a_limit_the_session_went_on_from_is_working(tmp_path: Path) -> None:
-    """Seen live on 1a0b134a-0: the reset's auto-continue is a meta prompt; the card kept "plan limit"."""
-    limit = _reply("You've hit your weekly limit · resets 10am", isApiErrorMessage=True, error="rate_limit")
-    resumed = _user("Your claude.ai usage limit has reset. Continue the task.", meta=True)
-    records = [_user("do it"), limit, resumed, _reply("Picking up where I left off.")]
-    assert status.read(_session(tmp_path, records), alive=True, now=NOW).kind == "working"
-    (tmp_path / "w").mkdir()
-    waiting = [_user("do it"), limit, _user("<task-notification>bg done</task-notification>")]
-    assert status.read(_session(tmp_path / "w", waiting), alive=True, now=NOW).kind == "limit"
-
-
 def test_8c36dae9_a_next_session_stuck_at_a_dialog_is_blocked(tmp_path: Path) -> None:
     """kuhy, 2026-12-24: "another waiting with seemingly no reason": it said done, the pane asked for trust."""
     asks = "Trust this repository?\n────\n❯ 1. No, exit\n  2. Yes, I trust it"

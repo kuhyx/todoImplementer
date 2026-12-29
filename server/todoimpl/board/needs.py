@@ -18,6 +18,9 @@ DECLINED = "You said No to a command, and Claude stopped there. Tell it what to 
 # term/status.py: its claude runs and was never asked anything, so there is no transcript either.
 UNASKED = "Claude is open and has had no message yet. Tell it what to do."
 
+# term/status.py: an API error ended the turn, and nothing tries again by itself.
+FAILED = "Claude stopped on an error. Send it a message to try again, or press Done. "
+
 PHONE_TEXT = "Plug in the Pixel: the app passed on the emulator and the install is staged"
 
 STUCK = {  # term/status.py kinds the board cannot read further: why, before what the terminal shows

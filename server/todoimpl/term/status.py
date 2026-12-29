@@ -27,7 +27,7 @@ Kinds, the first that fits wins:
   shows the prompt (`term/asking.py`): an allowed command writes nothing until it ends.
 - `needs`: the turn ended and its last reply hands kuhy work (`needs.of`; an answer to a Stop hook does not
   hide the reply before it, `lastturn.said`: ed136740-0, 2026-12-28), or his No at a permission prompt
-  ended it: Claude stops there and waits for his word (seen on 2.1.358, 2026-12-24).
+  ended it: Claude stops there and waits for his word (seen on 2.1.358, 2026-12-24). So does an API error.
 - `finished`: the turn ended with nothing for him.
 """
 
@@ -39,7 +39,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.board.needs import DECLINED, UNASKED
+from todoimpl.board.needs import DECLINED, FAILED, UNASKED
 from todoimpl.tokens_api import paths
 
 from . import asking, capped, lastturn, needs
@@ -173,6 +173,8 @@ def read(run_dir: Path, *, alive: bool, now: float, screen: Callable[[], str] | 
         return View("working", "", sid, path)
     if screen is not None and now - float(term.get("ended_at") or now) > STARTUP:
         return _blocked(screen(), sid, path)  # a SessionStart would have dropped `ended_at`
+    if state == "failed":
+        return View("needs", f"{FAILED}{reply}"[:TEXT], sid, path)
     return settled(reply, asked, sid, path)
 
 
