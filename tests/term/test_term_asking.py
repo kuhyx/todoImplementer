@@ -44,6 +44,33 @@ def test_the_prompt_reads_as_its_command_its_reason_and_its_two_digits() -> None
     assert other.id != ask.id
 
 
+def test_b6f1e5cb_a_usual_prompt_reads_as_its_command_without_the_lines_around_it() -> None:
+    """The pane of a claude in default mode, captured on 2026-12-29: nothing is quoted with a bar."""
+    dots = "╌" * 160
+    tail = " ❯ 1. Yes\n   2. Yes, and always allow access to /tmp/x/one from this project\n   3. No\n\n esc to cancel\n"
+    bash = f"● Bash(rm)\n{'─' * 160}\n Bash command\n Delete the folder\n{dots}\n rm -rf \\\n   /tmp/x/one\n{dots}\n"
+    ask = asking.read(f"{bash} Do you want to proceed?\n{tail}")
+    assert ask == asking.Asking("rm -rf \\\n/tmp/x/one", "Delete the folder", "1", "3")
+    warned = asking.read(f"{bash} It may wipe files\n Do you want to proceed?\n{tail}")
+    assert warned is not None
+    assert (warned.id, warned.reason) == (ask.id, "Delete the folder It may wipe files")
+    edit = asking.read(f"{'─' * 160}\n Edit file\n a.py\n{dots}\n 1 -x\n{dots}\n Do you want to make this edit?\n{tail}")
+    assert edit is not None
+    assert (edit.command, edit.reason) == ("Edit file\na.py\n1 -x", "")
+
+
+def test_a_command_with_its_own_bar_or_rule_is_never_cut_to_a_part_of_it() -> None:
+    """Allow stands under these words: what they leave out would run unseen."""
+    dots, rule = "╌" * 160, "─" * 160
+    for own in ("│ a table", "─" * 40):
+        ask = asking.read(
+            f"{rule}\n Bash command\n Write a table\n{dots}\n rm -rf /tmp/x\n {own}\n echo done\n{dots}\n"
+            " Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
+        )
+        assert ask is not None
+        assert (ask.command, ask.reason) == (f"rm -rf /tmp/x\n{own}\necho done", "Write a table")
+
+
 def test_a_prompt_taller_than_the_pane_says_its_start_is_missing() -> None:
     whole = pane(width=60)
     ask = asking.read(whole[whole.index("ls /tmp/p") :])

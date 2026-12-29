@@ -22,7 +22,9 @@ CHOICE = re.compile(r"^\s*(?:❯\s*)?(\d)\.\s+(\S.*?)\s*$")
 PICKED = re.compile(r"^\s*❯\s*\d\.\s+\S")
 QUOTED = re.compile(r"^\s*│ ?(.*?)\s*$")
 SHELL = re.compile(r"\[[Yy]/[Nn]\]\s*[:?]?\s*$")  # the pane's last line: a shell waits for y or n
-RULE = re.compile(r"^\s*─{20,}")
+RULE = re.compile(r"^─{20,}")  # the prompt's top edge: at the first column, as a line of the command never is
+DOTS = re.compile(r"^\s*╌{20,}\s*$")  # the lines around what a prompt with no `│` would run
+BASH = "Bash command"
 AFTER = 8  # lines under the question: the choices and the key hints
 GONE = "that prompt is gone: it was answered or timed out, or Claude asks for something else now"
 GONE_WAIT = 3.0
@@ -57,17 +59,36 @@ def read(screen: str) -> Asking | None:
     if allow is None or deny is None:
         return None
     top = next((i for i in range(at - 1, -1, -1) if RULE.match(lines[i])), -1)
+    asked = lines[top + 1 : at]
+    said = _plain(asked) or _quoted(asked) or ["\n".join(ln.strip() for ln in asked if not DOTS.match(ln))]
+    command = said[0]
+    if top < 0:
+        command = f"…\n{command}"  # taller than the pane: he must see that its start is missing
+    return Asking(command, " ".join(said[1].split()) if len(said) > 1 else "", allow, deny)
+
+
+def _quoted(lines: list[str]) -> list[str]:
+    """Return each run of lines with a bar before them: the command, then why it asks."""
     blocks: list[list[str]] = [[]]
-    for line in lines[top + 1 : at]:
+    for line in lines:
         if found := QUOTED.match(line):
             blocks[-1].append(found[1])
         elif blocks[-1]:
             blocks.append([])
-    quoted = ["\n".join(b) for b in blocks if b]
-    command = quoted[0] if quoted else "\n".join(ln.strip() for ln in lines[top + 1 : at])
-    if top < 0:
-        command = f"…\n{command}"  # taller than the pane: he must see that its start is missing
-    return Asking(command, " ".join(quoted[1].split()) if len(quoted) > 1 else "", allow, deny)
+    return ["\n".join(b) for b in blocks if b]
+
+
+def _plain(lines: list[str]) -> list[str]:
+    """Return [command, reason] of a Bash prompt that quotes nothing, as in default mode (seen 2026-12-29); else [].
+
+    It names itself, says what it does, then has the command between two dotted lines. A bar before only some
+    of those is the command's own: reading just them would hide the rest of what Allow runs.
+    """
+    dots = [i for i, ln in enumerate(lines) if DOTS.match(ln)]
+    text = [ln.strip() for ln in lines]
+    if len(dots) > 1 and text[0] == BASH and not all(QUOTED.match(ln) for ln in lines[dots[0] + 1 : dots[-1]]):
+        return ["\n".join(text[dots[0] + 1 : dots[-1]]), "\n".join(text[1 : dots[0]] + text[dots[-1] + 1 :])]
+    return []
 
 
 def shown(card: str) -> dict[str, str] | None:
