@@ -166,6 +166,7 @@ class AppServices {
     });
     start?.done();
     final relay = OfflineRelay(live, local, restored: backup.restored);
+    AppLifecycleListener(onHide: relay.hidden, onShow: relay.shown);
     return AppServices(
       config: config,
       auth: auth,

@@ -23,6 +23,10 @@ const kPrefetchPatience = Duration(seconds: 15);
 /// The least time between two prefetch rounds.
 const kPrefetchGap = Duration(seconds: 60);
 
+/// How long a round goes on after the app was hidden: Android freezes it soon
+/// after, and what is left would wake the radio at a thaw, minutes later.
+const kHiddenRound = Duration(seconds: 10);
+
 /// Requests one round keeps in flight: the PC worker serves four reads at once.
 const kPrefetchWidth = 4;
 
@@ -75,6 +79,8 @@ class OfflineRelay implements BoardRelay {
   /// Each card's `updated` on the newest board.
   final _updated = <String, int?>{};
 
+  Board? _newest;
+
   /// When the last prefetch round began.
   DateTime? _roundAt;
 
@@ -83,6 +89,30 @@ class OfflineRelay implements BoardRelay {
   Timer? _nextRound;
 
   bool _fetching = false;
+
+  /// Since when nobody sees the app; null while it is shown.
+  DateTime? _hiddenAt;
+
+  /// The app was hidden: the round that waits for its minute runs now, while
+  /// the radio is still on.
+  void hidden() {
+    _hiddenAt = _clock();
+    final waiting = _nextRound;
+    if (waiting == null || !waiting.isActive || _fetching) return;
+    waiting.cancel();
+    _start();
+  }
+
+  /// The app is seen again.
+  void shown() {
+    _hiddenAt = null;
+    if (_newest case final board?) _prefetch(board);
+  }
+
+  bool get _tooLate {
+    final since = _hiddenAt;
+    return since != null && _clock().difference(since) > kHiddenRound;
+  }
 
   @override
   Stream<Board> boards() {
@@ -173,6 +203,7 @@ class OfflineRelay implements BoardRelay {
 
   /// Fetches the details that changed, all of them in one round.
   void _prefetch(Board board) {
+    _newest = board;
     for (final task in board.tasks) {
       _updated[task.id] = task.updated;
     }
@@ -185,16 +216,23 @@ class OfflineRelay implements BoardRelay {
       _nextRound = Timer(wait, () => _prefetch(board));
       return;
     }
+    _start();
+  }
+
+  /// Starts a round for the stale cards of the newest board, if there are any.
+  void _start() {
+    final board = _newest;
+    if (board == null || _fetching || _tooLate) return;
     final cards = Queue.of(board.tasks.where(_stale).map((t) => t.id));
     if (cards.isEmpty) return;
-    _roundAt = now;
+    _roundAt = _clock();
     unawaited(_round(cards));
   }
 
   Future<void> _round(Queue<String> cards) async {
     _fetching = true;
     Future<void> lane() async {
-      while (cards.isNotEmpty) {
+      while (cards.isNotEmpty && !_tooLate) {
         final body = detailBody(cards.removeFirst());
         await send('task_detail', body, timeout: kPrefetchPatience);
       }

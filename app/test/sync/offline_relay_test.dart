@@ -217,6 +217,43 @@ void main() {
     unawaited(sub.cancel());
   });
 
+  testWidgets('a hidden app reads what waits at once, and nothing later', (
+    tester,
+  ) async {
+    final inner = _Slow();
+    final relay = OfflineRelay(
+      inner,
+      PrefsLocalCopy(prefs),
+      clock: tester.binding.clock.now,
+    );
+    final sub = relay.boards().listen((_) {});
+    List<Json> cards(int updated) => [
+      for (var i = 0; i < 6; i++) card('c$i', updated: updated),
+    ];
+    relay
+      ..hidden() // nothing waits yet
+      ..shown();
+    inner.push(boardJson(cards(1)));
+    await tester.pump();
+    await inner.answerAll(tester);
+    inner.push(boardJson(cards(2)));
+    await tester.pump(const Duration(seconds: 5));
+    expect(inner.sent, hasLength(6));
+    relay.hidden();
+    expect(inner.sent, hasLength(6 + kPrefetchWidth));
+    // Android froze the app before the answers came.
+    await tester.pump(kHiddenRound + const Duration(seconds: 1));
+    await inner.answerAll(tester);
+    await tester.pump(const Duration(minutes: 5));
+    expect(inner.sent, hasLength(6 + kPrefetchWidth));
+    // Seen again, it reads the two that are left.
+    relay.shown();
+    await tester.pump();
+    await inner.answerAll(tester);
+    expect(inner.sent, hasLength(12));
+    unawaited(sub.cancel());
+  });
+
   test('[T2603] a full disk never fails a live answer', () async {
     final inner = FakeRelay()..outcomes['task_detail'] = const RelayOk({});
     final relay = OfflineRelay(inner, MemoryCopy(full: true));
