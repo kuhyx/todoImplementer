@@ -8,6 +8,7 @@ import uuid
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from todoimpl.board.offered import gone
 from todoimpl.board.repos import canonical
 from todoimpl.http.backend import BackendError
 from todoimpl.merge.apply import MergeError
@@ -101,12 +102,17 @@ class NewTaskService:
     """Implements todoimpl.http.newtask.NewTaskApi over the todo client and the board cache."""
 
     def __init__(
-        self, client: TodoClient, cache: TaskCache, folder: Callable[[], str] = _fresh_folder
+        self,
+        client: TodoClient,
+        cache: TaskCache,
+        folder: Callable[[], str] = _fresh_folder,
+        known: Callable[[], list[str]] = list,
     ) -> None:
-        """Wire the pieces; `folder` names a new image folder (tests pin it)."""
+        """Wire the pieces; `folder` names a new image folder (tests pin it), `known` lists GitHub's live repos."""
         self._client = client
         self._cache = cache
         self._folder = folder
+        self._known = known
 
     def create(self, task: NewTask) -> tuple[str, str | None]:
         """Add the section and return (note id8, the card that holds it now; None for a repo-less note)."""
@@ -144,8 +150,13 @@ class NewTaskService:
         return "\n\n".join([task.body, *links]).strip()
 
     def add(self, task: NewTask) -> str:
-        """Add the section and return its note id8; two parts may share a title (T2482)."""
+        """Add the section and return its note id8; two parts may share a title (T2482).
+
+        A deleted repo is refused before anything is written: its card could never start.
+        """
         task = _real(task)
+        if (why := gone(task.repo, self._known())) is not None:
+            raise BackendError(BAD, why)
         try:
             note = self._client.add_task(task.repo, task.title, self._linked(task), priority=task.priority)
         except TodoError as exc:

@@ -162,6 +162,47 @@ void main() {
     );
   });
 
+  // kuhy, 2026-12-29: "i selected more than one repo so it should fallback
+  // to the one that works".
+  const gone = RelayFailed(
+    code: 'bad_request',
+    error: 'kuhyx/demo was retired into kuhyx/archive: pick another repo',
+  );
+
+  testWidgets('a deleted repo is skipped, the other picked one gets the task', (
+    tester,
+  ) async {
+    final relay = await _open(tester);
+    await tester.tap(_key('nt-repo-kuhyx/demo'));
+    await tester.tap(_key('nt-repo-kuhyx/other'));
+    await tester.tap(_key('nt-repos-done'));
+    await tester.enterText(_key('nt-body'), 'Same fix');
+    await _settle(tester);
+    relay.scripts['new_task'] = [gone];
+    await tester.tap(_key('nt-send'));
+    await _settle(tester);
+    expect(
+      [for (final a in _args(relay)) a['repo']],
+      ['kuhyx/demo', 'kuhyx/other'],
+    );
+    expect(find.byType(NewTaskSheet), findsNothing);
+  });
+
+  testWidgets('only a deleted repo picked: the form stays and says why', (
+    tester,
+  ) async {
+    final relay = await _open(tester);
+    await tester.tap(_key('nt-repo-kuhyx/demo'));
+    await tester.tap(_key('nt-repos-done'));
+    await tester.enterText(_key('nt-body'), 'Same fix');
+    await _settle(tester);
+    relay.outcomes['new_task'] = gone;
+    await tester.tap(_key('nt-send'));
+    await _settle(tester);
+    expect(find.byType(NewTaskSheet), findsOneWidget);
+    expect(_key('nt-failure'), findsOneWidget);
+  });
+
   Future<void> pickAndSend(WidgetTester tester, String pick) async {
     final relay = await _open(tester);
     await tester.tap(_key('nt-repo-$pick'));

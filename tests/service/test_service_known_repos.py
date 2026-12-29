@@ -77,6 +77,15 @@ def test_a_failed_fetch_keeps_the_old_list_and_retries_soon() -> None:
     assert known.get() == ["kuhyx/a", "kuhyx/b"]
 
 
+def test_the_last_good_list_outlives_a_restart(tmp_path: Path) -> None:
+    kept = tmp_path / "known-repos.json"
+    KnownRepos(lambda: ["kuhyx/a"], spawn=inline, clock=Clock(), kept=kept).get()
+    jobs: list[Callable[[], None]] = []
+    assert KnownRepos(list, spawn=jobs.append, clock=Clock(), kept=kept).get() == ["kuhyx/a"]
+    kept.write_text("{broken")
+    assert KnownRepos(list, spawn=jobs.append, clock=Clock(), kept=kept).get() == []
+
+
 def test_the_default_source_is_gh_and_a_built_backend_wires_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

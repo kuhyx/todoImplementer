@@ -43,6 +43,16 @@ asking the session to open each with Read (`prompts/texts.py`, `newtask/images.l
 attached in the todo app too. Each file found on this PC is first copied to `<run dir>/attachments/<folder>/<file>`
 and the line names the copy (`images.copy_into`). Every turn gets the images root as an extra `--add-dir` when it exists.
 
+The board lists only live repos:
+
+- GitHub gives the board a list of live repos.
+- The board drops each repo of his that is not on that list.
+- The board keeps each repo that is not his.
+- A file (`<run root>/known-repos.json`) keeps the list.
+- The board says no to a task for a dead repo (`bad_request`).
+- The app then sends the task to the other repos.
+- `board/offered.py` holds the code.
+
 A repo-less New task that repeats an open note (the same title, one body the start of the other, no files) adds
 nothing and answers with that note (`newtask/service.twin`). kuhy's note from the todo app came in again from the
 board 8 minutes later (c3b64c37 and f8c35a27, 2026-12-15): two cards, and his Opus pick sat on the one not running.

@@ -189,6 +189,8 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     final (images, failed) = await _images.upload(
       (kind, b) => widget.relay.send(kind, b),
     );
+    // Repos the PC takes no task for (deleted ones): the others still get it.
+    final refused = <String, RelayFailed>{};
     for (final repo in failed == null ? _targets() : const <String?>[]) {
       final out = await widget.relay.send('new_task', {
         'args': {
@@ -199,6 +201,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
         },
       });
       if (!mounted) return;
+      if (out is RelayFailed && out.code == 'bad_request' && repo != null) {
+        refused[repo] = out;
+        continue;
+      }
       if (out is RelayFailed) {
         widget.onError(out);
         setState(() {
@@ -214,18 +220,25 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
         unawaited(keepLastRepo(repo));
       }
     }
-    if (failed != null) {
+    // Refused everywhere: nothing went out, so the text and picks stay.
+    if (failed ?? (_answers.isEmpty ? refused.values.firstOrNull : null)
+        case final failure?) {
       if (!mounted) return;
-      widget.onError(failed);
+      widget.onError(failure);
       return setState(() {
         _load = null;
-        _failure = failed;
+        _failure = failure;
       });
     }
     await _draft.finish();
     if (!mounted) return;
-    await Navigator.of(context)
-        .maybePop(SentTasks(_answers, manual: title.startsWith(kManualTitle)));
+    await Navigator.of(context).maybePop(
+      SentTasks(
+        _answers,
+        manual: title.startsWith(kManualTitle),
+        skipped: [...refused.keys],
+      ),
+    );
   }
 
   Widget _send(bool ok) => Row(

@@ -11,8 +11,8 @@ import 'package:todo_implementer/model/json.dart';
 @immutable
 class SentTasks {
   /// Reads [answers], the 200 bodies of `new_task`; [manual] is a task for
-  /// kuhy himself.
-  new(List<Json> answers, {this.manual = false})
+  /// kuhy himself, [skipped] the picked repos that no longer exist.
+  new(List<Json> answers, {this.manual = false, this.skipped = const []})
     : _answers = answers,
       cards = [for (final a in answers) ?_card(a)];
 
@@ -20,6 +20,9 @@ class SentTasks {
 
   /// Whether the work is kuhy's own (no session gets it).
   final bool manual;
+
+  /// Picked repos that no longer exist: the task went to the others only.
+  final List<String> skipped;
 
   /// The cards they are on; none while offline or before the repo is known.
   final List<TaskCard> cards;
@@ -30,7 +33,14 @@ class SentTasks {
   };
 
   /// The words for him.
-  String get words {
+  String get words => [
+    _went,
+    if (skipped.isNotEmpty)
+      'Skipped ${skipped.map((r) => r.split('/').last).join(', ')}: '
+          'no longer on GitHub.',
+  ].join(' ');
+
+  String get _went {
     if (_answers.any((a) => flag(a, 'queued'))) {
       return 'Kept on the phone. It goes out once the PC is reachable.';
     }

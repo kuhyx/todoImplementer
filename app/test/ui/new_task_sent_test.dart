@@ -97,6 +97,16 @@ void main() {
       'Sent to Claude, on 2 cards.',
     );
     expect(
+      SentTasks(
+        [
+          {'started': true, 'task': task},
+        ],
+        skipped: const ['kuhyx/focus-guard'],
+      ).words,
+      "Sent to Claude, on demo's card. "
+      'Skipped focus-guard: no longer on GitHub.',
+    );
+    expect(
       SentTasks(const [
         {'note': 'n', 'started': false},
       ]).words,

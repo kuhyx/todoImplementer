@@ -140,10 +140,10 @@ def build_backend(
     )  # fmt: skip
     backend.merge_service = MergeService(client, cache, root)
     if refresh:  # a test backend never reaches for gh
-        backend.known_repos = KnownRepos().get
+        backend.known_repos = KnownRepos(kept=root / "known-repos.json").get
         backend.known_repos()  # first fetch starts now, off this thread
     auto_merge = AutoMerge(backend.merge_service)
-    new_tasks = NewTaskService(client, cache)
+    new_tasks = NewTaskService(client, cache, known=lambda: backend.known_repos())
     backend.new_task_service = new_tasks
     # One statement for both: the asks and a part's own text (POST .../part-edit, 856c0f0a).
     backend.ask_service, backend.part_service = (

@@ -13,7 +13,7 @@ from todoimpl.runner.parsing import parse_questions
 from todoimpl.sessions import chain
 from todoimpl.sessions.api import projects_dir
 
-from . import cyclefloor, outrank
+from . import cyclefloor, offered, outrank
 from .askfallback import fallback
 from .card import Context, build_card, cycle_end
 from .partedit import with_bodies
@@ -64,8 +64,8 @@ def build_board(
 ) -> dict[str, Any]:
     """Return the /api/board object: every note as a card, grouped by the four fixed columns.
 
-    `repos` is the cards' repos plus `known` (GitHub repos with no note yet, T2413), so the filter and the
-    new-task picker list a brand-new repo too.
+    `repos` is `known` (GitHub's live repos, also one with no note yet, T2413) plus the cards' repos that still
+    exist: the filter and the new-task picker never offer a deleted one (`offered.py`).
     """
     built = [(build_card(task, runs.get(task.id), ctx), task.created_by == "claude") for task in tasks]
     order = [key for key, _ in COLUMNS]
@@ -84,7 +84,7 @@ def build_board(
             {"id": key, "label": label, "count": sum(1 for card in cards if card["column"] == key)}
             for key, label in COLUMNS
         ],
-        "repos": sorted({*(task.repo for task in tasks if task.repo), *known}),
+        "repos": offered.offered((task.repo for task in tasks), known),
         "tasks": cards,
     }
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from servicefakes import Rig
+from todoimpl.board import retired
 from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
 from todoimpl.newtask import service as newtask_service
@@ -78,6 +79,17 @@ def test_t2482_two_parts_may_share_a_title(rig: Rig, images: Path) -> None:
     rig.backend.cache.refresh()
     card = rig.card(repo_card_id("kuhyx/demo"))
     assert [p["title"] for p in card["parts"]] == ["[Image #1]", "[Image #1]"]
+
+
+def test_a_deleted_repo_is_refused_before_anything_is_written(
+    rig: Rig, images: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(retired, "ask", lambda _archive: frozenset({"focus-guard"}))
+    with pytest.raises(BackendError, match="pick another repo") as refused:
+        service(rig).create(NewTask("kuhyx/focus-guard", "No unlock", "", (JPEG,)))
+    assert refused.value.code == "bad_request"
+    assert not rig.fake.store.notes
+    assert not images.exists()
 
 
 def test_the_todo_app_failing_is_upstream_unavailable(
