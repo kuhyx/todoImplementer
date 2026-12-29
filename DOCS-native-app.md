@@ -102,6 +102,14 @@ You add a task on a page of its own (`T2349` to `T2352`):
 - The page keeps a task you did not send.
 - It adds the share after that task.
 
+### The `Tasks` app shows your own work
+
+- The `Tasks` app shows each `MANUAL WORK REQUIRED:` card you still have to do.
+- It shows each such part of a card too (`sync/given_tasks.dart`; kuhy, 2026-12-29).
+- A tap there brings up the card in this app.
+- This app sends `Tasks` a new list just while you use it.
+- The `calendar_handoff` code sends the list, as it does for `PhD` and `Finanse`.
+
 ### The week graph shows what comes next
 
 The week graph also shows what comes next (`usage/forecast.py`; kuhy, 2026-12-24).

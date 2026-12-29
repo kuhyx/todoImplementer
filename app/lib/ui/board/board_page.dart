@@ -65,7 +65,8 @@ class BoardPage extends StatefulWidget {
   /// tap); null leaves the tile inert.
   final ValueChanged<String>? onSession;
 
-  /// A card to open once the board is there (the PC page's `#task=<id>`);
+  /// A card to open once the board is there (the PC page's `#task=<id>`, or a
+  /// card or part tapped in Tasks);
   /// the page clears it.
   final ValueNotifier<String?>? openCard;
 
@@ -230,7 +231,9 @@ class _BoardPageState extends State<BoardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.openCard?.value != id) return;
       widget.openCard?.value = null;
-      final card = read.tasks.where((t) => t.id == id).firstOrNull;
+      final card = read.tasks
+          .where((t) => t.id == id || t.parts.any((p) => p.id == id))
+          .firstOrNull;
       if (card != null) return _open(card, still: true); // it calls `show`
       firstPicture.show();
       _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));

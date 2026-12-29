@@ -85,6 +85,10 @@ class _AppGateState extends State<AppGate> {
   void initState() {
     super.initState();
     widget.address?.wanted.addListener(_wish);
+    if (widget.services.given case final given?) {
+      given.addListener(_tapped);
+      unawaited(given.start());
+    }
     if (widget.address case final address?) {
       // After the first frame: the board page's read comes first and counts
       // for its loader.
@@ -104,6 +108,7 @@ class _AppGateState extends State<AppGate> {
     _keyRetry?.cancel();
     unawaited(_waits?.cancel());
     widget.address?.wanted.removeListener(_wish);
+    widget.services.given?.removeListener(_tapped);
     _jump.dispose();
     _card.dispose();
     super.dispose();
@@ -254,6 +259,13 @@ class _AppGateState extends State<AppGate> {
     if (page.page == 'sessions') _jump.value = page.hashValue('session');
   }
 
+  /// A tap on a task in the Tasks app: its card opens; a sheet that is open
+  /// makes way for it, and the shell turns to the board.
+  void _tapped() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _card.value = widget.services.given?.tapped;
+  }
+
   void _push(Widget page, String address) => Navigator.of(context)
       .push(
         MaterialPageRoute<void>(
@@ -275,7 +287,7 @@ class _AppGateState extends State<AppGate> {
     final usage = s.usage;
     return Shell(
       jump: sessions == null ? null : _jump,
-      home: s.push?.tap,
+      home: Listenable.merge([s.push?.tap, s.given]),
       initial: page?.page,
       first: page == null ? null : _first(page),
       address: widget.address,

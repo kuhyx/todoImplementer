@@ -33,6 +33,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  calendar_handoff:
+    dependency: "direct main"
+    description:
+      path: calendar_handoff
+      ref: "calendar_handoff-v0.2.0"
+      resolved-ref: "0c086c8f54a9095bedd52942ff7fd7e6c3d35adb"
+      url: "https://github.com/kuhyx/utils"
+    source: git
+    version: "0.2.0"
   characters:
     dependency: transitive
     description:
@@ -766,8 +775,8 @@ packages:
     dependency: "direct main"
     description:
       path: "rtdb_relay/dart"
-      ref: "rtdb-relay-v0.3.1"
-      resolved-ref: "73ed0e2475bd953c63a2a223adc37ae62ceaad19"
+      ref: "rtdb-relay-v0.3.2"
+      resolved-ref: "04c8f18178c424dcc4d35cc678458ce0c0490c14"
       url: "https://github.com/kuhyx/utils"
     source: git
     version: "0.2.6"

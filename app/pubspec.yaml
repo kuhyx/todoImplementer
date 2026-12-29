@@ -9,6 +9,12 @@ environment:
 # Exact pins everywhere (newest stable); carets only for the SDK-coupled
 # carve-outs the freshness rules allow.
 dependencies:
+  # His manual work goes to his Tasks app (kuhy, 2026-12-29: "yes do it now").
+  calendar_handoff:
+    git:
+      url: https://github.com/kuhyx/utils
+      ref: calendar_handoff-v0.2.0
+      path: calendar_handoff
   # Firebase session (Google ID token -> refresh token -> ID token) and the
   # keystore-backed credential store.
   crdt_sync:
@@ -60,7 +66,7 @@ dependencies:
   rtdb_relay:
     git:
       url: https://github.com/kuhyx/utils
-      ref: rtdb-relay-v0.3.1
+      ref: rtdb-relay-v0.3.2
       path: rtdb_relay/dart
   # This install's device id; the add-task draft's text.
   shared_preferences: 2.5.6

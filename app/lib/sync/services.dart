@@ -15,6 +15,7 @@ import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/early_client.dart';
+import 'package:todo_implementer/sync/given_tasks.dart';
 import 'package:todo_implementer/sync/google_sign_in_backend.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/layout.dart';
@@ -60,6 +61,7 @@ class AppServices {
     this.push,
     this.notes,
     this.shares,
+    this.given,
   });
 
   /// The bundle of a page the server served (the PC window): this origin's
@@ -165,7 +167,15 @@ class AppServices {
       _ => null,
     });
     start?.done();
-    final relay = OfflineRelay(live, local, restored: backup.restored);
+    final given = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? GivenTasks()
+        : null;
+    final relay = OfflineRelay(
+      live,
+      local,
+      restored: backup.restored,
+      onBoard: given == null ? null : (board) => unawaited(given.from(board)),
+    );
     AppLifecycleListener(onHide: relay.hidden, onShow: relay.shown);
     return AppServices(
       config: config,
@@ -193,6 +203,7 @@ class AppServices {
       shares: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
           ? ShareIn()
           : null,
+      given: given,
     );
   }
 
@@ -219,6 +230,9 @@ class AppServices {
 
   /// What other apps share into a new task (null: not on Android).
   final ShareIn? shares;
+
+  /// Gives his manual work to his Tasks app (null: not on Android).
+  final GivenTasks? given;
 
   /// Raises the PC page's notifications (null: not in a browser that can).
   final DeskNotes? notes;

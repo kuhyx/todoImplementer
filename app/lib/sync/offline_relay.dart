@@ -45,6 +45,7 @@ class OfflineRelay implements BoardRelay {
     this.local, {
     this.retryAfter = kRetryFirst,
     this.restored,
+    this.onBoard,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
        _outbox = Outbox(local);
@@ -62,6 +63,9 @@ class OfflineRelay implements BoardRelay {
   /// (ac034412-0): the board shows them at once and, while the live board
   /// flows, sends them.
   final Stream<void>? restored;
+
+  /// Called with each board the PC sent, not with the kept one.
+  final void Function(Board board)? onBoard;
 
   /// True while the live board stream is up (a restored queue is sent only
   /// then; otherwise on the next live board, as always).
@@ -137,6 +141,7 @@ class OfflineRelay implements BoardRelay {
         (board) {
           _live = true;
           wait = retryAfter;
+          onBoard?.call(board);
           LoadSteps.aside(() => _prefetch(board));
           out.add(_withQueued(board.raw) ?? board);
           // The bare relay: an offline resend must not queue itself again.

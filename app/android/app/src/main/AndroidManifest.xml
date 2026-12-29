@@ -44,6 +44,11 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- A tap on one of its tasks in kuhy's Tasks app (lib/sync/given_tasks.dart). -->
+            <intent-filter>
+                <action android:name="com.kuhy.OPEN_TODO"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
             <!-- A picture or text of another app, straight into a new task (Share.kt). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
