@@ -21,7 +21,7 @@ from pathlib import Path
 
 from todoimpl.board import state as store
 
-from . import buildlock, buildqueue, buildroom, contention, crowd, heavybuild, leftbehind
+from . import buildlock, buildqueue, buildroom, contention, crowd, heavybuild, heldsave, leftbehind
 from .behind import Behind
 from .company import Company
 from .diskshare import DiskShare
@@ -125,6 +125,7 @@ class Ceiling:
         self._halves, self._disk, self._company, self._behind = halves, disk, company, behind
         self._seen: dict[int, _Seen] = {}  # by ticket number: every held slot is watched (T2422)
         self._held: dict[tuple[int, int], _Held] = {}  # by (seq, pid): a seq comes back once the queue empties
+        self._saved: bool | None = None  # whether the file of the held builds has any; None: not read yet
         self._sweep = 0.0  # when to look for browsers without their test next
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -177,6 +178,8 @@ class Ceiling:
             and t.pid != os.getpid()
             and buildlock.WRAPPER in _read(PROC / str(t.pid) / "cmdline")
         ]
+        if self._saved is None:
+            self._resume(base, held)
         live = {(t.seq, t.pid) for t in held}
         for key in [key for key in self._held if key not in live]:
             self._ended(self._held.pop(key))
@@ -191,7 +194,23 @@ class Ceiling:
             self._company.look(queue, {key: cpu for key, (_, cpu) in used.items()})
         if self._disk is not None:
             self._disk.look({pid for pids, _ in used.values() for pid in pids})
+        if self._held or self._saved:
+            known = [(b.ticket, b.meter, {"repo": b.repo, "asked": b.asked, "filed": b.filed}) for b in self._held.values()]
+            heldsave.save(base, known)
+            self._saved = bool(known)
         return held
+
+    def _resume(self, base: Path, held: list[buildqueue.Ticket]) -> None:
+        """Go on with what the board before a restart measured; a build that ended meanwhile counts up to there."""
+        since = {(t.seq, t.pid): t.since for t in held}
+        found = heldsave.load(base)
+        self._saved = bool(found)
+        for ticket, meter, more in found:
+            key, one = (ticket.seq, ticket.pid), _Held(ticket, meter, **more)
+            if since.get(key) == ticket.since:
+                self._held[key] = one
+            else:  # its number and pid may be those of a new build
+                self._ended(one)
 
     def _weigh(self, head: buildqueue.Ticket, base: Path) -> tuple[frozenset[int], float]:
         """File a build that takes over `heavybuild.LIMIT` s by itself, once per ticket; return its pids and CPU s."""

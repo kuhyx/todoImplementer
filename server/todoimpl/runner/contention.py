@@ -21,7 +21,8 @@ quota held it back (measured on 7.3.9: both add up to the wall time under a quot
 - what the build causes itself stays: a memory limit of its own that it hit, the time a CPU quota of its own scope
   (`capped.sh`: 2.4 CPUs) held it back, which the kernel counts too (`held_back`), the time its reads and writes take on a
   quiet disk (`QUIET_DISK`), and each wait for a disk while other work moves little on it (`OTHERS`);
-- a stretch nobody could measure (no such file, a server restart, too few of its threads seen) counts in full.
+- a stretch nobody could measure (no such file, a gap over `GAP` s, too few of its threads seen) counts in full.
+  A server restart is such a gap only for as long as it takes: `heldsave.py` keeps the meter.
 
 So missing data makes a build look slow, never contended: it is filed against its repo.
 """

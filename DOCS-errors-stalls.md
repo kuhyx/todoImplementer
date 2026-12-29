@@ -125,8 +125,11 @@ The code blames other work only if that work moves much data.
 So the board knows how long the build needs with no other work.
 A build can fill each `CPU` with its own threads.
 Then the code does not blame other work.
-The board can miss some time when the server starts.
-Then it counts all of that time as the build's own.
+The server writes each count to `$TODOIMPL_HOME/held-meters.json` at each check.
+`runner/heldsave.py` reads that file when a new server starts.
+So the new server keeps each count.
+The board can miss more than `15 s` when the server starts.
+Then the code blames the build for that time.
 
 - The repo gets a bug if its build needs `60 s` with no other work.
 - The `Detail` line shows the `CPU` time, the wait, and the `load`.

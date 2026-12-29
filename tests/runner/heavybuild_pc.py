@@ -43,9 +43,11 @@ class Pc:
         """Run a build of one thread that gets `share` of a CPU for `wall` s.
 
         `each`: the share of the time it stood still for a disk (`disk`), what other work moved on the disk in a
-        second (`others`), and what every second adds to the other fields of `contention.Waits`.
+        second (`others`), and what every second adds to the other fields of `contention.Waits`. `restart`: the board
+        restarts after that many s, and looks again 10 s later.
         """
         disk, others = each.pop("disk", 0.0), each.pop("others", 0.0)
+        restart = self.now + each.pop("restart", wall + 1)
         self.cpu = self.waited = 0.0
         since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.now))
         self.held = [buildqueue.Ticket(seq, PID + seq, "held", "c1-0", command, since)]
@@ -58,6 +60,9 @@ class Pc:
                 now = {name: getattr(self.waits, name) + contention.STEP * more for name, more in each.items()}
                 disks = self.waits.disks + contention.STEP * (others + each.get("moved", 0.0))
                 self.waits = self.waits._replace(**now, still=disk, disks=disks)
+            if restart < self.now < restart + 10:
+                self.ceiling = holdceiling.Ceiling(object())
+                continue
             self.ceiling.measure()
         self.held = []
         self.ceiling.measure()
