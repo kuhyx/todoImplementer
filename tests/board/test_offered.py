@@ -21,3 +21,10 @@ def test_only_a_retired_repo_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "pick another repo" in str(gone("kuhyx/focus-guard", LIVE))
     assert gone("kuhyx/CV", LIVE) is None  # archived once, and a new one is live
     assert gone("kuhyx/brand-new", LIVE) is None  # a new project: Start creates it (T2377)
+
+
+def test_a_deleted_repo_no_archive_names_is_gone_by_its_done_cards() -> None:
+    worked = ["kuhyx/Steam-Backlog-Enforcer", "Sepci0/cleanup-plate", None]
+    assert "no longer a live repo" in str(gone("kuhyx/steam-backlog-enforcer", LIVE, worked))
+    assert gone("Sepci0/cleanup-plate", LIVE, worked) is None  # not his: GitHub's list never names it
+    assert gone("kuhyx/steam-backlog-enforcer", [], worked) is None  # no list yet: nothing is proven

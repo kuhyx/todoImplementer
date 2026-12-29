@@ -155,7 +155,8 @@ class NewTaskService:
         A deleted repo is refused before anything is written: its card could never start.
         """
         task = _real(task)
-        if (why := gone(task.repo, self._known())) is not None:
+        worked = [card.repo for card in self._cache.snapshot().tasks if card.status == "done"]
+        if (why := gone(task.repo, self._known(), worked)) is not None:
             raise BackendError(BAD, why)
         try:
             note = self._client.add_task(task.repo, task.title, self._linked(task), priority=task.priority)

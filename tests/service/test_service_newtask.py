@@ -81,6 +81,15 @@ def test_t2482_two_parts_may_share_a_title(rig: Rig, images: Path) -> None:
     assert [p["title"] for p in card["parts"]] == ["[Image #1]", "[Image #1]"]
 
 
+def test_a_repo_with_done_work_that_github_lost_is_refused(rig: Rig, images: Path) -> None:
+    rig.run(rig.note(repo="kuhyx/lost", status="done"), "shipped", repo="kuhyx/lost", extra={"repotask": True})
+    rig.backend.cache.refresh()
+    rig.backend.known_repos = lambda: ["kuhyx/demo"]
+    with pytest.raises(BackendError, match="no longer a live repo"):
+        service(rig).create(NewTask("kuhyx/lost", "Go", "", ()))
+    assert service(rig).create(NewTask("kuhyx/brand-new", "Go", "", ()))[1]
+
+
 def test_a_deleted_repo_is_refused_before_anything_is_written(
     rig: Rig, images: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

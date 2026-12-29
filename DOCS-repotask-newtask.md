@@ -50,6 +50,7 @@ The board lists only live repos:
 - The board keeps each repo that is not his.
 - A file (`<run root>/known-repos.json`) keeps the list.
 - The board says no to a task for a dead repo (`bad_request`).
+- Done cards on a repo that GitHub lost make it dead too.
 - The app then sends the task to the other repos.
 - `board/offered.py` holds the code.
 
