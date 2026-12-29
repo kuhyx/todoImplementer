@@ -109,6 +109,11 @@ You add a task on a page of its own (`T2349` to `T2352`):
 - A tap there brings up the card in this app.
 - This app sends `Tasks` a new list just while you use it.
 - The `calendar_handoff` code sends the list, as it does for `PhD` and `Finanse`.
+- The lock on your PC counts the same work (kuhy, 2026-12-29).
+- The lock gets the list from `scripts/manual_work.py`.
+- A new PC needs the file `~/.config/universal-todo-lock/sources/todoimpl.json`.
+- The file holds `{"name": "todoimpl", "command": ["~/src/todoImplementer/scripts/manual_work.py"]}`.
+- The lock still shows your other tasks when the board is down.
 
 ### The week graph shows what comes next
 
