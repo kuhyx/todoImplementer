@@ -14,6 +14,7 @@ Every command is one capped step under 60 s; the script missing is a ticket, nev
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -102,4 +103,4 @@ def undo(repo: Repo, tree: Tree, now: float) -> None:
 
 def blame(repo: Repo, red: steps.Step, now: float) -> None:
     """File the red gate run as the bump's (`nolimit-bump`): the base without it was green."""
-    tickets.red(repo, steps.Step("bump", red.command, red.exit_code, red.tail, red.seconds), now)
+    tickets.red(repo, replace(red, name="bump"), now)

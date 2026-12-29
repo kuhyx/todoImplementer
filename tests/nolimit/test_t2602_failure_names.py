@@ -25,6 +25,11 @@ def _step(tail: str) -> steps.Step:
         (" FAIL  src/lib/dice.test.ts > rolls > six\n", ["src/lib/dice.test.ts"]),
         ("FAIL tests/app.spec.tsx\n", ["tests/app.spec.tsx"]),
         ("FAILED tests/a.py::t1 - assert 1 == 2\n" + COV, ["tests/a.py::t1"]),
+        # aa9ef870: a red teardown (the HOME guard), and a file that does not import
+        ("ERROR tests/a.py::t1 - Failed: wrote under the real HOME\n", ["tests/a.py::t1"]),
+        ("ERROR tests/b.py - ImportError: x\nERROR tests/c.py\n", ["tests/b.py", "tests/c.py"]),
+        ("FAILED tests/a.py::t1 - x\nERROR tests/a.py::t1 - y\n", ["tests/a.py::t1"]),
+        ("ERROR    root:app.py:12 boom\nERROR app.pyx went away\n", []),
     ],
 )
 def test_t2602_only_test_files_and_ids_are_failures(tail: str, want: list[str]) -> None:

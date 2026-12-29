@@ -10,12 +10,15 @@ kcd2 visit with a bump ran past 60 s.
 A step's PATH is the server's own plus, at its end, the dirs of the tools the runner names (ruff, uv, flutter
 in ~/.local/bin from the passwd home; fvm, pnpm, git in /usr/bin): a runner started by hand from a shell
 without ~/.local/bin found `ruff` missing (exit 127, tickets 1a1eba56, 301ada93).
+The lines above the tail that name a failure are kept too (`named`): `make -k test web` prints the web tests
+after the red pytest shard, so the tail showed only green tests and the failing one was lost (aa9ef870).
 """
 
 from __future__ import annotations
 
 import os
 import pwd
+import re
 import shlex
 import tempfile
 import time
@@ -37,6 +40,9 @@ TIMEOUT_EXITS = (124, 137)  # `timeout`'s own exit when it cut the command (TERM
 TAIL_LINES = 40
 CAP_SAID = "TIME CAP: this capped.sh job was killed at "  # capped.sh's last words (time_cap_ladder), 6 lines
 CAP_LINES = 10
+# pytest's summary, vitest's file line, make's own word on the target that failed
+NAMES = re.compile(r"FAILED \S|ERROR \S+\.py\b|\s*FAIL\s+\S|make(\[\d+\])?: \*\*\* ")
+NAMED_LINES = 40
 SYSTEM_DIRS = ("/usr/local/bin", "/usr/bin")
 
 
@@ -58,6 +64,7 @@ class Step:
     tail: str
     seconds: float
     capped: bool = False
+    named: str = ""  # lines above the tail that name a failure, the last `NAMED_LINES` of them
 
     @property
     def passed(self) -> bool:
@@ -98,7 +105,8 @@ def run(  # noqa: PLR0913 - one step's knobs
     capped = cap_cut(code, lines)
     if capped or (code in TIMEOUT_EXITS and seconds >= limit - 1):
         code = None
-    return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1), capped)
+    named = "\n".join([line for line in lines[:-keep] if NAMES.match(line)][-NAMED_LINES:])
+    return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1), capped, named)
 
 
 def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:

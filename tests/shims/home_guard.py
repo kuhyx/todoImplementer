@@ -4,11 +4,14 @@ The temp HOME fixture covers code that calls `Path.home()` at call time; a modul
 import still points at the real HOME. An audit hook sees every write-mode open, delete, rename and mkdir
 this process makes, so a write there fails the test that made it. The repo's own dir (and its parent, the
 board run dir that holds coverage files) and the venv stay writable. Subprocesses get the temp HOME by env.
+Python's own bytecode cache is no write of the test: uv keeps the stdlib under HOME, so the first test ever to
+import a stdlib module failed, once (aa9ef870-0).
 """
 
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +20,7 @@ EVENTS = frozenset(
     {"os.remove", "os.rename", "os.rmdir", "os.mkdir", "shutil.rmtree", "os.truncate", "os.symlink"}
 )
 WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+BYTECODE = re.compile(r"/__pycache__(/[^/]+\.pyc(\.\d+)?)?$")  # `x.pyc.<number>` is renamed to `x.pyc`
 _allowed: list[str] = []
 _seen: list[str] = []
 
@@ -38,7 +42,7 @@ def under_real_home(target: object) -> str | None:
     if not isinstance(target, (str, os.PathLike)):
         return None
     path = os.path.normpath(Path(os.fspath(target)).absolute())
-    if not isinstance(path, str) or not path.startswith(f"{REAL_HOME}/"):
+    if not isinstance(path, str) or not path.startswith(f"{REAL_HOME}/") or BYTECODE.search(path):
         return None
     return None if any(path == root or path.startswith(f"{root}/") for root in _allowed) else path
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from runnerfakes import Env
-from todoimpl.nolimit import steps
+from todoimpl.nolimit import steps, tickets
 
 
 def test_t2542_a_step_past_the_limit_is_cut_and_slow(world: Env) -> None:
@@ -26,6 +26,17 @@ def test_a_step_keeps_its_exit_and_tail(world: Env) -> None:
     assert ok.tail.splitlines()[0] == "61"  # the last 40 lines
     red = steps.run("test", "echo boom >&2; exit 3", world.tmp, env={"X": "1"})
     assert (red.exit_code, red.tail, red.slow) == (3, "boom", False)
+
+
+def test_aa9ef870_a_failure_named_above_the_tail_is_kept(world: Env) -> None:
+    # live 2026-12-29: `make -k test web` went red in a pytest shard, then printed 500 green web tests
+    says = "seq 1 9; echo 'ERROR tests/a.py::t1 - Failed: x'; echo 'make: *** [Makefile:9: test] Error 1'; seq 1 90"
+    red = steps.run("nightly", f"{says}; echo 'FAILED tests/b.py::t2 - y'; exit 2", world.tmp)
+    assert red.named.splitlines() == ["ERROR tests/a.py::t1 - Failed: x", "make: *** [Makefile:9: test] Error 1"]
+    assert red.tail.splitlines()[-1] == "FAILED tests/b.py::t2 - y"  # in the tail: not named twice
+    assert set(tickets.failures(red)) == {"tests/a.py::t1", "tests/b.py::t2"}
+    many = steps.run("nightly", "seq -f 'FAILED t.py::t%g' 1 200; exit 1", world.tmp)
+    assert len(many.named.splitlines()) == steps.NAMED_LINES
 
 
 def test_a_step_stopped_by_a_sessions_time_cap_is_cut_not_red(world: Env) -> None:

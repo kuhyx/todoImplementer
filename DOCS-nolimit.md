@@ -127,6 +127,9 @@ now, whatever the trigger.
   up; the errors loop makes one ticket per `<app>:<signature>`. A public repo's ticket is a child of the single
   `Tier: free` umbrella that free models work on (T2623, `DOCS-umbrella-onenote.md`, "`Tier: free`"); a private repo's is a
   child of the one `Tier: haiku` private note (T2633, T2641); an archived repo's is not tracked.
+- A step keeps each line that names a red test (`Step.named`).
+  The step also keeps its last lines.
+- A line with `ERROR <id>` names a red test too.
 - **Cut step**: `stall.slowstep.file`, signature `slow-nolimit-<step>`, the same ticket a stalled card's gate
   step files. It is a no-limit finding too (`errors.marks.nolimit_key`): a child of the same one note, on the
   free models, started like the note's reds (free check, else the gate), never as an ungated stall (T2630).

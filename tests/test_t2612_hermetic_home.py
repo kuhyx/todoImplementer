@@ -42,3 +42,19 @@ def test_t2612_a_write_under_the_real_home_is_caught() -> None:
     ]:
         home_guard.hook(event, args)
     assert home_guard.take() == [f"open {real}", f"open {real}", f"os.remove {real}", f"os.rename {real}"]
+
+
+def test_aa9ef870_pythons_own_bytecode_cache_is_no_write_of_the_test() -> None:
+    # uv keeps the stdlib under HOME: the first test ever to import a stdlib module was red, once
+    cache = f"{REAL_HOME}/.local/share/uv/python/cpython-3/lib/python3/__pycache__"
+    pyc = f"{cache}/_strptime.cpython-3.pyc"
+    home_guard.take()
+    for event, args in [
+        ("os.mkdir", (cache, 0o777, -1)),
+        ("open", (f"{pyc}.140009597664464", None, os.O_WRONLY | os.O_CREAT)),
+        ("os.rename", (f"{pyc}.140009597664464", pyc, -1, -1)),
+    ]:
+        home_guard.hook(event, args)
+    assert home_guard.take() == []
+    home_guard.hook("open", (f"{cache}/notes.json", "w", 0))  # any other file there still counts
+    assert home_guard.take() == [f"open {cache}/notes.json"]

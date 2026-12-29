@@ -33,3 +33,4 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | T2694 | `nolimit-nightly.timer` runs the full tests of each repo on this PC, not on GitHub | tests/nolimit/test_nolimit_nightly.py |
 | T2696 | The night run asks for the same memory as a gate step | tests/nolimit/test_nolimit_nightly.py |
 | ff5f4800 | The night run makes no `ticket` for a step that a session cuts | tests/nolimit/test_nolimit_nightly.py |
+| aa9ef870 | A step keeps each line that names a red test | tests/nolimit/test_nolimit_steps.py |

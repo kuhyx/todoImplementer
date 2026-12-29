@@ -1,6 +1,6 @@
 """A red or cut no-limit step becomes a ticket through the errors loop (DOCS-errors.md), one per failure.
 
-Red: the step's failing tests (pytest `FAILED <id>`, vitest `FAIL <file>`) are one record each; a red step
+Red: the step's failing tests (pytest `FAILED <id>` and `ERROR <id>`, vitest `FAIL <file>`) are one record each; a red step
 that names none is one record of its own. Records live in `<error state>/app-errors/nolimit.json`, a contract
 report keyed by repo and signature, so the same failure seen again counts up instead of filing twice.
 Cut at 60 s: `stall.slowstep.file`, the same `slow-<step>` ticket a stalled card's gate step files.
@@ -36,6 +36,8 @@ GAP = "the no-limit runner found {file} not fully covered (lines {lines}, {branc
 DETAIL = 1500
 FAILED = (
     re.compile(r"^FAILED (\S+)", re.MULTILINE),  # pytest's short summary
+    # pytest's word for a red setup or teardown, or a file it cannot import; no log line, no `ERROR: Coverage`
+    re.compile(r"^ERROR (\S+\.py(?:::\S+)?)(?= |$)", re.MULTILINE),
     # vitest's file line; only a test file: pytest-cov's `FAIL Required test coverage` is no test (T2602)
     re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\b", re.MULTILINE),
 )
@@ -46,9 +48,14 @@ def path() -> Path:
     return state_base() / "app-errors" / FILE
 
 
+def _said(step: Step) -> str:
+    """Return what the step printed: the earlier lines that name a failure, then its tail."""
+    return f"{step.named}\n{step.tail}" if step.named else step.tail
+
+
 def failures(step: Step) -> list[str]:
     """Return the failing test ids the step's output names, in order, each once."""
-    found = [hit for pattern in FAILED for hit in pattern.findall(step.tail)]
+    found = [hit for pattern in FAILED for hit in pattern.findall(_said(step))]
     return list(dict.fromkeys(found))
 
 
@@ -98,7 +105,9 @@ def red(repo: Repo, step: Step, now: float) -> list[str]:
         for failure in found:
             sig = signature(step, failure)
             text = MESSAGE.format(what=failure or f"`{step.command}`", step=step.name)
-            detail = f"exit {step.exit_code} after {step.seconds:g} s: {step.command}\n{step.tail[-DETAIL:]}"
+            head = f"exit {step.exit_code} after {step.seconds:g} s: {step.command}\n"
+            named = f"{step.named[:DETAIL]}\n...\n" if step.named else ""
+            detail = f"{head}{named}{step.tail[-DETAIL:]}"
             _count(errors, repo, sig, (text, detail), now)
             filed.append(sig)
         _save(errors)

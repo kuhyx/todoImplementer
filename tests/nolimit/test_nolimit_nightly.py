@@ -28,10 +28,14 @@ def _no_setup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(nightly.fixes, "setup", lambda _wt: [])
 
 
-def _open() -> list[object]:
+def _records() -> list[dict[str, str]]:
     path = state_base() / "app-errors" / "nolimit.json"
     rows = json.loads(path.read_text(encoding="utf-8"))["errors"] if path.exists() else []
-    return [r["signature"] for r in rows if r.get("open", True)]
+    return [r for r in rows if r.get("open", True)]
+
+
+def _open() -> list[str]:
+    return [r["signature"] for r in _records()]
 
 
 def _night(world: Env, *names: str, at: float = NOW) -> dict[str, str]:
@@ -80,6 +84,18 @@ def test_a_red_repo_is_a_ticket_until_it_is_green(world: Env) -> None:
 
 
 CAPPED = f"echo '{steps.CAP_SAID}60s. Rule (kuhy): ...'; exit 143"
+
+
+def test_aa9ef870_the_ticket_names_a_test_that_failed_before_500_green_ones(world: Env) -> None:
+    # live 2026-12-29: `make -k test web`: a shard went red, then the web tests filled the kept lines
+    says = "echo 'ERROR tests/test_a.py::test_b - Failed: wrote under the real HOME'; seq -f '+%g: green' 1 500"
+    kuhy_repo(world, test=f"{says}; exit 2")
+    assert _night(world) == {"demo": nightly.RED}
+    [record] = _records()
+    assert "`" not in record["message"]  # the test, not the whole command
+    assert "tests/test_a.py::test_b" in record["message"]
+    assert "ERROR tests/test_a.py::test_b - Failed: wrote under the real HOME\n...\n" in record["detail"]
+    assert record["detail"].endswith("+500: green")
 
 
 def test_a_step_stopped_by_a_sessions_time_cap_files_nothing(world: Env) -> None:
