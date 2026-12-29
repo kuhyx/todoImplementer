@@ -1,12 +1,13 @@
-"""What a session from a terminal computes runs behind the held builds (d2c43923)."""
+"""What a session computes besides its builds runs behind the held builds (d2c43923)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-from todoimpl.runner import behind, holdceiling
+from todoimpl.runner import behind, diskshare, halves, holdceiling, walks
 
+DEPLOY = Path(__file__).parents[2] / "deploy"
 SCOPE = "run-p1-i1.scope"
 CLAUDE, SHELL, SCAN = 5, 6, 7
 ENOUGH = int(behind.FULL * behind.WINDOW * behind.TICK)
@@ -109,6 +110,105 @@ def test_a_build_that_starts_below_a_moved_command_goes_home(pc: Pc) -> None:
         pc.add(pid, parent, "sh", behind.GROUP)
     pc.look(31)
     assert pc.home == [(pc.scope, 31)]
+
+
+class Card(Pc):
+    """The same session in the terminal of a card, whose group is `HOME`; the user's systemd is process 2."""
+
+    HOME = f"{walks.SLICE}/tmux-spawn-1.scope"
+
+    def __init__(self, tmp_path: Path) -> None:
+        (tmp_path / "user@1.service" / self.HOME).mkdir(parents=True)
+        super().__init__(tmp_path)
+        self.names(2, "systemd")
+
+    def add(self, pid: int, parent: int, name: str, group: str = HOME) -> None:
+        super().add(pid, parent, name, group)
+
+    def names(self, pid: int, comm: str) -> None:
+        (self.proc / str(pid)).mkdir(exist_ok=True)
+        (self.proc / str(pid) / "comm").write_text(f"{comm}\n")
+
+    def cards(self, *builds: int) -> list[int]:
+        """Look again; return the processes written to the cards' group behind the builds."""
+        self.look(*builds)
+        return sorted(pid for to, pid in self.home if to == self.manager / behind.CARDS)
+
+    def busy(self, pid: int, parent: int, *builds: int) -> list[int]:
+        """Let a process compute for three looks; return what the last one moved."""
+        for step in range(3):
+            self.uses(pid, step * ENOUGH, parent)
+            moved = self.cards(*builds or (BUILD,))
+        return moved
+
+
+@pytest.fixture
+def card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Card:
+    for module in (behind, walks):
+        monkeypatch.setattr(module, "PROC", tmp_path / "proc")
+    return Card(tmp_path)
+
+
+def test_a_command_of_a_card_goes_behind_with_the_limit_of_the_side_jobs(card: Card) -> None:
+    assert card.busy(SCAN, SHELL) == [SHELL, SCAN]
+    group = card.manager / behind.CARDS
+    assert (group / "cpu.idle").read_text() == "1"
+    percent = int((group / "cpu.max").read_text().split()[0]) // 1000
+    assert f"CPUQuota={percent}%" in (DEPLOY / "todoimpl-side.slice").read_text()
+
+
+def test_loops_that_a_command_left_running_go_behind(card: Card) -> None:
+    for pid in (40, 41):  # what started them has ended, and systemd took them over
+        card.add(pid, 2, "sh")
+    assert card.busy(40, 2) == [40]
+
+
+def test_a_loop_goes_behind_from_the_group_of_the_walks_also_without_a_session(card: Card) -> None:
+    (card.manager / walks.SLICE / walks.GROUP).mkdir()
+    card.add(40, 2, "sh", f"{walks.SLICE}/{walks.GROUP}")
+    (card.manager / card.HOME / behind.PROCS).write_text("")
+    assert card.busy(40, 2) == [40]
+
+
+@pytest.mark.parametrize("why", ["the terminal", "a build", "an emulator", "another unit"])
+def test_what_else_a_card_runs_stays(card: Card, why: str) -> None:
+    pid, parent = (4, 3) if why == "the terminal" else (40, 2)
+    card.names(3, "tmux: server")
+    if pid != 4:
+        service = f"{walks.SLICE}/todoimpl-1.slice/turn.service"
+        (card.manager / service).mkdir(parents=True)
+        card.add(pid, parent, "x", service if why == "another unit" else card.HOME)
+    if why == "an emulator":
+        card.names(pid, "qemu-system-x86")
+    assert card.busy(pid, parent, *([pid] if why == "a build" else [])) == []
+
+
+def test_a_build_or_an_emulator_below_a_moved_loop_goes_back_to_its_card(card: Card) -> None:
+    home, group = card.manager / card.HOME, card.manager / behind.CARDS
+    card.add(40, 2, "sh")
+    card.busy(40, 2)
+    for pid, parent in ((40, 2), (42, 40), (43, 40)):
+        (card.proc / str(pid)).exists() or card.add(pid, parent, "sh", behind.CARDS)
+    (group / behind.PROCS).write_text("40\n42\n43\n")
+    card.names(43, "qemu-system-x86")
+    card.look(42)
+    assert sorted(card.home) == [(home, 42), (home, 43)]
+
+
+def test_the_group_is_known_to_the_halves_the_walks_and_the_disk_share(
+    card: Card, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slice_, group = card.manager / walks.SLICE, card.manager / behind.CARDS
+    group.mkdir()
+    card.add(40, 2, "sh", behind.CARDS)
+    (group / "cpu.idle").write_text("1")
+    monkeypatch.setattr(halves, "MANAGER", card.manager)
+    assert halves.background() == {40}  # off the cores of the builds
+    assert 40 not in walks.Walks(slice_)._pids()  # it would leave the idle class
+    (slice_ / diskshare.CONTROL).write_text("io\n")
+    monkeypatch.setattr(diskshare, "disk_of", lambda _path: "259:0")
+    diskshare.DiskShare(card.proc, slice_).look([40])
+    assert (group / "io.max").read_text() == f"259:0 {diskshare.CAPPED}\n"
 
 
 def test_the_hold_ceiling_looks_with_the_builds_it_holds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

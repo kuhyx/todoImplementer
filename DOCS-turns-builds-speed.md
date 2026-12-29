@@ -157,7 +157,7 @@
 - With no live build, the group gets the full PC.
 - The board does this for each group with `cpu.idle` on.
 
-## `behind.py` lets a build go before your own sessions
+## `behind.py` lets a build go before the other work of the sessions
 
 - You start some `claude` sessions by hand.
 - The PC puts these sessions in the group `app.slice`.
@@ -178,6 +178,16 @@
 - The board never moves `claude` or your own apps.
 - A moved command can start a build.
 - The board puts that build back in its old group.
+- The board does the same for the commands of a card.
+- One card left `36` loops with no end on 2026-12-29.
+- They took `18` of the `24` threads for `11` minutes.
+- All cards share `22` threads, and the loops used them up.
+- So a build of `9 s` took `73 s`.
+- The board now moves such a command to `todoimpl-behind`.
+- `todoimpl.slice` holds that group and limits its RAM.
+- The board gives that group `8` threads at most.
+- The board also moves a loop that has lost its shell.
+- The board never moves a `qemu` of a card.
 
 ## `contention.py` tells a slow build from a full PC
 

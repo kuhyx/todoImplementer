@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 PROC = Path("/proc")
 SLICE = "todoimpl.slice"
 GROUP = "todoimpl-walks"  # no `.scope`: it is no unit of a card (`deadwait`)
+BEHIND = "todoimpl-behind"  # what computes behind the builds (`behind`): it has the disk limit there, too
 PROCS = "cgroup.procs"
 # Bytes per second: 1,000 small reads. Low, as six walks at once read 25,000 per second and only one of them
 # more than 5,000; and one that moves only gets the limit that its card has whenever it does not build.
@@ -89,14 +90,14 @@ class Walks:
         self._at, self._seen, self._fast = now, seen, fast
 
     def _pids(self) -> list[int]:
-        groups = (path for path in self.folder.iterdir() if path.is_dir() and path.name != GROUP)
+        groups = (path for path in self.folder.iterdir() if path.is_dir() and path.name not in {GROUP, BEHIND})
         return [int(pid) for group in groups for pid in _read(group / PROCS).split()]
 
     @staticmethod
     def _home(pid: int) -> str | None:
         """Return the group of the nearest process above `pid` that is in another one."""
         while (pid := _parent(pid)) > 1:
-            if (group := group_of(pid)) != GROUP:
+            if (group := group_of(pid)) not in {GROUP, BEHIND}:
                 return group
         return None
 

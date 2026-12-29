@@ -140,8 +140,9 @@ def emulators() -> list[int]:
 
 
 def background() -> frozenset[int]:
-    """Return the processes in the slices that get only the CPU time nothing else wants."""
-    idle = [path.parent for path in MANAGER.glob("*.slice/cpu.idle") if _read(path).strip() == "1"]
+    """Return the processes in the slices, and the groups right below one, that get only the CPU time nothing else wants."""
+    paths = (path for depth in ("*.slice", "*.slice/*") for path in MANAGER.glob(f"{depth}/cpu.idle"))
+    idle = [path.parent for path in paths if _read(path).strip() == "1"]
     return frozenset(int(pid) for top in idle for path in top.rglob("cgroup.procs") for pid in _read(path).split())
 
 

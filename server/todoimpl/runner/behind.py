@@ -1,4 +1,4 @@
-"""Put what a session from a terminal computes behind the held builds (d2c43923).
+"""Put what a session computes besides its builds behind the held builds (d2c43923).
 
 A `claude` that kuhy starts in a terminal is a scope of `app.slice`, next to his own programs: CPU weight 100,
 the board's cards 20, a build through `capped.sh` 1. None of the board's limits reach there. On 2026-12-28 a
@@ -10,8 +10,13 @@ uses `FULL` CPUs in two windows in a row goes to `GROUP`, a group of the kernel'
 nothing else wants, and `halves` keeps it off the cores of the builds. The whole command goes, from the shell that
 `claude` started down, as a compile is a thousand short processes; so one window is not enough: the kernel adds
 what an ended build used to its parent at once. `claude` itself never goes, nor does a program of kuhy's own: only
-what is below a `claude` counts. A build that starts below a moved command goes back to its session. The cards'
-own commands stay where they are: their slice caps their memory.
+what is below a `claude` counts. A build that starts below a moved command goes back to its session.
+
+The cards' commands go the same way, to `CARDS`, a group of that class inside the board's slice, so its memory limit
+still holds. On 2026-12-29 a test of a card left 36 endless loops behind: 18 CPUs for 11 minutes. They reached the
+CPU quota of that slice in 98 % of its periods, so every card stood still, and a build of 9 s took 73 s. So `CARDS` gets
+`MOST` CPUs at most, as the side jobs do, and what a command left running (`_orphan`) counts too. An emulator stays
+where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
 """
 
 from __future__ import annotations
@@ -21,7 +26,9 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .halves import MANAGER
+from .halves import EMULATOR, MANAGER
+from .walks import BEHIND, SLICE
+from .walks import GROUP as WALKS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable
@@ -29,6 +36,9 @@ if TYPE_CHECKING:
 PROC = Path("/proc")
 TERMINALS = "app.slice"
 GROUP = "todoimplbehind.slice"  # `halves` finds it by its end and its `cpu.idle`
+CARDS = f"{SLICE}/{BEHIND}"
+SCOPES = "tmux-spawn-*.scope"  # the terminals of the cards
+MOST = "800000 100000"  # `cpu.max` of `CARDS`: 8 CPUs, as `deploy/todoimpl-side.slice` has
 PROCS = "cgroup.procs"
 TICK = os.sysconf("SC_CLK_TCK")
 FULL = 2.0  # CPUs
@@ -57,6 +67,15 @@ def _session(pid: int) -> bool:
     return Path(_read(PROC / str(pid) / "cmdline").partition("\0")[0]).name == "claude"
 
 
+def _emulator(pid: int) -> bool:
+    return _read(PROC / str(pid) / "comm").startswith(EMULATOR)
+
+
+def _orphan(parent: int) -> bool:
+    """Tell whether a process with this parent outlived the one that started it: systemd takes those over."""
+    return _read(PROC / str(parent) / "comm").strip() == "systemd"
+
+
 def _write(group: Path, pid: int) -> None:
     (group / PROCS).write_text(f"{pid}\n", encoding="utf-8")
 
@@ -70,55 +89,78 @@ class Behind:
         self._at = clock()
         self._seen: dict[int, int] = {}  # the shell of a command -> the ticks it had used at `_at`
         self._busy: set[int] = set()  # the shells that were busy in the window before
+        self._homes: dict[int, Path] = {}  # a moved process -> the group it came from
 
     def look(self, builds: Collection[int]) -> None:
         """Move what computes now; `builds` are all processes of the held builds."""
-        for pid in set(_pids(self._manager / GROUP)).intersection(builds):
-            if (home := self._home(pid)) is not None:
+        moved = {pid: group for group in (GROUP, CARDS) for pid in _pids(self._manager / group)}
+        self._homes = {pid: home for pid, home in self._homes.items() if pid in moved}
+        for pid, group in moved.items():
+            back = pid in builds or (group == CARDS and _emulator(pid))
+            if back and (home := self._home(pid)) is not None:
                 self._move([pid], home)
         now = self._clock()
         if (passed := now - self._at) < WINDOW:
             return
         commands = self._commands(frozenset(builds)) if builds else {}
-        seen = {top: ticks for top, (ticks, _) in commands.items()}
+        seen = {top: ticks for top, (ticks, _, _) in commands.items()}
         busy = {top for top, ticks in seen.items() if ticks - self._seen.get(top, ticks) >= FULL * TICK * passed}
         for top in busy & self._busy:
-            self._move(commands[top][1], self._manager / GROUP)
+            _, tree, group = commands[top]
+            self._homes |= {pid: self._group(pid) for pid in tree}
+            self._move(tree, self._manager / group)
         self._at, self._seen, self._busy = now, seen, busy
 
-    def _commands(self, builds: frozenset[int]) -> dict[int, tuple[int, list[int]]]:
-        """Return each command of the terminals' sessions: its first process, the ticks it used, its processes."""
+    def _commands(self, builds: frozenset[int]) -> dict[int, tuple[int, list[int], str]]:
+        """Return each command of the sessions: its first process, the ticks it used, its processes, where it goes."""
         found = {}
         for scope in (self._manager / TERMINALS).glob("*.scope"):
-            pids = _pids(scope)
-            sessions = {pid for pid in pids if _session(pid)}
-            if not sessions:
-                continue
-            stats = {pid: _stat(pid) for pid in pids}
-            kids: dict[int, list[int]] = {}
-            for pid, (parent, _) in stats.items():
-                if pid not in sessions and pid not in builds:
-                    kids.setdefault(parent, []).append(pid)
-            for top in (kid for session in sessions for kid in kids.get(session, [])):
-                tree = [top]
-                for pid in tree:  # it grows while it is read
-                    tree.extend(kids.get(pid, []))
-                found[top] = sum(stats[pid][1] for pid in tree), tree
+            found |= self._below(_pids(scope), builds, GROUP)
+        # One look at all cards: a walk of a session is in the group of the walks (`walks`).
+        board = self._manager / SLICE
+        cards = [pid for scope in (*board.glob(SCOPES), board / WALKS) for pid in _pids(scope)]
+        return found | self._below(cards, builds, CARDS)
+
+    @staticmethod
+    def _below(pids: list[int], builds: frozenset[int], group: str) -> dict[int, tuple[int, list[int], str]]:
+        sessions = {pid for pid in pids if _session(pid)}
+        if not sessions and group == GROUP:
+            return {}  # a program of kuhy's own
+        stats = {pid: _stat(pid) for pid in pids}
+        kids: dict[int, list[int]] = {}
+        for pid, (parent, _) in stats.items():
+            if pid not in sessions and pid not in builds and not (group == CARDS and _emulator(pid)):
+                kids.setdefault(parent, []).append(pid)
+        tops = [kid for session in sessions for kid in kids.get(session, [])]
+        if group == CARDS:
+            tops += [kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent]]
+        found = {}
+        for top in tops:
+            tree = [top]
+            for pid in tree:  # it grows while it is read
+                tree.extend(kids.get(pid, []))
+            found[top] = sum(stats[pid][1] for pid in tree), tree, group
         return found
 
+    def _group(self, pid: int) -> Path:
+        return self._manager / _read(PROC / str(pid) / "cgroup").strip().partition(f"/{self._manager.name}/")[2]
+
     def _home(self, pid: int) -> Path | None:
-        """Return the group of the session that `pid` runs below."""
+        """Return the group of the session that `pid` runs below, else the one its command came from."""
+        came = self._homes.get(pid)
         while (pid := _stat(pid)[0]) > 1:
             if _session(pid):
-                return self._manager / _read(PROC / str(pid) / "cgroup").strip().partition(f"/{self._manager.name}/")[2]
-        return None
+                return self._group(pid)
+            came = came or self._homes.get(pid)
+        return came
 
     def _move(self, pids: Iterable[int], group: Path) -> None:
         try:
-            if group.name == GROUP and not group.is_dir():
-                group.mkdir()
-            if group.name == GROUP:
+            if group.name in {GROUP, BEHIND}:
+                group.mkdir(exist_ok=True)
                 (group / "cpu.idle").write_text("1", encoding="utf-8")
+            if group.name == BEHIND:
+                (group / "cpu.max").write_text(MOST, encoding="utf-8")
         except OSError:  # no such class here: then nothing goes there
             return
         for pid in pids:

@@ -30,7 +30,7 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
-from .walks import GROUP, SLICE, Walks, group_of
+from .walks import BEHIND, GROUP, SLICE, Walks, group_of
 
 BLOCK = Path("/sys/dev/block")
 MANAGER = "/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service"
@@ -69,7 +69,7 @@ class DiskShare:
             return
         pids = set(builds)
         self._walks.look(pids)
-        free = {group_of(pid) for pid in pids} - {GROUP}
+        free = {group_of(pid) for pid in pids} - {GROUP, BEHIND}
         found = {path.name for path in self.folder.iterdir() if path.is_dir()}
         self._set = {name: limit for name, limit in self._set.items() if name in found}
         for name in found:
