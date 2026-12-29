@@ -87,7 +87,10 @@ class KeyMonitor:
                 changed = not open_items
                 if changed:
                     when = current.expires or "unknown"
-                    body = f"State: {current.state}. Expires: {when}. {current.detail}.\n\nRun: {COMMAND}"
+                    body = (
+                        f"State: {current.state}. Expires: {when}. {current.detail}.\n\nRun: {COMMAND}\n\n"
+                        "- 15 min: Run the command, make a new key on the page it opens and paste it"
+                    )
                     self._client.add_task(REPO, TITLE, body, priority="high")
             if changed:
                 self._after_write()

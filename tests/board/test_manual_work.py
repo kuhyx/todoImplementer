@@ -9,13 +9,33 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
+from contract_lib import validate
 from manual_work import MANUAL, main, manual_work
+from todoimpl.board.card import Context, build_card
+from todoimpl.board.types import your_steps
+from todoimpl.repotask.model import Part
+from todoimpl.service.cards import CardTask
+from todoimpl.todo_mcp.items import Item
 
 
 def _card(ident: str, title: str, column: str = "running", **states: str) -> dict[str, Any]:
     card = {"id": ident, "title": title, "column": column, "repo": "kuhyx/demo"}
     parts = [{"id": f"{ident}-{i}", "title": t, "state": s} for i, (t, s) in enumerate(states.items())]
     return card | ({"parts": parts} if parts else {})
+
+
+ID = "aaaa1111"
+
+
+def _item(title: str, body: str, parts: tuple[Part, ...] = ()) -> Item:
+    return Item("deadbeef", 0, title, body, "kuhyx/demo", "todo", None, "kuhy", parts=parts)
+
+
+def _built(item: Item) -> dict[str, Any]:
+    task = CardTask("deadbeef-0", item.title, item.body, "kuhyx/demo", "todo", "medium", None, item)
+    card = build_card(task, None, Context(live=frozenset(), now=1.0))
+    validate("common", card, "task_card")
+    return card
 
 
 BOARD = {
@@ -27,6 +47,35 @@ BOARD = {
         _card("e", "Claude does this"),
     ]
 }
+
+
+def test_steps_of_a_task_are_lines_of_its_notes() -> None:
+    card = _card("c", f"{MANUAL} buy a disk") | {"your_steps": "- 10 min: Pick one\n- 5 min: Pay"}
+    part = _card("a", "A", **{f"{MANUAL} plug it in": "human"})
+    part["parts"][0]["your_steps"] = "- 15 min: Open the case"
+    assert [row["notes"] for row in manual_work({"tasks": [card, part]})] == [
+        "kuhyx/demo\n- 10 min: Pick one\n- 5 min: Pay",
+        "kuhyx/demo\n- 15 min: Open the case",
+    ]
+
+
+def test_the_open_steps_of_kuhys_own_work_are_on_the_board() -> None:
+    body = "Why.\n- 10 min: Pick one\n- [ ] 5 min: Pay\n- [x] 5 min: Look\n- 0 min: No\n- 5 min of rest\n"
+    steps = "- 10 min: Pick one\n- 5 min: Pay"
+    title = f"{MANUAL} buy a disk"
+    assert your_steps(title, body) == {"your_steps": steps}
+    assert your_steps(title, "Just buy it.") == {}
+    assert your_steps("Claude does this", body) == {}
+    alone = _built(_item(title, body))
+    assert alone["your_steps"] == steps
+    parts = tuple(
+        Part(f"{ID}-{i}", ID, i, title, body, "medium", None, human=human, held=False, manual=True)
+        for i, human in enumerate((True, False))
+    )
+    card = _built(_item("demo", body, parts))
+    assert "your_steps" not in card
+    # He answered the asks of the second one: it is Claude's work now.
+    assert [part.get("your_steps") for part in card["parts"]] == [steps, None]
 
 
 def test_only_the_open_manual_work_is_given_by_its_own_id() -> None:

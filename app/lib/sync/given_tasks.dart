@@ -16,17 +16,18 @@ Map<String, HandedTask> manualWork(Board board) => {
   for (final card in board.tasks)
     if (card.column != 'done') ...{
       for (final part in card.parts)
-        if (part.state == 'human') part.id: _task(part.title, card),
+        if (part.state == 'human')
+          part.id: _task(part.title, card, part.yourSteps),
       if (card.parts.isEmpty && card.title.startsWith(kManualTitle))
-        card.id: _task(card.title, card),
+        card.id: _task(card.title, card, card.yourSteps),
     },
 };
 
-HandedTask _task(String title, TaskCard card) => HandedTask(
+HandedTask _task(String title, TaskCard card, String? steps) => HandedTask(
   title: title.startsWith(kManualTitle)
       ? title.substring(kManualTitle.length).trim()
       : title,
-  notes: card.repo ?? '',
+  notes: [?card.repo, ?steps].join('\n'),
 );
 
 /// Gives the Tasks app each new list, and fires when he taps one of its tasks.

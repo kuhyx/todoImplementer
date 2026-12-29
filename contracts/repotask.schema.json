@@ -19,6 +19,7 @@
           "additionalProperties": false
         },
         "suggested": {"const": true, "description": "Optional: kuhy started it from a suggestion of the Activity app (personal-activity-tracker)."},
+        "your_steps": {"type": "string", "minLength": 1, "description": "Optional: the open steps of a human part, one `- 10 min: what to do` a line, for the Tasks app."},
         "edit": {"$ref": "#/$defs/edit"},
         "body": {"type": "string", "description": "The part's own text (its section's lines, or a section-less note's body); only in GET /api/task, the editor's start value."}
       },

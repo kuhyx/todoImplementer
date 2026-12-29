@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
-from .types import is_manual
+from .types import is_manual, your_steps
 
 if TYPE_CHECKING:
     from todoimpl.repotask.model import Part
@@ -77,6 +77,8 @@ def parts_of(task: TaskLike, run: RunState | None, *, working: bool) -> list[dic
         out.append({"id": part.key, "title": part.title, "state": state, "steps": progress.get(part.key)})
         if SUGGESTED in part.body:
             out[-1]["suggested"] = True
+        if part.human:
+            out[-1] |= your_steps(part.title, part.body)
     return out
 
 

@@ -34,7 +34,7 @@ def manual_work(board: dict[str, Any], base: str = BASE) -> list[dict[str, str]]
             {
                 "id": item["id"],
                 "title": item["title"].removeprefix(MANUAL).strip(),
-                "notes": card.get("repo") or "",
+                "notes": "\n".join(filter(None, (card.get("repo"), item.get("your_steps")))),
                 "url": f"{base}/#task={card['id']}",
             }
             for item in found

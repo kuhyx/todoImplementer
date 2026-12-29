@@ -175,6 +175,7 @@
         "actions": {"$ref": "#/$defs/actions"},
         "auto": {"type": ["string", "null"], "description": "`tokenopt` on a run the reset watch started (token optimization after a usage reset, DOCS-credits.md); else null."},
         "suggested": {"const": true, "description": "Optional: the Activity app (personal-activity-tracker) suggested the card or a part of it; drawn as a light bulb, and a filter."},
+        "your_steps": {"type": "string", "minLength": 1, "description": "Optional: the open steps of a manual card without parts, one `- 10 min: what to do` a line, for the Tasks app."},
         "app_error": {"type": "integer", "minimum": 1, "description": "Optional: how many tickets of the errors loop (`Error-Signature:` lines, DOCS-errors.md) the card holds."},
         "triage": {"enum": ["new_repo", "existing_repo", "all_repos", "research", "manual"], "description": "Optional: the label triage gave a note that had no repo (DOCS-triage.md); drawn as an icon."},
         "images": {"type": "array", "minItems": 1, "items": {"$ref": "https://todoimplementer.local/contracts/images.schema.json#/$defs/note_image"}, "description": "Optional (T2535): the todo-images the note links, first-seen order; GET /api/image/<folder>/<file> (relay kind image_get) serves each. The title has their markdown stripped (only an image: the first file name)."}

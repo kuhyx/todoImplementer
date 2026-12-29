@@ -46,6 +46,7 @@ class TaskCard {
     this.lane = 'kuhy',
     this.umbrella,
     this.suggested = false,
+    this.yourSteps,
   });
 
   /// Parses a card.
@@ -74,6 +75,7 @@ class TaskCard {
       parts: objs(j, 'parts').map(RepoPart.fromJson).toList(),
       lane: strOr(j, 'lane') ?? 'kuhy',
       suggested: flag(j, 'suggested'),
+      yourSteps: strOr(j, 'your_steps'),
       umbrella: switch (objOr(j, 'umbrella')) {
         final u? => (
           done: intOr(u, 'done') ?? 0,
@@ -90,6 +92,9 @@ class TaskCard {
 
   /// The Activity app suggested it or a part of it.
   final bool suggested;
+
+  /// The open steps of a manual card without parts, as [RepoPart.yourSteps].
+  final String? yourSteps;
 
   /// Item id.
   final String id;

@@ -17,6 +17,7 @@ class RepoPart {
     this.reason,
     this.titleSource,
     this.suggested = false,
+    this.yourSteps,
   });
 
   /// Parses one part.
@@ -30,6 +31,7 @@ class RepoPart {
       reason: strOr(edit, 'reason'),
       titleSource: strOr(j, 'title_source'),
       suggested: flag(j, 'suggested'),
+      yourSteps: strOr(j, 'your_steps'),
     );
   }
 
@@ -55,6 +57,9 @@ class RepoPart {
 
   /// He started it from a suggestion of the Activity app.
   final bool suggested;
+
+  /// The open steps of his own work, a line `- 10 min: what to do` for each.
+  final String? yourSteps;
 }
 
 /// The part texts in a `task_detail` result (`card.parts[].body`), by id.

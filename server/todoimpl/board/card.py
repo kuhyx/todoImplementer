@@ -33,7 +33,7 @@ from .status import (
     term_line,
     term_text,
 )
-from .types import Limit, fmt_when, shown_title
+from .types import Limit, fmt_when, shown_title, your_steps
 from .umbrella import card_view
 
 if TYPE_CHECKING:
@@ -243,6 +243,8 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         card["triage"] = label  # an icon on the card (DOCS-triage.md)
     if is_suggested(task):
         card["suggested"] = True
+    if not getattr(task, "parts", ()):
+        card |= your_steps(task.title, task.body)
     card.update(imagelinks.card_fields(task.title, task.body))  # T2535: the note's images, not their markdown
     if errors := len(signatures(task.body)):  # tickets of the errors loop on this card (a badge)
         card["app_error"] = errors

@@ -106,6 +106,9 @@ You add a task on a page of its own (`T2349` to `T2352`):
 
 - The `Tasks` app shows each `MANUAL WORK REQUIRED:` card you still have to do.
 - It shows each such part of a card too (`sync/given_tasks.dart`; kuhy, 2026-12-29).
+- You write a step as `- 10 min: what to do` in the note.
+- A step takes 15 minutes at most.
+- `Tasks` and the lock show the steps you have not ticked (`your_steps`; kuhy, 2026-12-29).
 - A tap there brings up the card in this app.
 - This app sends `Tasks` a new list just while you use it.
 - The `calendar_handoff` code sends the list, as it does for `PhD` and `Finanse`.

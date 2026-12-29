@@ -47,6 +47,23 @@ void main() {
     expect(work['c']!.notes, 'kuhyx/demo');
   });
 
+  test('the steps of a task are lines of its notes', () {
+    final part = _parts('a', {'$_manual plug it in': 'human'});
+    ((part['parts'] as List).single as Json)['your_steps'] =
+        '- 15 min: Open the case';
+    final work = manualWork(
+      _board([
+        {
+          ...card('c', title: '$_manual buy a disk', column: 'needs_you'),
+          'your_steps': '- 10 min: Pick one\n- 5 min: Pay',
+        },
+        part,
+      ]),
+    );
+    expect(work['c']!.notes, 'kuhyx/demo\n- 10 min: Pick one\n- 5 min: Pay');
+    expect(work['a-0']!.notes, 'kuhyx/demo\n- 15 min: Open the case');
+  });
+
   test(
     'a list is given once, an empty one too, and again after a failure',
     () async {

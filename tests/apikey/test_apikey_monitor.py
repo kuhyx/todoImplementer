@@ -70,6 +70,7 @@ def test_not_ok_creates_the_task_once_with_state_expiry_and_command(rig: Rig) ->
     assert "expired" in body
     assert "2026-11-01" in body
     assert COMMAND in body
+    assert "- 15 min: " in body
 
 
 def test_task_is_closed_when_the_status_is_ok_again(rig: Rig) -> None:

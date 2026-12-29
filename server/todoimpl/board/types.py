@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -45,6 +46,19 @@ def shown_title(title: str) -> str:
 def is_manual(title: str) -> bool:
     """Return True for a note whose title says a human must do it (exact caps, title start)."""
     return title.startswith(MANUAL_PREFIX)
+
+
+# A step of kuhy's own work, at most 15 minutes: `- 10 min: what to do`; a box may stand before the minutes.
+_STEP = re.compile(r"(?m)^- (?:\[ \] )?([1-9]\d?) min: (\S.*)$")
+
+
+def your_steps(title: str, body: str) -> dict[str, str]:
+    """Return the field `your_steps` of a manual card or part: its open steps, as his Tasks app reads them.
+
+    A step he ticked (`- [x] `) is not in it. Without steps there is no field.
+    """
+    steps = [f"- {m[1]} min: {m[2].strip()}" for m in _STEP.finditer(body or "")] if is_manual(title) else []
+    return {"your_steps": "\n".join(steps)} if steps else {}
 
 
 @dataclass(frozen=True)
