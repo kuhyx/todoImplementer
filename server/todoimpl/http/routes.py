@@ -21,6 +21,7 @@ from .auth import check_post
 from .backend import ERROR_CODES, BackendError
 from .kept import Kept
 from .late import Late
+from .refusals import not_offered
 from .reply import Reply, error_reply, json_reply
 from .still import Still
 from .tokens_kept import TokensKept
@@ -42,26 +43,6 @@ ACTION_PATH = re.compile(r"/api/task/([^/]+)/([a-z-]+)")
 MAX_BODY = 256 * 1024
 SNAPSHOT_KEYS = ("stage", "status", "column", "current", "needs", "actions")
 STARTED = frozenset({"queued", "working", "paused_limit"})  # a Start already ran: a stale one gets the card
-STATE_WORDS = {  # what kuhy reads on the card (web STATUS_LABEL), as "the card ..."
-    "backlog": "is in Backlog",
-    "yours": "is Yours",
-    "cancelled": "is abandoned",
-    "queued": "is queued",
-    "working": "is working",
-    "paused_limit": "is paused on the plan limit",
-    "shipping": "is shipping",
-    "waiting_phone_update": "is waiting for the phone",
-    "needs_you": "needs you",
-    "finished": "is finished",
-    "done": "is done",
-    "done_manually": "is done manually",
-}
-
-
-def not_offered(action: str, status: str, *, listed: bool = False) -> str:
-    """Return why a card refuses an action it does not list (or lists disabled with no reason)."""
-    state = STATE_WORDS.get(status, f"is {status}")
-    return f"{action} {'is disabled' if listed else "isn't offered"}: the card {state}"
 
 
 def _gate(action: str, card: dict[str, Any], body: dict[str, Any]) -> Reply | None:

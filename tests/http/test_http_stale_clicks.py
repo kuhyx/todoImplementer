@@ -6,7 +6,7 @@ import pytest
 from contract_lib import validate
 from httpfakes import Live, post
 from todoimpl.board.status import Status
-from todoimpl.http import routes
+from todoimpl.http import refusals
 
 
 def _drop(live: Live, action: str) -> dict[str, Any]:
@@ -54,8 +54,20 @@ def test_every_missing_action_names_the_card_state(live: Live, action: str) -> N
     assert live.backend.calls == []
 
 
+@pytest.mark.parametrize("action", ["allow", "deny"])
+def test_21b9c44a_a_late_answer_to_a_prompt_says_the_prompt_is_gone(live: Live, action: str) -> None:
+    _drop(live, action)["status"] = "working"
+    r = post(live, action, {"ask": "0" * 16})
+    assert r.status == 409
+    assert r.json()["error"] == {
+        "code": "disabled",
+        "message": f"nothing left to {action}: that prompt is gone, the card is working",
+    }
+    assert live.backend.calls == []
+
+
 def test_every_status_has_words() -> None:
-    assert set(routes.STATE_WORDS) == {s.value for s in Status}
+    assert set(refusals.STATE_WORDS) == {s.value for s in Status}
 
 
 @pytest.mark.parametrize("body", [{}, {"answers": {}}, {"answers": {"Q1": ""}}])
