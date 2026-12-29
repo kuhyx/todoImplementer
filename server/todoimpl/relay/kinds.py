@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 type Lane = Literal["act", "read"]
 ASK_VERBS: Final = ("answer", "take-recommended", "run", "undo", "approve", "reject")
-SESSION_VERBS: Final = ("resume", "mark", "delete", "handoff", "send", "new", "stop")
+SESSION_VERBS: Final = ("resume", "mark", "delete", "handoff", "send", "new", "stop", "answer")
 LOCAL: Final = ("snapshot_refresh", "notify_test", "image_upload")  # answered by the worker
 
 

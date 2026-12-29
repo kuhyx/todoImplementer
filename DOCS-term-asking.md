@@ -61,12 +61,27 @@ This page shows how the card lets you say Yes or No.
 - The board can't read your own windows.
 - So there the card just says that `claude` waits.
 - If you send a message, the board hits No.
-- This card has no buttons yet.
-- You hit `1` in its pane for Yes.
+
+## Your own session has the buttons too
+
+- We asked if your own sessions should get the two buttons too.
+- You wrote this on `2026-12-29`: `yes`.
+- You tap the card, and its sheet shows the two buttons.
+- The sheet shows the whole command and the cause.
+- You scroll a long command.
+- The app sends `POST /api/sessions/answer` with `id`, `ask` and `allow`.
+- The phone sends it as `session_answer`.
+- `termsession.answer` checks that the pane still shows that command.
+- Then it hits the key for Yes or No.
+- If the pane shows a new command or none, the server hits no key.
+- The app never keeps your tap for later when the phone has no net.
+- You see the buttons just for a pane of the board.
+- In your own window you still hit `1` for Yes.
 
 ## The app does this
 
 - `prompt_buttons.dart` draws the two buttons.
+- `session_prompt.dart` draws them for your own session.
 - The button shows a wheel while the server works.
 - `CardSheet.live` tells the sheet when the board has a new prompt.
 - So the sheet shows the prompt at once.

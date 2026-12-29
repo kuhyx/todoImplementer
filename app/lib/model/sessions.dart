@@ -89,6 +89,7 @@ class Session {
     this.stopOk = false,
     this.turn,
     this.waiting = false,
+    this.asking,
   });
 
   /// Parses a session.
@@ -120,6 +121,14 @@ class Session {
       null => null,
     },
     waiting: flag(j, 'waiting'),
+    asking: switch (objOr(j, 'asking')) {
+      final a? => (
+        id: str(a, 'id'),
+        command: str(a, 'command'),
+        reason: str(a, 'reason'),
+      ),
+      null => null,
+    },
   );
 
   static SessionRef? _ref(Json? j) =>
@@ -198,6 +207,9 @@ class Session {
   /// A phone or page turn ended and kuhy has not looked yet.
   final bool waiting;
 
+  /// The prompt its claude waits at in a board pane: Allow and Deny.
+  final SessionAsking? asking;
+
   /// A phone or page turn runs in it.
   bool get turnRuns => stopOk || turn?.state == TurnState.running;
 
@@ -214,6 +226,10 @@ class Session {
 
 /// Another session named by id and shown title (`$defs/session_ref`).
 typedef SessionRef = ({String id, String title});
+
+/// A permission prompt of Claude Code's own: its id (an answer names it, so
+/// a late tap allows nothing else), the command, and why it asks.
+typedef SessionAsking = ({String id, String command, String reason});
 
 /// How the last phone or page turn stands (`$defs/turn` `state`).
 enum TurnState {

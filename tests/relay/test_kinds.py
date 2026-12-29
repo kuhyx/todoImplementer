@@ -25,7 +25,7 @@ def schema_kinds() -> set[str]:
 
 def test_the_allowlist_is_the_contracts() -> None:
     assert set(kinds.ALL) == schema_kinds()
-    assert len(kinds.ALL) == len(set(kinds.ALL)) == 47
+    assert len(kinds.ALL) == len(set(kinds.ALL)) == 48
 
 
 def test_lanes() -> None:
@@ -74,6 +74,7 @@ VALID_ARGS: dict[str, dict[str, Any]] = {
     "session_send": {"args": {"id": SID, "text": "now say ping", "images": [{"upload": "a" * 32}]}},
     "session_new": {"args": {"repo": "kuhyx/demo", "model": "claude-opus-5-5", "text": "pong"}},
     "session_stop": {"args": {"id": SID}},
+    "session_answer": {"args": {"id": SID, "ask": "a1", "allow": False}},
 }
 SKIP = {"new_task", "session_resume"}  # their args need more than this test builds; the route checks them
 GOOD = [req(k, VALID_ARGS.get(k, b)) for k, b in bodies(CARD).items() if k not in SKIP]

@@ -27,6 +27,7 @@ import 'package:todo_implementer/ui/sessions/session_buttons.dart';
 import 'package:todo_implementer/ui/sessions/session_compose.dart';
 import 'package:todo_implementer/ui/sessions/session_details.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/sessions/session_prompt.dart';
 import 'package:todo_implementer/ui/sessions/slim_bar.dart';
 import 'package:todo_implementer/ui/sessions/transcript_view.dart';
 
@@ -39,8 +40,8 @@ typedef SessionPerform = Future<SessionOutcome> Function(
   bool unmark,
 });
 
-/// Sends one session write kind (send, new, stop) and returns the answer
-/// (the page sends it, records a refusal and republishes on success).
+/// Sends one session write kind (send, new, stop, answer) and returns the
+/// answer (the page sends it, records a refusal and republishes on success).
 typedef SessionCall = Future<SessionOutcome> Function(String kind, Json body);
 
 /// The bottom sheet of one session.
@@ -89,6 +90,9 @@ class _SessionSheetState extends State<SessionSheet> {
   LoadSteps? _talking;
   bool _sent = false;
 
+  /// His Allow or Deny went in: its prompt hides until the list moves.
+  bool _answered = false;
+
   /// The panel over the bar is open.
   bool _more = false;
 
@@ -131,7 +135,7 @@ class _SessionSheetState extends State<SessionSheet> {
 
   void _moved() {
     if (_s.works) _feed.follow();
-    setState(() => _sent = false);
+    setState(() => _sent = _answered = false);
   }
 
   List<String> _unsent() => switch (widget.queued) {
@@ -191,6 +195,7 @@ class _SessionSheetState extends State<SessionSheet> {
       }
       if (out.kind == OutcomeKind.ok) {
         _sent = kind == kSessionSend;
+        _answered = kind == kSessionAnswer;
         _feed.follow(text: kind == kSessionSend ? prompt ?? '' : '');
       }
       if (out.kind == OutcomeKind.queued && widget.queued == null) {
@@ -206,6 +211,9 @@ class _SessionSheetState extends State<SessionSheet> {
     final body = sendBody(widget.session.id, text, _images.inline());
     await _talk(kSessionSend, body, prompt: text);
   }
+
+  Future<void> _answer(String ask, {required bool allow}) =>
+      _talk(kSessionAnswer, answerBody(widget.session.id, ask, allow: allow));
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _s.resumeCommand));
@@ -243,6 +251,14 @@ class _SessionSheetState extends State<SessionSheet> {
                   all: _all,
                 ),
               ),
+              if (s.asking case final asking? when !_answered)
+                SessionPrompt(
+                  asking: asking,
+                  maxHeight: (size.height - inset) * 0.35,
+                  onAnswer: _talking == null
+                      ? (allow) => unawaited(_answer(asking.id, allow: allow))
+                      : null,
+                ),
               if (_more)
                 Wrap(
                   spacing: AppSpacing.sm,

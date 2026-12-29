@@ -4,9 +4,12 @@ import json
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
+import pytest
 import sessfix as fx
+from contract_lib import validate
 from sessrunner import FakeRunner
-from todoimpl.sessions import api
+from todoimpl.sessions import api, live, where
+from todoimpl.term import host
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -37,6 +40,7 @@ KEYS = {
     "device",
     "turn",
     "waiting",
+    "asking",
 }
 
 
@@ -140,3 +144,29 @@ def test_a_marks_file_that_is_not_an_object_is_no_marks(sysroot: Path) -> None:
     marks.write_text(json.dumps([fx.SID]), "utf-8")
     (row,) = _get()[1]["sessions"]
     assert row["done"] is False
+
+
+@pytest.mark.parametrize(
+    ("state", "tmux", "asks"),
+    [
+        ("waiting", "ti-s-11111111", True),
+        ("busy", "ti-s-11111111", False),  # its words about a prompt are none
+        ("waiting", None, False),  # his own terminal: the board cannot read it
+        ("waiting", "ti-d039860d-0", False),  # a task card's pane: that card has the buttons
+    ],
+)
+def test_b6f1e5cb_a_row_carries_the_prompt_its_claude_waits_at_in_the_boards_pane(
+    sysroot: Path, monkeypatch: pytest.MonkeyPatch, state: str, tmux: str | None, *, asks: bool
+) -> None:
+    fx.write(fx.projects_dir(sysroot), fx.session("NEEDS ACTION: approve"))
+    monkeypatch.setattr(live, "running", lambda *_a: {fx.SID: state})
+    monkeypatch.setattr(live, "processes", lambda *_a: {fx.SID: (7, state)})
+    monkeypatch.setattr(where, "panes", dict)
+    monkeypatch.setattr(where, "of", lambda *_a: where.Place("tmux" if tmux else "Terminator", tmux))
+    rule, dots = "─" * 40, "╌" * 40
+    screen = f"{rule}\n Bash command\n{dots}\n │ rm -rf /tmp/x\n{dots}\n │ It removes files.\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"
+    monkeypatch.setattr(host, "screen", lambda _card: screen)
+    (row,) = _get()[1]["sessions"]
+    shown = {k: v for k, v in (row["asking"] or {}).items() if k != "id"}
+    assert shown == ({"command": "rm -rf /tmp/x", "reason": "It removes files."} if asks else {})
+    validate("sessions", row, "session")

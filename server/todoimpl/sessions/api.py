@@ -17,13 +17,13 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
-from todoimpl.sessions import devices, live, movable, phonestore, sendguard
+from todoimpl.sessions import devices, live, movable, phonestore, sendguard, where
 from todoimpl.sessions.chain import Chains
 from todoimpl.sessions.markstore import read_marks
 from todoimpl.sessions.parse import USER_CHARS, Session
 from todoimpl.sessions.scan import Scanner
 from todoimpl.sessions.state import WINDOW_DAYS, StateCache
-from todoimpl.term import doneword
+from todoimpl.term import asking, doneword
 from todoimpl.tokens_api import paths
 
 if TYPE_CHECKING:
@@ -234,6 +234,8 @@ def _row(
     done = _closed(session, mark) and not waiting
     _, move_reason = movable.verdict(runner, session, manual)
     continued_by = chains.continued_by(session.id)
+    pane = ctx.pane(session.id) if ctx.live.get(session.id) == "waiting" else None
+    pane = pane if pane is not None and pane.startswith(where.OWN) else None  # a task card has its own buttons
     send_reason = sendguard.reason(session, ctx, continued_by["title"] if continued_by else None)
     return {
         "id": session.id,
@@ -261,6 +263,7 @@ def _row(
         "stop_ok": row is not None and row["state"] == phonestore.RUNNING,
         "turn": phonestore.turn(row),
         "waiting": waiting,
+        "asking": asking.shown(pane) if pane is not None else None,
     }
 
 

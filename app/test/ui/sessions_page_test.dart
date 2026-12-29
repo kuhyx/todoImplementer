@@ -38,7 +38,7 @@ Future<(FakeRelay, FakeSessionsFeed)> _pump(
   pixel6a(tester, keyboard: keyboard);
   if (desktop) tester.view.physicalSize = const Size(2400, 1600);
   final relay = FakeRelay();
-  for (final verb in ['resume', 'mark', 'delete']) {
+  for (final verb in ['resume', 'mark', 'delete', 'answer']) {
     relay.outcomes['session_$verb'] = const RelayOk({
       'ok': true,
       'refused': false,
@@ -248,5 +248,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(relay.acts.last.$1, 'session_resume');
     expect(relay.acts.where((s) => s.$1 == 'snapshot_refresh'), hasLength(1));
+  });
+
+  testWidgets('[b6f1e5cb] his own session at a prompt offers Allow and Deny '
+      'for that prompt, and hides them once answered', (tester) async {
+    final long = [for (var i = 0; i < 60; i++) 'rm -rf /tmp/x$i'].join('\n');
+    final (relay, feed) = await _pump(tester);
+    List<Json> rows([Json? asking]) => [
+      sessionJson(id: _a, title: 'alpha', status: 'running', asking: asking),
+    ];
+    Json asks(String id, String command) => {
+      'id': id,
+      'command': command,
+      'reason': 'It removes files.',
+    };
+    feed.push(rows());
+    await tester.pumpAndSettle();
+    await _openSheet(tester, _a);
+    expect(find.text('Allow'), findsNothing);
+
+    // it comes up while the sheet is open; the whole command is there
+    feed.push(rows(asks('p1', long)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(long), findsOne);
+    expect(find.text('It removes files.'), findsOne);
+
+    relay.gate = Completer();
+    await tester.tap(find.byKey(const Key('session-allow')));
+    await tester.pump();
+    expect(find.byType(LoadProgress), findsOne);
+    await tester.tap(find.byKey(const Key('session-deny'))); // too late
+    relay.gate!.complete();
+    relay.gate = null;
+    await tester.pumpAndSettle();
+    expect(relay.acts.map((s) => s.$1), ['session_answer', 'snapshot_refresh']);
+    expect(relay.acts.first.$2, {
+      'args': {'id': _a, 'ask': 'p1', 'allow': true},
+    });
+    expect(find.text('Allow'), findsNothing);
+
+    // the next prompt is a new question; a refused answer keeps it up
+    feed.push(rows(asks('p2', 'rm -rf build')));
+    await tester.pumpAndSettle();
+    relay.outcomes['session_answer'] = const RelayOk({
+      'ok': false,
+      'refused': true,
+      'summary': 'that prompt is gone',
+    });
+    await tester.tap(find.byKey(const Key('session-deny')));
+    await tester.pumpAndSettle();
+    expect(relay.acts.last.$2, {
+      'args': {'id': _a, 'ask': 'p2', 'allow': false},
+    });
+    expect(find.byKey(const Key('session-outcome')), findsOne);
+    expect(find.text('rm -rf build'), findsOne);
+
+    feed.push(rows());
+    await tester.pumpAndSettle();
+    expect(find.text('Allow'), findsNothing);
   });
 }

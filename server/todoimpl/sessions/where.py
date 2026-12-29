@@ -26,6 +26,7 @@ TERMINALS = {
     "screen": "screen",
 }
 OTHER = "a terminal"
+OWN = "s-"  # host key of kuhy's own sessions, `s-<id8>`; a task card's is `<note8>-<n>`
 DEPTH = 40  # parent steps walked at most (a cycle or a deep tree ends the walk)
 
 

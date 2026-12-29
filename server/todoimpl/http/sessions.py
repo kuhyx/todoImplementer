@@ -1,7 +1,8 @@
 """GET /api/sessions[/state|/<id>/transcript] and POST /api/sessions/<verb> (contracts/sessions.schema.json).
 
 Verbs: resume, mark, delete, handoff, and send, new, stop (a phone or page turn in a session, sessions/phoneturn.py;
-their bodies are checked against `send_body`, `new_body` and `stop_body` exactly, a bad one is a 400).
+their bodies are checked against `send_body`, `new_body` and `stop_body` exactly, a bad one is a 400), and answer
+(`answer_body`: kuhy's Allow or Deny at the prompt a session waits at; kuhy, 2026-12-29: "yes").
 
 The POSTs run after the same Origin + CSRF check as Ship (`Router.post`): this server is reachable through
 Caddy and Google sign-in, and a resume opens a terminal on the desktop. Mutation outcomes, refusals
@@ -37,10 +38,10 @@ if TYPE_CHECKING:
 
 GET_PATH = "/api/sessions"
 STATE_PATH = "/api/sessions/state"
-POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff|send|new|stop|term|open|end)")
+POST_PATH = re.compile(r"/api/sessions/(resume|mark|delete|handoff|send|new|stop|term|open|end|answer)")
 TRANSCRIPT_PATH = re.compile(r"/api/sessions/([^/]+)/transcript")
 TURN_VERBS = frozenset({"send", "new", "stop"})
-TERM_VERBS = frozenset({"term", "open", "end"})  # the board's session cards (sessions/termsession.py)
+TERM_VERBS = frozenset({"term", "open", "end", "answer"})  # the board's session cards (sessions/termsession.py)
 MAX_TEXT = 100_000
 MAX_IMAGES = 20
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -174,10 +175,10 @@ def _turn(verb: str, body: object) -> dict[str, Any] | str:
 
 
 def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - one return per refusal
-    """Run term (Send), open or end (Done) on a session card; return the payload, or why the body is bad."""
+    """Run term (Send), open, answer (Allow, Deny) or end (Done) on a session card; return the payload, or why the body is bad."""
     if not isinstance(body, dict):
         return "body must be a JSON object"
-    required = {"id", "text"} if verb == "term" else {"id"}
+    required = {"term": {"id", "text"}, "answer": {"id", "ask", "allow"}}.get(verb, {"id"})
     bad = _keys(body, required, {"images"} if verb == "term" else set())
     if bad is not None or (verb == "term" and (bad := _text(body)) is not None):
         return bad
@@ -186,6 +187,10 @@ def _term(verb: str, body: object) -> dict[str, Any] | str:  # noqa: PLR0911 - o
         return "id must be a session id"
     if verb == "open":
         return to_payload(termsession.open_window(sid))
+    if verb == "answer":
+        if not isinstance(body["ask"], str) or not isinstance(body["allow"], bool):
+            return "ask must be a string and allow a boolean"
+        return to_payload(termsession.answer(sid, body["ask"], allow=body["allow"]))
     if verb == "end":
         return to_payload(termsession.done(sid))
     images = _images(body)

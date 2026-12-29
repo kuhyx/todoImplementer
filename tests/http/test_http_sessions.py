@@ -241,6 +241,9 @@ def test_an_empty_body_is_refused_by_the_mutation_not_the_server(live: Live, hom
         ("resume_body", {}),
         ("mark_body", {"id": SID}),
         ("delete_body", {"id": SID, "ids": [SID]}),
+        ("answer_body", {"id": SID, "ask": "a1"}),
+        ("answer_body", {"id": SID, "ask": "", "allow": True}),
+        ("answer_body", {"id": SID, "ask": "a1", "allow": "yes"}),
     ],
 )
 def test_the_body_schemas_reject_what_the_server_refuses(fragment: str, body: dict[str, Any]) -> None:

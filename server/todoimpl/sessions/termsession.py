@@ -1,4 +1,4 @@
-"""Send, Open and Done on one of kuhy's own sessions shown on the board (DOCS-term.md, "His own sessions").
+"""Send, Open, Allow or Deny, and Done on one of kuhy's own sessions shown on the board (DOCS-term.md, "His own sessions").
 
 The board never types into a terminal it does not own. A session whose claude runs in kuhy's own terminal
 is taken over on Send once it does nothing (`takeover.py`, kuhy 2026-12-19): that claude ends and resumes with
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from .parse import Session
 
 LOCK = threading.Lock()
-SESSION_PREFIX = "s-"  # host key `s-<id8>`: tmux session `ti-s-<id8>`, never a card id (`<note8>-<n>`)
+SESSION_PREFIX = where.OWN  # host key `s-<id8>`: tmux session `ti-s-<id8>`, never a card id (`<note8>-<n>`)
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +155,24 @@ def send(session_id: str, text: str, images: tuple[noteimages.Ref, ...] = ()) ->
         return MutationResult(
             ok=True, refused=False, summary=f"Resumed in {host.name(card)}.", session=session_id
         )
+
+
+def answer(session_id: str, ask: str, *, allow: bool) -> MutationResult:
+    """Press Yes or No at the prompt `ask` the session's claude waits at, in its board pane (DOCS-term-asking.md).
+
+    A pane that shows another prompt by now, or none, is refused: a late tap never lets a new command run.
+    """
+    with LOCK:  # a Send presses No at the same prompt
+        found = lives().get(session_id)
+        if found is None:
+            return _refused("Its claude is not running.", session_id)
+        if found.place.card is None or not own(found.place.card):  # a task card's prompt has its own buttons
+            return _refused(f"It runs in {found.place.terminal} on the PC: answer it there", session_id)
+        try:
+            asking.answer(found.place.card, ask, allow=allow)
+        except (RuntimeError, OSError) as exc:
+            return _refused(str(exc), session_id)
+    return MutationResult(ok=True, refused=False, summary="Allowed." if allow else "Denied.", session=session_id)
 
 
 def open_window(session_id: str) -> MutationResult:

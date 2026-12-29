@@ -36,6 +36,7 @@ Json sessionJson({
   bool stopOk = false,
   Json? turn,
   bool waiting = false,
+  Json? asking,
 }) {
   final sid =
       id ?? '0000000${_n++ % 10}-0000-4000-8000-${'$_n'.padLeft(12, '0')}';
@@ -67,6 +68,7 @@ Json sessionJson({
     'stop_ok': stopOk,
     'turn': ?turn,
     'waiting': waiting,
+    'asking': ?asking,
   };
 }
 

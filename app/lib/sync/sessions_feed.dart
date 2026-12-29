@@ -167,6 +167,9 @@ const kSessionNew = 'session_new';
 /// Stop the phone turn running in a session (`$defs/stop_body`).
 const kSessionStop = 'session_stop';
 
+/// Allow or Deny the prompt a session waits at (`$defs/answer_body`).
+const kSessionAnswer = 'session_answer';
+
 /// Read one transcript page (`$defs/transcript`).
 const kSessionTranscript = 'session_transcript';
 
@@ -194,6 +197,11 @@ Json newBody(
 /// The `session_stop` body.
 Json stopBody(String id) => {
   'args': {'id': id},
+};
+
+/// The `session_answer` body: [ask] is the id of the prompt kuhy saw.
+Json answerBody(String id, String ask, {required bool allow}) => {
+  'args': {'id': id, 'ask': ask, 'allow': allow},
 };
 
 /// The prompts queued offline for session [id] in [outbox] (the outbox's

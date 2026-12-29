@@ -124,7 +124,7 @@ class _SessionsPageState extends State<SessionsPage> {
     super.dispose();
   }
 
-  /// Sends a session write kind (send, new, stop); a refusal goes to the
+  /// Sends a session write kind (send, new, stop, answer); a refusal goes to the
   /// copy-errors list, a success republishes the list.
   Future<SessionOutcome> _call(String kind, Json body) async {
     final out = sessionOutcome(await widget.relay.send(kind, body));

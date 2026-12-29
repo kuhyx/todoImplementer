@@ -40,6 +40,17 @@
       "required": ["repo", "model", "text"],
       "additionalProperties": false
     },
+    "answer_body": {
+      "type": "object",
+      "description": "kuhy's Allow or Deny at the prompt the session's claude waits at (`ask`: the row's `asking.id`). Refused when its pane shows another prompt by now, or none.",
+      "properties": {
+        "id": {"$ref": "https://todoimplementer.local/contracts/sessions.schema.json#/$defs/session_id"},
+        "ask": {"type": "string", "minLength": 1},
+        "allow": {"type": "boolean"}
+      },
+      "required": ["id", "ask", "allow"],
+      "additionalProperties": false
+    },
     "stop_body": {
       "type": "object",
       "description": "Stop the phone or page turn running in the session; its transcript keeps everything written so far.",

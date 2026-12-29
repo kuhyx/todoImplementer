@@ -540,6 +540,21 @@
   }
  },
  {
+  "kind": "session_answer",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/sessions/answer",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
   "kind": "task_detail",
   "body": {
    "card": "T 1/a"

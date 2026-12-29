@@ -70,6 +70,12 @@ def read(screen: str) -> Asking | None:
     return Asking(command, " ".join(quoted[1].split()) if len(quoted) > 1 else "", allow, deny)
 
 
+def shown(card: str) -> dict[str, str] | None:
+    """Return the prompt in the pane of one of his own sessions, as its row carries it; None without one."""
+    found = read(host.screen(card))
+    return {"id": found.id, "command": found.command, "reason": found.reason} if found is not None else None
+
+
 def shell(screen: str) -> Asking | None:
     """Return the yes or no a shell waits for on the pane's last line, None without one."""
     last = next((ln.strip() for ln in reversed(screen.splitlines()) if ln.strip()), "")
