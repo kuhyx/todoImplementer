@@ -7,6 +7,9 @@ Sessions make clones, worktrees, venvs and build output under names of their own
 - build output (`BUILT`) goes, in a git tree only where git ignores it;
 - a dir of the session that is still bigger than `BIG` goes, all but the git trees that had to stay.
 
+A night run keeps one worktree per repo (`nolimit/<repo>`) and starts from its commit again: one that no
+night used for `REST_DAYS` loses its build output (`clean_area`; 118 of them held 35 GB).
+
 What the board or kuhy reads (`KEEP`) and every file at the top of the run dir stay.
 """
 
@@ -15,13 +18,15 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import tempfile
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .worktree import GitError, git
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Container, Iterator
+    from collections.abc import Callable, Container, Iterable, Iterator
 
 REST_DAYS = 3.0
 DEPTH = 5
@@ -146,11 +151,45 @@ def _built(top: Path, tree: Path | None = None) -> Iterator[Path]:
         if sub.name == ".git":
             continue
         if (sub.name in BUILT or (sub / "pyvenv.cfg").is_file()) and (
-            tree is None or git(tree, "check-ignore", "-q", str(sub), check=False).returncode == 0
+            tree is None or _ignored(tree, sub)
         ):
             yield sub
         else:
             yield from _built(sub, tree)
+
+
+def _ignored(tree: Path, path: Path) -> bool:
+    asked = git(tree, "check-ignore", "-q", str(path), check=False).returncode
+    if asked in {0, 1}:
+        return asked == 0
+    with tempfile.TemporaryDirectory() as empty:  # its repo is gone; its own .gitignore files still tell
+        git(tree, "init", "-q", empty)
+        look = ("--git-dir", f"{empty}/.git", "--work-tree", str(tree), "check-ignore", "-q", str(path))
+        return git(tree, *look, check=False).returncode == 0
+
+
+def clean_area(area: Path, *, apply: bool, live: Iterable[Path], ok: Callable[[], bool]) -> list[str]:
+    """Remove the build output of each worktree in `area` that rested; return what went."""
+    removed: list[str] = []
+    before = time.time() - REST_DAYS * 86400
+    busy = list(live)
+    for tree in _dirs(area):
+        if _touched(tree) > before or any(cwd.is_relative_to(tree) for cwd in busy):
+            continue
+        for path in list(_built(tree)):
+            if not ok():
+                return removed
+            removed.append(str(path))
+            if apply:
+                remove(path)
+    return removed
+
+
+def _touched(tree: Path) -> float:
+    """Return when git last wrote the tree's index, or something changed right in the tree."""
+    index = git(tree, "rev-parse", "--path-format=absolute", "--git-path", "index", check=False).stdout.strip()
+    paths = [tree, *tree.iterdir(), *([Path(index)] if index else [])]
+    return max((path.lstat().st_mtime for path in paths if path.exists()), default=0.0)
 
 
 def _over(top: Path, limit: int) -> bool:

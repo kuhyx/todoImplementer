@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 
-from . import reap
+from . import reap, scratch
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -60,6 +60,12 @@ def main(argv: Sequence[str] | None = None, *, clock: Callable[[], float] = time
             print(f"left {run.name}: {rep.refused}")
         for line in _show(rep, apply=args.apply):
             print(line)
+    area, live = root / "nolimit", reap.live_cwds()
+    for path in scratch.clean_area(area, apply=args.apply, live=live, ok=lambda: clock() - start <= args.budget):
+        print(f"{'removed' if args.apply else 'would remove'} {path}")
+    if clock() - start > args.budget:
+        print("budget spent in the night runs' worktrees: run it again")
+        return AGAIN
     print(f"{len(runs)} runs looked at")
     return 0
 

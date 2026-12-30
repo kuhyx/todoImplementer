@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -108,3 +109,53 @@ def test_the_sweep_cleans_an_umbrellas_resting_child_and_leaves_a_live_one(world
     assert sweep.main(["--apply", "--root", str(world.root)]) == 0
     assert not (done / "work").exists()
     assert (live / "work").exists()
+
+
+def aged(tree: Path, days: float) -> None:
+    index = sh(tree, "git", "rev-parse", "--path-format=absolute", "--git-path", "index").strip()
+    when = time.time() - days * 86400
+    for path in (Path(index), *tree.iterdir(), tree):
+        os.utime(path, (when, when))
+
+
+def night_tree(world: Env, repo: Path, name: str, days: float) -> Path:
+    tree = world.root / "nolimit" / name
+    sh(repo, "git", "worktree", "add", "-q", "--detach", str(tree), "origin/main")
+    (tree / ".gitignore").write_text("build/\n", encoding="utf-8")
+    big(tree / "app" / "build" / "blob")
+    big(tree / "app" / "target" / "not-ignored")
+    aged(tree, days)
+    return tree
+
+
+def test_a_night_runs_worktree_loses_its_build_output_after_its_rest(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_repo(world)
+    old, new, busy = (night_tree(world, repo, name, days) for name, days in (("a", 4), ("b", 1), ("c", 4)))
+    monkeypatch.setattr(reap, "live_cwds", lambda: [busy / "app"])
+    assert sweep.main(["--root", str(world.root)]) == 0
+    assert (old / "app" / "build").exists()
+    assert sweep.main(["--root", str(world.root), "--apply"]) == 0
+    assert not (old / "app" / "build").exists()
+    assert (old / "app" / "target" / "not-ignored").exists()
+    assert (new / "app" / "build").exists()
+    assert (busy / "app" / "build").exists()
+
+
+def test_the_night_worktrees_wait_when_the_budget_is_spent(world: Env) -> None:
+    tree = night_tree(world, make_repo(world), "a", 4)
+    ticks = iter([0.0, 99.0, 99.0])
+    assert sweep.main(["--root", str(world.root), "--apply"], clock=lambda: next(ticks)) == sweep.AGAIN
+    assert (tree / "app" / "build").exists()
+
+
+def test_a_worktree_whose_repo_is_gone_loses_only_what_it_ignores(world: Env) -> None:
+    wt = rested(world) / "wt"
+    (wt / "src" / "build").mkdir(parents=True)
+    (wt / "src" / "build" / "tracked.py").write_text("x", encoding="utf-8")
+    (wt / ".git").write_text("gitdir: /nowhere/.git/worktrees/wt\n", encoding="utf-8")
+    (wt / ".gitignore").write_text("/target/\n", encoding="utf-8")
+    big(wt / "target" / "blob")
+    rep = reap.clean(wt.parent, apply=True)
+    assert not (wt / "target").exists()
+    assert (wt / "src" / "build" / "tracked.py").exists()
+    assert rep.skipped == [f"{wt}: no repo owns it"]
