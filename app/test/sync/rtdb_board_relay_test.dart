@@ -134,7 +134,11 @@ void main() {
   test('a PUT the network dropped is sent again under the same rid', () async {
     drops = 1;
     final out = relay().send('task_go', const {'card': 'c'});
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    // The second PUT comes after a short pause: on a busy PC a fixed wait of
+    // 600 ms was too short.
+    for (var i = 0; calls.length < 2 && i < 500; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     final rid = watches.keys.single;
     final path = fullPath('requests/$rid/req');
     expect(calls, [('PUT', path), ('PUT', path)]);
