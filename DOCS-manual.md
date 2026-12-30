@@ -36,6 +36,7 @@ kuhy made this wish on 2026-12-30 (`ec42c854-0`).
 
 - `service/donetitle.py` gives the card the name of its first task.
 - More tasks add a count, like `Fix the login +3 more`.
+- The board shows that name in 8 words at most (`DOCS-short-titles.md`).
 - `repocards._order` picks the first task.
 - The click keeps the task names in `run.extra["done_tasks"]`.
   The next run drops them.

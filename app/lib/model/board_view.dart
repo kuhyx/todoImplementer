@@ -34,12 +34,7 @@ enum BoardSort {
 @immutable
 class ViewState {
   /// Creates a state.
-  const new({
-    this.query = '',
-    this.repo = '',
-    this.sort,
-    this.column,
-  });
+  const new({this.query = '', this.repo = '', this.sort, this.column});
 
   /// Search words.
   final String query;
@@ -88,6 +83,7 @@ const _priorityRank = {
 List<String?> searchTexts(BoardTile t) => switch (t) {
   (:final card?, session: _) => [
     card.title,
+    card.short,
     card.repo ?? 'yours',
     card.id,
     card.current,
@@ -97,6 +93,7 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
   ],
   (card: _, :final session?) => [
     session.title,
+    session.short,
     session.project,
     session.current,
   ],
@@ -137,7 +134,7 @@ _Key _cardKey(TaskCard c) => (
   cost: c.costUsd,
   start: _start(c.column, c.started),
   updated: c.updated ?? 0,
-  title: c.title.toLowerCase(),
+  title: c.name.toLowerCase(),
   id: c.id,
 );
 
@@ -150,7 +147,7 @@ _Key _sessionKey(BoardSession x) => (
   cost: 0,
   start: _start(x.column, x.started),
   updated: x.updated ?? 0,
-  title: x.title.toLowerCase(),
+  title: x.name.toLowerCase(),
   id: x.id,
 );
 
@@ -230,6 +227,7 @@ class ColumnView {
 
 /// The line under a card's title: its repo, or the task it is on when the
 /// title is the repo's name already (kuhy, 2026-12-28); else its last words.
+/// Nothing when the title starts with the repo: a request many repos got.
 /// With more tasks still open, their number comes first.
 /// In Done the status is a glyph, never words here, and a finished note of
 /// many repos (it has none itself) says its day.
@@ -239,7 +237,9 @@ String cardLine(TaskCard c) {
   if (repo.isEmpty && done && c.umbrella != null) {
     return dayOf(c.updated, DateTime.now());
   }
-  if (repo.isEmpty || repo.toLowerCase() != c.title.toLowerCase()) return repo;
+  final name = c.name.toLowerCase();
+  if (name.startsWith('${repo.toLowerCase()}:')) return '';
+  if (repo.isEmpty || repo.toLowerCase() != name) return repo;
   final part =
       c.parts.where((p) => p.state == 'working').firstOrNull ??
       c.parts.where((p) => !{'held', 'done'}.contains(p.state)).firstOrNull ??

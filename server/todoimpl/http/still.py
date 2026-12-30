@@ -116,7 +116,7 @@ def _priority(card: Mapping[str, Any]) -> int:
 
 
 def _last(tile: Mapping[str, Any]) -> tuple[int, str, str]:
-    return -int(tile.get("updated") or 0), str(tile.get("title") or "").lower(), str(tile["id"])
+    return -int(tile.get("updated") or 0), _name(tile).lower(), str(tile["id"])
 
 
 def _place(tile: Mapping[str, Any]) -> float:
@@ -134,10 +134,15 @@ def _session_key(session: Mapping[str, Any]) -> tuple[Any, ...]:
     return 1, 0, _place(session), PRIORITY["medium"], *_last(session)
 
 
+def _name(tile: Mapping[str, Any]) -> str:
+    """Return the tile's short title (`board/short.py`), else its title."""
+    return str(tile.get("short") or tile.get("title") or "")[:160]
+
+
 def _tile(tile: Mapping[str, Any]) -> str:
     """Return one tile; only a card has a status."""
     ident = str(tile["id"])
-    title = html.escape(str(tile.get("title") or ident[:8])[:160])
+    title = html.escape(_name(tile) or ident[:8])
     if "status" not in tile:
         sign, tone = KIND.get(tile.get("kind") or "", ("c", ""))
         device = tile.get("device")
@@ -166,7 +171,10 @@ def _line(card: Mapping[str, Any]) -> str:
     done = card.get("column") == "done"
     if not repo and done and card.get("umbrella") and card.get("updated"):
         return _day(int(card["updated"]))
-    if not repo or repo.lower() != str(card.get("title") or "").lower():
+    name = _name(card).lower()
+    if name.startswith(f"{repo.lower()}:"):  # the title says it
+        return ""
+    if not repo or repo.lower() != name:
         return repo
     parts = card.get("parts") or ()
     now = [p for p in parts if p.get("state") == "working"]

@@ -154,6 +154,7 @@
       "properties": {
         "id": {"$ref": "#/$defs/item_id"},
         "title": {"type": "string", "minLength": 1},
+        "short": {"type": "string", "minLength": 1, "description": "Optional: the title a tile shows, at most 8 words and the count of the card's other tasks (DOCS-short-titles.md); absent when `title` is short itself."},
         "repo": {"type": ["string", "null"], "description": "null: the note has no repo, so it is in Yours."},
         "priority": {"type": "string"},
         "lane": {"$ref": "https://todoimplementer.local/contracts/priority.schema.json#/$defs/lane"},

@@ -12,6 +12,7 @@ from todoimpl.newtask import imagelinks
 from todoimpl.repotask import lane, ticketmodel
 
 from . import autorun, cyclefloor
+from . import short as shorts
 from .actions import actions
 from .badges import tier_badges
 from .creating import overlay as being_created
@@ -39,6 +40,7 @@ from .umbrella import card_view
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from .short import Short
     from .state import RunState
     from .types import TaskLike
 
@@ -57,6 +59,7 @@ class Context:
     activity: Callable[[str], float | None] = lambda _id: None  # a card's last real activity (T2404)
     pin: Callable[[str], str | None] = lambda _id: None  # the model picked before Start (T2478)
     effort: Callable[[str], str | None] = lambda _id: None  # the effort picked before Start (b5c887e4-0)
+    short: Short | None = None  # a text's short title (service/shorttitles.py, 1de3f57c-0)
     usual: runoverride.Override = runoverride.OFF  # kuhy's temporary default for every card (4789e9db-0)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
 
@@ -252,6 +255,10 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         card["umbrella"] = umbrella
     if (parts := parts_of(task, run, working=status == Status.WORKING)) is not None:
         card["parts"] = imagelinks.part_titles(with_edit(parts, status, told(run)))  # editable parts (856c0f0a)
+    if ctx.short is not None:
+        name = shorts.of_card(task, card["title"], card.get("parts"), ctx.short)
+        if name != card["title"]:
+            card["short"] = name
     if tid in ctx.creating:
         being_created(card)
     return card

@@ -160,6 +160,7 @@ def build_backend(
         OneNote(client, cast("Scheduler", scheduler), root, wrote=cache.poke).start()
         # A part he wrote in the todo app goes into the card's running session (DOCS-term.md, "New parts").
         NewParts(cast("Scheduler", scheduler), root, lambda: cache.snapshot().tasks).start()
+        backend.short_titles.watch()  # a short title for every tile (DOCS-short-titles.md)
         backend.triage_service.watch()  # labels notes without a repo (DOCS-triage.md)
         NoteDoneWatcher(cache, client, scheduler, root).start()  # a note done in the todo app (T2065)
         # Each first check runs on its own thread: a slow network never delays startup; a dead gateway

@@ -70,9 +70,9 @@ void main() {
     expect(doneTitle(card('demo', ['Fix it', 'b', 'c'])), 'Fix it +2 more');
     expect(doneTitle(card('Pay', ['Fix it'])), 'Pay');
     expect(doneTitle(card('demo', [])), 'demo');
-    final long = doneTitle(card('demo', ['Fix the login ' * 9, 'b']));
-    expect(long, endsWith('… +1 more'));
-    expect(long.length, lessThan(85));
+    // in full, as the PC says it: the tile shows the card's `short`
+    final long = 'Fix the login ' * 9;
+    expect(doneTitle(card('demo', [long, 'b'])), '$long +1 more');
   });
 
   testWidgets('one tap: the sheet closes and the card is in Done', (

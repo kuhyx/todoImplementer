@@ -47,6 +47,7 @@ class TaskCard {
     this.umbrella,
     this.suggested = false,
     this.yourSteps,
+    this.short,
   });
 
   /// Parses a card.
@@ -56,6 +57,7 @@ class TaskCard {
     return TaskCard(
       id: str(j, 'id'),
       title: str(j, 'title'),
+      short: strOr(j, 'short'),
       repo: strOr(j, 'repo'),
       priority: str(j, 'priority'),
       status: str(j, 'status'),
@@ -99,8 +101,18 @@ class TaskCard {
   /// Item id.
   final String id;
 
-  /// The note's title (kuhy's own content).
+  /// The note's title (kuhy's own content), in full: the open card has it.
   final String title;
+
+  /// Its short title, at most 8 words (1de3f57c-0); null when [title] is one.
+  final String? short;
+
+  /// What its tile says.
+  String get name => short ?? title;
+
+  /// What its open sheet says: the full title, but never only the repo's name.
+  String get heading =>
+      title.toLowerCase() == repo?.split('/').last.toLowerCase() ? name : title;
 
   /// `owner/name`; null = the note has no repo (Yours).
   final String? repo;
@@ -194,6 +206,7 @@ class BoardSession {
     required this.column,
     required this.kind,
     required this.title,
+    this.short,
     this.current = '',
     this.project = '',
     this.terminal,
@@ -213,6 +226,7 @@ class BoardSession {
     column: str(j, 'column', 'finished'),
     kind: str(j, 'kind', 'finished'),
     title: str(j, 'title'),
+    short: strOr(j, 'short'),
     current: str(j, 'current'),
     project: str(j, 'project'),
     terminal: strOr(j, 'terminal'),
@@ -237,6 +251,12 @@ class BoardSession {
 
   /// Its title (kuhy's own words).
   final String title;
+
+  /// Its short title, when [title] is his whole first prompt.
+  final String? short;
+
+  /// What its tile says.
+  String get name => short ?? title;
 
   /// What it last said.
   final String current;

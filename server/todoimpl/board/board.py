@@ -72,7 +72,7 @@ def build_board(
     # Inside a column kuhy's own notes come first, then the Needs-you order.
     built.sort(key=lambda pair: (order.index(pair[0]["column"]), pair[1], *_ask_order(pair[0])))
     cards = [card for card, _ in built]
-    waiting = outrank.backlog(tasks, dict(runs))
+    waiting = outrank.backlog(tasks, dict(runs), ctx.short)
     for card in cards:  # Start asks first while a higher card waits in Backlog (T2583)
         outrank.mark(card, waiting)
     return {

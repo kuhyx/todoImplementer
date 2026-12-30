@@ -102,6 +102,7 @@
       "properties": {
         "id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
         "title": {"type": "string"},
+        "short": {"type": "string", "minLength": 1, "description": "Optional: the title its tile shows when `title` is his whole first prompt (DOCS-short-titles.md)."},
         "project": {"type": "string"},
         "cwd": {"type": "string"},
         "kind": {"enum": ["working", "needs", "finished", "done"]},

@@ -72,14 +72,8 @@ String doneTitle(Map<String, dynamic> t) {
   if (tasks.isEmpty || title.toLowerCase() != repo.toLowerCase()) return title;
   final first = tasks.first;
   if (tasks.length == 1) return first;
-  final cut = first.length <= _cut
-      ? first
-      : '${first.substring(0, _cut).replaceFirst(RegExp(r'[ ,.;:-]*\s\S*$'), '')}…';
-  return '$cut +${tasks.length - 1} more';
+  return '$first +${tasks.length - 1} more';
 }
-
-/// A longer first task is cut when others follow, so their number shows.
-const _cut = 70;
 
 /// The ids of [ids] the PC's [board] does not show in Done yet.
 Set<String> stillPending(Board board, Set<String> ids) => {

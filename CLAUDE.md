@@ -23,6 +23,7 @@ App errors become tickets (contract, sources, start gate, ship policy): `DOCS-er
 the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
 One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`.
 Notes with no repo (Haiku triage: new_repo, existing_repo, all_repos, research, manual; new repos; research cards): `DOCS-triage.md`.
+The short title of each tile (8 words at most, by Haiku): `DOCS-short-titles.md`.
 Done manually, both ways (click closes the notes and rests the card; a note done in the todo app does the same): `DOCS-manual.md`.
 Sessions message each other without kuhy (loopback `/api/peer`, `peer` MCP tools and CLI, envelope, limits): `DOCS-peer.md`.
 Tokenless work while no Claude route runs (trigger, repo visits, autofix commits, tickets, strip row): `DOCS-nolimit.md`.

@@ -34,6 +34,7 @@ from todoimpl.usage.interventions import record
 from . import dropping, livefeed, notes, opens, permission, priorities, shots, tracking
 from .settings import credits_fallback as _credits_fallback
 from .settings import run_override as _run_override
+from .shorttitles import ShortTitles
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -97,6 +98,7 @@ class ServiceBackend:
         self.triage_service: TriageService | None = None  # labels repo-less notes (DOCS-triage.md)
         self.known_repos: Callable[[], list[str]] = list  # GitHub repos beside the cards' (T2413)
         self.peer_hub: object = None  # todoimpl.peer.hub.Hub, set by build_backend (DOCS-peer.md)
+        self.short_titles = ShortTitles(root, poke=lambda: self.cache.poke())  # `watch` starts in build_backend
         self.nolimit: NoLimitLoop | None = None  # tokenless repo upkeep (DOCS-nolimit.md)
 
     def _context(self) -> Context:
@@ -121,6 +123,7 @@ class ServiceBackend:
             pin=partial(prepin.read_card, self.root),
             effort=partial(effortpick.read_card, self.root),
             usual=runoverride.read(now),
+            short=self.short_titles.of,
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
         )
 
@@ -156,7 +159,8 @@ class ServiceBackend:
         extended = {key: self._with_extras(run, lambda: ctx, skills=False) for key, run in runs.items()}
         board = build_board(tasks, extended, ctx, self.build, self.known_repos())  # type: ignore[arg-type]
         board["run_override"] = runoverride.view(ctx.now)  # his temporary default for every card
-        board["sessions"] = sessioncards.cards()  # kuhy's own sessions, in the same columns (DOCS-term.md)
+        # kuhy's own sessions, in the same columns (DOCS-term.md)
+        board["sessions"] = self.short_titles.named(sessioncards.cards())
         if snap.error:  # stale cards plus a banner, never an empty board that looks healthy
             board["error"] = {"code": UPSTREAM, "message": upstream_text(snap.error)}
         if (alert := marks.active_alert(self.root, self._clock())) is not None:
@@ -173,9 +177,10 @@ class ServiceBackend:
             return None
         run = self._with_extras(load(run_dir(self.root, id8)))
         patch = worktree_diff(run.worktree, run.base_sha) if diff and run is not None else None
-        detail = build_task(found, run, run_dir(self.root, id8), self._context(), patch)
+        ctx = self._context()
+        detail = build_task(found, run, run_dir(self.root, id8), ctx, patch)
         tasks = self.cache.snapshot().tasks  # Start asks first while a higher card waits (T2583)
-        mark(detail["card"], backlog(tasks, dict(load_runs(self.root, [t.id for t in tasks]))))
+        mark(detail["card"], backlog(tasks, dict(load_runs(self.root, [t.id for t in tasks])), ctx.short))
         return detail
 
     def shot(self, id8: str, name: str) -> bytes | None:

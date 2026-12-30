@@ -12,12 +12,15 @@ from typing import TYPE_CHECKING, Any, Final
 from todoimpl.repotask import lane
 
 from .card import cycle_end
+from .parts import parts_of
+from .short import of_card
 from .status import Status, compute
 from .types import shown_title
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+    from .short import Short
     from .state import RunState
     from .types import TaskLike
 
@@ -29,17 +32,22 @@ def _rank(priority: object) -> int:
     return RANK.get(str(priority), MIDDLE)
 
 
-def backlog(tasks: Iterable[TaskLike], runs: dict[str, RunState | None]) -> list[dict[str, Any]]:
-    """Return the cards waiting in Backlog (status `backlog`) as {id, title, priority, lane}."""
+def backlog(
+    tasks: Iterable[TaskLike], runs: dict[str, RunState | None], short: Short | None = None
+) -> list[dict[str, Any]]:
+    """Return the cards waiting in Backlog (status `backlog`) as {id, title, priority, lane}; the title is short."""
     found = []
     for task in tasks:
         run = runs.get(task.id)
         run = None if cycle_end(task, run) else run
         if compute(task, run, live=False, limit_until=None) == Status.BACKLOG:
+            title = shown_title(task.title)
+            if short is not None:
+                title = of_card(task, title, parts_of(task, None, working=False), short)
             found.append(
                 {
                     "id": task.id,
-                    "title": shown_title(task.title),
+                    "title": title,
                     "priority": task.priority,
                     "lane": lane.of_card(task),
                 }

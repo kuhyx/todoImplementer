@@ -5,6 +5,8 @@ part is left, so 73 finished cards said a repo name and "done manually". The one
 same title, so 96 more finished cards had one of three. A Done card is named after its first task, and the
 number of the others: "Fix the login +3 more". The app then shows the repo as the small label by itself.
 
+The full first title stays here: `board/short.py` makes the tile's short one of it.
+
 The titles come from the click that closed them (`extra[TASKS]`); a shipped card, or one closed before this was
 kept, has them in the parts of its last drive (`repotask/files.py`). Only the shown title changes: `item.title`
 stays the note's own, which the todo client compares before it writes.
@@ -33,7 +35,6 @@ if TYPE_CHECKING:
 
     from .cards import CardTask
 
-CUT = 70  # a first task longer than this is cut when more follow: a tile shows some 80 letters
 _MARK = re.compile(r"\s*\[[0-9a-z-]*\]?$")  # a ticket's own key at the end of its title: `[971debc8]`
 _READ: dict[str, tuple[tuple[Any, ...], list[str]]] = {}  # run dir -> its two files' versions, the titles
 
@@ -46,8 +47,6 @@ def line(titles: Iterable[str]) -> str:
     first = str(imagelinks.part_titles(rows[:1])[0]["title"])  # an image's markdown is no title
     if len(rows) == 1:
         return first
-    if len(first) > CUT:
-        first = first[:CUT].rsplit(" ", 1)[0].rstrip(" ,.;:-") + "…"
     return f"{first} +{len(rows) - 1} more"
 
 

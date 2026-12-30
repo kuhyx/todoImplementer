@@ -112,7 +112,7 @@ class CardHead extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(card.title, style: Theme.of(context).textTheme.titleMedium),
+      Text(card.heading, style: Theme.of(context).textTheme.titleMedium),
       // T2477: the model shows in one place, its picker below
       _meta(context, card),
       CardWhy(card: card),

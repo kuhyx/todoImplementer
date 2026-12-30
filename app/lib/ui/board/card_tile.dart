@@ -36,7 +36,7 @@ class CardTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: [
-        card.title,
+        card.name,
         if (line.isNotEmpty && line != card.current) line,
         card.current,
         if (card.openNotes > 1) '${card.openNotes} notes',
@@ -57,7 +57,7 @@ class CardTile extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      card.title,
+                      card.name,
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

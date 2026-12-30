@@ -48,13 +48,13 @@ Json widgetBoard(Board board, DateTime at) {
           (:final card?, session: _) => {
             'what': 'card',
             'id': card.id,
-            'title': card.title,
+            'title': card.name,
             'step': widgetStep(card),
           },
           (card: _, :final session) => {
             'what': 'session',
             'id': session!.id,
-            'title': session.title,
+            'title': session.name,
             'step': session.current,
           },
         },

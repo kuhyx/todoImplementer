@@ -87,7 +87,7 @@ class SessionCardTile extends StatelessWidget {
       label: [
         'Terminal session',
         sessionKindName(session.kind),
-        session.title,
+        session.name,
         session.current,
         session.device ?? session.terminal ?? 'not running',
       ].where((t) => t.isNotEmpty).join('. '),
@@ -101,9 +101,9 @@ class SessionCardTile extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                session.title.isEmpty
+                session.name.isEmpty
                     ? session.id.substring(0, 8)
-                    : session.title,
+                    : session.name,
                 maxLines: asks ? 2 : 4,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

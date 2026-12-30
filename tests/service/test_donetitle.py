@@ -33,10 +33,8 @@ def test_the_first_task_and_the_number_of_the_others() -> None:
     assert donetitle.line(["Fix  the login "]) == "Fix the login"
     assert donetitle.line(["Fix the login", "b", " ", "c"]) == "Fix the login +2 more"
     long = "Fix the login " * 10
-    assert donetitle.line([long]) == long.strip()  # alone it is as long as any card's title
-    cut = donetitle.line([long, "b"])
-    assert cut.endswith("… +1 more")
-    assert len(cut) < 85
+    assert donetitle.line([long]) == long.strip()
+    assert donetitle.line([long, "b"]) == f"{long.strip()} +1 more"  # board/short.py makes the short one
 
 
 def test_a_shipped_card_names_the_ticked_parts(tmp_path: Path) -> None:
