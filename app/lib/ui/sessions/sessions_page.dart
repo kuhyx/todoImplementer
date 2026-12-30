@@ -19,6 +19,7 @@ import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
+import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 import 'package:todo_implementer/ui/sessions/bulk_bar.dart';
@@ -211,20 +212,23 @@ class _SessionsPageState extends State<SessionsPage> {
     useSafeArea: true,
     constraints: const BoxConstraints(),
     showDragHandle: true,
-    builder: (sheet) => SessionSheet(
-      key: ValueKey('sheet-${s.id}'),
-      session: s,
-      lists: _list,
-      perform: _perform,
-      call: _call,
-      read: widget.relay.send,
-      queued: widget.queued,
-      onOpen: (id) {
-        final next = _list.value?.sessions.where((x) => x.id == id);
-        if (next == null || next.isEmpty) return;
-        Navigator.of(sheet).pop();
-        _open(next.first);
-      },
+    builder: (sheet) => ClickPlace.open(
+      s.shownTitle,
+      child: SessionSheet(
+        key: ValueKey('sheet-${s.id}'),
+        session: s,
+        lists: _list,
+        perform: _perform,
+        call: _call,
+        read: widget.relay.send,
+        queued: widget.queued,
+        onOpen: (id) {
+          final next = _list.value?.sessions.where((x) => x.id == id);
+          if (next == null || next.isEmpty) return;
+          Navigator.of(sheet).pop();
+          _open(next.first);
+        },
+      ),
     ),
   );
 
@@ -301,13 +305,16 @@ class _SessionsPageState extends State<SessionsPage> {
                         itemCount: items.length,
                         columns: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
                         minSquare: 0.55,
-                        itemBuilder: (_, i) => SessionTile(
-                          key: ValueKey('session-${items[i].id}'),
-                          session: items[i],
-                          age: ageLabel(items[i], now),
-                          selected: _selected.contains(items[i].id),
-                          onOpen: () => _open(items[i]),
-                          onSelect: () => _toggle(items[i].id),
+                        itemBuilder: (_, i) => ClickPlace.card(
+                          items[i].shownTitle,
+                          child: SessionTile(
+                            key: ValueKey('session-${items[i].id}'),
+                            session: items[i],
+                            age: ageLabel(items[i], now),
+                            selected: _selected.contains(items[i].id),
+                            onOpen: () => _open(items[i]),
+                            onSelect: () => _toggle(items[i].id),
+                          ),
                         ),
                       ),
                     ),

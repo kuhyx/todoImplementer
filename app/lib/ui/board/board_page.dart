@@ -31,6 +31,7 @@ import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_door.dart';
 import 'package:todo_implementer/ui/board/notes_banner.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 
 /// How long a tap on the notification waits for the board as it is now; then
@@ -322,12 +323,15 @@ class _BoardPageState extends State<BoardPage> {
     useSafeArea: true,
     constraints: const BoxConstraints(),
     showDragHandle: true,
-    builder: (_) => CardSheet(
-      card: card,
-      relay: widget.relay,
-      onError: _record,
-      onDoneManually: _doneManually,
-      live: _live,
+    builder: (_) => ClickPlace.open(
+      card.name,
+      child: CardSheet(
+        card: card,
+        relay: widget.relay,
+        onError: _record,
+        onDoneManually: _doneManually,
+        live: _live,
+      ),
     ),
   );
 

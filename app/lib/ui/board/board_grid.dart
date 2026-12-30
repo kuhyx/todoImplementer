@@ -9,6 +9,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/card_tile.dart';
 import 'package:todo_implementer/ui/board/session_card_tile.dart';
+import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
 
 /// The least height of a tile that has its row alone: that of two side by
@@ -62,21 +63,27 @@ class BoardGrid extends StatelessWidget {
         itemBuilder: (_, i) {
           final (:card, :session) = tiles[i];
           if (card != null) {
-            return CardTile(
-              key: ValueKey('card-${card.id}'),
-              card: card,
-              relay: relay,
-              onOpen: () => onOpen(card),
+            return ClickPlace.card(
+              card.name,
+              child: CardTile(
+                key: ValueKey('card-${card.id}'),
+                card: card,
+                relay: relay,
+                onOpen: () => onOpen(card),
+              ),
             );
           }
-          return SessionCardTile(
-            key: ValueKey('session-card-${session!.id}'),
-            session: session,
-            relay: relay,
-            onOpen: () => onSession?.call(session),
-            onDone: onSessionDone == null
-                ? null
-                : () => onSessionDone?.call(session),
+          return ClickPlace.card(
+            session!.name,
+            child: SessionCardTile(
+              key: ValueKey('session-card-${session.id}'),
+              session: session,
+              relay: relay,
+              onOpen: () => onSession?.call(session),
+              onDone: onSessionDone == null
+                  ? null
+                  : () => onSessionDone?.call(session),
+            ),
           );
         },
       ),

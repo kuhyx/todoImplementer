@@ -9,6 +9,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_grid.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
+import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
 /// The width from which every column shows at once, its tab as its head: half
@@ -73,28 +74,33 @@ class BoardColumns extends StatelessWidget {
   };
 
   Widget _column(BuildContext context, ColumnView v, {int? columns}) =>
-      v.total == 0
-      ? Center(
-          // a word, not a big icon: that one looked like a button; the
-          // column's own name is over it
-          child: Text(
-            'Empty',
-            key: const Key('empty-column'),
-            style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
-          ),
-        )
-      : BoardGrid(
-          // the sort is in the key: a new order starts on its first page
-          key: ValueKey(
-            'grid-${v.column.id}-${state.sortOf(v.column.id).name}',
-          ),
-          tiles: v.tiles,
-          onOpen: onOpen,
-          relay: relay,
-          onSession: onSession,
-          onSessionDone: onSessionDone,
-          columns: columns,
-        );
+      ClickPlace.column(
+        v.column.label,
+        child: v.total == 0
+            ? Center(
+                // a word, not a big icon: that one looked like a button; the
+                // column's own name is over it
+                child: Text(
+                  'Empty',
+                  key: const Key('empty-column'),
+                  style: TextStyle(
+                    color: context.shade(AppPalette.mutedOnDark),
+                  ),
+                ),
+              )
+            : BoardGrid(
+                // the sort is in the key: a new order starts on its first page
+                key: ValueKey(
+                  'grid-${v.column.id}-${state.sortOf(v.column.id).name}',
+                ),
+                tiles: v.tiles,
+                onOpen: onOpen,
+                relay: relay,
+                onSession: onSession,
+                onSessionDone: onSessionDone,
+                columns: columns,
+              ),
+      );
 
   Widget _side(BuildContext context) {
     final open = view.where((v) => !strips || v.total > 0).length;
@@ -104,7 +110,12 @@ class BoardColumns extends StatelessWidget {
         for (final v in view)
           // keyed: a column keeps its page when another one opens or closes
           if (strips && v.total == 0)
-            SizedBox(key: ValueKey('side-${v.column.id}'), width: kStrip)
+            ClickPlace.column(
+              v.column.label,
+              key: ValueKey('side-${v.column.id}'),
+              // as high as the board, or a click finds nothing of it
+              child: const SizedBox(width: kStrip, height: double.infinity),
+            )
           else
             Expanded(
               key: ValueKey('side-${v.column.id}'),
