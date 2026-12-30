@@ -1,4 +1,4 @@
-"""Three days after a run came to rest, what its sessions left under other names goes too (`scratch.py`)."""
+"""A day after a run came to rest, what its sessions left under other names goes too (`scratch.py`)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_clones_worktrees_and_big_scratch_go_and_the_record_stays(world: Env) ->
 
 
 def test_a_dry_run_and_a_fresh_run_lose_nothing(world: Env) -> None:
-    old, new = rested(world), rested(world, days=1, at="abcd1234-1")
+    old, new = rested(world), rested(world, days=0.5, at="abcd1234-1")
     a, b = big(old / "work" / "blob"), big(new / "work" / "blob")
     assert reap.clean(old, apply=False).payload == [str(old / "work")]
     assert reap.clean(new, apply=True).payload == []
@@ -80,6 +80,32 @@ def test_a_clone_with_work_of_its_own_stays_and_loses_only_build_output(world: E
     assert (mine / "work.txt").exists() == (how != "stash")
     assert not (mine / "node_modules").exists()
     assert not (run / "r" / "other").exists()
+
+
+def test_a_tag_that_came_with_the_clone_is_no_work_and_a_local_one_is(world: Env) -> None:
+    # live 2026-12-30: tag v02 of cleanup-plate is on no branch; five clean clones of 1 GB each stayed for it
+    repo, run = make_repo(world), rested(world)
+    sh(repo, "git", "checkout", "-q", "--detach")
+    sh(repo, "git", "commit", "-q", "--allow-empty", "-m", "side")
+    sh(repo, "git", "tag", "v02")
+    sh(repo, "git", "push", "-q", "origin", "v02")
+    theirs, mine = clone(repo, run / "r" / "theirs"), clone(repo, run / "r" / "mine")
+    sh(mine, "git", "commit", "-q", "--allow-empty", "-m", "w")
+    sh(mine, "git", "tag", "own")
+    sh(mine, "git", "reset", "-q", "--hard", "HEAD~1")
+    assert reap.clean(run, apply=True).skipped == [f"{mine}: commits no remote has"]
+    assert not theirs.exists()
+
+
+def test_packages_and_raw_frames_go_and_what_kuhy_sent_stays(world: Env) -> None:
+    run = rested(world)
+    gone = [big(run / at) for at in ("evidence/c4/f1.raw", "apk/app.apk", "app-abc.apk")]
+    stay = [big(run / at) for at in ("evidence/c4/f1.png", "inbox/his.apk", "attachments/his.raw", "note.txt")]
+    assert len(reap.clean(run, apply=False).payload) == len(gone)
+    assert all(path.exists() for path in gone)
+    reap.clean(run, apply=True)
+    assert not any(path.exists() for path in gone)
+    assert all(path.exists() for path in stay)
 
 
 def test_a_worktree_whose_commits_are_on_no_branch_stays(world: Env) -> None:
@@ -130,7 +156,7 @@ def night_tree(world: Env, repo: Path, name: str, days: float) -> Path:
 
 def test_a_night_runs_worktree_loses_its_build_output_after_its_rest(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make_repo(world)
-    old, new, busy = (night_tree(world, repo, name, days) for name, days in (("a", 4), ("b", 1), ("c", 4)))
+    old, new, busy = (night_tree(world, repo, name, days) for name, days in (("a", 4), ("b", 0.5), ("c", 4)))
     monkeypatch.setattr(reap, "live_cwds", lambda: [busy / "app"])
     assert sweep.main(["--root", str(world.root)]) == 0
     assert (old / "app" / "build").exists()

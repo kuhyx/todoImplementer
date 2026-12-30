@@ -122,12 +122,13 @@ It stops one that lost its `flutter test`.
 - It keeps each program that you can see.
 - It keeps each program that other cards share.
 
-Three days later, `runner/scratch.py` cleans the rest of the run.
+One day later, `runner/scratch.py` cleans the rest of the run.
 
 - It drops each copy of a repo that holds no work of its own.
 - It drops what a build made.
 - It drops each big folder that a session made.
-- It drops what a build made for a night run, too.
+- It drops each `apk` and each raw screen file (`.raw`).
+- It keeps the files that you sent.
 - It drops what a stopped child of a closed card made.
 - It keeps a copy that holds work we did not push.
 - It keeps the folders in `KEEP`, such as `shots` and `logs`.

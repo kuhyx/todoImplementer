@@ -79,14 +79,14 @@ def test_t2433_apply_cleans_resting_runs_only(
     ("umbrella", "days", "child_days", "goes"),
     [
         ("shipped", 4, 4, True),
-        ("shipped", 2, 4, False),
-        ("done_manually", 4, 2, False),
+        ("shipped", 0.5, 4, False),
+        ("done_manually", 4, 0.5, False),
         ("implement", 4, 4, False),
         ("failed", 4, 4, False),  # Retry goes on with its children
     ],
 )
 def test_a_child_that_stopped_halfway_rests_with_its_umbrella(
-    world: Env, monkeypatch: pytest.MonkeyPatch, umbrella: str, days: int, child_days: int, goes: bool
+    world: Env, monkeypatch: pytest.MonkeyPatch, umbrella: str, days: float, child_days: float, goes: bool
 ) -> None:
     # 2026-12-30: 2d0704cd-35 said `implement` for 7 weeks after its umbrella shipped, and held 9.4 GB.
     monkeypatch.setattr(reap, "live_cwds", list)

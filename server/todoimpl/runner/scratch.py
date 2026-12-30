@@ -5,10 +5,13 @@ Sessions make clones, worktrees, venvs and build output under names of their own
 
 - each worktree and clone at any depth to `DEPTH` goes, if it holds no work that exists nowhere else;
 - build output (`BUILT`) goes, in a git tree only where git ignores it;
-- a dir of the session that is still bigger than `BIG` goes, all but the git trees that had to stay.
+- a dir of the session that is still bigger than `BIG` goes, all but the git trees that had to stay;
+- built packages and raw screen dumps (`DUMPS`) go from every dir but kuhy's own files (`HIS`): 6 GB of
+  `.raw` frames lay in one card's `evidence`, 4 GB of APKs in another's `apk`.
 
-A night run keeps one worktree per repo (`nolimit/<repo>`) and starts from its commit again: one that no
-night used for `REST_DAYS` loses its build output (`clean_area`; 118 of them held 35 GB).
+A night run keeps one worktree per repo (`nolimit/<repo>`) and starts from its commit again. It drops the build
+output after each visit (`drop_output`): Flutter's test cache is a new 100 MB file per commit, never read again.
+One that no night visited for `REST_DAYS` loses its installs too (`clean_area`).
 
 What the board or kuhy reads (`KEEP`) and every file at the top of the run dir stay.
 """
@@ -28,7 +31,7 @@ from .worktree import GitError, git
 if TYPE_CHECKING:
     from collections.abc import Callable, Container, Iterable, Iterator
 
-REST_DAYS = 3.0
+REST_DAYS = 1.0  # 3 days of closed cards were 65 GB (2026-12-30); a restarted card builds again anyway
 DEPTH = 5
 BIG = 100 * 2**20
 KEEP = frozenset(
@@ -39,6 +42,8 @@ BUILT = frozenset(
     {"node_modules", ".dart_tool", "build", "target", ".gradle", "__pycache__", ".godot", ".venv"}
     | {".mypy_cache", ".pytest_cache", ".ruff_cache"}
 )
+HIS = frozenset({"inbox", "attachments", "children"})  # kuhy's files, and runs of their own
+DUMPS = frozenset({".apk", ".aab", ".raw"})
 
 
 def trees(top: Path, depth: int = DEPTH) -> Iterator[Path]:
@@ -61,12 +66,25 @@ def why_kept(clone: Path, run: Path) -> str:
         return "a stash"
     if git(clone, "worktree", "list", "--porcelain").stdout.count("worktree ") > 1:
         return "it has worktrees"
-    if git(clone, "rev-list", "-n1", "--all", "--not", "--remotes").stdout.strip():
+    if _unpushed(clone) and _unpushed(clone, *_origin_tags(clone)):  # asks origin only when it has to
         return "commits no remote has"
     url = git(clone, "remote", "get-url", "origin", check=False).stdout.strip()
     if not url or Path(url.removeprefix("file://")).is_relative_to(run):
         return "no remote outside the run"
     return ""
+
+
+def _unpushed(clone: Path, *known: str) -> bool:
+    return bool(git(clone, "rev-list", "-n1", "--all", "--not", "--remotes", *known).stdout.strip())
+
+
+def _origin_tags(clone: Path) -> list[str]:
+    """Return the tags of `clone` that origin has too: a tag on no branch came with the clone, it is no work."""
+    mine = git(clone, "for-each-ref", "--format=%(objectname) %(refname)", "refs/tags", check=False).stdout
+    if not mine.strip():
+        return []
+    there = git(clone, "ls-remote", "--tags", "origin", check=False).stdout.replace("\t", " ").splitlines()
+    return [line.split()[1] for line in mine.splitlines() if line in there]
 
 
 def clean(
@@ -115,6 +133,10 @@ def clean(
                 removed.append(f"{top}{' (its git trees stay)' if stay else ''}")
                 if apply:
                     _all_but(top, stay)
+    for path in list(_dumps(run)):
+        removed.append(str(path))
+        if apply:
+            path.unlink(missing_ok=True)
     return removed, skipped, True
 
 
@@ -158,6 +180,14 @@ def _built(top: Path, tree: Path | None = None) -> Iterator[Path]:
             yield from _built(sub, tree)
 
 
+def _dumps(top: Path) -> Iterator[Path]:
+    """Yield the `DUMPS` files of a run: not kuhy's, and none in a git tree that had to stay."""
+    for base, dirs, names in os.walk(top):
+        here = Path(base)
+        dirs[:] = [d for d in dirs if not (here / d / ".git").exists() and not (here == top and d in HIS)]
+        yield from (here / name for name in names if Path(name).suffix in DUMPS)
+
+
 def _ignored(tree: Path, path: Path) -> bool:
     asked = git(tree, "check-ignore", "-q", str(path), check=False).returncode
     if asked in {0, 1}:
@@ -166,6 +196,13 @@ def _ignored(tree: Path, path: Path) -> bool:
         git(tree, "init", "-q", empty)
         look = ("--git-dir", f"{empty}/.git", "--work-tree", str(tree), "check-ignore", "-q", str(path))
         return git(tree, *look, check=False).returncode == 0
+
+
+def drop_output(tree: Path) -> None:
+    """Remove what builds and checks wrote in `tree`; its installs stay (hard links into the shared caches)."""
+    for path in list(_built(tree)):
+        if path.name != "node_modules" and not (path / "pyvenv.cfg").is_file():
+            remove(path)
 
 
 def clean_area(area: Path, *, apply: bool, live: Iterable[Path], ok: Callable[[], bool]) -> list[str]:

@@ -163,6 +163,8 @@ So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
 - It shares its folders with the free runs.
 - Each repo has a lock (`worktree.exclusive`). It keeps the two runs out of the same folder.
 - The run makes no commit, and it sends no code to GitHub.
+- The run drops the build files of each repo after its tests.
+- The run keeps the installed packages of each repo.
 - It reads `CLAUDE.md` and takes the `nightly` line, else `gate`, else `test`.
 - It runs just the first code part of that line.
 - Each run gets a fresh copy of the repo.

@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl import atomic
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
-from todoimpl.runner import disktmp, sweep
+from todoimpl.runner import disktmp, scratch, sweep
 from todoimpl.runner.checks import pool_env
 from todoimpl.runner.files import read_json
 from todoimpl.runner.worktree import GitError, git
@@ -114,9 +114,11 @@ def _one(root: Path, repo: repos.Repo, now: float, *, force: bool) -> str | None
             sha = git(tree.path, "rev-parse", "HEAD").stdout.strip()
             fresh = last.get("sha") == sha and last.get("result") == GREEN and now - last["at"] < FRESH
             if fresh and not force:
+                scratch.drop_output(tree.path)  # what a daytime tick built
                 return None
             result = visit(repo, now, tree)
             worktree.discard(tree)
+            scratch.drop_output(tree.path)
             if result == CUT:
                 return result
         except GitError as exc:

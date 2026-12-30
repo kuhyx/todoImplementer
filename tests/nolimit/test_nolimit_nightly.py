@@ -215,6 +215,20 @@ def test_one_broken_repo_does_not_end_the_night(world: Env, monkeypatch: pytest.
     assert _night(world) == {"beta": nightly.GREEN}
 
 
+def test_a_visit_leaves_no_build_output_and_keeps_the_installs(world: Env) -> None:
+    # live 2026-12-30: 95 worktrees held 36 GB, since the reset of each night counted as use
+    makes = "mkdir -p build node_modules .venv && touch build/a.dill node_modules/b .venv/pyvenv.cfg"
+    kuhy_repo(world, files={".gitignore": "build/\nnode_modules/\n.venv/\n"}, test=makes)
+    tree = worktree.home() / "demo"
+    assert _night(world) == {"demo": nightly.GREEN}
+    assert not (tree / "build").exists()
+    (tree / "build").mkdir()
+    assert _night(world, at=NOW + 60) == {}  # the commit is green: no visit
+    assert not (tree / "build").exists()
+    assert (tree / "node_modules" / "b").exists()
+    assert (tree / ".venv" / "pyvenv.cfg").exists()
+
+
 def test_the_night_frees_the_resting_runs_and_a_named_repo_does_not(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

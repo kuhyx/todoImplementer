@@ -5,7 +5,7 @@ tells them to) and their venvs stayed for ever (the run root reached 112 GB). `c
 worktree through the repo that owns it (`git worktree remove --force`, then `prune`), deletes its branch only
 when every commit is on a remote or landed by content (`git cherry`), else keeps the branch (Retry and Restart
 re-add the worktree from it), and deletes top-level venvs, `node_modules` and the turns' python user base.
-state.json, events, logs, shots and turn files stay: the board reads them. Three days later (the nightly sweep)
+state.json, events, logs, shots and turn files stay: the board reads them. A day later (the nightly sweep)
 the clones, worktrees and build output its sessions left under other names go too (`scratch`).
 
 Never touched: a run whose stage is not resting, a run with a live turn record, a pending inbox, handoff or
