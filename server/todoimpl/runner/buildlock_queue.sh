@@ -299,6 +299,7 @@ wait_turn() {
 }
 
 drop_ticket() {
+	keep_place
 	rm -f "$TICKET" "$(side "$TICKET")"
 	exec {TFD}>&-
 }

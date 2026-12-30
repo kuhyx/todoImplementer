@@ -107,6 +107,28 @@ write_ticket() {
 	printf '%s %s %s (%s) since %s\n' "$$" "$2" "${CARD:-${TODOIMPL_BUILD_CARD:-?}}" "${WHAT:0:120}" "$now" >"$1"
 }
 
+# A job of several builds (an app's release: its Dart code, its lint, its package) arrived once. With
+# TODOIMPL_BUILD_PLACE=<file> each next build takes the number and the wait start of the one before it, while that one
+# ended less than PARK s ago; else each step waited out the whole queue again (three times 70 builds, 2026-12-30).
+SINCE="" PLACE="" # the wait start and the ticket file
+
+# keep_place: note the place of the ticket we drop, for the job's next build.
+keep_place() {
+	[[ -n "${TODOIMPL_BUILD_PLACE:-}" && -n "$SINCE" ]] || return 0
+	{ printf '%s %s\n' "$TICKET" "$SINCE" >"$TODOIMPL_BUILD_PLACE"; } 2>/dev/null || true
+}
+
+# kept_place: set PLACE and SINCE to this job's place in this queue; false when it has none or it is taken.
+kept_place() {
+	local file="${TODOIMPL_BUILD_PLACE:-}" at now
+	[[ -n "$file" && -s "$file" ]] || return 1
+	at="$(stat -c %Y "$file" 2>/dev/null)" || return 1
+	printf -v now '%(%s)T' -1
+	((now - at < PARK)) || return 1
+	{ read -r PLACE SINCE <"$file"; } 2>/dev/null || return 1
+	[[ "${PLACE%/*}" == "$QUEUE" && "${PLACE##*/}" =~ ^[0-9]+$ && ! -e "$PLACE" ]]
+}
+
 # take_ticket [claim]: join the queue under the queue lock with the next number; stale temp files go first.
 # `claim`: first take back this command's own parked place (a repeat after exit 75).
 # TODOIMPL_BUILD_FIRST=1 (only the live page's build, deploy_page.sh) goes before every waiter: the number before the
@@ -119,6 +141,7 @@ take_ticket() {
 	rm -f "$QUEUE"/.new.*
 	if [[ "${1:-}" == claim ]] && claim_parked; then
 		exec {qfd}>&-
+		read -r f <"$TICKET" && SINCE="${f##* since }"
 		return 0
 	fi
 	for f in "$QUEUE"/[0-9]*; do [[ -e "$f" ]] && last="${f##*/}" && first="${first:-$last}"; done
@@ -127,10 +150,14 @@ take_ticket() {
 		next=$((10#$first - 1))
 		printf -v since '%(%s)T' -1
 		printf -v since '%(%F %T)T' "$((since - AGED))"
+	elif kept_place; then
+		next=$((10#${PLACE##*/})) since="$SINCE"
 	fi
 	printf -v TICKET '%s/%012d' "$QUEUE" "$next"
 	exec {TFD}>"$QUEUE/.new.$$"
 	"$FLOCK" "$TFD"
+	[[ -n "$since" ]] || printf -v since '%(%F %T)T' -1
+	SINCE="$since"
 	write_ticket "$QUEUE/.new.$$" wait "$since"
 	mv -f "$QUEUE/.new.$$" "$TICKET"
 	exec {qfd}>&-

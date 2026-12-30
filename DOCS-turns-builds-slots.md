@@ -98,6 +98,21 @@ Most cards made the next call in `15 s`. Some cards took `60 s`.
 - Each card in the line reads each place.
   This short read does not turn an old place into a build.
 
+## A phone app keeps its place in line
+
+The store makes a phone app in two or three builds.
+Each build took a new place at the back of the line.
+One app had to wait for the full line three times.
+We saw this on 2026-12-30.
+
+- The store gives its builds one file (`TODOIMPL_BUILD_PLACE`).
+- Each build writes its place in that file at its end.
+- The next build of the app takes this place back.
+  It has `120 s` for this.
+- The app keeps the place from its first build.
+  It does not pass a card that came first.
+- The PC still runs `3` builds at one time.
+
 ## Small jobs take no build slot
 
 An install or a code check needs less RAM.
