@@ -18,6 +18,11 @@ CPU quota of that slice in 98 % of its periods, so every card stood still, and a
 `MOST` CPUs at most, as the side jobs do. All that the commands of one terminal left running (`_orphan`) counts as one:
 each of those loops had half a CPU. Of these only what computes goes: an `adb` server that another card started
 serves all. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
+
+Chromium leaves the group it starts in: it asks systemd for a scope of its own in `app.slice`, with weight 100. On
+2026-12-30 a card rendered with 8 of them. Its command was behind, they were not: 5 CPUs went before the builds, and
+three builds took over 60 s. So such a browser (`_strays`) counts as a part of the command above it and goes where that
+is. Only one without a window: any other may be kuhy's own, opened from a session.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ from .walks import BEHIND, SLICE
 from .walks import GROUP as WALKS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Iterable
+    from collections.abc import Callable, Collection, Iterable, Iterator
 
 PROC = Path("/proc")
 TERMINALS = "app.slice"
@@ -45,6 +50,7 @@ TICK = os.sysconf("SC_CLK_TCK")
 FULL = 2.0  # CPUs
 IDLE = 0.1  # a part of a busy command that used less than this share of the average stays
 WINDOW = 3.0  # s at least; it ends with the next look
+HEADLESS = "--headless"
 USED = slice(11, 15)  # utime stime cutime cstime, after the `)` that closes the command name
 
 
@@ -82,6 +88,12 @@ def _emulator(pid: int) -> bool:
     return _read(PROC / str(pid) / "comm").startswith(EMULATOR)
 
 
+def _above(pid: int) -> Iterator[int]:
+    """Give the processes above `pid`, the nearest first."""
+    while (pid := _stat(pid)[0]) > 1:
+        yield pid
+
+
 def _orphan(parent: int) -> bool:
     """Tell whether a process with this parent outlived the one that started it: systemd takes those over."""
     return _read(PROC / str(parent) / "comm").strip() == "systemd"
@@ -110,6 +122,10 @@ class Behind:
             back = pid in builds or (group == CARDS and _emulator(pid))
             if back and (home := self._home(pid)) is not None:
                 self._move([pid], home)
+        for browser, pids in (self._strays() if moved else {}).items():
+            line = [browser, *_above(browser)]
+            if (group := next((moved[pid] for pid in line if pid in moved), None)) and not set(line) & set(builds):
+                self._move(pids, self._manager / group)
         now = self._clock()
         if (passed := now - self._at) < WINDOW:
             return
@@ -130,14 +146,24 @@ class Behind:
     def _commands(self, builds: frozenset[int]) -> dict[int, _Command]:
         """Return each command of the sessions by its first process."""
         found = {}
+        strays = [pid for pids in self._strays().values() for pid in pids]
         for scope in (self._manager / TERMINALS).glob("*.scope"):
-            found |= self._below(_pids(scope), builds, GROUP)
+            found |= self._below(_pids(scope), builds, GROUP, strays)
         # One look at all cards: a walk of a session is in the group of the walks (`walks`).
         board = self._manager / SLICE
         cards = [pid for scope in (*board.glob(SCOPES), board / WALKS) for pid in _pids(scope)]
-        return found | self._below(cards, builds, CARDS)
+        return found | self._below(cards, builds, CARDS, strays)
 
-    def _below(self, pids: list[int], builds: frozenset[int], group: str) -> dict[int, _Command]:
+    def _strays(self) -> dict[int, list[int]]:
+        """Return the processes of each browser without a window that has a scope of its own, by its first one."""
+        found = {}
+        for scope in (self._manager / TERMINALS).glob("*.slice/*.scope"):
+            first = scope.stem.rpartition("-")[2]  # `app-org.chromium.Chromium-1393519.scope`
+            if first.isdigit() and HEADLESS in _read(PROC / first / "cmdline"):
+                found[int(first)] = _pids(scope)
+        return found
+
+    def _below(self, pids: list[int], builds: frozenset[int], group: str, strays: list[int]) -> dict[int, _Command]:
         sessions = {pid for pid in pids if _session(pid)}
         if not sessions and group == GROUP:
             return {}  # a program of kuhy's own
@@ -150,6 +176,10 @@ class Behind:
         if group == CARDS:
             left = (kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent])
             tops |= {pid: self._group(pid) for pid in left}
+        for pid in strays:  # after `left`: one whose command has ended may be anybody's
+            stats[pid] = _stat(pid)
+            if pid not in builds:
+                kids.setdefault(stats[pid][0], []).append(pid)
         found = {}
         for top, counts in tops.items():
             tree = [top]

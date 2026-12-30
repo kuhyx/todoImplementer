@@ -112,6 +112,35 @@ def test_a_build_that_starts_below_a_moved_command_goes_home(pc: Pc) -> None:
     assert pc.home == [(pc.scope, 31)]
 
 
+BROWSER, PAGE = 50, 51
+
+
+def browser(pc: Pc, parent: int, flag: str = behind.HEADLESS) -> None:
+    """Start a browser below `parent`: it gets a scope of its own among kuhy's programs."""
+    group = f"{behind.TERMINALS}/app-org.chromium.Chromium.slice/app-org.chromium.Chromium-{BROWSER}.scope"
+    (pc.manager / group).mkdir(parents=True)
+    pc.add(BROWSER, parent, f"chromium\0{flag}", group)
+    pc.add(PAGE, BROWSER, "chromium\0--type=renderer", group)
+
+
+@pytest.mark.parametrize("flag", [behind.HEADLESS, "--new-window"])
+def test_a_browser_that_left_the_group_counts_for_its_command_unless_it_has_a_window(pc: Pc, flag: str) -> None:
+    browser(pc, SCAN, flag)
+    for step in range(3):
+        pc.uses(PAGE, step * ENOUGH, BROWSER)
+        moved = pc.look(BUILD)
+    assert moved == ([SHELL, SCAN, BROWSER, PAGE] if flag == behind.HEADLESS else [])
+
+
+@pytest.mark.parametrize("why", ["it follows", "a window", "a build", "another program"])
+def test_a_browser_that_a_moved_command_starts_later_follows_at_once(pc: Pc, why: str) -> None:
+    (pc.manager / behind.GROUP).mkdir()
+    pc.add(30, CLAUDE, "node", behind.GROUP)
+    browser(pc, 1 if why == "another program" else 30, "--new-window" if why == "a window" else behind.HEADLESS)
+    moved = pc.look(BROWSER if why == "a build" else BUILD, after=1)
+    assert moved == ([BROWSER, PAGE] if why == "it follows" else [])
+
+
 class Card(Pc):
     """The same session in the terminal of a card, whose group is `HOME`; the user's systemd is process 2."""
 
@@ -236,3 +265,16 @@ def test_the_hold_ceiling_looks_with_the_builds_it_holds(tmp_path: Path, monkeyp
     monkeypatch.setattr(holdceiling.buildlock, "root", lambda: tmp_path)
     holdceiling.Ceiling(None, behind=Spy()).measure()
     assert seen == [set()]
+
+
+def test_a_browser_of_a_card_goes_to_the_group_of_the_cards(card: Card) -> None:
+    browser(card, SCAN)
+    assert card.busy(PAGE, BROWSER) == [SHELL, SCAN, BROWSER, PAGE]
+    (card.manager / card.HOME / behind.PROCS).write_text(f"4\n{CLAUDE}\n")
+    (card.manager / behind.CARDS / behind.PROCS).write_text(f"{SHELL}\n{SCAN}\n")
+    assert card.cards(BUILD) == [BROWSER, PAGE]
+
+
+def test_a_browser_whose_command_has_ended_stays(card: Card) -> None:
+    browser(card, 2)
+    assert card.busy(PAGE, BROWSER) == []

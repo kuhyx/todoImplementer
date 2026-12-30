@@ -192,6 +192,15 @@
 - It moves each loop that takes time.
 - It does not move a server that does no work.
 - The board never moves a `qemu` of a card.
+- `chromium` asks `systemd` for its own group in `app.slice`.
+- So it left the group of its command.
+- One card ran `8` of them on 2026-12-30.
+- They took `5` threads, and they went before each build.
+- After that, `3` builds took more than `62 s`.
+- With no other work, they take `49 s` to `58 s`.
+- The board now moves `chromium` to the group of its command.
+- The board does this only for one with no window.
+- You may use one with a window.
 
 ## `contention.py` tells a slow build from a full PC
 
