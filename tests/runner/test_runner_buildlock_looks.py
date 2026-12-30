@@ -120,3 +120,41 @@ parked_ticket "$3" "$(<"$3")" && echo kept
     args = [str(tmp_path / "build.queue"), str(QUEUE_SH.with_name("buildlock_tickets.sh")), str(ticket)]
     done = subprocess.run(["bash", "-c", ask, "ask", *args], capture_output=True, text=True, timeout=30, check=False)
     assert done.stdout == "kept\n"
+
+
+def _blocks_on(root: Path, ahead: int, deadline: int = 0) -> tuple[str, str]:
+    """Return the flock words and the ticket a waiter with a build and `ahead - 1` waiters ahead blocks on."""
+    open_files: list[IO[bytes]] = []
+    _owned(root, 1, "held", open_files)
+    for seq in range(2, ahead + 1):
+        _owned(root, seq, "wait", open_files)
+    mine = _owned(root, ahead + 1, "wait", open_files)
+    stubs = f"""DEADLINE={deadline}
+over_cap() {{ return 1; }}
+say_waiting() {{ :; }}
+FLOCK=blocked
+blocked() {{ echo "$1 $2 $(readlink "/proc/$$/fd/$3")"; exit 0; }}
+"""
+    script = LOOK.replace('TICKET="$3"', stubs + 'TICKET="$3"')
+    ask = ["bash", "-c", script, "look", str(root), str(QUEUE_SH), str(mine)]
+    done = subprocess.run(ask, capture_output=True, text=True, timeout=30, check=True)
+    flag, seconds, target = done.stdout.split()
+    for handle in open_files:
+        handle.close()
+    return f"{flag} {seconds}", Path(target).name
+
+
+def test_a_waiter_near_the_front_blocks_on_the_build(tmp_path: Path) -> None:
+    assert _blocks_on(tmp_path, 5) == ("-w 2", "000000000001")
+
+
+def test_a_far_waiter_blocks_longer_on_the_waiter_ahead(tmp_path: Path) -> None:
+    assert _blocks_on(tmp_path, 11) == ("-w 4", "000000000011")
+
+
+def test_a_far_waiter_looks_again_within_fifteen_seconds(tmp_path: Path) -> None:
+    assert _blocks_on(tmp_path, 60) == ("-w 15", "000000000060")
+
+
+def test_a_far_waiter_does_not_block_past_its_call(tmp_path: Path) -> None:
+    assert _blocks_on(tmp_path, 60, deadline=1)[0] == "-w 1"

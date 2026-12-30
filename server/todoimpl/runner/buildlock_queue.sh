@@ -10,6 +10,7 @@
 HOLD=20             # s a parked place counts as ahead (9 of 10 repeats came within 10 s; buildqueue.HOLD)
 SCOPE_RUN=20        # s of a time-capped scope kept for the build itself
 WHY="one call waits at most that long" # why park gave up
+FAR=15              # s at most between two looks of a waiter far from the front
 AGED=600            # s a waiter waits, then ranks as high whatever its priority (buildqueue.AGED)
 LEVEL_FILE=priority # a run dir's one-word priority (buildqueue.LEVEL_FILE)
 GROWS=25            # s after its start until a build's processes say what it takes at its most (buildroom.GROWS)
@@ -193,13 +194,14 @@ went_before() {
 
 # wait_turn: wait until fewer than SLOTS tickets go before ours: every live held one, and every live waiter or
 # fresh parked place with a lower (rank, number). It blocks on a held ticket, else on the last waiter ahead for
-# RECHECK s, and counts again (T2420). With another live build before it, it also waits until ROOM holds its
+# RECHECK s, and counts again (T2420); with 2*SLOTS or more ahead it blocks on that waiter, up to FAR s the
+# further back it stands. With another live build before it, it also waits until ROOM holds its
 # need plus what the builds ahead may still take (ahead_grows); the only live build always goes, so nothing starves.
 # What is left then is its SHARE: a test in parts starts no more parts than that holds. A build that needs every CPU
 # (whole) goes with no other: it waits for those before it, and those behind wait for it, also while it waits.
 # So does one that has no time for company, or that finds the PC full (MOST, company.py).
 wait_turn() {
-	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full
+	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full wait
 	local -a before
 	while :; do
 		printf -v now '%(%s)T' -1
@@ -277,7 +279,12 @@ wait_turn() {
 		fi
 		over_cap && park
 		words="-w $RECHECK"
-		if [[ -n "$held" ]]; then
+		if ((ahead >= 2 * SLOTS)) && [[ -n "$prev" ]]; then # far from the front: look less often, up to FAR s
+			wait=$((RECHECK + (ahead - 2 * SLOTS) / 2))
+			((wait < FAR)) || wait=$FAR
+			((DEADLINE <= 0 || wait <= DEADLINE - SECONDS)) || wait=$((DEADLINE - SECONDS)) # exit 75 stays on time
+			words="-w $((wait > 1 ? wait : 1))"
+		elif [[ -n "$held" ]]; then
 			prev="$held"
 			((SLOTS > 1 || CAP > 0)) || words="" # as `limit`, without its subshell
 		fi
