@@ -231,9 +231,24 @@ def test_a_seed_is_dropped_when_a_run_from_it_does_not_compile(home: Path) -> No
     assert _run(package) == [None, None]
 
 
-def test_a_red_run_leaves_no_seed(home: Path) -> None:
-    _run(_package(home / "one"), says="00:01 +1 -1: one test [E]")
+@pytest.mark.parametrize(
+    "says",
+    [
+        "00:01 +0 -1: Some tests failed.",
+        "lib/a.dart:4:2: Error: Undefined name 'x'.\n00:01 +1 -1: Some tests failed.",
+    ],
+)
+def test_a_run_that_did_not_compile_leaves_no_seed(home: Path, says: str) -> None:
+    _run(_package(home / "one"), says=says)
     assert _kept() == []
+
+
+def test_86319f68_a_failed_test_still_leaves_the_seed_of_a_faster_run(home: Path) -> None:
+    package = _package(home / "one")
+    _run(package, says="00:01 +92 ~1 -1: Some tests failed.")
+    assert len(_kept()) == 1
+    _run(package, "--coverage", says="00:01 +92 -1: Some tests failed.")
+    assert len(_kept()) == 1  # a coverage run's parts keep theirs only when green
 
 
 def test_flutters_own_file_stays(home: Path) -> None:

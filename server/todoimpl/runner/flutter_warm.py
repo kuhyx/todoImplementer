@@ -2,7 +2,7 @@
 
 Each part compiles the whole program: flutter, every pub package, the repo's own files. Four compilers side by
 side took 19-20 s for that in kartka, and 5-6 s from a seed (1b05a45d, 2026-12-24). A seed is the compiled program
-(`.dill`) of a green run. flutter tells its compiler to start from `<build dir>/<hash>.cache.dill.track.dill` and
+(`.dill`) of a run that compiled (green, unless it has a view). flutter tells its compiler to start from `<build dir>/<hash>.cache.dill.track.dill` and
 goes on without it when there is none; in one-compile mode nothing ever writes that file, and a new worktree has
 none in either mode. So this keeps one per package and set of pub packages, next to the wrapper.
 
@@ -48,6 +48,8 @@ CRASHED = r"Compilation failed|compiler (?:has )?(?:crashed|terminated|exited)|U
 BROKEN = re.compile(rf"{CRASHED}|\.dart:\d+:\d+: Error: ")
 # A seed that serves every worktree must outlive the type error of one: it holds none of that worktree's files unread.
 BROKEN_FAST = re.compile(CRASHED)
+# The end of a run whose program compiled and ran: tests passed, and some failed by themselves.
+RAN = re.compile(r"\+[1-9]\d*(?: ~\d+)? -\d+: Some tests failed\.")
 
 
 def _key(rest: list[str], *, fast: bool) -> tuple[str, list[Path]] | None:
@@ -191,16 +193,22 @@ class Seeds(threading.Thread):
         old = kept.stat()
         return old.st_mtime < self.began - DAY or made.stat().st_size > old.st_size * GROWN
 
+    def _ran(self, texts: list[str]) -> bool:
+        return bool(self.view) and any(map(RAN.search, texts)) and not any(map(BROKEN.search, texts))
+
     def _listed(self) -> str:
         return json.dumps(sorted((name, str(real)) for name, real in self.view.packages.items()))
 
     def finish(self, codes: list[int], texts: list[str]) -> None:
-        """Keep the program of a green run as the next seed; drop the seed of a run that did not compile."""
+        """Keep a run's program as the next seed; drop the seed of a run that did not compile.
+
+        A run in a view may have failed tests: an app with one would else compile everything on every call.
+        """
         broken = BROKEN_FAST if self.view else BROKEN
         try:
             if self.home and any(codes) and any(broken.search(text) for text in texts):
                 shutil.rmtree(self.home, ignore_errors=True)
-            elif self.home and self.name and not any(codes):
+            elif self.home and self.name and (not any(codes) or self._ran(texts)):
                 made = [b / TESTS if self.fast else self._at(b, self.name) for b in self.builds]
                 biggest = max((m for m in made if m.exists()), key=lambda m: m.stat().st_size, default=None)
                 if biggest and self._due(biggest):

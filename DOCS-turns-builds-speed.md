@@ -87,6 +87,7 @@
 - Each part builds `flutter` and all its packages first.
 - That took `20 s` in `kartka`.
 - So `flutter_warm.py` keeps the program of a green run.
+- A shared build also keeps it when some tests fail.
 - The next run starts from it and needs `6 s`.
 - A new worktree gets it too.
 - Each run builds the files of the repo again.
