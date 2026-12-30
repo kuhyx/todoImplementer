@@ -41,6 +41,20 @@ def _show(rep: reap.Report, *, apply: bool) -> list[str]:
     return lines + [f"skipped {why}" for why in rep.skipped]
 
 
+def _stages(run: Path) -> tuple[str, ...]:
+    """Return the stages that rest for `run`: any, for a child that stopped halfway under a closed umbrella.
+
+    Nobody goes on with such a child, so its stage says `implement` for ever (one held 9.4 GB for 7 weeks).
+    """
+    if run.parent.name != "children":
+        return reap.RESTING
+    umbrella = run.parent.parent
+    st, up = store.load(run), store.load(umbrella)
+    if st is None or up is None or up.stage not in reap.AUTO or not (reap.rested(umbrella) and reap.rested(run)):
+        return reap.RESTING
+    return (*reap.RESTING, st.stage)
+
+
 def main(argv: Sequence[str] | None = None, *, clock: Callable[[], float] = time.monotonic) -> int:
     """Clean (or list) every resting run under the root; print one line per path."""
     args = _args(argv)
@@ -50,7 +64,7 @@ def main(argv: Sequence[str] | None = None, *, clock: Callable[[], float] = time
     start = clock()
     for done, run in enumerate(runs):
         # Asked before each worktree too: one run can hold 14 of them (20 GB), more than one call's 60 s.
-        rep = reap.clean(run, apply=args.apply, ok=lambda: clock() - start <= args.budget)
+        rep = reap.clean(run, apply=args.apply, stages=_stages(run), ok=lambda: clock() - start <= args.budget)
         if rep.refused == reap.TAKEN or clock() - start > args.budget:
             for line in _show(rep, apply=args.apply):
                 print(line)

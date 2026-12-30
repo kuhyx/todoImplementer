@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import runpy
 import sys
+import time
 from itertools import chain, repeat
 from typing import TYPE_CHECKING
 
@@ -20,8 +22,8 @@ if TYPE_CHECKING:
 def run(world: Env, repo: Path, card: str, stage: str, *, commit: bool = False) -> Path:
     d = world.root / card
     d.mkdir(parents=True)
-    store.save(d, store.RunState(task_id=card, stage=stage))
-    sh(repo, "git", "worktree", "add", "-q", "-b", f"todo/{card}", str(d / "wt-x"), "origin/main")
+    store.save(d, store.RunState(task_id=d.name, stage=stage))
+    sh(repo, "git", "worktree", "add", "-q", "-b", f"todo/{d.name}", str(d / "wt-x"), "origin/main")
     if commit:
         (d / "wt-x" / "f.txt").write_text("f\n", encoding="utf-8")
         sh(d / "wt-x", "git", "add", "-A")
@@ -71,6 +73,32 @@ def test_t2433_apply_cleans_resting_runs_only(
     assert "deleted branch todo/aaaa0000-0" in out
     assert (runs["live"] / "wt-x").is_dir()
     assert (runs["excluded"] / "wt-x").is_dir()
+
+
+@pytest.mark.parametrize(
+    ("umbrella", "days", "child_days", "goes"),
+    [
+        ("shipped", 4, 4, True),
+        ("shipped", 2, 4, False),
+        ("done_manually", 4, 2, False),
+        ("implement", 4, 4, False),
+        ("failed", 4, 4, False),  # Retry goes on with its children
+    ],
+)
+def test_a_child_that_stopped_halfway_rests_with_its_umbrella(
+    world: Env, monkeypatch: pytest.MonkeyPatch, umbrella: str, days: int, child_days: int, goes: bool
+) -> None:
+    # 2026-12-30: 2d0704cd-35 said `implement` for 7 weeks after its umbrella shipped, and held 9.4 GB.
+    monkeypatch.setattr(reap, "live_cwds", list)
+    repo = make_repo(world)
+    top = run(world, repo, "aaaa0000-0", umbrella)
+    child = run(world, repo, "aaaa0000-0/children/aaaa0000-1", "implement")
+    for d, age in ((top, days), (child, child_days)):
+        state = json.loads((d / "state.json").read_text(encoding="utf-8"))
+        state["updated"] = time.time() - age * 86400
+        (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    assert sweep.main(["--root", str(world.root), "--apply"]) == 0
+    assert (child / "wt-x").exists() is not goes
 
 
 def test_t2433_a_spent_budget_asks_for_another_call(

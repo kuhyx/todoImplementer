@@ -122,7 +122,7 @@ def clean(
             rep.payload.append(str(path))
             if apply:
                 shutil.rmtree(path, ignore_errors=True)
-    if _rested(run):
+    if rested(run):
         gone, left, whole = scratch.clean(
             run,
             apply=apply,
@@ -137,7 +137,8 @@ def clean(
     return rep
 
 
-def _rested(run: Path) -> bool:
+def rested(run: Path) -> bool:
+    """Say whether nothing wrote the run's state for `scratch.REST_DAYS`."""
     st = store.load(run)
     return st is not None and 0 < st.updated < time.time() - scratch.REST_DAYS * 86400
 

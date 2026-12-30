@@ -128,6 +128,7 @@ Three days later, `runner/scratch.py` cleans the rest of the run.
 - It drops what a build made.
 - It drops each big folder that a session made.
 - It drops what a build made for a night run, too.
+- It drops what a stopped child of a closed card made.
 - It keeps a copy that holds work we did not push.
 - It keeps the folders in `KEEP`, such as `shots` and `logs`.
 
