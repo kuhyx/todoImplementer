@@ -45,7 +45,8 @@ def main(argv: Sequence[str] | None = None, *, clock: Callable[[], float] = time
     """Clean (or list) every resting run under the root; print one line per path."""
     args = _args(argv)
     root: Path = args.root or store.run_root()
-    runs = sorted(p for p in root.iterdir() if (p / "state.json").is_file() and p.name not in args.exclude)
+    found = (*root.iterdir(), *root.glob("*/children/*"))  # an umbrella's children are runs of their own
+    runs = sorted(p for p in found if (p / "state.json").is_file() and p.name not in args.exclude)
     start = clock()
     for done, run in enumerate(runs):
         # Asked before each worktree too: one run can hold 14 of them (20 GB), more than one call's 60 s.

@@ -20,6 +20,7 @@ CLI: `python -m todoimpl.nolimit.nightly [repo ...]`; a named repo is tested now
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import shlex
@@ -32,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl import atomic
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
-from todoimpl.runner import disktmp
+from todoimpl.runner import disktmp, sweep
 from todoimpl.runner.checks import pool_env
 from todoimpl.runner.files import read_json
 from todoimpl.runner.worktree import GitError, git
@@ -54,6 +55,7 @@ CONTRACT = "scripts/check_repo_contract.sh"
 AGENT_READY = "scripts/check_agent_ready.sh"
 LOOKS = "utils/repo_contract/component_styles.py"  # under the src root: utils' live checkout, as the shims use
 GREEN, RED, CUT = "green", "red", "cut"  # cut: a Claude session's time cap stopped a step
+SWEEP_BUDGET = 1800  # seconds; the next night goes on where this one stopped
 
 
 def commands(repo: repos.Repo, tree: Path) -> list[tuple[str, str]]:
@@ -166,8 +168,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI; print each repo's result as JSON. A red repo is a ticket, not a failed unit."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     disktmp.apply()  # before any child: /tmp is RAM, and its files count against a step's 4 GiB
-    print(json.dumps(run(run_root(), sys.argv[1:] if argv is None else argv)))
+    names = sys.argv[1:] if argv is None else argv
+    if not names:
+        _free_runs()
+    print(json.dumps(run(run_root(), names)))
     return 0
+
+
+def _free_runs() -> None:
+    """Free the disk of the runs that rest (`runner/sweep.py`); stdout is the results' alone."""
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            sweep.main(["--apply", "--budget", str(SWEEP_BUDGET), "--root", str(run_root())])
+    except Exception:
+        log.exception("the nightly sweep of the runs failed")
 
 
 if __name__ == "__main__":

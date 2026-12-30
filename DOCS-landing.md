@@ -122,6 +122,16 @@ It stops one that lost its `flutter test`.
 - It keeps each program that you can see.
 - It keeps each program that other cards share.
 
+Three days later, `runner/scratch.py` cleans the rest of the run.
+
+- It drops each copy of a repo that holds no work of its own.
+- It drops what a build made.
+- It drops each big folder that a session made.
+- It keeps a copy that holds work we did not push.
+- It keeps the folders in `KEEP`, such as `shots` and `logs`.
+
+The night run does this for each run.
+
 Older runs: `python -m todoimpl.runner.sweep [--apply] [--exclude <run id>] [--budget 20]` (dry run by default,
 failed runs included; the budget is checked before each worktree, exit 3 = spent, run it again). A Done
 manually click that a restart settled (`stopping.recover`) waits for the next sweep.

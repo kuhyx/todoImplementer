@@ -1,0 +1,110 @@
+"""Three days after a run came to rest, what its sessions left under other names goes too (`scratch.py`)."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pytest
+from runnerfakes import Env, make_repo, sh
+from todoimpl.board import state as store
+from todoimpl.runner import reap, scratch, sweep
+
+
+@pytest.fixture(autouse=True)
+def _alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reap, "live_cwds", list)
+    monkeypatch.setattr(scratch, "BIG", 1000)
+
+
+def rested(world: Env, days: float = 4, at: str = "abcd1234-0", stage: str = "shipped") -> Path:
+    run = world.root / at
+    run.mkdir(parents=True)
+    store.save(run, store.RunState(task_id=run.name, stage=stage, updated=time.time() - days * 86400))
+    return run
+
+
+def clone(repo: Path, to: Path) -> Path:
+    to.parent.mkdir(parents=True, exist_ok=True)
+    url = sh(repo, "git", "remote", "get-url", "origin").strip()
+    sh(repo, "git", "clone", "-q", url, str(to))
+    return to
+
+
+def big(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * 9000)
+    return path
+
+
+def test_clones_worktrees_and_big_scratch_go_and_the_record_stays(world: Env) -> None:
+    repo, run = make_repo(world), rested(world)
+    clone(repo, run / "r" / "app")
+    sh(repo, "git", "worktree", "add", "-q", "--detach", str(run / "f" / "deep" / "app"), "origin/main")
+    big(run / "work" / "cache" / "blob")
+    shot = big(run / "shots" / "a.png")
+    rep = reap.clean(run, apply=True)
+    assert not (run / "r" / "app").exists()
+    assert not (run / "f" / "deep" / "app").exists()
+    assert not (run / "work").exists()
+    assert shot.exists()
+    assert (run / "state.json").exists()
+    assert rep.skipped == []
+
+
+def test_a_dry_run_and_a_fresh_run_lose_nothing(world: Env) -> None:
+    old, new = rested(world), rested(world, days=1, at="abcd1234-1")
+    a, b = big(old / "work" / "blob"), big(new / "work" / "blob")
+    assert reap.clean(old, apply=False).payload == [str(old / "work")]
+    assert reap.clean(new, apply=True).payload == []
+    assert a.exists()
+    assert b.exists()
+
+
+@pytest.mark.parametrize("how", ["dirty", "commit", "stash"])
+def test_a_clone_with_work_of_its_own_stays_and_loses_only_build_output(world: Env, how: str) -> None:
+    run = rested(world)
+    mine = clone(make_repo(world), run / "r" / "app")
+    (mine / ".git" / "info").mkdir(exist_ok=True)
+    (mine / ".git" / "info" / "exclude").write_text("node_modules\n", encoding="utf-8")
+    big(mine / "node_modules" / "blob")
+    big(run / "r" / "other" / "blob")
+    (mine / "work.txt").write_text("work\n", encoding="utf-8")
+    if how != "dirty":
+        sh(mine, "git", "add", "-A")
+        sh(mine, "git", *(["commit", "-q", "-m", "w"] if how == "commit" else ["stash", "-q"]))
+    rep = reap.clean(run, apply=True)
+    assert len(rep.skipped) == 1
+    assert (mine / ".git").is_dir()
+    assert (mine / "work.txt").exists() == (how != "stash")
+    assert not (mine / "node_modules").exists()
+    assert not (run / "r" / "other").exists()
+
+
+def test_a_worktree_whose_commits_are_on_no_branch_stays(world: Env) -> None:
+    repo, run = make_repo(world), rested(world)
+    wt = run / "wt-x"
+    sh(repo, "git", "worktree", "add", "-q", "--detach", str(wt), "origin/main")
+    (wt / "work.txt").write_text("work\n", encoding="utf-8")
+    sh(wt, "git", "add", "-A")
+    sh(wt, "git", "commit", "-q", "-m", "work")
+    assert reap.clean(run, apply=True).skipped == [f"{wt}: commits on no branch"]
+    assert wt.exists()
+
+
+def test_a_read_only_cache_goes(tmp_path: Path) -> None:
+    blob = big(tmp_path / "mod" / "pkg" / "blob")
+    blob.parent.chmod(0o500)
+    scratch.remove(tmp_path / "mod")
+    assert not (tmp_path / "mod").exists()
+
+
+def test_the_sweep_cleans_an_umbrellas_resting_child_and_leaves_a_live_one(world: Env) -> None:
+    rested(world, stage="implement")
+    done = rested(world, at="abcd1234-0/children/abcd1234-1")
+    live = rested(world, at="abcd1234-0/children/abcd1234-2", stage="implement")
+    big(done / "work" / "blob")
+    big(live / "work" / "blob")
+    assert sweep.main(["--apply", "--root", str(world.root)]) == 0
+    assert not (done / "work").exists()
+    assert (live / "work").exists()

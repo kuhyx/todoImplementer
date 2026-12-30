@@ -5,7 +5,8 @@ tells them to) and their venvs stayed for ever (the run root reached 112 GB). `c
 worktree through the repo that owns it (`git worktree remove --force`, then `prune`), deletes its branch only
 when every commit is on a remote or landed by content (`git cherry`), else keeps the branch (Retry and Restart
 re-add the worktree from it), and deletes top-level venvs, `node_modules` and the turns' python user base.
-state.json, events, logs, shots and turn files stay: the board reads them.
+state.json, events, logs, shots and turn files stay: the board reads them. Three days later (the nightly sweep)
+the clones, worktrees and build output its sessions left under other names go too (`scratch`).
 
 Never touched: a run whose stage is not resting, a run with a live turn record, a pending inbox, handoff or
 Done-manually file, a run any live process has its cwd in, and a worktree with uncommitted changes. User units
@@ -17,6 +18,7 @@ from __future__ import annotations
 import logging
 import shutil
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -24,7 +26,7 @@ from typing import TYPE_CHECKING
 from todoimpl.board import state as store
 from todoimpl.board.status import MANUAL_STAGE
 
-from . import leftbehind, orphans, units, userbase
+from . import leftbehind, orphans, scratch, units, userbase
 from .worktree import GitError, git
 
 if TYPE_CHECKING:
@@ -120,7 +122,24 @@ def clean(
             rep.payload.append(str(path))
             if apply:
                 shutil.rmtree(path, ignore_errors=True)
+    if _rested(run):
+        gone, left, whole = scratch.clean(
+            run,
+            apply=apply,
+            worktree=lambda wt: _worktree(wt, rep, apply=apply),
+            ok=ok or (lambda: True),
+            gone=frozenset(rep.removed + rep.payload),
+        )
+        rep.payload += gone
+        rep.skipped += left
+        if not whole:
+            rep.refused = TAKEN
     return rep
+
+
+def _rested(run: Path) -> bool:
+    st = store.load(run)
+    return st is not None and 0 < st.updated < time.time() - scratch.REST_DAYS * 86400
 
 
 def _regenerable(path: Path) -> bool:
@@ -142,7 +161,10 @@ def _worktree(wt: Path, rep: Report, *, apply: bool) -> None:
             rep.skipped.append(f"{wt}: uncommitted changes")
             return
         branch = git(wt, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip()
-        landed = bool(branch) and _landed(common, branch)
+        landed = _landed(common, branch or git(wt, "rev-parse", "HEAD").stdout.strip())
+        if not branch and not landed:  # the worktree's HEAD is all that holds them
+            rep.skipped.append(f"{wt}: commits on no branch")
+            return
         if apply:
             _git(common, "worktree", "remove", "--force", str(wt), timeout=REMOVE_TIMEOUT)
             _git(common, "worktree", "prune")

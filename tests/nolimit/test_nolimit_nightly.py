@@ -213,3 +213,24 @@ def test_one_broken_repo_does_not_end_the_night(world: Env, monkeypatch: pytest.
 
     monkeypatch.setattr(nightly, "visit", broken)
     assert _night(world) == {"beta": nightly.GREEN}
+
+
+def test_the_night_frees_the_resting_runs_and_a_named_repo_does_not(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    swept: list[list[str]] = []
+
+    def sweep(argv: list[str]) -> int:
+        swept.append(argv)
+        print("removed x")
+        raise OSError
+
+    monkeypatch.setattr(nightly.sweep, "main", sweep)
+    monkeypatch.setattr(nightly.disktmp, "apply", lambda: None)
+    monkeypatch.setattr(nightly, "run_root", lambda: tmp_path)
+    monkeypatch.setattr(nightly, "run", lambda _root, names: {"repos": list(names)})
+    assert nightly.main(["app"]) == 0
+    assert swept == []
+    assert nightly.main([]) == 0
+    assert swept == [["--apply", "--budget", str(nightly.SWEEP_BUDGET), "--root", str(tmp_path)]]
+    assert capsys.readouterr().out.splitlines() == ['{"repos": ["app"]}', '{"repos": []}']
