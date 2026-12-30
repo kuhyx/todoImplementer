@@ -110,3 +110,17 @@
 - The mode with one build for all files does not need this.
 - The lock drops the folder when the run ends.
 - `disktmp.py` drops the folder of a killed run.
+
+## `sdk.sh` sends an SDK's own `flutter` to the queue
+
+- The board puts `shims` first on the `PATH` of each card.
+- A script can put a Flutter SDK in front of `shims`.
+- Its `flutter` then took no slot and used no folder in RAM.
+- `4` such tests at once wrote `25 GB` in ten minutes.
+- Now `sdk.sh` gives that script its own `flutter` and `dart`.
+- They call the `flutter` in `shims`, and it keeps the version.
+- `search.sh` loads `sdk.sh` in the shell of each card.
+- Each `bash` script of the card loads it by `BASH_ENV`.
+- Only a script that names an SDK folder gets the two.
+- In any other script, `command -v flutter` still gives a path.
+- `sdk.sh` does not catch a call by the full path.

@@ -3,6 +3,8 @@
 # Set each time: a session inside a session would write into the output of the outer one.
 TODOIMPL_ERR=$(readlink /proc/$$/fd/2 2>/dev/null) || TODOIMPL_ERR=
 export TODOIMPL_ERR
+. "@SDK@"
+export BASH_ENV="${BASH_ENV:-@SDK@}"
 _ti_wide() {
 	local arg
 	for arg in "$@"; do

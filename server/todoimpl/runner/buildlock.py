@@ -77,6 +77,8 @@ WAITS = ("timeout", "tail")
 WAIT_SOURCE = "waitshim.sh"
 # Search: a `find` or `grep` from a wide folder skips junk and shares a few places (d2c43923, search.py).
 SEARCH, SEARCH_LIB, SEARCH_SHIM, SEARCH_MARK = "search.py", "search.sh", "find", "@SEARCH@"
+# An SDK that a script puts in front of the shims still goes through the queue (86319f68-0).
+SDK_LIB, SDK_MARK, SHIMS_MARK = "sdk.sh", "@SDK@", "@SHIMS@"
 # Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took
 # 475 s of CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB
 # code cache, which R8 overflows ("Out of space in CodeCache"). The heap starts at 2 GB: grown
@@ -144,8 +146,10 @@ def ensure(base: Path) -> Path:
         _put(shims / tool, waits, 0o755)
     here, search = Path(__file__), shlex.quote(str(base / SEARCH))
     _put(base / SEARCH, here.with_name(SEARCH).read_text(encoding="utf-8"), 0o644)
+    sdk = here.with_name(SDK_LIB).read_text(encoding="utf-8").replace(SHIMS_MARK, str(shims))
+    _put(base / SDK_LIB, sdk, 0o644)
     functions = here.with_name(SEARCH_LIB).read_text(encoding="utf-8").replace(SEARCH_MARK, search)
-    _put(base / SEARCH_LIB, functions, 0o644)
+    _put(base / SEARCH_LIB, functions.replace(SDK_MARK, str(base / SDK_LIB)), 0o644)
     # `timeout 50 find ~` and `xargs` go by PATH, past the functions. Only the start folders that can be wide
     # cost a Python start: a script may call `find` a thousand times.
     may = '/|/home|/home/|/var|/var/|"$HOME"|"$HOME"/|"$HOME"/src|"$HOME"/src/|"$HOME"/.*|.'
