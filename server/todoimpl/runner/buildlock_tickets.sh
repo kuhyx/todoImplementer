@@ -2,12 +2,40 @@
 # The build queue's tickets: writing one, joining the queue and taking a parked place back, sourced by
 # buildlock_queue.sh (whose header gives the protocol and the variables these read).
 
+# A waiter looks at every ticket each few seconds and a hundred of them wait, so a look starts no process per
+# ticket: `owned` and `parked_mtimes` answer what `flock` and `stat` did for each one, at 5700 forks a second.
+
+# owned FILE LINE: true when the pid on FILE's line has FILE open, so it lives and need not be asked with `flock`.
+# false says nothing: ask `flock`. Our own pid does not count: we have the ticket open to read it.
+owned() {
+	local pid="${2%% *}" open
+	[[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] || return 1
+	for open in "/proc/$pid/fd/"*; do
+		[[ "$open" -ef "$1" ]] && return 0
+	done
+	return 1
+}
+
+# When each ticket was parked, read in one go for one look; empty outside it.
+declare -gA MTIMES=()
+parked_mtimes() {
+	((${#MTIMES[@]})) && return 0
+	local at file
+	while read -r at file; do
+		MTIMES["$file"]="$at"
+	done < <(stat -c '%Y %n' "$QUEUE"/[0-9]* 2>/dev/null)
+}
+
 # parked_ticket FILE LINE [S]: true when LINE (FILE's, whose flock we hold) was parked less than S (PARK) s ago.
 parked_ticket() {
-	local now
+	local now at="${MTIMES[$1]:-}" limit="${3:-$PARK}"
 	[[ "${2#* }" == parked\ * ]] || return 1
 	printf -v now '%(%s)T' -1
-	((now - $(stat -c %Y "$1" 2>/dev/null || echo 0) < ${3:-$PARK}))
+	# parked again since we read it? an old time never drops a place
+	if [[ -z "$at" ]] || ((limit == PARK && now - at >= limit)); then
+		at="$(stat -c %Y "$1" 2>/dev/null || echo 0)"
+	fi
+	((now - at < limit))
 }
 
 # read_most: set MOST to the builds the PC holds at once and MOSTS to what the board says of each ticket

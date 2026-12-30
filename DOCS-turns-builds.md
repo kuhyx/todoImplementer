@@ -19,6 +19,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   free slot (all busy, from an old wrapper or a hand-held lock: it waits on slot 0). It blocks on the nearest live
   ticket for 2 s at a time (`buildqueue.RECHECK`) and counts again, so any build that ends lets it on.
   `bgwait.waiters` sees a waiter on any slot file or ticket; the stall detail names the longest holder (T2421).
+- Each look now costs less work.
+  A far build starts no new tool for each `ticket`.
 - Arrival order (T2164, `runner/buildqueue.py`, same protocol in the wrapper): a build first takes the next
   ticket `build.queue/<12 digits>` under `build.queue.lock` and flocks it while it waits and builds; it waits
   for its turn as above, then takes a slot lock (an old wrapper or a hand-held lock on `build.lock` still holds

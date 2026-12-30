@@ -200,6 +200,7 @@ went_before() {
 # So does one that has no time for company, or that finds the PC full (MOST, company.py).
 wait_turn() {
 	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full
+	local -a before
 	while :; do
 		printf -v now '%(%s)T' -1
 		printf -v CUTOFF '%(%F %T)T' "$((now - AGED))"
@@ -215,7 +216,8 @@ wait_turn() {
 		own="$need" SHARE=""
 		card_rank "$line"
 		me="$RANK"
-		prev="" held="" ahead=0
+		prev="" held="" ahead=0 before=()
+		MTIMES=()
 		for f in "$QUEUE"/[0-9]*; do
 			n="${f##*/}"
 			[[ -e "$f" && "$n" != "$mine" && "$skip" != *" $n "* ]] || continue
@@ -223,6 +225,7 @@ wait_turn() {
 			line=""
 			read -r line <&"$fd" || true
 			if [[ "${line#* }" == parked\ * ]]; then # judged by its line: another waiter's probe may hold its flock
+				parked_mtimes
 				if parked_ticket "$f" "$line"; then
 					card_rank "$line" # a parked place counts for HOLD s: then it keeps only its number
 					parked_ticket "$f" "$line" "$HOLD" &&
@@ -230,7 +233,7 @@ wait_turn() {
 				elif "$FLOCK" -n "$fd"; then
 					rm -f "$f"
 				fi
-			elif "$FLOCK" -n "$fd"; then
+			elif ! owned "$f" "$line" && "$FLOCK" -n "$fd"; then
 				read -r line <"$f" || true # it may have parked since we read it
 				if [[ "$line" == *" board" ]]; then
 					skip+="$n "
@@ -239,22 +242,27 @@ wait_turn() {
 				fi
 			elif [[ "${line#* }" == held\ * ]]; then
 				held="$f" ahead=$((ahead + 1)) busy=1
-				whole "$line" && full=1
-				with_most "$n:${line%% *}"
-				need=$((need + $(ahead_grows "$line")))
+				before+=("$n $line")
 			else
 				card_rank "$line"
 				if ((RANK < me)) || { ((RANK == me)) && [[ "$n" < "$mine" ]]; }; then
-					prev="$f" ahead=$((ahead + 1)) busy=1 need=$((need + $(ahead_grows "$line")))
-					whole "$line" && full=1
-					with_most "$n:${line%% *}"
+					prev="$f" ahead=$((ahead + 1)) busy=1
+					before+=("$n $line")
 				fi
 			fi
 			exec {fd}<&-
 		done
 		AHEAD="$ahead"
-		other_lane
+		MTIMES=()
 		if ((ahead < SLOTS)); then
+			# only here does it matter what those ahead take, and asking costs processes
+			for line in "${before[@]}"; do
+				n="${line%% *}" line="${line#* }"
+				whole "$line" && full=1
+				with_most "$n:${line%% *}"
+				need=$((need + $(ahead_grows "$line")))
+			done
+			other_lane
 			((busy)) || break
 			if ((full)); then
 				SHORT="; a slot is free but a C++ build needs every CPU: it runs with no other build"
@@ -270,7 +278,8 @@ wait_turn() {
 		over_cap && park
 		words="-w $RECHECK"
 		if [[ -n "$held" ]]; then
-			prev="$held" words="$(limit)"
+			prev="$held"
+			((SLOTS > 1 || CAP > 0)) || words="" # as `limit`, without its subshell
 		fi
 		[[ -n "$prev" ]] || { sleep 1 && continue; } # only parked places ahead: nothing to block on
 		{ exec {fd}<"$prev"; } 2>/dev/null || continue
