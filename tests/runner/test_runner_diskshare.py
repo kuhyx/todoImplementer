@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from heavybuild_pc import PID, Pc, pc
-from todoimpl.runner import buildqueue, diskshare, holdceiling, walks
+from todoimpl.runner import buildqueue, diskshare, holdceiling, search, walks
 
 __all__ = ["pc"]  # the fixture
 
@@ -49,6 +49,14 @@ def test_the_group_of_the_walks_keeps_its_limit_whatever_runs_in_it(share: disks
     (walks.PROC / "7" / "cgroup").write_text(f"0::/user.slice/{diskshare.SLICE}/{walks.GROUP}\n")
     share.look([7])  # a build whose card is gone
     assert _limit(share, walks.GROUP) == CAP
+
+
+def test_the_searches_share_a_lower_limit_and_the_lowest_weight(share: diskshare.DiskShare) -> None:
+    (share.folder / search.GROUP).mkdir()
+    (walks.PROC / "7" / "cgroup").write_text(f"0::/user.slice/{diskshare.SLICE}/{search.GROUP}\n")
+    share.look([7])  # a build that a search started
+    assert _limit(share, search.GROUP) == f"259:0 {diskshare.SEARCHES}\n"
+    assert (share.folder / search.GROUP / "io.bfq.weight").read_text() == diskshare.WEIGHT
 
 
 def test_a_limit_is_written_once_and_again_when_the_controller_was_off(share: diskshare.DiskShare) -> None:

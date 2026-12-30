@@ -75,6 +75,8 @@ GUARDS = ("flock",)
 # Wait shims: a long `timeout` around a waiter and a following `tail` end after 40 s (T2591, waitshim.sh).
 WAITS = ("timeout", "tail")
 WAIT_SOURCE = "waitshim.sh"
+# Search: a `find` or `grep` from a wide folder skips junk and shares a few places (d2c43923, search.py).
+SEARCH, SEARCH_LIB, SEARCH_SHIM, SEARCH_MARK = "search.py", "search.sh", "find", "@SEARCH@"
 # Gradle's JVM: a build lives under a minute, too short for the full JIT to pay off. kartka's release APK took
 # 475 s of CPU and 50 s with it, 180 s and 42 s with C1 and one GC thread (9b61aed5). C1 alone has a 48 MB
 # code cache, which R8 overflows ("Out of space in CodeCache"). The heap starts at 2 GB: grown
@@ -124,7 +126,7 @@ def ensure(base: Path) -> Path:
     source = source.replace(LINTERS_MARK, " ".join(sorted(LINTERS))).replace(SLOTS_MARK, str(SLOTS))
     _put(wrapper, source, 0o755)
     shims = base / SHIM_DIR
-    keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM}
+    keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM, SEARCH_SHIM}
     if shims.is_dir():  # a tool that left TOOLS (make, T2415) must stop locking in the running sessions too
         for stale in shims.iterdir():
             # a `.<name>.<pid>.<thread>.tmp` is another turn's write in flight (parallel children)
@@ -140,6 +142,15 @@ def ensure(base: Path) -> Path:
     waits = Path(__file__).with_name(WAIT_SOURCE).read_text(encoding="utf-8")
     for tool in WAITS:
         _put(shims / tool, waits, 0o755)
+    here, search = Path(__file__), shlex.quote(str(base / SEARCH))
+    _put(base / SEARCH, here.with_name(SEARCH).read_text(encoding="utf-8"), 0o644)
+    functions = here.with_name(SEARCH_LIB).read_text(encoding="utf-8").replace(SEARCH_MARK, search)
+    _put(base / SEARCH_LIB, functions, 0o644)
+    # `timeout 50 find ~` and `xargs` go by PATH, past the functions. Only the start folders that can be wide
+    # cost a Python start: a script may call `find` a thousand times.
+    may = '/|/home|/home/|/var|/var/|"$HOME"|"$HOME"/|"$HOME"/src|"$HOME"/src/|"$HOME"/.*|.'
+    look = f'case "$a" in {may}) exec /usr/bin/python3 -S -s {search} find "$@";; -[HLP]) ;; -*) break;; esac'
+    _put(shims / SEARCH_SHIM, f'#!/bin/sh\nfor a; do {look}; done\nexec /usr/bin/find "$@"\n', 0o755)
     return shims
 
 
@@ -148,7 +159,8 @@ def turn_env(card: str) -> dict[str, str]:
     base = root()
     shims = shlex.quote(str(ensure(base)))
     env_file = base / ENV_DIR / f"{card}.sh"
-    _put(env_file, f'[[ "$PATH" == {shims}:* ]] || export PATH={shims}:"$PATH"\n', 0o644)
+    path = f'[[ "$PATH" == {shims}:* ]] || export PATH={shims}:"$PATH"\n'
+    _put(env_file, f"{path}. {shlex.quote(str(base / SEARCH_LIB))}\n", 0o644)
     own = {cardslice.SLICE_VAR: cardslice.card_slice(card)}
     return {"CLAUDE_ENV_FILE": str(env_file), CARD_VAR: card, CAP_VAR: str(WAIT_CAP), **own, **TUNING}
 

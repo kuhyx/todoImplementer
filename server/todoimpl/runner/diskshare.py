@@ -30,6 +30,7 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
+from .search import GROUP as SEARCH
 from .walks import BEHIND, GROUP, SLICE, Walks, group_of
 
 BLOCK = Path("/sys/dev/block")
@@ -37,6 +38,8 @@ MANAGER = "/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service"
 LIMIT = 400_000_000  # bytes per second
 READS = 10_000  # reads per second
 CAPPED, FREE = f"rbps={LIMIT} riops={READS}", "rbps=max riops=max"
+SEARCHES = "rbps=50000000 riops=2000"  # all wide searches together (`search`)
+WEIGHT = "1"  # of 1 to 1000; a card has 100
 KEEP = 1 << 30  # bytes of files a group without a build keeps in memory
 CONTROL = "cgroup.subtree_control"
 
@@ -69,15 +72,17 @@ class DiskShare:
             return
         pids = set(builds)
         self._walks.look(pids)
-        free = {group_of(pid) for pid in pids} - {GROUP, BEHIND}
+        free = {group_of(pid) for pid in pids} - {GROUP, BEHIND, SEARCH}
         found = {path.name for path in self.folder.iterdir() if path.is_dir()}
         self._set = {name: limit for name, limit in self._set.items() if name in found}
         for name in found:
-            limit = FREE if name in free else CAPPED
+            limit = SEARCHES if name == SEARCH else FREE if name in free else CAPPED
             if self._set.get(name) == limit:
                 continue
             try:
                 (self.folder / name / "io.max").write_text(f"{self.disk} {limit}\n", encoding="utf-8")
+                if name == SEARCH:
+                    (self.folder / name / "io.bfq.weight").write_text(WEIGHT, encoding="utf-8")
             except OSError:  # the group is gone
                 continue
             self._set[name] = limit

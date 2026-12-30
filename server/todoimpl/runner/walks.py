@@ -11,6 +11,10 @@ not enough: the kernel adds what an ended child read to its parent at once, so a
 ended looks fast in one. All walks share the group: two together read no more than one. A moved process
 keeps its parent, its terminal and its signals. The session's own `claude` never goes: all that it starts
 later would follow. A build that starts below a moved process goes back to its card.
+
+A search (`SEARCHES`) goes to the group of the searches instead, which has a lower limit (`search`). So does one of a
+`claude` that kuhy started himself: that runs in `app.slice`, where the board limits nothing, and its shell has
+no `search.py`. On 2026-12-30 two of those read more than all cards together. His own `find` in a terminal stays.
 """
 
 from __future__ import annotations
@@ -18,6 +22,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from .search import GROUP as SEARCH
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection
@@ -27,6 +33,8 @@ SLICE = "todoimpl.slice"
 GROUP = "todoimpl-walks"  # no `.scope`: it is no unit of a card (`deadwait`)
 BEHIND = "todoimpl-behind"  # what computes behind the builds (`behind`): it has the disk limit there, too
 PROCS = "cgroup.procs"
+TERMINALS = "app.slice"
+SEARCHES = frozenset({"bfs", "ugrep", "find", "grep", "egrep", "fgrep", "rg"})  # Claude Code's `find` is `bfs`
 # Bytes per second: 1,000 small reads. Low, as six walks at once read 25,000 per second and only one of them
 # more than 5,000; and one that moves only gets the limit that its card has whenever it does not build.
 FAST = 4_000_000
@@ -60,8 +68,19 @@ def _parent(pid: int) -> int:
     return int(fields[1]) if len(fields) > 1 else 0
 
 
+def _name(pid: int) -> str:
+    return Path(_read(PROC / str(pid) / "cmdline").partition("\0")[0]).name
+
+
 def _session(pid: int) -> bool:
-    return Path(_read(PROC / str(pid) / "cmdline").partition("\0")[0]).name == "claude"
+    return _name(pid) == "claude"
+
+
+def _below_session(pid: int) -> bool:
+    while (pid := _parent(pid)) > 1:
+        if _session(pid):
+            return True
+    return False
 
 
 class Walks:
@@ -77,7 +96,7 @@ class Walks:
     def look(self, builds: Collection[int]) -> None:
         """Move what walks now; `builds` are all processes of the held builds."""
         for pid in builds:
-            if group_of(pid) == GROUP and (home := self._home(pid)) is not None:
+            if group_of(pid) in {GROUP, SEARCH} and (home := self._home(pid)) is not None:
                 self._move(pid, home)
         now = self._clock()
         if (passed := now - self._at) < WINDOW:
@@ -86,25 +105,28 @@ class Walks:
         fast = {pid for pid, read in seen.items() if read - self._seen.get(pid, read) >= FAST * passed}
         for pid in (fast & self._fast).difference(builds):
             if not _session(pid):
-                self._move(pid, GROUP)
+                self._move(pid, SEARCH if _name(pid) in SEARCHES else GROUP)
         self._at, self._seen, self._fast = now, seen, fast
 
     def _pids(self) -> list[int]:
-        groups = (path for path in self.folder.iterdir() if path.is_dir() and path.name not in {GROUP, BEHIND})
-        return [int(pid) for group in groups for pid in _read(group / PROCS).split()]
+        groups = (path for path in self.folder.iterdir() if path.is_dir() and path.name not in {GROUP, BEHIND, SEARCH})
+        found = [int(pid) for group in groups for pid in _read(group / PROCS).split()]
+        scopes = (self.folder.parent / TERMINALS).glob("*.scope")
+        his = (int(pid) for scope in scopes for pid in _read(scope / PROCS).split())
+        return found + [pid for pid in his if _name(pid) in SEARCHES and _below_session(pid)]
 
     @staticmethod
     def _home(pid: int) -> str | None:
         """Return the group of the nearest process above `pid` that is in another one."""
         while (pid := _parent(pid)) > 1:
-            if (group := group_of(pid)) not in {GROUP, BEHIND}:
+            if (group := group_of(pid)) not in {GROUP, BEHIND, SEARCH}:
                 return group
         return None
 
     def _move(self, pid: int, group: str) -> None:
         target = self.folder / group
         try:
-            if group == GROUP:
+            if group in {GROUP, SEARCH}:
                 target.mkdir(exist_ok=True)
             (target / PROCS).write_text(f"{pid}\n", encoding="utf-8")
         except OSError:  # the process is gone, or its card's group

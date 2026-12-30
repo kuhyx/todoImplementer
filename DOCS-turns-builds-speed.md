@@ -280,6 +280,39 @@
 - Its server then read it again and again.
 - The board drops the rest each `2 s`.
 
+## `search.py` keeps a search off the whole disk
+
+- Cards ran `find` or `grep` on the full PC `240` times in two days.
+- Such a search reads a big folder, like `~/src`.
+- One `find /` read `22 GB` in `26` minutes.
+- A build then read `4 KB` in `2.4 ms`, not in `0.3 ms`.
+- Now the shell of a card calls `search.py` for such a search.
+- `search.sh` adds `find`, `grep` and `timeout` to that shell.
+- The board loads this file in the shell of each card.
+- The board also puts its own `find` in `shims`.
+- `search.py` skips `node_modules`, `.git`, `build` and each cache.
+- It also skips `~/data/claude-scratch`, with its `148000` folders.
+- You can find the full list in `JUNK`.
+- It does not skip a name that the command asks for.
+- So `find / -name '*.apk'` reads `build` too.
+- `search.py` tells the card what it skips.
+- A command can hide its errors with `2>/dev/null`.
+- Then `search.py` writes the note where the card can read it.
+- The board lets the PC run two of them at once.
+- The next search has to wait, but only for `40 s`.
+- The board puts each of them in the group `todoimpl-search`.
+- That group reads `50 MB` each second at most.
+- It makes `2000` reads each second at most.
+- The disk serves all the other groups first.
+- `diskshare.py` sets these limits.
+- `search.py` does not change a search of one repo.
+- You also start some `claude` sessions by hand.
+- Their shell does not load `search.sh`.
+- `walks.py` moves a fast search of theirs to the same group.
+- So it gets the same limit, but it skips no folder.
+- The board does not move your own `find`.
+- `search.py` skips no folder for a `find` with `-delete`.
+
 ## `buildlock_ram.sh` keeps test files off the drive
 
 - `flutter test` builds one big file for each test file.
