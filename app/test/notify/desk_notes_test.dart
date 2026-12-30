@@ -16,7 +16,7 @@ import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env_base.dart';
 import 'package:todo_implementer/sync/services.dart';
-import 'package:todo_implementer/ui/board/notes_banner.dart';
+import 'package:todo_implementer/ui/board/notes_ask.dart';
 
 import '../support/fake_bar.dart';
 import '../support/fakes.dart';

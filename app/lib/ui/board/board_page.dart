@@ -21,7 +21,7 @@ import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
-import 'package:todo_implementer/ui/board/backup_banner.dart';
+import 'package:todo_implementer/ui/board/backup_ask.dart';
 import 'package:todo_implementer/ui/board/board_columns.dart';
 import 'package:todo_implementer/ui/board/board_header.dart';
 import 'package:todo_implementer/ui/board/card_kinds.dart';
@@ -29,7 +29,7 @@ import 'package:todo_implementer/ui/board/card_sheet.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_door.dart';
-import 'package:todo_implementer/ui/board/notes_banner.dart';
+import 'package:todo_implementer/ui/board/notes_ask.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
 import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
@@ -377,8 +377,8 @@ class _BoardPageState extends State<BoardPage> {
                 onRefresh: () => _global('snapshot_refresh', const {}),
                 onCopyErrors: _copyErrors,
               ),
-          BackupBanner(backup: widget.backup ?? sdcardBackup),
-          if (widget.notes case final notes?) NotesBanner(notes: notes),
+          BackupAsk(backup: widget.backup ?? sdcardBackup),
+          if (widget.notes case final notes?) NotesAsk(notes: notes),
           if (last != null) failureNote(last, key: const Key('board-failure')),
           Toolbar(
             board: board,

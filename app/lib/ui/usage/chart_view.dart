@@ -136,6 +136,8 @@ class _Rank extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
+                AppDot(color: seriesColor(s.color)),
+                const SizedBox(width: AppSpacing.xs),
                 SizedBox(
                   width: 120,
                   child: Text(
@@ -147,7 +149,6 @@ class _Rank extends StatelessWidget {
                 ),
                 Expanded(
                   child: LinearProgressIndicator(
-                    color: seriesColor(s.color),
                     value: top <= 0
                         ? 0
                         : ((s.values[i] ?? 0) / top).clamp(0, 1).toDouble(),

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
-import 'package:todo_implementer/ui/board/backup_banner.dart';
+import 'package:todo_implementer/ui/board/backup_ask.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 
 import '../support/backup_fakes.dart';
@@ -44,7 +44,7 @@ void main() {
     tester,
   ) async {
     final (access, _) = await open(tester);
-    expect(find.text(kBackupBannerText), findsOneWidget);
+    expect(find.text(kBackupAskText), findsOneWidget);
     await tester.tap(find.text('still works'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -58,13 +58,13 @@ void main() {
     await tester.tap(find.byKey(const Key('backup-allow')));
     await tester.pump();
     expect(access.asked, 1);
-    expect(find.text(kBackupBannerText), findsOneWidget);
+    expect(find.text(kBackupAskText), findsOneWidget);
     // Granted on the system page, then back to the app.
     access.held = true;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     await tester.pump();
-    expect(find.text(kBackupBannerText), findsNothing);
+    expect(find.text(kBackupAskText), findsNothing);
   });
 
   testWidgets('[ac034412-0] no banner off Android', (tester) async {
