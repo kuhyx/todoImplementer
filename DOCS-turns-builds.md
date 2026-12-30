@@ -70,6 +70,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   before every Bash command), not a PATH prefix: kuhy's zshrc puts `~/.local/bin` (flutter, dart, uv, pytest)
   in front of any inherited PATH. MCP servers and hooks keep the plain PATH, so none of them can hold the lock.
 - `DOCS-turns-builds-speed.md` shows how one build gets fast.
+- `DOCS-turns-builds-disk.md` shows how a build gets the disk and the RAM.
 - `DOCS-turns-builds-slots.md` shows how builds share the slots and the RAM.
 - The server writes the wrapper and the shims when it starts, so a deploy reaches open terminals at once.
 - Under a held lock `TODOIMPL_BUILD_LOCK_HELD=1` is set, so nested tools (flutter -> gradle -> java, uv ->

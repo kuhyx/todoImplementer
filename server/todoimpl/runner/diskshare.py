@@ -18,14 +18,20 @@ writes the kernel's files itself: a systemd that started before it was given the
 (`deploy/tmux-spawn-.scope.d`), which also keeps the controller on.
 
 What a search read stays in memory and counts for the board's slice: 16 GB in 45 s filled it to its 18 GB,
-and the builds had to free memory and swap while the PC had 10 GB left. So a group without a held build keeps
-`KEEP` of it. In a test beside a search, builds took 47 to 49 s so, and 52 to 55 s once the slice was full.
+and the builds had to free memory and swap while the PC had 10 GB left. So the groups of the searches and the
+walks keep `KEEP` of it. In a test beside a search, builds took 47 to 49 s so, and 52 to 55 s once the slice
+was full. Another group without a held build gives files back only while the slice has less than `ROOM` left
+under its cap, and only what is missing. Until 2026-12-30 each went down to `KEEP` every 2 s: 300 GB in 3
+hours, with 4 to 7 GB of memory free. That took the tools' own files too (Gradle, Flutter, Python), so each
+build read them from the disk again: 1 % of Gradle's was left 4 minutes after a build, and the last call of a
+release took 72 to 140 s, not 14 to 30.
 A file that a program has mapped is in use and stays: a language model of 3.3 GB was dropped every 2 s and read
 from the disk again as often, for as long as its server ran.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -40,7 +46,10 @@ READS = 10_000  # reads per second
 CAPPED, FREE = f"rbps={LIMIT} riops={READS}", "rbps=max riops=max"
 SEARCHES = "rbps=50000000 riops=2000"  # all wide searches together (`search`)
 WEIGHT = "1"  # of 1 to 1000; a card has 100
-KEEP = 1 << 30  # bytes of files a group without a build keeps in memory
+KEEP = 1 << 30  # bytes of files a group without a build keeps in memory at least
+ROOM = (
+    4 << 30
+)  # bytes the board's slice keeps free under its cap: one big build, or 10 s of a search at `LIMIT`
 CONTROL = "cgroup.subtree_control"
 
 
@@ -86,23 +95,46 @@ class DiskShare:
             except OSError:  # the group is gone
                 continue
             self._set[name] = limit
-        for name in found - free:
-            self._trim(self.folder / name)
+        for name in found & {GROUP, SEARCH}:
+            self._drop(self.folder / name, self._spare(self.folder / name))
+        self._make_room(found - free - {GROUP, SEARCH})
+
+    def _make_room(self, names: Iterable[str]) -> None:
+        """Drop what the slice lacks of `ROOM` under its cap, from the groups that hold the most files first."""
+        try:
+            cap = (self.folder / "memory.max").read_text(encoding="utf-8").strip()
+            now = int((self.folder / "memory.current").read_text(encoding="utf-8"))
+        except OSError:
+            return
+        lacks = now + ROOM - int(cap) if cap.isdigit() else 0  # `max`: no cap
+        if lacks <= 0:
+            return
+        spare = {name: self._spare(self.folder / name) for name in names}
+        for name in sorted(spare, key=lambda name: (-spare[name], name)):
+            drop = min(lacks, spare[name])
+            self._drop(self.folder / name, drop)
+            lacks -= drop
 
     @staticmethod
-    def _trim(group: Path) -> None:
-        """Drop the files in memory beyond `KEEP` and the mapped ones; the data stays (`swappiness=0`)."""
+    def _spare(group: Path) -> int:
+        """Return the bytes of files the group has in memory beyond `KEEP` and the mapped ones."""
         try:
             stat = dict(
                 line.split() for line in (group / "memory.stat").read_text(encoding="utf-8").splitlines()
             )
-            # Not its `file`: that counts shared memory too, which cannot be dropped.
-            held = int(stat.get("active_file", 0)) + int(stat.get("inactive_file", 0))
-            more = held - int(stat.get("file_mapped", 0)) - KEEP
-            if more > 0:
-                (group / "memory.reclaim").write_text(f"{more} swappiness=0", encoding="utf-8")
-        except OSError:  # the group is gone, or the kernel found less to drop
+        except OSError:  # the group is gone
+            return 0
+        # Not its `file`: that counts shared memory too, which cannot be dropped.
+        held = int(stat.get("active_file", 0)) + int(stat.get("inactive_file", 0))
+        return max(held - int(stat.get("file_mapped", 0)) - KEEP, 0)
+
+    @staticmethod
+    def _drop(group: Path, size: int) -> None:
+        """Drop that many bytes of the group's files from memory; its data stays (`swappiness=0`)."""
+        if size <= 0:
             return
+        with contextlib.suppress(OSError):  # the group is gone, or the kernel found less to drop
+            (group / "memory.reclaim").write_text(f"{size} swappiness=0", encoding="utf-8")
 
     def _ready(self) -> bool:
         """Turn the disk controller on for the groups; False on a PC where the board may not."""

@@ -14,6 +14,7 @@ __all__ = ["pc"]  # the fixture
 DROPIN = Path(__file__).parents[2] / "deploy" / "tmux-spawn-.scope.d" / "50-oom.conf"
 CAP = f"259:0 rbps={diskshare.LIMIT} riops={diskshare.READS}\n"  # a walk over many files reads few bytes
 FREE = "259:0 rbps=max riops=max\n"
+SLICE_CAP = 18 << 30
 
 
 @pytest.fixture
@@ -70,7 +71,55 @@ def test_a_limit_is_written_once_and_again_when_the_controller_was_off(share: di
     assert _limit(share, "a.scope") == CAP
 
 
+def _lacks(share: diskshare.DiskShare, missing: int) -> None:
+    """Fill the slice until its room under the cap is `missing` bytes too small."""
+    (share.folder / "memory.max").write_text(f"{SLICE_CAP}\n")
+    (share.folder / "memory.current").write_text(f"{SLICE_CAP - diskshare.ROOM + missing}\n")
+
+
+def _files(share: diskshare.DiskShare, name: str, spare: int) -> None:
+    (share.folder / name).mkdir(exist_ok=True)
+    (share.folder / name / "memory.stat").write_text(
+        f"active_file 0\ninactive_file {diskshare.KEEP + spare}\n"
+    )
+
+
+def _dropped(share: diskshare.DiskShare, name: str) -> str:
+    path = share.folder / name / "memory.reclaim"
+    return path.read_text() if path.exists() else ""
+
+
+def test_the_tools_files_stay_in_memory_while_the_slice_has_room(share: diskshare.DiskShare) -> None:
+    """Each build read Gradle's and Flutter's own files from the disk again: 300 GB in 3 hours (0fad5588)."""
+    _files(share, "b.scope", 5 << 30)
+    _lacks(share, 0)
+    share.look([])
+    assert _dropped(share, "b.scope") == ""
+    (share.folder / "memory.current").write_text(f"{SLICE_CAP}\n")
+    (share.folder / "memory.max").write_text("max\n")  # a slice without a cap never fills
+    share.look([])
+    assert _dropped(share, "b.scope") == ""
+
+
+def test_only_what_is_missing_goes_and_from_the_fullest_group_first(share: diskshare.DiskShare) -> None:
+    for name, spare in (("a.scope", 1000), ("b.scope", 3000), ("c.scope", 2000)):
+        _files(share, name, spare)
+    _lacks(share, 4000)
+    share.look([])
+    assert _dropped(share, "b.scope") == "3000 swappiness=0"
+    assert _dropped(share, "c.scope") == "1000 swappiness=0"
+    assert _dropped(share, "a.scope") == ""
+
+
+def test_a_search_and_a_walk_never_fill_the_memory(share: diskshare.DiskShare) -> None:
+    for name in (search.GROUP, walks.GROUP):
+        _files(share, name, 4096)
+    share.look([])  # with room left
+    assert _dropped(share, search.GROUP) == _dropped(share, walks.GROUP) == "4096 swappiness=0"
+
+
 def test_only_a_card_without_a_build_gives_back_the_files_it_read(share: diskshare.DiskShare) -> None:
+    _lacks(share, 1 << 30)
     for name in ("a.scope", "b.scope"):
         (share.folder / name / "memory.stat").write_text(
             f"file {1 << 40}\nactive_file 4096\ninactive_file {diskshare.KEEP}\n"
@@ -87,6 +136,7 @@ def test_only_a_card_without_a_build_gives_back_the_files_it_read(share: disksha
 
 
 def test_a_file_that_a_program_has_mapped_stays_in_memory(share: diskshare.DiskShare) -> None:
+    _lacks(share, 1 << 30)
     model = 3 << 30  # a language model: dropped, its server reads it again at once, and so on without end
     stat = share.folder / "b.scope" / "memory.stat"
     stat.write_text(f"file_mapped {model}\nactive_file {model}\ninactive_file {diskshare.KEEP}\n")
