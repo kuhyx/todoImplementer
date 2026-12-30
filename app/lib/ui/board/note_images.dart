@@ -126,7 +126,7 @@ class _ThumbState extends State<NoteThumb> {
       builder: (_, snap) {
         final bytes = snap.data;
         if (snap.connectionState != ConnectionState.done) {
-          return Center(child: LoadRing(_load, size: AppSpacing.xl));
+          return Center(child: LoadMark(_load));
         }
         if (bytes == null) {
           return const Icon(

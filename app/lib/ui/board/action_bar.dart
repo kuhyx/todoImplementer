@@ -165,7 +165,7 @@ class _ActionButton extends StatelessWidget {
     final a = action;
     final live = a.enabled && !locked;
     final icon = switch (load) {
-      final load? => LoadRing(load),
+      final load? => LoadMark(load),
       null => Badge(isLabelVisible: marked, child: Icon(actionIcon(a.id))),
     };
     final button = IconButton(

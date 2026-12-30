@@ -240,7 +240,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('action-start')));
     await tester.pump();
     expect(find.byType(LoadProgress), findsOneWidget);
-    expect(find.byType(LoadRing), findsOneWidget); // in the pressed button
+    expect(find.byType(LoadMark), findsOneWidget); // in the pressed button
     relay.gate!.complete();
     await tester.pumpAndSettle();
     expect(relay.acts.single.$2['args'], <String, dynamic>{});

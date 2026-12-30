@@ -1,7 +1,7 @@
-/// Two rings beside the credits switch (T2348): how full the Claude plan
+/// Two gauges beside the credits switch (T2348): how full the Claude plan
 /// is (the fuller of the 5 h and 7 d windows, from the `usage` node) and how
 /// much of this week's free-credit cap is spent. A tap shows the numbers
-/// and the resets; the rings themselves carry no words (textgate).
+/// and the resets; the gauges themselves carry no words (textgate).
 library;
 
 import 'package:design_system/design_system.dart';
@@ -52,9 +52,9 @@ String _when(num epoch) {
 
 String _usd(double v) => '\$${v.toStringAsFixed(2)}';
 
-/// The plan and credits rings.
+/// The plan and credits gauges: a glyph in the colour of its state over a bar.
 class UsageGauges extends StatelessWidget {
-  /// Creates the rings.
+  /// Creates the gauges.
   const new({required this.board, this.usage, this.planWeeks, super.key});
 
   /// The board (credits and plan limit).
@@ -66,7 +66,7 @@ class UsageGauges extends StatelessWidget {
   /// Reads the plan weeks before this one.
   final ReadPlanWeeks? planWeeks;
 
-  Widget _ring(
+  Widget _gauge(
     BuildContext context,
     String key,
     double value,
@@ -76,20 +76,13 @@ class UsageGauges extends StatelessWidget {
     key: Key(key),
     tooltip: key.split('-').last,
     onPressed: () => _details(context),
-    icon: SizedBox.square(
-      dimension: AppSpacing.xl,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox.expand(
-            child: CircularProgressIndicator(
-              value: value,
-              valueColor: AlwaysStoppedAnimation(color),
-            ),
-          ),
-          Icon(icon, size: AppSpacing.md),
-        ],
-      ),
+    icon: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.xs,
+      children: [
+        Icon(icon, size: AppSpacing.md, color: color),
+        AppProgress.small(value: value, semanticsLabel: 'Used'),
+      ],
     ),
   );
 
@@ -163,12 +156,12 @@ class UsageGauges extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ring(context, 'gauge-plan', plan, _planColor(plan), Icons.bolt),
+        _gauge(context, 'gauge-plan', plan, _planColor(plan), Icons.bolt),
         KeyedSubtree(
           key: const Key('gauge-credits'),
           child: Opacity(
             opacity: board.creditsEnabled ? 1 : 0.4,
-            child: _ring(
+            child: _gauge(
               context,
               'gauge-credits-tap',
               creditsUsed(board),

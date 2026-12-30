@@ -111,7 +111,7 @@ class BulkBar extends StatelessWidget {
             ),
             sessionButton('select-all', Icons.select_all, onSelectAll),
             sessionButton('clear', Icons.close, onClear),
-            if (load case final load?) LoadRing(load, size: AppSpacing.lg),
+            if (load case final load?) LoadMark(load),
             if (last != null)
               outcomeGlyph(last, key: const Key('bulk-outcome')),
             const SizedBox(width: AppSpacing.sm),

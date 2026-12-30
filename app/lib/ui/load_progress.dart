@@ -144,17 +144,14 @@ class LoadProgress extends StatelessWidget {
   );
 }
 
-/// The same in a button or a thumbnail, where no words fit: how much is done,
-/// as a ring around the step's number.
-class LoadRing extends StatelessWidget {
-  /// Creates the ring of [steps].
-  const new(this.steps, {this.size = 20, super.key});
+/// The same in a button or a thumbnail, where no words fit: the step's number
+/// over how much is done.
+class LoadMark extends StatelessWidget {
+  /// Creates the mark of [steps].
+  const new(this.steps, {super.key});
 
   /// The wait it shows.
   final LoadSteps steps;
-
-  /// Its width and height.
-  final double size;
 
   @override
   Widget build(BuildContext context) => _Follow(
@@ -163,23 +160,16 @@ class LoadRing extends StatelessWidget {
       label: 'Loading',
       value: 'Step ${steps.number} of ${steps.total}, ${steps.words}',
       excludeSemantics: true,
-      child: SizedBox.square(
-        dimension: size,
-        child: Stack(
-          fit: StackFit.expand,
-          alignment: Alignment.center,
-          children: [
-            CircularProgressIndicator(value: steps.value, strokeWidth: 2),
-            Center(
-              child: Text(
-                '${steps.number}',
-                textScaler: TextScaler.noScaling,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(fontSize: size / 2, height: 1),
-              ),
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${steps.number}',
+            textScaler: TextScaler.noScaling,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(height: 1),
+          ),
+          AppProgress.small(value: steps.value),
+        ],
       ),
     ),
   );

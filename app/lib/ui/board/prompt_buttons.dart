@@ -49,7 +49,7 @@ class _PromptButtonsState extends State<PromptButtons> {
     final onPressed = _busy == null ? () => _run(a) : null;
     final key = Key('prompt-${a.id}');
     final child = _busy == a.id
-        ? LoadRing(_load)
+        ? LoadMark(_load)
         : Text(a.id == 'allow' ? 'Allow' : 'Deny');
     return a.id == 'allow'
         ? FilledButton(key: key, onPressed: onPressed, child: child)

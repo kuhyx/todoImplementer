@@ -49,6 +49,7 @@ class _FilterSheetState extends State<FilterSheet> {
         Expanded(
           child: AppMenuField<String>(
             key: ValueKey('pick-$key'),
+            tooltip: label,
             initialValue: now,
             items: [
               for (final v in known)

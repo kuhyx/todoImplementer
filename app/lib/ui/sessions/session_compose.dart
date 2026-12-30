@@ -69,7 +69,7 @@ class SessionCompose extends StatelessWidget {
   final VoidCallback onStop;
 
   Widget _icon(IconData still) => switch (load) {
-    final load? => LoadRing(load),
+    final load? => LoadMark(load),
     null => Icon(still),
   };
 

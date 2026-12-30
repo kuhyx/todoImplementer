@@ -250,7 +250,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
         key: const Key('nt-send'),
         onPressed: ok ? _submit : null,
         icon: switch (_load) {
-          final load? => LoadRing(load),
+          final load? => LoadMark(load),
           null => const Icon(Icons.add_task, semanticLabel: 'Add'),
         },
       ),

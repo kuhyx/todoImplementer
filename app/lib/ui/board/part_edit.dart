@@ -171,7 +171,7 @@ class PartEditsState extends State<PartEdits> {
 
   Widget _pencil(RepoPart p) {
     if (_busy == p.id) {
-      return LoadRing(_load);
+      return LoadMark(_load);
     }
     final button = IconButton(
       key: ValueKey('part-edit-${p.id}'),

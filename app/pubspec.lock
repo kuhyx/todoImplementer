@@ -103,11 +103,11 @@ packages:
     dependency: "direct main"
     description:
       path: crdt_sync_flutter
-      ref: "crdt_sync_flutter-v0.10.3"
-      resolved-ref: "048d824043dc566eb49faa662a362ca835d90837"
+      ref: "crdt_sync_flutter-v0.10.4"
+      resolved-ref: "294c511b0e5a22bdf6b9b234dc4af1388628604b"
       url: "https://github.com/kuhyx/utils"
     source: git
-    version: "0.10.3"
+    version: "0.10.4"
   cross_file:
     dependency: transitive
     description:
@@ -144,11 +144,11 @@ packages:
     dependency: "direct main"
     description:
       path: design_system
-      ref: "design_system-v0.9.1"
-      resolved-ref: afe9c00fcd531e985f934c64374fb46e460d2e85
+      ref: "design_system-v0.10.0"
+      resolved-ref: "294c511b0e5a22bdf6b9b234dc4af1388628604b"
       url: "https://github.com/kuhyx/utils"
     source: git
-    version: "0.9.1"
+    version: "0.10.0"
   fake_async:
     dependency: transitive
     description:
@@ -775,11 +775,11 @@ packages:
     dependency: "direct main"
     description:
       path: "rtdb_relay/dart"
-      ref: "rtdb-relay-v0.3.3"
-      resolved-ref: "5e6dc1e2aebb845e6ab7ce0678101b72c73ffc70"
+      ref: "rtdb-relay-v0.3.4"
+      resolved-ref: b6c02c627b21c6b5fa8d362965202d66a83c74c5
       url: "https://github.com/kuhyx/utils"
     source: git
-    version: "0.2.7"
+    version: "0.2.8"
   shared_preferences:
     dependency: "direct main"
     description:

@@ -131,7 +131,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
         key: const Key('ns-send'),
         onPressed: ok ? _submit : null,
         icon: switch (_load) {
-          final load? => LoadRing(load),
+          final load? => LoadMark(load),
           null => Icon(Icons.send, semanticLabel: spoken['new']),
         },
       ),

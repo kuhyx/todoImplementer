@@ -126,7 +126,7 @@ void main() {
         line.bottom,
         lessThanOrEqualTo(tester.getRect(find.byKey(Key(box))).top),
       );
-      expect(find.byType(LoadRing), findsOneWidget);
+      expect(find.byType(LoadMark), findsOneWidget);
       relay.gate!.complete();
       await tester.pumpAndSettle();
       expect(find.byType(LoadProgress), findsNothing);

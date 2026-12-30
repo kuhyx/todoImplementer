@@ -58,6 +58,7 @@ class _SessionFiltersState extends State<SessionFilters> {
             'project',
             AppMenuField<String>(
               key: const Key('filter-project'),
+              tooltip: spoken['project']!,
               initialValue: _q.project,
               items: [
                 const DropdownMenuItem(

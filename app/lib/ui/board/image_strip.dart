@@ -244,7 +244,7 @@ class _ImageStripState extends State<ImageStrip> {
   Widget _state() {
     final problem = widget.attach.problem;
     if (_busy || widget.attach.busy) {
-      return LoadRing(
+      return LoadMark(
         _reading ??= LoadSteps(requests: 0, last: const [LoadStep.readFiles]),
         key: Key('${widget.prefix}-image-busy'),
       );

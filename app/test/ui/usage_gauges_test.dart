@@ -77,13 +77,16 @@ Future<void> _pump(
   );
 }
 
-ProgressIndicator _ring(WidgetTester tester, String key) =>
-    tester.widget<CircularProgressIndicator>(
-      find.descendant(
-        of: find.byKey(Key(key)),
-        matching: find.byType(CircularProgressIndicator),
-      ),
-    );
+/// The colour of a gauge's glyph, which says how full it is.
+Color? _color(WidgetTester tester, String key) => tester
+    .widget<Icon>(
+      find.descendant(of: find.byKey(Key(key)), matching: find.byType(Icon)),
+    )
+    .color;
+
+AppProgress _bar(WidgetTester tester, String key) => tester.widget<AppProgress>(
+  find.descendant(of: find.byKey(Key(key)), matching: find.byType(AppProgress)),
+);
 
 void main() {
   testWidgets(
@@ -91,12 +94,12 @@ void main() {
     (tester) async {
       await _pump(tester, _board(), usage: _usage);
       expect(find.byIcon(Icons.savings_outlined), findsNothing);
-      final plan = _ring(tester, 'gauge-plan');
+      final plan = _bar(tester, 'gauge-plan');
       expect(plan.value, closeTo(0.93, 1e-9)); // the fuller window wins
-      expect(plan.valueColor?.value, AppPalette.warning);
-      final credits = _ring(tester, 'gauge-credits');
+      expect(_color(tester, 'gauge-plan'), AppPalette.warning);
+      final credits = _bar(tester, 'gauge-credits');
       expect(credits.value, closeTo(0.25, 1e-9));
-      expect(credits.valueColor?.value, AppPalette.accent);
+      expect(_color(tester, 'gauge-credits'), AppPalette.accent);
     },
   );
 
@@ -283,9 +286,9 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _board(credits: _credits(over: true)));
-    expect(_ring(tester, 'gauge-credits').value, 1.0);
-    expect(_ring(tester, 'gauge-credits').valueColor?.value, AppPalette.danger);
-    expect(_ring(tester, 'gauge-plan').value, 0.0); // no usage read yet
+    expect(_bar(tester, 'gauge-credits').value, 1.0);
+    expect(_color(tester, 'gauge-credits'), AppPalette.danger);
+    expect(_bar(tester, 'gauge-plan').value, 0.0); // no usage read yet
     await _pump(tester, _board(credits: _credits(enabled: false)));
     final dim = tester.widget<Opacity>(
       find.descendant(
@@ -305,6 +308,6 @@ void main() {
         'seven_day': null,
       },
     );
-    expect(_ring(tester, 'gauge-plan').valueColor?.value, AppPalette.danger);
+    expect(_color(tester, 'gauge-plan'), AppPalette.danger);
   });
 }
