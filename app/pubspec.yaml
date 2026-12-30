@@ -13,7 +13,7 @@ dependencies:
   calendar_handoff:
     git:
       url: https://github.com/kuhyx/utils
-      ref: calendar_handoff-v0.2.0
+      ref: calendar_handoff-v0.3.0
       path: calendar_handoff
   # Firebase session (Google ID token -> refresh token -> ID token) and the
   # keystore-backed credential store.
@@ -32,7 +32,7 @@ dependencies:
   design_system:
     git:
       url: https://github.com/kuhyx/utils
-      ref: design_system-v0.10.0
+      ref: design_system-v0.10.1
       path: design_system
   # Any file for Send to Claude and New task, beside the images (kuhy, 2026-12-22:
   # "attach anything not only images"); flutter.dev's own, the system document picker.
