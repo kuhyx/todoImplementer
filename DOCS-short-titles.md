@@ -9,6 +9,10 @@ Now each card has a name of 8 words at most.
 
 - `title` keeps the full text.
   The card shows it after a click.
+- A card with a session hides the full text.
+  kuhy made this wish on 2026-12-22.
+  The eye button shows the text.
+  The `more` button shows the eye button.
 - `short` keeps the short name (`contracts/common.schema.json`).
   The board drops `short` when `title` has 8 words at most.
 - A repo card takes the name of its live task.
