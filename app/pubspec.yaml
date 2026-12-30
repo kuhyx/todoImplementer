@@ -26,13 +26,13 @@ dependencies:
   crdt_sync_flutter:
     git:
       url: https://github.com/kuhyx/utils
-      ref: crdt_sync_flutter-v0.10.2
+      ref: crdt_sync_flutter-v0.10.3
       path: crdt_sync_flutter
   # The shared palette, spacing and type scale. No local theme to drift from.
   design_system:
     git:
       url: https://github.com/kuhyx/utils
-      ref: design_system-v0.7.6
+      ref: design_system-v0.9.1
       path: design_system
   # Any file for Send to Claude and New task, beside the images (kuhy, 2026-12-22:
   # "attach anything not only images"); flutter.dev's own, the system document picker.
@@ -66,7 +66,7 @@ dependencies:
   rtdb_relay:
     git:
       url: https://github.com/kuhyx/utils
-      ref: rtdb-relay-v0.3.2
+      ref: rtdb-relay-v0.3.3
       path: rtdb_relay/dart
   # This install's device id; the add-task draft's text.
   shared_preferences: 2.5.6
