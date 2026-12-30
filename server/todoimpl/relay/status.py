@@ -2,7 +2,8 @@
 
 The worker sets a cause when it cannot start (no Firebase session, no or wrong crdt-sync password, RTDB down)
 and clears it once it serves. The board shows the cause as `alert` {kind: "relay"} while it is set. NOTIFY
-does the same for a ping the database did not take: DOCS-native-app-relay-wake.md "Notifications".
+does the same for a ping the database did not take: DOCS-native-app-relay-wake.md "Notifications". STUCK does it
+for a node the publisher cannot read (publisher.py).
 """
 
 from __future__ import annotations
@@ -48,3 +49,4 @@ class Status:
 
 STATUS: Final = Status()
 NOTIFY: Final = Status("Phone notifications are off")
+STUCK: Final = Status("The phone shows an old list")

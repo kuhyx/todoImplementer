@@ -201,6 +201,10 @@ class BoardSession {
     this.file,
     this.updated,
     this.started,
+    this.cwd = '',
+    this.resumeCommand = '',
+    this.model,
+    this.sendReason,
   });
 
   /// Parses one `sessions` entry.
@@ -216,6 +220,10 @@ class BoardSession {
     file: strOr(j, 'file'),
     updated: intOr(j, 'updated'),
     started: startedOf(j),
+    cwd: str(j, 'cwd'),
+    resumeCommand: str(j, 'resume_command'),
+    model: strOr(j, 'model'),
+    sendReason: strOr(j, 'send_reason'),
   );
 
   /// The session id (its transcript's uuid).
@@ -251,6 +259,18 @@ class BoardSession {
   /// Epoch seconds of its start, a handoff's first session's; its place in
   /// Running.
   final double? started;
+
+  /// The folder it runs in.
+  final String cwd;
+
+  /// The line that resumes it in a terminal.
+  final String resumeCommand;
+
+  /// The model of its last reply.
+  final String? model;
+
+  /// Why Send cannot act now; null when it can.
+  final String? sendReason;
 }
 
 /// The whole board snapshot.

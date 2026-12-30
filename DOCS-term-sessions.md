@@ -39,5 +39,8 @@ Split out of `DOCS-term.md` (cards as terminal sessions).
   a card (`ui/board/session_card_tile.dart`; `DOCS-priority.md`, "The picked sort").
   A tap turns to its Sessions page and opens the session's sheet there: Send, Move to board, Delete;
   that page's + is New session.
+- The board can know a session before the list does. The app then shows the board's facts.
+- The card of a session that ends its work has a Done button.
+- One tap on it moves the session to Done at once (`model/done_now.dart`).
 - The app's Sessions sheet talks to a session in a board pane, a card's too: its Send is typed into the pane
   (DOCS-sessions-talk.md, Send). A claude in his own terminal is taken over first, and is grey only while it works.

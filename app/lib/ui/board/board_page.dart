@@ -18,6 +18,7 @@ import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
+import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/share_in.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 import 'package:todo_implementer/ui/board/backup_banner.dart';
@@ -59,7 +60,7 @@ class BoardPage extends StatefulWidget {
 
   /// Opens one of his own sessions on the Sessions page (a session card's
   /// tap); null leaves the tile inert.
-  final ValueChanged<String>? onSession;
+  final ValueChanged<BoardSession>? onSession;
 
   /// A card to open once the board is there (the PC page's `#task=<id>`, or a
   /// card or part tapped in Tasks);
@@ -147,7 +148,7 @@ class _BoardPageState extends State<BoardPage> {
     openCard: _open,
   );
 
-  /// Cards whose Done manually tap the PC's board does not show yet.
+  /// Cards and sessions whose Done tap the PC's board does not show yet.
   Set<String> _doneNow = {};
 
   @override
@@ -234,7 +235,7 @@ class _BoardPageState extends State<BoardPage> {
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (card != null) return _open(card, still: true);
     final own = board.sessions.where((s) => sessionAddress(s.id) == at);
-    widget.onSession?.call(own.first.id);
+    widget.onSession?.call(own.first);
   }
 
   void _wanted() {
@@ -254,7 +255,7 @@ class _BoardPageState extends State<BoardPage> {
           .firstOrNull;
       if (card != null) return _open(card, still: true); // it calls `show`
       firstPicture.show();
-      _record(RelayFailed(code: 'no_card', error: 'no card $id on this board'));
+      _record(RelayFailed(code: 'no_card', error: 'missing $id'));
     });
   }
 
@@ -282,6 +283,27 @@ class _BoardPageState extends State<BoardPage> {
     if (out is! RelayFailed || !mounted) return;
     _record(out);
     setState(() => _doneNow = {..._doneNow}..remove(card.id));
+  }
+
+  /// Done on one of his own sessions, as [_doneManually]: the session routes
+  /// say a refusal in a 200 body.
+  Future<void> _sessionDone(BoardSession session) async {
+    unawaited(HapticFeedback.lightImpact());
+    setState(() => _doneNow = {..._doneNow, session.id});
+    const verb = SessionVerb.mark;
+    final sent = await widget.relay.send(
+      verb.kind,
+      sessionBody(verb, [session.id]),
+    );
+    final out = sessionOutcome(sent);
+    final fine = out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued;
+    if (fine || !mounted) return;
+    _record(
+      sent is RelayFailed
+          ? sent
+          : RelayFailed(code: 'disabled', error: out.summary),
+    );
+    setState(() => _doneNow = {..._doneNow}..remove(session.id));
   }
 
   Future<void> _copyErrors() => Clipboard.setData(
@@ -313,7 +335,7 @@ class _BoardPageState extends State<BoardPage> {
   Widget build(BuildContext context) {
     final read = _live.value;
     if (_fresh ?? (read == null ? _wait : null) case final wait?) {
-      return Center(child: LoadProgress(wait, what: 'the board'));
+      return Center(child: LoadProgress(wait, what: 'board'));
     }
     if (read == null) return const SizedBox.shrink();
     _openWanted(read);
@@ -382,6 +404,7 @@ class _BoardPageState extends State<BoardPage> {
               relay: widget.relay,
               onOpen: _open,
               onSession: widget.onSession,
+              onSessionDone: _sessionDone,
             ),
           ),
         ],

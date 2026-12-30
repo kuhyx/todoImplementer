@@ -189,6 +189,10 @@ that fails without it.
 6. **Rate cap.** More than 30 write requests in a minute: `rate_limited` until the minute passes.
 7. **Size caps.** `req` over 256 KB (over `newtask.MAX_BODY` for `new_task` and `task_send`) is `bad_request`; results over 4 MB are
    `too_large`.
+   - A node (`board`, `sessions`) has its own cap: `MAX_NODE` in `relay/bridge.py`.
+   - The PC packs each node.
+   - The board shows a note when a node fails for a minute (`STUCK`).
+   - The phone keeps its old copy then.
 8. **Fail closed.** No password, wrong password or no Firebase session: the worker writes nothing and serves no
    request; the HTTP board keeps working; the board's `alert` names the cause.
 

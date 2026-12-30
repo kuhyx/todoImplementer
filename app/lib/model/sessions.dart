@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:todo_implementer/model/board.dart' show BoardSession;
 import 'package:todo_implementer/model/json.dart';
 
 /// A session's status tag (`$defs/status`), in the server's group order.
@@ -129,6 +130,35 @@ class Session {
       ),
       null => null,
     },
+  );
+
+  /// What the board knows of [card]: its sheet opens on this until the list
+  /// has the session (1d81e680-0: a list behind the board opened nothing).
+  factory ofBoard(BoardSession card) => Session(
+    id: card.id,
+    cwd: card.cwd,
+    project: card.project,
+    title: card.title,
+    status: switch (card.kind) {
+      'working' => SessionStatus.running,
+      'needs' => SessionStatus.needsAction,
+      'done' => SessionStatus.done,
+      _ => SessionStatus.untagged,
+    },
+    done: card.kind == 'done',
+    group: card.kind == 'done' ? 4 : 0,
+    mark: card.kind == 'done' ? SessionMark.tag : SessionMark.open,
+    resumeCommand: card.resumeCommand,
+    moveReason: 'the list of sessions does not have it yet',
+    lastTs: switch (card.updated) {
+      final at? => DateTime.fromMillisecondsSinceEpoch(at * 1000),
+      null => null,
+    },
+    lastAssistant: card.current,
+    model: card.model,
+    device: card.device,
+    sendOk: card.sendReason == null,
+    sendReason: card.sendReason ?? '',
   );
 
   static SessionRef? _ref(Json? j) =>

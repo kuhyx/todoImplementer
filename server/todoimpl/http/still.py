@@ -42,7 +42,8 @@ STATUS_TONE: Final = {  # the class that colors a tile; none is the muted one
     "paused_limit": "d",
     "finished": "g",
 }
-KIND: Final = {"working": ("r", "a"), "needs": ("n", "w")}  # a session's glyph and tone
+KIND: Final = {"working": ("r", "a"), "needs": ("n", "w"), "finished": ("c", "a")}  # a session's glyph and tone
+DONE: Final = "<small class>Done</small>"  # beside the glyph of a session that says it is done: the app's Done button
 PRIORITY: Final = {"urgent": 0, "high": 1, "medium": 2, "normal": 2, "low": 3}
 MONTHS: Final = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()  # in no locale
 LANE: Final = {"kuhy": 0, "board": 1, "app": 2}
@@ -142,7 +143,8 @@ def _tile(tile: Mapping[str, Any]) -> str:
         device = tile.get("device")
         where = DEVICE_GLYPH.get(str(device).split(" ")[0], "m") if device else "t"
         ends = _ends(tile, glyph(where))
-        return box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), glyph(sign) + ends)
+        done = DONE if tile.get("kind") == "finished" else ""
+        return box(tone, f"<a>{title}</a>", str(tile.get("project") or ""), glyph(sign) + done + ends)
     status = str(tile["status"])
     marks = glyph(STATUS_GLYPH.get(status, "c"))
     if family := tile.get("umbrella"):

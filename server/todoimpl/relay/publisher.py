@@ -21,6 +21,7 @@ from todoimpl.http.pack import content_tag, tag_of
 from . import bridge
 from .layout import META, NODES
 from .packs import Packs
+from .status import STUCK
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -38,6 +39,7 @@ INTERVALS: Final = {"board": 1.0, "usage": 10.0, "sessions": 5.0, "merges": 10.0
 IDLE_INTERVALS: Final = {"board": 4.0, "usage": 600.0, "sessions": 600.0, "merges": 600.0}
 WATCHED_S: Final = 600.0  # a phone counts as looking this long after its last request
 TICK: Final = 0.25  # no node is written more often than this
+STUCK_S: Final = 60.0  # a node nobody could read for this long is on the board's banner
 
 
 class Publisher:
@@ -61,6 +63,7 @@ class Publisher:
         self._packs = {name: Packs(name) for name in NODES}
         self._lock = asyncio.Lock()
         self._touched: float | None = None
+        self._failing: dict[str, float] = {}  # node -> since when it cannot be read
 
     def touch(self) -> None:
         """Note a phone's request: every node is on its short interval for the next WATCHED_S."""
@@ -84,11 +87,14 @@ class Publisher:
             reply = await asyncio.to_thread(self._sources[name])
             tag = tag_of(reply) or content_tag(reply.body)
             if self._tags.get(name) == tag:
+                self._reads(name)
                 return False
-            value = await asyncio.to_thread(bridge.data_of, reply)
+            value = await asyncio.to_thread(bridge.data_of, reply, bridge.MAX_NODE)
         except Exception as exc:  # noqa: BLE001 - one failing source must not stop the others
             log.warning("relay: cannot read %s: %s", name, exc)
+            self._stuck(name, exc)
             return False
+        self._reads(name)
         async with self._lock:
             if self._tags.get(name) == tag:  # a refresh that came in meanwhile wrote it
                 return False
@@ -106,6 +112,20 @@ class Publisher:
             if self._on_board is not None:
                 await self._on_board(previous, value)
         return step is not None
+
+    def _stuck(self, name: str, exc: Exception) -> None:
+        """Put a node that fails for STUCK_S on the banner: the phone keeps its old copy and shows no error.
+
+        1d81e680-0: the sessions list was over the limit for 17 hours, so a tap on a newer session did nothing.
+        """
+        now = self._clock()
+        if now - self._failing.setdefault(name, now) >= STUCK_S:
+            STUCK.fail(f"{name}: {exc}")
+
+    def _reads(self, name: str) -> None:
+        self._failing.pop(name, None)
+        if not self._failing:  # also after a restart of the worker, whose new publisher saw no failure
+            STUCK.ok()
 
     async def refresh_all(self) -> None:
         """Read every node now and write the changed ones (the `snapshot_refresh` kind: pull to refresh, app start)."""

@@ -38,12 +38,17 @@ class SessionsPage extends StatefulWidget {
     this.clock = DateTime.now,
     this.queued,
     this.jump,
+    this.known,
     super.key,
   });
 
   /// A session to open (a board session card's tap): the page opens its
-  /// sheet once its list has the session, then clears it.
+  /// sheet once its list has the session or [known] does, then clears it.
   final ValueNotifier<String?>? jump;
+
+  /// What the board knows of a session the list does not have (yet); null
+  /// when it knows nothing.
+  final Session? Function(String id)? known;
 
   /// The outbox as it is now (unsent prompts and new sessions); null when
   /// the relay keeps none.
@@ -103,16 +108,19 @@ class _SessionsPageState extends State<SessionsPage> {
     shown ? _sub?.resume() : _sub?.pause();
   }
 
-  /// Opens the session the board asked for, once the list has it (after
-  /// the frame: the page may be building for the first time).
+  /// Opens the session the board asked for, on the list's row or on what the
+  /// board knows: the sheet turns to the row once the list has it. After the
+  /// frame: the page may be building for the first time.
   void _follow() {
     final id = widget.jump?.value;
     if (id == null) return;
-    final found = _list.value?.sessions.where((x) => x.id == id).firstOrNull;
+    final row = _list.value?.sessions.where((x) => x.id == id).firstOrNull;
+    final found = row ?? widget.known?.call(id);
     if (found == null) return;
-    widget.jump?.value = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _open(found);
+      if (!mounted || widget.jump?.value != id) return;
+      widget.jump?.value = null;
+      _open(found);
     });
   }
 
@@ -232,7 +240,7 @@ class _SessionsPageState extends State<SessionsPage> {
     valueListenable: _list,
     builder: (context, list, _) {
       if (list == null) {
-        return Center(child: LoadProgress(_wait, what: 'the sessions'));
+        return Center(child: LoadProgress(_wait, what: 'sessions'));
       }
       final now = widget.clock();
       final items = visibleSessions(list.sessions, _query, now);

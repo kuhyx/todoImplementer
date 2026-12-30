@@ -123,6 +123,10 @@ void main() {
         },
       ),
     );
+    // it says it is done, and its row is so full that Done's area is under
+    // the file's buttons: they win
+    final area = find.byKey(const ValueKey('session-done-$_sid'));
+    expect(tester.getRect(area).contains(tester.getCenter(_file)), isTrue);
     await tester.tap(_file);
     await tester.pumpAndSettle();
     expect(relay.sent.single.$2, {

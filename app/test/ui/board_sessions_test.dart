@@ -131,7 +131,7 @@ void main() {
         theme: buildDarkTheme(),
         home: Scaffold(
           body: SafeArea(
-            child: BoardPage(relay: relay, onSession: opened.add),
+            child: BoardPage(relay: relay, onSession: (s) => opened.add(s.id)),
           ),
         ),
       ),
@@ -170,7 +170,7 @@ void main() {
         theme: buildDarkTheme(),
         home: Shell(
           jump: jump,
-          board: BoardPage(relay: relay, onSession: (id) => jump.value = id),
+          board: BoardPage(relay: relay, onSession: (s) => jump.value = s.id),
           sessions: SessionsPage(
             feed: feed.feed,
             relay: relay,
@@ -190,6 +190,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sheet-$_id')), findsOneWidget);
     expect(jump.value, isNull);
+  });
+
+  // 1d81e680-0: the phone's list was 17 hours old and had neither of the two
+  // sessions he tapped.
+  testWidgets('a tap opens the sheet when the list lacks the session', (
+    tester,
+  ) async {
+    pixel6a(tester);
+    final relay = FakeRelay();
+    final feed = FakeSessionsFeed();
+    final jump = ValueNotifier<String?>(null);
+    addTearDown(jump.dispose);
+    late BoardSession tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: Shell(
+          jump: jump,
+          board: BoardPage(
+            relay: relay,
+            onSession: (s) {
+              tapped = s;
+              jump.value = s.id;
+            },
+          ),
+          sessions: SessionsPage(
+            feed: feed.feed,
+            relay: relay,
+            clock: () => sessionsNow,
+            jump: jump,
+            known: (id) => Session.ofBoard(tapped),
+          ),
+        ),
+      ),
+    );
+    relay.push(_board());
+    await tester.pumpAndSettle();
+    await tester.tap(_sessionCard());
+    await tester.pump();
+    feed.push([sessionJson(title: 'an older one')]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sheet-$_id')), findsOneWidget);
+    expect(jump.value, isNull);
+  });
+
+  testWidgets('one that says it is done has Done on its tile', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var opened = 0;
+    var done = 0;
+    Future<void> show(String kind) => tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 170, // a phone's tile
+            child: SessionCardTile(
+              session: BoardSession.fromJson(_session(kind: kind)),
+              onOpen: () => opened++,
+              onDone: () => done++,
+            ),
+          ),
+        ),
+      ),
+    );
+    final button = find.byKey(const ValueKey('session-done-$_id'));
+    await show('finished');
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Done'), findsOneWidget);
+    expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+    // the glyph is under the button's area, which takes the tap
+    await tester.tapAt(
+      tester.getCenter(find.byKey(const ValueKey('session-kind-finished'))),
+    );
+    expect((opened, done), (0, 1));
+    await tester.tap(find.text('alpha'));
+    expect((opened, done), (1, 1));
+    for (final kind in ['working', 'needs', 'done']) {
+      await show(kind);
+      expect(button, findsNothing);
+    }
+    semantics.dispose();
   });
 
   testWidgets('behind another tab the sessions page takes no list', (

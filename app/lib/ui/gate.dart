@@ -12,6 +12,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rtdb_relay/rtdb_relay.dart' show SignInOutcome;
 import 'package:todo_implementer/model/board.dart';
+import 'package:todo_implementer/model/sessions.dart' show Session;
 import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/shell/page_frame.dart';
 import 'package:todo_implementer/shell/shell.dart';
@@ -75,6 +76,10 @@ class _AppGateState extends State<AppGate> {
     final page? when page.page == 'sessions' => page.hashValue('session'),
     _ => null,
   });
+
+  /// The session card he tapped last: its sheet opens on it when the list of
+  /// sessions is behind the board.
+  BoardSession? _tile;
 
   /// The card the address names: the board opens its sheet and clears it.
   late final _card = ValueNotifier<String?>(switch (widget.services.page) {
@@ -333,7 +338,12 @@ class _AppGateState extends State<AppGate> {
         shares: s.shares,
         notes: s.notes,
         onGateway: page == null ? null : () => _push(_gateway(), '/gateway'),
-        onSession: sessions == null ? null : (id) => _jump.value = id,
+        onSession: sessions == null
+            ? null
+            : (session) {
+                _tile = session;
+                _jump.value = session.id;
+              },
       ),
       sessions: sessions == null
           ? null
@@ -341,6 +351,10 @@ class _AppGateState extends State<AppGate> {
               feed: sessions,
               relay: s.relay,
               jump: _jump,
+              known: (id) => switch (_tile) {
+                final tile? when tile.id == id => Session.ofBoard(tile),
+                _ => null,
+              },
               queued: switch (s.relay) {
                 final OfflineRelay r => r.queued,
                 _ => null,
@@ -361,8 +375,7 @@ class _AppGateState extends State<AppGate> {
             tooltip: 'signin',
             icon: const Icon(Icons.login),
           ),
-          if (_signInLoad case final load?)
-            LoadProgress(load, what: 'the sign-in'),
+          if (_signInLoad case final load?) LoadProgress(load, what: 'signin'),
           if (_signInError case final e?)
             Icon(
               Icons.error_outline,

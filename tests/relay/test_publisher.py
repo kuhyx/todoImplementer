@@ -14,6 +14,7 @@ from todoimpl.http.routes import Router
 from todoimpl.relay import publisher as publisher_mod
 from todoimpl.relay import worker
 from todoimpl.relay.publisher import Publisher
+from todoimpl.relay.status import STUCK
 
 
 class StopLoopError(Exception):
@@ -126,7 +127,9 @@ def test_a_build_that_differs_only_in_when_it_was_made_is_not_written_or_decoded
     built = [json_reply({"generated_at": at, "sessions": []}) for at in (1.5, 2.5)]
     decoded: list[Reply] = []
     data_of = publisher_mod.bridge.data_of
-    monkeypatch.setattr(publisher_mod.bridge, "data_of", lambda reply: decoded.append(reply) or data_of(reply))
+    monkeypatch.setattr(
+        publisher_mod.bridge, "data_of", lambda reply, limit: decoded.append(reply) or data_of(reply, limit)
+    )
 
     async def go() -> list[bool]:
         db = fake.rtdb()
@@ -139,3 +142,44 @@ def test_a_build_that_differs_only_in_when_it_was_made_is_not_written_or_decoded
 
     assert run(go()) == [True, False]
     assert len(decoded) == 1
+
+
+def test_a_list_over_the_limit_of_an_answer_is_still_published(fake: FakeRtdb) -> None:
+    """1d81e680-0: 3,588 sessions were 4.4 MB, so the phone kept a list from before the sessions he tapped."""
+    rows = [{"id": n, "text": "x" * 1000} for n in range(5000)]
+
+    async def go() -> bool:
+        db = fake.rtdb()
+        pub = Publisher(db, {"sessions": lambda: json_reply({"sessions": rows})})
+        out = await pub.publish("sessions")
+        await db.aclose()
+        return out
+
+    assert run(go())
+    assert len(phone(fake, "sessions")["sessions"]) == 5000
+
+
+def test_a_node_that_cannot_be_read_for_a_minute_is_on_the_banner_until_it_can(fake: FakeRtdb) -> None:
+    clock = [0.0]
+    broken = [True]
+
+    def source() -> Reply:
+        if broken[0]:
+            raise OSError("disk")
+        return json_reply({"sessions": []})
+
+    async def go() -> list[str | None]:
+        db = fake.rtdb()
+        pub = Publisher(db, {"sessions": source}, clock=lambda: clock[0])
+        seen = []
+        for at in (0.0, 59.0, 60.0):
+            clock[0] = at
+            await pub.publish("sessions")
+            seen.append(STUCK.cause)
+        broken[0] = False
+        await pub.publish("sessions")
+        seen.append(STUCK.cause)
+        await db.aclose()
+        return seen
+
+    assert run(go()) == [None, None, "sessions: disk", None]

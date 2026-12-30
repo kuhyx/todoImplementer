@@ -6,7 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
-from todoimpl.relay.status import NOTIFY, STATUS
+from todoimpl.relay.status import NOTIFY, STATUS, STUCK
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -51,10 +51,10 @@ def active_alert(root: Path, now: float) -> dict[str, Any] | None:
     """Return the board's `alert`: the overage alert while its `until` lies ahead, else the relay's cause.
 
     None when none holds. The overage alert wins: it is about money. A relay that fails closed shows its
-    cause, then a notification failure (relay/status.py: STATUS, NOTIFY).
+    cause, then a notification failure, then a list that is stuck (relay/status.py: STATUS, NOTIFY, STUCK).
     """
     found = _read(root / ALERT_FILE)
     until, text = found.get("until"), found.get("text")
     if isinstance(until, int | float) and until > now and isinstance(text, str) and text:
         return {"kind": "overage", "text": text, "until": float(until)}
-    return STATUS.alert(now) or NOTIFY.alert(now)
+    return STATUS.alert(now) or NOTIFY.alert(now) or STUCK.alert(now)

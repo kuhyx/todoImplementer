@@ -72,7 +72,7 @@ def check(page: Page, card: dict[str, str]) -> None:
     page.expect("back from usage", "/", card["title"])
     goto(cdp, "about:blank", 0.2)
     goto(cdp, f"{page.base}/#task=no-such-card", 5)
-    page.expect("dead link", "/#task=no-such-card", "no card no-such-card on this board")
+    page.expect("dead link", "/#task=no-such-card", "missing no-such-card")
 
 
 def main() -> int:

@@ -135,7 +135,7 @@ void main() {
   ) async {
     await _open(tester, FakeBar('/#task=gone'));
     expect(_sheet(tester), isNull);
-    expect(find.text('no card gone on this board'), findsOneWidget);
+    expect(find.text('missing gone'), findsOneWidget);
   });
 
   testWidgets('a tab is in the address and Back returns to the one before', (

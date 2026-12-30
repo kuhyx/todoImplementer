@@ -103,6 +103,76 @@ void main() {
     expect(find.byKey(const Key('board-failure')), findsOneWidget);
   });
 
+  // 1d81e680-0
+  group('Done on the tile of a session that says it is done', () {
+    const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+    final tile = find.byKey(const ValueKey('session-card-$id'));
+    final button = find.byKey(const ValueKey('session-done-$id'));
+
+    Future<FakeRelay> show(WidgetTester tester) async {
+      pixel6a(tester);
+      final relay = FakeRelay();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildDarkTheme(),
+          home: Scaffold(
+            body: SafeArea(child: BoardPage(relay: relay)),
+          ),
+        ),
+      );
+      relay.push(
+        boardJson(
+          [card('b2')],
+          extra: {
+            'sessions': [
+              {
+                'id': id,
+                'column': 'needs_you',
+                'kind': 'finished',
+                'title': 'alpha',
+                'updated': 1,
+              },
+            ],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      return relay;
+    }
+
+    testWidgets('one tap marks it, and it is in Done at once', (tester) async {
+      final relay = await show(tester);
+      relay.gate = Completer<void>(); // the PC has not answered
+      await tester.tap(button);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(relay.acts.single.$1, 'session_mark');
+      expect(relay.acts.single.$2, {
+        'args': {'id': id, 'mark': 'done'},
+      });
+      await tester.tap(find.byKey(const ValueKey('col-done')));
+      await tester.pumpAndSettle();
+      expect(tile, findsOneWidget);
+      expect(button, findsNothing);
+      relay.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(tile, findsOneWidget);
+    });
+
+    testWidgets('a refusal puts it back and says why', (tester) async {
+      final relay = await show(tester);
+      relay.outcomes['session_mark'] = const RelayOk({
+        'ok': false,
+        'refused': true,
+        'summary': 'unknown session',
+      });
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tile, findsOneWidget);
+      expect(button, findsOneWidget);
+      expect(find.text('unknown session'), findsOneWidget);
+    });
+  });
+
   // kuhy, 2026-12-23: a card at work sat in Done, its chat still moving. The
   // server never had it there; a tap it never answered draws just that.
   testWidgets('a tap the PC never answers does not hold the card in Done', (

@@ -2,19 +2,21 @@
 /// 2026-12-22: "clicking done ... requires me to hold it and is not
 /// instant, it should trigger and process within 100ms"): the board draws
 /// a tapped card in Done, as `done_manually`, until a board from the PC
-/// says so itself or the tap fails.
+/// says so itself or the tap fails. The same goes for Done on one of his own
+/// sessions.
 library;
 
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 
-/// [board] with each card in [ids] moved to Done as Done manually leaves it,
-/// done just now: first in Done, which stands by last done.
+/// [board] with each card and session in [ids] moved to Done as Done leaves
+/// it, done just now: first in Done, which stands by last done.
 Board doneNow(Board board, Set<String> ids) {
   if (ids.isEmpty || board.raw.isEmpty) return board;
   final tasks = objs(board.raw, 'tasks');
+  final sessions = objs(board.raw, 'sessions');
   final moved = {
-    for (final t in tasks)
+    for (final t in [...tasks, ...sessions])
       if (ids.contains(str(t, 'id')) && str(t, 'column') != 'done')
         str(t, 'id'): str(t, 'column'),
   };
@@ -35,6 +37,16 @@ Board doneNow(Board board, Set<String> ids) {
             ..['actions'] = const <Object>[]
         else
           t,
+    ]
+    ..['sessions'] = [
+      for (final s in sessions)
+        if (moved.containsKey(str(s, 'id')))
+          Map<String, dynamic>.of(s)
+            ..['column'] = 'done'
+            ..['kind'] = 'done'
+            ..['updated'] = now
+        else
+          s,
     ]
     ..['columns'] = [
       for (final c in objs(board.raw, 'columns'))
@@ -73,4 +85,6 @@ const _cut = 70;
 Set<String> stillPending(Board board, Set<String> ids) => {
   for (final t in board.tasks)
     if (ids.contains(t.id) && t.column != 'done') t.id,
+  for (final s in board.sessions)
+    if (ids.contains(s.id) && s.column != 'done') s.id,
 };

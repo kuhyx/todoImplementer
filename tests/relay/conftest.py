@@ -13,6 +13,7 @@ from rtdb_relay.tests._fake_rtdb import TEST_KEY, FakeRtdb
 from todoimpl.http.app import make_server
 from todoimpl.http.routes import Router
 from todoimpl.relay.layout import LAYOUT
+from todoimpl.relay.status import STUCK
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "http"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -36,6 +37,14 @@ def _scratch_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Sessions and token pages read ~/.claude and the run root: both empty scratch dirs here."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("TODOIMPL_HOME", str(tmp_path / "run"))
+
+
+@pytest.fixture(autouse=True)
+def _no_stuck_node() -> Iterator[None]:
+    """Only a publisher sets STUCK, and only these tests run one: no cause goes on to another test's board."""
+    STUCK.ok()
+    yield
+    STUCK.ok()
 
 
 @pytest.fixture

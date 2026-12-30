@@ -21,14 +21,6 @@ const _tileWidth = 180;
 /// The most tiles in a row of one column, however wide it is.
 const _mostAcross = 8;
 
-/// What a column with no cards says.
-String _nothing(String column) => switch (column) {
-  'needs_you' => 'Nothing waits for you',
-  'running' => 'Nothing runs now',
-  'done' => 'Nothing is done yet',
-  _ => 'Nothing is planned',
-};
-
 /// The cards of the columns on screen.
 class BoardColumns extends StatelessWidget {
   /// Creates the columns.
@@ -41,6 +33,7 @@ class BoardColumns extends StatelessWidget {
     required this.relay,
     required this.onOpen,
     this.onSession,
+    this.onSessionDone,
     super.key,
   });
 
@@ -67,7 +60,10 @@ class BoardColumns extends StatelessWidget {
   final ValueChanged<TaskCard> onOpen;
 
   /// Opens a session on the Sessions page.
-  final ValueChanged<String>? onSession;
+  final ValueChanged<BoardSession>? onSession;
+
+  /// Marks a session that says it is done as done.
+  final ValueChanged<BoardSession>? onSessionDone;
 
   @override
   Widget build(BuildContext context) => switch (active) {
@@ -79,9 +75,10 @@ class BoardColumns extends StatelessWidget {
   Widget _column(BuildContext context, ColumnView v, {int? columns}) =>
       v.total == 0
       ? Center(
-          // words, not a big icon: that one looked like a button
+          // a word, not a big icon: that one looked like a button; the
+          // column's own name is over it
           child: Text(
-            _nothing(v.column.id),
+            'Empty',
             key: const Key('empty-column'),
             style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
           ),
@@ -95,6 +92,7 @@ class BoardColumns extends StatelessWidget {
           onOpen: onOpen,
           relay: relay,
           onSession: onSession,
+          onSessionDone: onSessionDone,
           columns: columns,
         );
 

@@ -249,3 +249,10 @@ def test_a_done_card_says_its_day_or_repo_and_its_status_only_as_a_glyph() -> No
     assert "done manually" not in page
     assert page.count('href="#g-D"') == 3
     assert 'id="g-D"' in page
+
+
+def test_a_session_that_says_it_is_done_shows_the_apps_done() -> None:
+    """1d81e680-0: the word is where the app draws its Done button, so the first frame moves nothing."""
+    page = still.draw(board(card("a"), sessions=(session("b", "needs_you", kind="finished"),)))
+    assert "Done</small>" in page
+    assert "Done</small>" not in still.draw(board(card("a"), sessions=(session("b", "needs_you", kind="needs"),)))

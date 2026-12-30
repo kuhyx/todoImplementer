@@ -22,7 +22,10 @@ if TYPE_CHECKING:
 
     from .kinds import Call
 
-MAX_RESULT: Final = 4 * 1024 * 1024  # guard 7: results over 4 MB are too_large
+MB: Final = 1024 * 1024
+MAX_RESULT: Final = 4 * MB  # guard 7: results over 4 MB are too_large
+# A node goes out deflated to a quarter, then sealed (16/9): this much still fits RTDB's 10 MB string.
+MAX_NODE: Final = 20 * MB
 RETRY: Final = frozenset({"internal", "upstream_unavailable", "conflict"})
 CODE_OF: Final = {status: code for code, status in reversed(STATUS.items())}
 
@@ -57,8 +60,11 @@ def refusal(reply: Reply) -> RequestError:
     return RequestError(code, message, retry=code in RETRY)
 
 
-def data_of(reply: Reply) -> dict[str, Any]:
-    """Return the result data of a 200 Reply: its JSON object without `ok: true`, PNG as base64, text as {text}."""
+def data_of(reply: Reply, limit: int = MAX_RESULT) -> dict[str, Any]:
+    """Return the result data of a 200 Reply: its JSON object without `ok: true`, PNG as base64, text as {text}.
+
+    Data over `limit` is refused as `too_large`.
+    """
     if reply.status != 200:  # noqa: PLR2004 - HTTP OK
         raise refusal(reply)
     if reply.ctype == "image/png":
@@ -76,7 +82,7 @@ def data_of(reply: Reply) -> dict[str, Any]:
         )
     else:
         data = {"text": reply.body.decode("utf-8", "replace")}
-    if len(json.dumps(data, separators=(",", ":"))) > MAX_RESULT:
-        msg = "the answer is over 4 MB"
+    if len(json.dumps(data, separators=(",", ":"))) > limit:
+        msg = f"the answer is over {limit // MB} MB"
         raise RequestError(code="too_large", message=msg)
     return data

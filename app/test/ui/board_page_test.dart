@@ -136,7 +136,7 @@ void main() {
 
     relay.push(boardJson([]));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing waits for you'), findsOneWidget);
+    expect(find.text('Empty'), findsNWidgets(4)); // one under each name
     expect(tester.takeException(), isNull);
   });
 
@@ -258,7 +258,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('col-done')));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing is done yet'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('col-backlog')));
     await tester.enterText(find.byKey(const Key('search')), 'b2');
     await tester.pumpAndSettle();

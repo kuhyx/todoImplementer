@@ -24,12 +24,16 @@ class BoardGrid extends StatelessWidget {
     required this.onOpen,
     this.relay,
     this.onSession,
+    this.onSessionDone,
     this.columns,
     super.key,
   });
 
   /// Opens a session on the Sessions page (null: the tile does nothing).
-  final ValueChanged<String>? onSession;
+  final ValueChanged<BoardSession>? onSession;
+
+  /// Marks a session that says it is done as done (null: no button).
+  final ValueChanged<BoardSession>? onSessionDone;
 
   /// Tiles per row; by the window's width when null.
   final int? columns;
@@ -69,7 +73,10 @@ class BoardGrid extends StatelessWidget {
             key: ValueKey('session-card-${session!.id}'),
             session: session,
             relay: relay,
-            onOpen: () => onSession?.call(session.id),
+            onOpen: () => onSession?.call(session),
+            onDone: onSessionDone == null
+                ? null
+                : () => onSessionDone?.call(session),
           );
         },
       ),

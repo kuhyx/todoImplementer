@@ -2,7 +2,8 @@
 /// own sessions"): its title, its project and a terminal glyph, with the
 /// server's kind as a glyph (working, needs you, finished). Tapping it
 /// opens the session on the Sessions page, where Send, New session, Move
-/// to board and Delete live.
+/// to board and Delete live. One that says it is done has its Done right on
+/// the tile (1d81e680-0: "i would like to click done on them").
 library;
 
 import 'package:design_system/design_system.dart';
@@ -31,9 +32,9 @@ Color sessionKindTone(String kind) => switch (kind) {
 /// Screen-reader name of a session card's kind.
 String sessionKindName(String kind) => switch (kind) {
   'working' => 'working',
-  'needs' => 'needs you',
+  'needs' => 'waiting',
   'done' => 'done',
-  _ => 'says done',
+  _ => 'finished',
 };
 
 /// The grid cell of one session card.
@@ -42,6 +43,7 @@ class SessionCardTile extends StatelessWidget {
   const new({
     required this.session,
     required this.onOpen,
+    this.onDone,
     this.relay,
     super.key,
   });
@@ -52,15 +54,35 @@ class SessionCardTile extends StatelessWidget {
   /// Opens it on the Sessions page.
   final VoidCallback onOpen;
 
+  /// Marks it done; offered while it says it is done.
+  final VoidCallback? onDone;
+
   /// Opens the file it made.
   final BoardRelay? relay;
 
+  /// The finger's area of Done, in the tile's corner: its glyph and word are
+  /// far smaller.
+  static const _doneArea = Size(72, 48);
+
+  /// The room of the two small [FileButtons] in the row.
+  static const _fileButtons = Size(
+    2 * (AppTextSize.body + 2 * AppSpacing.xs),
+    AppTextSize.body,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final tone = context.shade(sessionKindTone(session.kind));
+    final done = session.kind == 'finished' ? onDone : null;
+    final tone = context.shade(
+      done == null ? sessionKindTone(session.kind) : AppPalette.info,
+    );
     final file = MadeFile.ofSession(relay, session);
+    final fileButtons = file == null
+        ? null
+        : FileButtons(file: file, small: true);
+    final fileSpot = LayerLink();
     final asks = session.kind == 'needs' && session.current.isNotEmpty;
-    return Semantics(
+    final tile = Semantics(
       button: true,
       label: [
         'Terminal session',
@@ -125,8 +147,30 @@ class SessionCardTile extends StatelessWidget {
                   size: AppTextSize.body,
                   color: tone,
                 ),
+                if (done != null)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: AppSpacing.xs),
+                      child: Text(
+                        'Done',
+                        softWrap: false,
+                        overflow: TextOverflow.fade,
+                        style: TextStyle(
+                          color: tone,
+                          fontSize: AppTextSize.caption,
+                        ),
+                      ),
+                    ),
+                  ),
                 const Spacer(),
-                if (file != null) FileButtons(file: file, small: true),
+                if (fileButtons != null)
+                  if (done == null)
+                    fileButtons
+                  else
+                    CompositedTransformTarget(
+                      link: fileSpot,
+                      child: SizedBox.fromSize(size: _fileButtons),
+                    ),
                 TileAge(session.updated),
                 if (session.device case final device?)
                   DeviceGlyph(device)
@@ -143,6 +187,37 @@ class SessionCardTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (done == null) return tile;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        tile,
+        Positioned(
+          left: 0,
+          bottom: 0,
+          width: _doneArea.width,
+          height: _doneArea.height,
+          child: AppTap(
+            key: ValueKey('session-done-${session.id}'),
+            label: 'Done',
+            onTap: done,
+            child: const SizedBox.expand(),
+          ),
+        ),
+        // over Done's area: in a full row it reaches them, and a tap on the
+        // file must never mark the session (the tile speaks them already)
+        if (fileButtons != null)
+          Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+              link: fileSpot,
+              showWhenUnlinked: false,
+              child: ExcludeSemantics(child: fileButtons),
+            ),
+          ),
+      ],
     );
   }
 }
