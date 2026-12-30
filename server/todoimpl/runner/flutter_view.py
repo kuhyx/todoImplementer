@@ -27,6 +27,7 @@ from urllib.parse import unquote, urlparse
 VIEW = "flutter-view"
 CONFIG = Path(".dart_tool/package_config.json")
 ENGINE = "bin/cache/artifacts/engine/linux-x64"
+CACHE_UP = 3  # from the tester: linux-x64, engine, artifacts, then `bin/cache`
 TESTERS = "TODOIMPL_TESTER_SHARES"  # set: flutter_testers.py stands in for the tester
 BIND, REC = 4096, 16384  # <sys/mount.h>
 
@@ -94,10 +95,13 @@ class View:
         return Path(unquote(urlparse(self.config["flutterRoot"]).path), ENGINE, "flutter_tester")
 
     def _stand_in(self) -> None:
-        """Put flutter_testers.py where the tester is, which it finds in `engine`."""
+        """Put flutter_testers.py where the tester is, which it finds under `sdk`."""
         tester = self.tester()
-        (self.top / "engine").mkdir()
-        _mount(tester.parent, self.top / "engine", None, BIND)
+        # The real tester, in a folder that lies as deep as the SDK's `bin/cache`: a test finds the SDK's fonts by
+        # walking up from the tester it runs in (`Platform.resolvedExecutable`).
+        cache = self.top / "sdk/bin/cache"
+        cache.mkdir(parents=True)
+        _mount(tester.parents[CACHE_UP], cache, None, BIND | REC)
         stub = self.top / tester.name
         script = Path(__file__).resolve().with_name("flutter_testers.py")
         stub.write_text(f"#!/bin/sh\nexec '{sys.executable}' -IS '{script}' \"$@\"\n", encoding="utf-8")

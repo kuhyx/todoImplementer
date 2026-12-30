@@ -100,7 +100,7 @@ def said(folder: Path, code: int) -> tuple[list[str], list[int]]:
 def main(args: list[str]) -> int:
     """Run the real tester with `args` once per share, side by side."""
     here = Path(__file__).resolve()
-    tester = str(here.with_name("flutter-view") / "engine/flutter_tester")
+    tester = str(here.with_name("flutter-view") / "sdk/bin/cache/artifacts/engine/linux-x64/flutter_tester")
     folder = Path(os.environ[SHARES])
     if MINE.encode() not in Path(args[-1]).read_bytes():
         os.execv(tester, [tester, *args])
