@@ -45,6 +45,39 @@ void main() {
     expect(find.text('0'), findsNothing);
   });
 
+  for (final onCpu in [true, false]) {
+    testWidgets('the wheel ${onCpu ? 'jumps' : 'slides'} a page when Flutter '
+        'draws on the ${onCpu ? 'CPU' : 'GPU'}', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            dialogTheme: DialogThemeData(
+              barrierColor: onCpu ? Colors.transparent : null,
+            ),
+          ),
+          home: MousePager(
+            child: PageView(children: const [Text('0'), Text('1'), Text('2')]),
+          ),
+        ),
+      );
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(find.byType(PageView)));
+      Future<void> wheel() =>
+          tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      await wheel();
+      await wheel(); // one page per turn, however fast the wheel
+      await tester.pump();
+      expect(find.text('0'), onCpu ? findsNothing : findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      await wheel();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+    });
+  }
+
   testWidgets('Ctrl+Enter sends once until it ended', (tester) async {
     var sent = 0;
     final done = Completer<void>();

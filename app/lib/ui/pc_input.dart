@@ -10,6 +10,12 @@ import 'package:material_ui/material_ui.dart';
 
 const _turn = Duration(milliseconds: 200);
 
+/// A browser without WebGL (LibreWolf) draws the whole column again for each
+/// frame of a slide: 0.5 s per page on a 4K screen. There a page turns at once.
+/// The theme of design_system says so: only there a dialog has no dark layer.
+bool _drawsOnCpu(BuildContext context) =>
+    Theme.of(context).dialogTheme.barrierColor == Colors.transparent;
+
 /// Lets a mouse turn the pages of the one sideways pager in [child]: a wheel
 /// step is a page, a drag is a swipe.
 class MousePager extends StatefulWidget {
@@ -53,7 +59,12 @@ class _MousePagerState extends State<MousePager> {
     final to = next.clamp(at.minScrollExtent, at.maxScrollExtent);
     if (to == at.pixels) return;
     _turning = true;
-    await at.animateTo(to, duration: _turn, curve: Curves.easeOut);
+    if (_drawsOnCpu(context)) {
+      at.jumpTo(to);
+      await Future<void>.delayed(_turn);
+    } else {
+      await at.animateTo(to, duration: _turn, curve: Curves.easeOut);
+    }
     _turning = false;
   }
 
