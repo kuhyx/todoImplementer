@@ -51,3 +51,20 @@ def test_the_app_suite_runs_as_four_capped_calls(tmp_path: Path, red: str, ran: 
     assert (done.returncode == 0) == (red == "none")
     want = [line for s in ran for line in ("cap", f"{tmp_path}/app 4 --shard-index {s}")]
     assert log.read_text().splitlines() == want
+
+
+def test_the_hook_before_a_chunk_takes_no_place_in_the_queue(tmp_path: Path) -> None:
+    # `uv run python` queued: a chunk run again after the cap had lost the place of its pytest (2026-12-30).
+    shutil.copy(ROOT / "Makefile", tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "deps_record.py").touch()
+    (tmp_path / "bin").mkdir()
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    log = tmp_path / "log"
+    for tool in ("bin/uv", ".venv/bin/python"):
+        (tmp_path / tool).write_text(f'#!/bin/bash\necho "{Path(tool).name} $*" >>"{log}"\n')
+        (tmp_path / tool).chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}/bin:{os.environ['PATH']}"}
+    make = ["make", "-s", "-C", str(tmp_path), "--eval", "hook: ; @$(DEPS_PTH)", "hook"]
+    subprocess.run(make, env=env, check=True)
+    assert log.read_text().splitlines() == ["uv sync --frozen --inexact -q", "python scripts/deps_record.py"]

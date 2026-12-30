@@ -102,7 +102,10 @@ TESTCAP := uv run --frozen env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 SLOT := $(wildcard $(dir $(shell command -v flutter))../buildlock.sh)
 APPCAP := $(SLOT) env CAP_CPU_PCT=20 CAP_MEM=4G $(CAP)
 # The venv hook that lets every Python a recording test run starts record too (scripts/deps_record.py).
-DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || uv run --frozen python scripts/deps_record.py >/dev/null; }
+# `uv sync` takes no place in the build queue, `uv run python` did: a chunk that met the queue's cap ran again from
+# here, took a new place at the end and lost the one of its pytest, so it never ran (2026-12-30).
+DEPS_PTH := { [[ ! -f scripts/deps_record.py ]] || \
+	{ uv sync --frozen --inexact -q && .venv/bin/python scripts/deps_record.py >/dev/null; }; }
 COV_DIR ?= .
 # A shard records what each test file runs into COV_DIR/deps (nothing for the default COV_DIR, the worktree).
 SHARD_DEPS = $(if $(filter .,$(COV_DIR)),,$(COV_DIR)/deps)
