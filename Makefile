@@ -139,7 +139,7 @@ test-%:
 	@$(UV) pytest tests/$* -q
 
 # The page is the Flutter app (DOCS-native-app.md, "PC page"). The gate runs `web-build` then `web-test`, one after
-# the other, each in its own capped call under 60 s (T2411): 23 s and 29 s at 20 % CPU.
+# the other, each capped call under 60 s (T2411).
 web:
 	@$(MAKE) --no-print-directory web-build
 	@$(MAKE) --no-print-directory web-test
@@ -147,8 +147,13 @@ web:
 web-build:
 	@$(KEY); $(SKIP) || PAGE_CAP="$(APPCAP)" scripts/build_page.sh; $(MARK)
 
+# The app's suite no longer ends inside one 60 s cap (cut 2026-12-30), so it runs as APP_SHARDS calls, each with a
+# slot and a cap of its own.
+APP_SHARDS ?= 4
 web-test:
-	@$(KEY); $(SKIP) || { cd app && $(APPCAP) flutter test --reporter failures-only; cd ..; }; $(MARK)
+	@$(KEY); $(SKIP) || for s in $$(seq 0 $$(($(APP_SHARDS) - 1))); do \
+	(cd app && $(APPCAP) flutter test --reporter failures-only --total-shards $(APP_SHARDS) --shard-index "$$s") || exit 1; \
+	done; $(MARK)
 
 # The kind -> route table both halves of the PC page's link are tested against (relay/kinds.py, http_calls.dart).
 relay-calls:

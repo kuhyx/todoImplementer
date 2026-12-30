@@ -4,6 +4,8 @@
 waited 53 s and was killed after 5 s of work. The lock-taking tool (uv) must come first on the line.
 """
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -29,3 +31,23 @@ def test_t2417_the_heavy_steps_use_the_lock_first_wrappers(target: str) -> None:
     recipe = (ROOT / "Makefile").read_text().split(f"\n{target}:\n", 1)[1].split("\n\n", 1)[0]
     assert "$(TESTCAP)" in recipe
     assert "$(CAP) uv" not in recipe
+
+
+@pytest.mark.parametrize(("red", "ran"), [("none", ["0", "1", "2", "3"]), ("1", ["0", "1"])])
+def test_the_app_suite_runs_as_four_capped_calls(tmp_path: Path, red: str, ran: list[str]) -> None:
+    # One call for the whole suite was cut at 60 s (2026-12-30). A red shard ends the step red.
+    shutil.copy(ROOT / "Makefile", tmp_path)
+    (tmp_path / "app").mkdir()
+    (tmp_path / "bin").mkdir()
+    log = tmp_path / "log"
+    for name, body in {
+        "cap": f'echo cap >>"{log}"; exec "$@"',
+        "flutter": f'echo "$PWD ${{*: -3}}" >>"{log}"; [[ "${{*: -1}}" != "{red}" ]]',
+    }.items():
+        (tmp_path / "bin" / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / "bin" / name).chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}/bin:{os.environ['PATH']}"}
+    done = subprocess.run(["make", "-s", "-C", str(tmp_path), "web-test", "CAP=cap"], env=env, check=False)
+    assert (done.returncode == 0) == (red == "none")
+    want = [line for s in ran for line in ("cap", f"{tmp_path}/app 4 --shard-index {s}")]
+    assert log.read_text().splitlines() == want
