@@ -270,13 +270,17 @@ class Ceiling:
             os.kill(head.pid, signal.SIGUSR1)
         except ProcessLookupError:
             return
-        text = (
-            f"build lock taken back from {head.command}: no CPU, disk or new process for {self.quiet:g} s; "
-            "the next build in the queue runs, this one runs on without the lock"
+        log.warning(
+            "build lock taken back from %s: no CPU, disk or new process for %g s; "
+            "the next build in the queue runs, this one runs on without the lock (ticket %d, pid %d)",
+            head.command,
+            self.quiet,
+            head.seq,
+            head.pid,
         )
-        log.warning("%s (ticket %d, pid %d)", text, head.seq, head.pid)
         card, bus = _card(head, base), getattr(self._sink, "bus", None)
         if card is not None and bus is not None:
+            shown = f"reclaimed: {head.command}, {self.quiet:g} s"
             bus.publish(
-                card, {"type": "activity", "at": time.time(), "kind": "system", "text": text, "tool": None}
+                card, {"type": "activity", "at": time.time(), "kind": "system", "text": shown, "tool": None}
             )

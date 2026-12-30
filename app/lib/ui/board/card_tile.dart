@@ -137,7 +137,7 @@ class _Badges extends StatelessWidget {
     return Row(
       children: [
         if (card.status == 'done_manually')
-          Tooltip(message: 'done manually', child: status)
+          Tooltip(message: 'manual', child: status)
         else
           status,
         if (card.suggested) ...[

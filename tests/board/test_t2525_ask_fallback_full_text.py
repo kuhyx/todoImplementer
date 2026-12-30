@@ -26,7 +26,7 @@ def test_t2525_an_unparsed_question_keeps_its_full_text(tmp_path: Path) -> None:
     assert out["asks"] == [
         {
             "id": "Q1",
-            "title": "Claude asks",
+            "title": "Question",
             "body": f"{LONG}\nThe card keeps its session.",
             "recommendation": "Reopen it in implement.",
             "answer": None,

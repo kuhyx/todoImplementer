@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.db import day_of, ratio
 from todoimpl.tokens_api.registry import panel
-from todoimpl.tokens_api.tools_loops import CAPTION as LOOP_CAPTION
 from todoimpl.tokens_api.tools_loops import loops
+from .captions import TOOLS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -25,14 +25,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 FAILED = ("rejected", "denied", "hook")
-CAPTION = (
-    "Error rate = calls whose result was an error / calls. Result p50 / p95 "
-    "= the median and 95th-percentile result size in tokens (estimated at 4 "
-    "chars/token). rejected = the user said no, denied = a permission rule, "
-    "hook = a hook blocked it. Time-cap kills: calls marked time_cap, and the "
-    "time-cap hook's log (events: killed_* / denied / unmatched); the log has "
-    "no cwd, model or scope, so it shows only when those filters are off. " + LOOP_CAPTION
-)
 
 _CALLS = (
     "SELECT name, family, result_tokens, is_error, error_kind FROM calls WHERE"

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.tokens_api.context_growth_handoffs import handoffs
 from todoimpl.tokens_api.context_growth_stats import bucket, percentiles
 from todoimpl.tokens_api.registry import panel
+from .captions import CONTEXT_GROWTH as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -28,17 +29,6 @@ PER_CHART = 3  # curves per chart (the three-colour categorical palette)
 EDGES = (0, 50_000, 100_000, 150_000, 200_000, 250_000, 300_000)
 LABELS = ("0-50k", "50-100k", "100-150k", "150-200k", "200-250k", "250-300k")
 HIGH, HIGHER = 250_000, 300_000
-CAPTION = (
-    "Context = the call's whole prompt (input + cache write + cache read "
-    "tokens), re-sent on every call. Percentiles are nearest-rank over every "
-    "call in range. Growth curves: the 10 keys (sessions or subagents) with the "
-    "most spend, context by call index, three per chart (curves longer than "
-    "120 calls are sampled every n-th call, n shared within a chart, plus the "
-    "last call). Crossings: keys with a call over 250k; "
-    "'$ over 300k' is the whole cost of those calls. Handoffs: Write calls to a "
-    "path containing 'handoff', prompts mentioning one (usually picking it up) "
-    "and hook marks naming one; handoffs written outside a tool call are missed."
-)
 
 _CALLS = (
     "SELECT key, main_key, context, usd FROM turns WHERE"

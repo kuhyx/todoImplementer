@@ -148,7 +148,7 @@ def comeback(root: Path, card: str, now: float, publish: Callable[[str, dict[str
         write_text(run_dir / status.FILE, json.dumps(term))
         resume(st, run_dir, str(term["session_id"]), KILLED if on else None)
         store.save(run_dir, st)
-    text = "Something killed its terminal session (memory?): resumed" + (" mid-turn" if on else "")
+    text = "⚠ resumed"
     publish(card, {"type": "activity", "at": now, "kind": "system", "text": text, "tool": None})
     return True
 
@@ -189,6 +189,6 @@ def revive(root: Path, publish: Callable[[str, dict[str, Any]], None], now: floa
             log.exception("reviving the terminal session of %s failed", card)
             continue
         back.append(card)
-        text = "The PC restarted: its terminal session resumed" + (" mid-turn" if found[1] else "")
+        text = "⏻ resumed"
         publish(card, {"type": "activity", "at": now, "kind": "system", "text": text, "tool": None})
     return back

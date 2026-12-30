@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.tokens_api.db import ratio
 from todoimpl.tokens_api.registry import panel
 from todoimpl.tokens_api.token_classes_prices import BOOK
+from .captions import OUTPUT as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -23,13 +24,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 MAX_LONGEST = 1000  # replies kept for the "longest" table
-CAPTION = (
-    "Output tokens are exact (billed usage); the thinking / text / tool-call "
-    "split is an estimate: text and tool-call blocks by length (4 chars per "
-    "token), the billed rest is thinking (its text is not in the transcript). "
-    "Output $ = output tokens x the model's list output price; share = that / "
-    "all spend in range. Longest replies: the 1000 calls with most output."
-)
 
 _SPLIT = (
     "SELECT day, SUM(out_think), SUM(out_text), SUM(out_tool) FROM turn_detail"

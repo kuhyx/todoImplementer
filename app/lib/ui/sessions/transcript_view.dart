@@ -77,7 +77,7 @@ class _TranscriptViewState extends State<TranscriptView> {
           null => LoadProgress(
             feed.first,
             key: const Key('transcript-wait'),
-            what: 'the transcript',
+            spoken: 'the transcript',
           ),
         };
         final sent = feed.sent;
@@ -337,7 +337,7 @@ class _OlderState extends State<_Older> {
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: switch (widget.feed.olderLoad) {
-        final load? => LoadProgress(load, what: 'older messages'),
+        final load? => LoadProgress(load, spoken: 'older messages'),
         null => const SizedBox(height: AppSpacing.md),
       },
     ),
@@ -375,10 +375,10 @@ class _WorkingState extends State<_Working> {
     final (:steps, :tool, :since, :whole) = widget.turn;
     final time = loadTime(DateTime.now().difference(since ?? _seen));
     return [
-      'Claude is working',
-      if (steps > 0) whole ? 'step $steps' : 'over $steps steps',
+      if (steps > 0)
+        if (whole) 'step $steps' else 'step $steps+',
       ?tool,
-      whole ? time : 'over $time',
+      if (whole) time else '$time+',
     ].join(', ');
   }
 
@@ -386,10 +386,18 @@ class _WorkingState extends State<_Working> {
   Widget build(BuildContext context) => Padding(
     key: const Key('transcript-working'),
     padding: const EdgeInsets.all(AppSpacing.sm),
-    child: Text(
-      _words,
-      semanticsLabel: spoken['working'],
-      style: Theme.of(context).textTheme.bodySmall,
+    child: Row(
+      children: [
+        const Icon(Icons.hourglass_top, size: AppSpacing.md),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            _words,
+            semanticsLabel: spoken['working'],
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
     ),
   );
 }

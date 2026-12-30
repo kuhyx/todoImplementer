@@ -109,8 +109,7 @@ class OverageGuard(StreamParser):
         now = clock()
         until = reset_of(obj, now)
         text = (
-            f"Overage guard: a plan turn of {card} started spending extra usage (money) and was stopped. "
-            f"Runs are paused until {fmt_when(until, now)}."
+            f"paused: {card} $ → {fmt_when(until, now)}"
         )
         write_until(root, until)
         marks.raise_alert(root, text, until)

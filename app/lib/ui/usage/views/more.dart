@@ -66,8 +66,8 @@ Future<List<UsageBlock>> abView(ViewContext c, String _) async {
   final d = await panel(c, 'ab');
   final build = objOr(d, 'build');
   return [
-    ..._experiment('metrics', 'Judgment agents', d),
-    if (build != null) ..._experiment('build', 'Build agents', build),
+    ..._experiment('metrics', 'Judges', d),
+    if (build != null) ..._experiment('build', 'Builders', build),
   ];
 }
 
@@ -85,7 +85,7 @@ const _dedicated = {
 Future<List<UsageBlock>> moreView(ViewContext c, String _) async {
   final index = await fetch(c, '');
   return [
-    ListBlock(Icons.table_chart_outlined, 'More panels', [
+    ListBlock(Icons.table_chart_outlined, 'More', [
       for (final p in objs(index, 'panels'))
         if (!_dedicated.contains(str(p, 'name')))
           (

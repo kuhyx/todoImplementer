@@ -60,7 +60,7 @@ class _Tile extends StatelessWidget {
       label: [
         tile.label,
         tile.value,
-        ?mark?.$3,
+        if (level != null) levelName(level),
         if (tile.target case final t?) 'target $t',
       ].join(', '),
       excludeSemantics: true,
@@ -140,7 +140,8 @@ class BannerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, _, word) = levelGlyph(block.level);
+    final (icon, _) = levelGlyph(block.level);
+    final word = levelName(block.level);
     return SizedBox(
       height: bannerHeight,
       child: AppCard(

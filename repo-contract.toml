@@ -9,3 +9,19 @@ kind = "tool"
 build = "scripts/build_site_app.sh"
 dist = "app/build/site"
 limits = "No agent runs here: you paste prompts into your own and run the checks yourself. No sessions, usage, pictures, sync or notifications."
+
+[one_word]
+content = [
+  "app/lib/ui/sessions/session_spoken.dart",
+  "app/lib/ui/usage/usage_spoken.dart",
+  "app/demo/main.dart",
+  "app/lib/site/site_sample.dart",
+  "server/todoimpl/prompts/kind.py",
+  "server/todoimpl/errors/ticket.py",
+  "server/todoimpl/prompts/titles.py",
+  "server/todoimpl/tokens_api/captions.py",
+  "server/todoimpl/runner/pistream.py",
+  "server/todoimpl/runner/trimproxy.py",
+  "server/todoimpl/todo_mcp/transport.py",
+]
+reason = "names only the screen reader says, invented cards of the two demo boards, prompts and ticket texts a model reads, titles of the two notes the server writes (matched by title), method notes of the usage API that no screen paints, and error texts between programs that runner/retry.py and the tests match on"

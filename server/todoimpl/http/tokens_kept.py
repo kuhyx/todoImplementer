@@ -164,7 +164,7 @@ class TokensKept:
             status, body = self._handle(*key)
         except Exception:
             logging.getLogger("todoimpl.http").exception("tokens build failed")
-            status, body = 500, {"error": {"code": "internal", "message": "internal error"}}
+            status, body = 500, {"error": {"code": "internal", "message": "internal"}}
         entry = _Entry(stamp, began, int(status), body)
         with self._cond:
             self._running.discard(key)

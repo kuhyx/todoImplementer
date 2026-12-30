@@ -61,7 +61,7 @@ def test_surfaces_start_end_and_cost(store: Path) -> None:
 def test_series_steps_from_the_seed_to_the_range_end(store: Path) -> None:
     payload = prefix("from=2026-09-28")
     files, audit = payload["series"]
-    assert files["label"] == "always-loaded files"
+    assert files["label"] == "files"
     points = [(p["day"], p["tokens"]) for p in files["points"]]
     assert points == [("2026-09-28", 700), ("2026-09-30", 700)]
     assert [(p["day"], p["tokens"]) for p in audit["points"]] == [("2026-09-29", 5000)]

@@ -161,7 +161,7 @@ def _verdict(run_dir: Path, stem: str, done: dict[str, Any]) -> tuple[str, str |
     """Return (ended or failed, reason) from the exit record and the stream's last result event."""
     result = last_result(sibling(run_dir, stem, STREAM_SUFFIX))
     if result is not None and result.get("is_error"):
-        text = result.get("result") or result.get("subtype") or "the turn ended in an error"
+        text = result.get("result") or result.get("subtype") or "failed"
         return FAILED, str(text).strip()[:REASON_CHARS]
     code = done.get("code")
     if code == 0 or (result is not None and code is None):

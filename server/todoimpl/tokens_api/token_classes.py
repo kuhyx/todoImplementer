@@ -17,6 +17,7 @@ from todoimpl.tokens_api import token_classes_waste as tw
 from todoimpl.tokens_api.db import ratio
 from todoimpl.tokens_api.registry import panel
 from todoimpl.tokens_api.token_classes_prices import BOOK
+from .captions import TOKEN_CLASSES as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -25,18 +26,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 CLASSES = ("input", "cw_5m", "cw_1h", "unsplit", "cache_read", "output")
-CAPTION = (
-    "Tokens per class from each call's usage; dollars = tokens x token_audit's "
-    "list price for the call's model (5m write = 1.25x input, 1h = 2x; writes "
-    "with no 1h/5m split are 'unsplit' and priced as 5m). Hit ratio = cache "
-    "read / (cache read + cache write + input). Waste = a cache write whose key "
-    "made no further call within 1 h (the longest TTL), so its prefix was never "
-    "re-read; writes in the range's last hour are pending, not waste; a floor, "
-    "since 5m writes re-used after 5-60 min are not counted. Cold start = a "
-    "call with no cache read but a cache write (its whole cost). Compaction "
-    "cost is an estimate: the summary call is not in the transcript, so it is "
-    "preTokens x cache-read price + postTokens x output price."
-)
 
 _TURNS = (
     "SELECT day, model, SUM(input), SUM(cache_write), SUM(cache_read),"

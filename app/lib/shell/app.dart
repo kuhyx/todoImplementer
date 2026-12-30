@@ -68,7 +68,10 @@ class TodoImplementerApp extends StatelessWidget {
                 final s? => AppGate(services: s, address: address),
                 null => Scaffold(
                   body: Center(
-                    child: LoadProgress(start ?? LoadSteps(), what: 'the app'),
+                    child: LoadProgress(
+                      start ?? LoadSteps(),
+                      spoken: 'the app',
+                    ),
                   ),
                 ),
               },

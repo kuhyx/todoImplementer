@@ -67,7 +67,7 @@ class Credits:
 
     enabled: bool = False
     state: str = "off"
-    text: str = "Free API credits fallback is off: runs wait for the plan limit."
+    text: str = "off"
     route: str | None = None
     period_start: float = 0.0
     week: int = 1

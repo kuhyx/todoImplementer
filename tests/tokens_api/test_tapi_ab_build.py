@@ -19,7 +19,7 @@ BUILD = {
     "arms": {"sonnet": {"n": 4}, "opus": {"n": 3}},
     "diffs": {},
     "unjoined": 1,
-    "banner": {"level": "grey", "text": "A/B build agents: collecting (n=3)"},
+    "banner": {"level": "grey", "text": "build: n=3"},
 }
 
 
@@ -40,14 +40,14 @@ def test_ab_panel_carries_the_build_experiment(store: Path) -> None:
         conn.commit()
     build = _panel("ab")["build"]
     assert build["arms"]["sonnet"]["n"] == 4
-    assert build["banner"]["text"].startswith("A/B build agents")
+    assert build["banner"]["text"].startswith("build: n=")
     assert build["metrics"]
 
 
 def test_ab_panel_build_collecting_when_absent(store: Path) -> None:
     build = _panel("ab")["build"]
     assert build["arms"] == {}
-    assert build["banner"]["text"] == "A/B build agents: collecting (n=0)"
+    assert build["banner"]["text"] == "build: n=0"
 
 
 def test_routing_counts_build_log_separately(store: Path, sysroot: Path) -> None:

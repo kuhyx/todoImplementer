@@ -13,19 +13,13 @@ import re
 from typing import Any
 
 from todoimpl.tokens_api import paths
+from .captions import HOOKS_BUDGET as CAPTION
 
 RESULT = ".claude/state/hook_budget_result.txt"
 # "   0.06s    1.5s  ok    Stop              python3 /home/.../evidence..."
 _LINE = re.compile(
     r"^\s*(?P<time>\d+(?:\.\d+)?)s\s+(?P<budget>\d+(?:\.\d+)?)s\s+"
     r"(?P<status>\S+)\s+(?P<event>\S+)\s+(?P<command>.+?)\s*$"
-)
-CAPTION = (
-    "Last run of the hook budget gate (hook_budget.py, re-run when "
-    "settings.json changes or weekly): each configured hook timed once on a "
-    "synthetic input against its event's budget. A snapshot, not history: "
-    "the date, cwd, model and scope filters do not apply. Commands are cut "
-    "at ~40 characters by the gate itself."
 )
 
 

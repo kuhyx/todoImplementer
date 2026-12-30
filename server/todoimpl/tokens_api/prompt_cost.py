@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import db
 from todoimpl.tokens_api.registry import panel
+from .captions import PROMPT_COST as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -39,15 +40,6 @@ EDGES = [low for low, _ in BUCKETS]
 FILTERED_BY = (
     "date range on the prompt's time; cwd, model and scope on its session's"
     " API calls (any match); the scope also picks the cost side"
-)
-CAPTION = (
-    "USD per user prompt = the main thread's spend until the next prompt"
-    " (usd_own) plus the subagents it spawned (usd_sub); scope main shows"
-    " usd_own, sub shows usd_sub (only prompts that spawned subagents), all"
-    " shows both. A prompt is in when its session has any API call matching"
-    " cwd/model/scope -- its cost is not split by model, so a model filter"
-    " picks prompts, not dollars. Compaction and hook bounces count toward"
-    " the prompt they happened under."
 )
 
 _SESSIONS = (

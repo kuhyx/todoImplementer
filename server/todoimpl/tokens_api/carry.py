@@ -15,6 +15,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.registry import panel
+from .captions import CARRY as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -25,14 +26,6 @@ TOP = 25  # rows each table shows by default (t.<table>.limit=0: all)
 MAX_FAMILIES = 1000
 CONTEXT_READS = frozenset({"Read:memory", "Read:rules", "Read:claude-md", "Read:skill", "Read:claude"})
 WEB = frozenset({"WebFetch", "WebSearch"})
-CAPTION = (
-    "Carry cost = creation (the chunk's tokens x the cache-write price of the "
-    "call that first sends it) + its tokens x every later API call of the same "
-    "session until a compaction x the cache-read price. It is the share of "
-    "later calls' cache-read bill the chunk caused, so it is part of the spend, "
-    "not added to it. Token counts are estimates (4 chars/token; images "
-    "~2.6k each)."
-)
 
 _FAMILIES = (
     "SELECT family, COUNT(*), SUM(result_tokens), SUM(create_usd),"

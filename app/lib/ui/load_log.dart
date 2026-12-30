@@ -92,7 +92,7 @@ class LoadLog extends StatelessWidget {
         children: [
           Icon(runs ? Icons.more_horiz : Icons.check, size: 16),
           Expanded(
-            child: Text([step.words, if (runs) ?track.phase?.words].join(': ')),
+            child: Text((runs ? track.phase?.words : null) ?? step.words),
           ),
           Text(
             [

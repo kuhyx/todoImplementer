@@ -339,7 +339,7 @@ class _BoardPageState extends State<BoardPage> {
   Widget build(BuildContext context) {
     final read = _live.value;
     if (_fresh ?? (read == null ? _wait : null) case final wait?) {
-      return Center(child: LoadProgress(wait, what: 'board'));
+      return Center(child: LoadProgress(wait, spoken: 'board'));
     }
     if (read == null) return const SizedBox.shrink();
     _openWanted(read);

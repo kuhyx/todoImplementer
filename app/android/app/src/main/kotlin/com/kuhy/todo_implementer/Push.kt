@@ -79,7 +79,7 @@ object Push {
             .mapNotNull { (key, glyph) -> data[key]?.toIntOrNull()?.takeIf { it > 0 }?.let { glyph to it } }
         if (counts.isEmpty()) return clear(context)
         manager(context).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Needs you, finished", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, "Cards", NotificationManager.IMPORTANCE_HIGH),
         )
         val open = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_MAIN)

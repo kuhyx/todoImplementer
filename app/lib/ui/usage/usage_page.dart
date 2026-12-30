@@ -285,7 +285,7 @@ class _UsagePageState extends State<UsagePage> {
         return UsageError(error: e, retry: _reload);
       }
       return Center(
-        child: LoadProgress(_wait, what: viewGlyphs[_route.view]!.$2),
+        child: LoadProgress(_wait, spoken: viewGlyphs[_route.view]!.$2),
       );
     }
     return BlockPager(

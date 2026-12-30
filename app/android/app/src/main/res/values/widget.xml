@@ -8,5 +8,5 @@
     <color name="widget_text">#ECEAE9</color>
     <color name="widget_muted">#AAA09A</color>
     <color name="widget_accent">#B8862E</color>
-    <string name="widget_says">What runs, what needs you, what is done</string>
+    <string name="widget_says">Board</string>
 </resources>

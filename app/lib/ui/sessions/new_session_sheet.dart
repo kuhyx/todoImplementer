@@ -203,7 +203,8 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
                 ),
               ),
             ),
-            if (_load case final load?) LoadProgress(load, what: 'the session'),
+            if (_load case final load?)
+              LoadProgress(load, spoken: 'the session'),
             ImageStrip(attach: _images, prefix: 'ns', trailing: _send(ok)),
           ],
         ),

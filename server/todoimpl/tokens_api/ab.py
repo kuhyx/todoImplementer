@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 
     from todoimpl.tokens_api.db import Filters
 
-COLLECTING = {"level": "grey", "text": "A/B judgment agents: collecting (n=0)"}
-BUILD_COLLECTING = {"level": "grey", "text": "A/B build agents: collecting (n=0)"}
+COLLECTING = {"level": "grey", "text": "judgment: n=0"}
+BUILD_COLLECTING = {"level": "grey", "text": "build: n=0"}
 
 
 def payload(conn: sqlite3.Connection) -> dict[str, Any]:

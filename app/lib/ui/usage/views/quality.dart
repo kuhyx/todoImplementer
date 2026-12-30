@@ -67,12 +67,12 @@ Future<List<UsageBlock>> anomaliesView(ViewContext c, String _) async {
   final spikes = objs(d, 'spikes');
   final bad = numOf(t, 'spikes') + numOf(t, 'loops') > 0;
   return [
-    BannerBlock(bad ? Level.red : Level.green, str(d, 'caption')),
+    BannerBlock(bad ? Level.red : Level.green, bad ? 'spikes' : 'ok'),
     TilesBlock([
-      UsageTile(Icons.show_chart, 'Spike days', plain(at(t, 'spikes'))),
+      UsageTile(Icons.show_chart, 'Spikes', plain(at(t, 'spikes'))),
       UsageTile(
         Icons.attach_money,
-        'Expensive sessions',
+        'Costliest',
         '${plain(at(t, 'expensive'))} · ${usd(at(t, 'expensive_usd'))}',
       ),
       UsageTile(Icons.repeat, 'Loops', plain(at(t, 'loops'))),
@@ -98,7 +98,7 @@ Future<List<UsageBlock>> anomaliesView(ViewContext c, String _) async {
       fmt: usd,
     ),
     rank(
-      'Spend by category',
+      'Categories',
       Icons.category_outlined,
       [
         for (final r in objs(d, 'category_totals'))
@@ -109,7 +109,7 @@ Future<List<UsageBlock>> anomaliesView(ViewContext c, String _) async {
     ),
     TableBlock(
       id: 'spikes',
-      semantics: 'Spike days',
+      semantics: 'Spikes',
       icon: Icons.show_chart,
       rows: spikes,
       columns: [
@@ -121,7 +121,7 @@ Future<List<UsageBlock>> anomaliesView(ViewContext c, String _) async {
     ),
     TableBlock(
       id: 'expensive',
-      semantics: 'Expensive sessions',
+      semantics: 'Costliest',
       icon: Icons.attach_money,
       rows: objs(d, 'expensive'),
       columns: [

@@ -135,12 +135,7 @@ class _GatewayPageState extends State<GatewayPage> {
     }
     if (!mounted) return;
     if (key == null || key.isEmpty || key.contains(RegExp(r'\s'))) {
-      setState(
-        () => _outcomes[id] = (
-          ok: false,
-          text: 'No key read from the clipboard: paste it into the field',
-        ),
-      );
+      setState(() => _outcomes[id] = (ok: false, text: 'empty'));
       return;
     }
     await _send(id, 'key', {'key': key});

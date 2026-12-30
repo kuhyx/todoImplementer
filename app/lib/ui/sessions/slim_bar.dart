@@ -17,7 +17,7 @@ class MoreButton extends StatelessWidget {
     required this.prefix,
     required this.open,
     required this.onTap,
-    this.alert = '',
+    this.spoken = '',
     super.key,
   });
 
@@ -31,11 +31,11 @@ class MoreButton extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Why the dot shows; empty for none.
-  final String alert;
+  final String spoken;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: alert.isEmpty ? 'more actions' : 'more actions: $alert',
+    label: spoken.isEmpty ? 'more actions' : 'more actions: $spoken',
     button: true,
     expanded: open,
     excludeSemantics: true,
@@ -44,7 +44,7 @@ class MoreButton extends StatelessWidget {
       tooltip: 'more',
       onPressed: onTap,
       icon: Badge(
-        isLabelVisible: alert.isNotEmpty && !open,
+        isLabelVisible: spoken.isNotEmpty && !open,
         child: Icon(open ? Icons.expand_more : Icons.more_vert),
       ),
     ),

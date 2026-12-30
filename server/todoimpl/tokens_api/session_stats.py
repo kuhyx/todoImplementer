@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.db import ratio
 from todoimpl.tokens_api.registry import panel
+from .captions import SESSION_STATS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -54,13 +55,6 @@ PROMPT_BUCKETS = (
     ("51+", float("inf")),
 )
 INTERRUPT_BUCKETS = (("0", 1), ("1", 2), ("2", 3), ("3-5", 6), ("6+", float("inf")))
-CAPTION = (
-    "A session = one main transcript plus its subagents (as far as the scope "
-    "filter keeps them). Call position: the n-th API call of its own "
-    "transcript (a subagent counts from 1), numbered before the filters, so a "
-    "model filter does not renumber. Prompts = typed user turns. Concurrent = "
-    "most sessions with a call in the same 10-minute window that day."
-)
 
 _TURNS = (
     "SELECT main_key, ts, day, usd FROM turns WHERE"

@@ -102,7 +102,7 @@ void main() {
     await _tab(tester, 'anomalies');
     await tester.tap(find.byIcon(Icons.warning_amber).last);
     await tester.pumpAndSettle();
-    expect(find.text('two spikes'), findsOneWidget);
+    expect(find.text('spikes'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     for (var i = 0; i < 8 && find.text('big').evaluate().isEmpty; i++) {

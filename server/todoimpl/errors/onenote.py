@@ -44,6 +44,8 @@ from todoimpl.todo_mcp.compact import CLOSED_KEEP, keep_line, trim_ticket
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
 
+from todoimpl.prompts.titles import NOLIMIT_RED
+
 from . import route
 from .marks import signatures
 
@@ -56,7 +58,7 @@ if TYPE_CHECKING:
     from .ports import Tasks
 
 log = logging.getLogger("todoimpl.errors")
-TITLE = "Fix nolimit.red: the no-limit runner's red steps"
+TITLE = NOLIMIT_RED
 MARKER = "Nolimit: all"
 FILE = "nolimit-note.json"  # in the run root: {"id": <note id8>} of the one note
 READ_BACK = (1.0, 2.0, 4.0, None)  # seconds between reads of a new note (live, 2026-11-29: not there at once)

@@ -52,7 +52,7 @@ class SiteShell extends StatelessWidget {
                 ),
               ),
             ),
-            null => Center(child: LoadProgress(_load, what: 'the demo')),
+            null => Center(child: LoadProgress(_load, spoken: 'the demo')),
           },
         ),
       ),

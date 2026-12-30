@@ -13,7 +13,7 @@ from todoimpl.runner.stream import last_tag_match
 
 MARK = "❓"
 VARIATION = "\ufe0f"  # the emoji form of ❓
-TITLE = "Claude asks"
+TITLE = "Question"
 
 
 def _paragraphs(text: str) -> list[str]:

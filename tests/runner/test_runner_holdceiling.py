@@ -104,9 +104,7 @@ def test_t2166_an_idle_holder_hands_the_lock_on_and_its_card_hears_it(
     assert card == "card-a"
     assert event["type"] == "activity"
     assert event["kind"] == "system"
-    assert event["text"].startswith(
-        "build lock taken back from cmake A: no CPU, disk or new process for 0.6 s"
-    )
+    assert event["text"] == "reclaimed: cmake A, 0.6 s"
     assert (buildlock.root() / buildlock.HOLDER).read_text() == ""
 
 

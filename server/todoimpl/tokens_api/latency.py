@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.tokens_api.context_growth_stats import bucket, percentiles
 from todoimpl.tokens_api.model_group import group_of
 from todoimpl.tokens_api.registry import panel
+from .captions import LATENCY as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -29,14 +30,6 @@ TOP = 25
 QS = (0.5, 0.9, 0.99)
 THINK_EDGES = (0, 10, 30, 60, 300, 900, 3600, 14400)
 THINK_LABELS = ("<10s", "10-30s", "30s-1m", "1-5m", "5-15m", "15m-1h", "1-4h", "4h+")
-CAPTION = (
-    "Model latency = time from the previous transcript record to the reply's "
-    "first record (about time to first token plus harness overhead; calls with "
-    "no previous record are left out). Tool time = tool result time - tool call "
-    "time, so it includes waiting on a permission prompt. Think time = the gap "
-    "from a reply's last API call to the next user prompt of the same main "
-    "session; it includes idle breaks. Percentiles are nearest-rank."
-)
 
 _LATENCY = (
     "SELECT day, model, latency_s FROM turn_detail WHERE latency_s > 0 AND"

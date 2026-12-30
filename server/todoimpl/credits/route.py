@@ -22,7 +22,7 @@ PLAN = "plan"
 CREDITS = "credits"
 READY_TEXT = "Turns run on free API credits, paced by week (model {model})."
 CAPPED_TEXT = "Free API credits are at this week's cap."
-OFF_TEXT = "Free API credits fallback is off: runs wait for the plan limit."
+OFF_TEXT = "off"
 OFF_BOARD_TEXT = "credits off: {reason}, {when}"
 EXHAUSTED_TEXT = "Free API credits exhausted: runs wait until the plan limit resets."
 

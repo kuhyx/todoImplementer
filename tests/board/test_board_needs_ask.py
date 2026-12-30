@@ -109,7 +109,7 @@ def test_t1835_checks_failed_and_run_failed_name_what_failed() -> None:
     red = run(stage="failed", checks={"passed": False, "results": rows})
     assert needs(red).text == "Checks are still red after the fix attempts: make test (exit 2)"
     stopped = needs(run(stage="failed", checks={"passed": True}))
-    assert stopped.text == "The run stopped in stage failed without an error message: open Activity"
+    assert stopped.text == "stopped: failed"
 
 
 def test_t1835_every_kind_avoids_the_generic_lines() -> None:

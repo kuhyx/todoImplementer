@@ -30,7 +30,7 @@ class OverrideButton extends StatelessWidget {
   Widget build(BuildContext context) =>
       (value.isOn ? IconButton.filled : IconButton.new)(
         key: const Key('override'),
-        tooltip: value.isOn ? 'default model: changed' : 'default model',
+        tooltip: value.isOn ? 'changed' : 'model',
         isSelected: value.isOn,
         icon: const Icon(Icons.auto_mode),
         onPressed: () => showModalBottomSheet<void>(
@@ -105,7 +105,7 @@ class _OverrideSheetState extends State<OverrideSheet> {
                 for (final h in overrideHours)
                   ChoiceChip(
                     key: ValueKey('override-hours-${h ?? 'none'}'),
-                    tooltip: h == null ? 'until turned off' : _long(h),
+                    tooltip: h == null ? 'forever' : _long(h),
                     label: h == null
                         ? const Icon(Icons.all_inclusive, size: 18)
                         : Text(h < 48 ? '$h h' : '${h ~/ 24} d'),
@@ -119,7 +119,7 @@ class _OverrideSheetState extends State<OverrideSheet> {
                 if (on.isOn) ...[
                   IconButton(
                     key: const Key('override-off'),
-                    tooltip: 'back to the usual default',
+                    tooltip: 'reset',
                     icon: const Icon(Icons.restart_alt),
                     onPressed: () => _send(usualChoice, usualChoice, null),
                   ),
@@ -157,7 +157,7 @@ class _OverrideSheetState extends State<OverrideSheet> {
   ) => [
     ChoiceChip(
       key: ValueKey('override-$half-$usualChoice'),
-      tooltip: 'as usual',
+      tooltip: 'usual',
       label: const Icon(Icons.auto_mode, size: 18),
       selected: picked == usualChoice,
       onSelected: (_) => setState(() => pick(usualChoice)),

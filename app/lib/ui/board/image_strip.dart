@@ -88,18 +88,18 @@ typedef PageFiles = void Function() Function(
 PageFiles pageFiles = listenPageFiles;
 
 /// Glyph and screen-reader reason of a refusal.
-(IconData, String) problemGlyph(ImageProblem p) => switch (p) {
+(IconData, {String spoken}) problemGlyph(ImageProblem p) => switch (p) {
   ImageProblem.type => (
     Icons.broken_image_outlined,
-    'Not a PNG, JPEG, WebP or GIF image',
+    spoken: 'Not a PNG, JPEG, WebP or GIF image',
   ),
   ImageProblem.size => (
     Icons.photo_size_select_large,
-    'Too large for this message, even shrunk',
+    spoken: 'Too large for this message, even shrunk',
   ),
   ImageProblem.unavailable => (
     Icons.no_photography_outlined,
-    'The picker or camera gave no image',
+    spoken: 'The picker or camera gave no image',
   ),
 };
 
@@ -255,7 +255,7 @@ class _ImageStripState extends State<ImageStrip> {
       problemGlyph(problem).$1,
       key: Key('${widget.prefix}-image-problem'),
       color: AppPalette.danger,
-      semanticLabel: problemGlyph(problem).$2,
+      semanticLabel: problemGlyph(problem).spoken,
     );
   }
 

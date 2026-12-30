@@ -20,19 +20,19 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
   final weekly = objs(d, 'weekly');
   final prompts = objs(d, 'prompts');
   const shares = [
-    ('sub_share', 'Subagents share of spend', Icons.smart_toy_outlined),
-    ('opus_share', 'Opus share of spend', Icons.auto_awesome),
-    ('over_share', 'Over budget share of spend', Icons.trending_up),
-    ('home_share', 'Home dir share of spend', Icons.home_outlined),
+    ('sub_share', 'Subagents', Icons.smart_toy_outlined),
+    ('opus_share', 'Opus', Icons.auto_awesome),
+    ('over_share', 'Overrun', Icons.trending_up),
+    ('home_share', 'Home', Icons.home_outlined),
   ];
   return [
     TilesBlock([
       UsageTile(Icons.attach_money, 'Spend', usd(at(t, 'usd'))),
-      UsageTile(Icons.today, 'Per day', usd(at(t, 'usd_per_day'))),
+      UsageTile(Icons.today, r'$/day', usd(at(t, 'usd_per_day'))),
       UsageTile(Icons.call_made, 'Calls', compact(at(t, 'calls'))),
       UsageTile(
         Icons.price_change_outlined,
-        'Per call',
+        r'$/call',
         usd(at(t, 'usd_per_call')),
       ),
       UsageTile(Icons.terminal, 'Sessions', compact(at(t, 'sessions'))),
@@ -44,7 +44,7 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
     ]),
     chart(
       ChartKind.bar,
-      'Spend per day',
+      r'$/day',
       Icons.calendar_today,
       days,
       column(daily, 'usd'),
@@ -52,7 +52,7 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
     ),
     chart(
       ChartKind.line,
-      'Calls per day',
+      'Calls/day',
       Icons.call_made,
       days,
       column(daily, 'calls'),
@@ -61,7 +61,7 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
     ),
     chart(
       ChartKind.bar,
-      'Spend per week',
+      r'$/week',
       Icons.date_range,
       [for (final r in weekly) str(r, 'week')],
       column(weekly, 'usd'),
@@ -69,7 +69,7 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
     ),
     chart(
       ChartKind.line,
-      'Prompts per day',
+      'Prompts/day',
       Icons.chat_bubble_outline,
       [for (final r in prompts) dayLabel(str(r, 'day'))],
       column(prompts, 'prompts'),
@@ -98,8 +98,8 @@ Future<List<UsageBlock>> overviewView(ViewContext c, String _) async {
         Col.money('usd_per_call', 'USD / call'),
         Col.pct('sub_share', 'Subagents'),
         Col.pct('opus_share', 'Opus'),
-        Col.pct('over_share', 'Over budget'),
-        Col.pct('home_share', 'Home dir'),
+        Col.pct('over_share', 'Overrun'),
+        Col.pct('home_share', 'Home'),
       ],
     ),
   ];
@@ -134,7 +134,7 @@ Future<List<UsageBlock>> sessionsView(ViewContext c, String _) async {
         '${partial ? matched : rows.length}',
       ),
       UsageTile(Icons.attach_money, 'Spend', sum('usd')),
-      UsageTile(Icons.smart_toy_outlined, 'Subagent spend', sum('usd_sub')),
+      UsageTile(Icons.smart_toy_outlined, 'Subagents', sum('usd_sub')),
     ]),
     TableBlock(
       id: 'sessions',
@@ -146,7 +146,7 @@ Future<List<UsageBlock>> sessionsView(ViewContext c, String _) async {
       columns: [
         Col.link('title', 'Title', _session),
         Col.money('usd', 'USD'),
-        Col.when('last_ts', 'Last active'),
+        Col.when('last_ts', 'Active'),
         Col.text('cwd', 'Directory'),
         Col.money('usd_main', 'Main'),
         Col.money('usd_sub', 'Subagents'),

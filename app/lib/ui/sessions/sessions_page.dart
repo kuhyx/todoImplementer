@@ -244,7 +244,7 @@ class _SessionsPageState extends State<SessionsPage> {
     valueListenable: _list,
     builder: (context, list, _) {
       if (list == null) {
-        return Center(child: LoadProgress(_wait, what: 'sessions'));
+        return Center(child: LoadProgress(_wait, spoken: 'sessions'));
       }
       final now = widget.clock();
       final items = visibleSessions(list.sessions, _query, now);

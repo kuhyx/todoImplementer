@@ -70,9 +70,13 @@ def _judge(verdict: Verdict, expires: date | None, today: date) -> KeyStatus:
 def board_field(current: KeyStatus) -> dict[str, Any]:
     """Return the `api_key` object of /api/board: the server words the banner, the page only shows it."""
     level = LEVELS[current.state]
-    text = f"Claude API key {current.state.replace('_', ' ')}: {current.detail}"
+    text = "unchecked" if current.state == "check_failed" else current.state
+    if current.state == "check_failed":
+        text += f": {current.detail.partition(': ')[2]}"
+    elif current.expires:
+        text += f": {current.expires}"
     if level != "ok":
-        text += f". Run {ROTATE_COMMAND}"
+        text += f" → {ROTATE_COMMAND}"
     return {
         "state": current.state,
         "level": level,

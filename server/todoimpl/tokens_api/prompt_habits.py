@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.db import home, ratio
 from todoimpl.tokens_api.registry import panel
+from .captions import PROMPT_HABITS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -29,15 +30,6 @@ LENGTH_BUCKETS = (
     ("51-100", 101),
     ("101-119", STORED_CHARS),
     ("120 (truncated)", STORED_CHARS + 1),
-)
-CAPTION = (
-    "Length = characters of the session's opening prompt (its first typed "
-    "prompt that is not a /slash command; whitespace collapsed). The store "
-    "keeps only the first 120 characters of a prompt, so "
-    "'120 (truncated)' means 120 or longer. Session cost = its calls inside the "
-    "filters. Prefixes count typed prompts starting with the tag ('override' "
-    "in any case); session $ = the cost of the sessions that used it. Started "
-    "from ~ = sessions whose working directory was the home directory."
 )
 
 _SESSIONS = (

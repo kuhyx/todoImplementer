@@ -8,20 +8,22 @@ import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 
+export 'usage_spoken.dart';
+
 /// Tab glyph and screen-reader name per view.
 const viewGlyphs = <UsageView, (IconData, String)>{
   UsageView.overview: (Icons.payments_outlined, 'Spend'),
   UsageView.sessions: (Icons.terminal, 'Sessions'),
-  UsageView.items: (Icons.checklist, 'Per todo item'),
+  UsageView.items: (Icons.checklist, 'Items'),
   UsageView.efficiency: (Icons.speed, 'Efficiency'),
   UsageView.autonomy: (Icons.smart_toy_outlined, 'Autonomy'),
   UsageView.levers: (Icons.tune, 'Levers'),
-  UsageView.context: (Icons.description_outlined, 'Context files'),
+  UsageView.context: (Icons.description_outlined, 'Files'),
   UsageView.anomalies: (Icons.warning_amber, 'Anomalies'),
   UsageView.ab: (Icons.compare_arrows, 'A/B'),
-  UsageView.more: (Icons.more_horiz, 'More panels'),
+  UsageView.more: (Icons.more_horiz, 'More'),
   UsageView.session: (Icons.terminal, 'Session'),
-  UsageView.file: (Icons.description_outlined, 'Context file'),
+  UsageView.file: (Icons.description_outlined, 'File'),
   UsageView.panel: (Icons.table_chart_outlined, 'Panel'),
 };
 
@@ -113,14 +115,10 @@ IconData kindGlyph(UsageColumn c) => switch (c.fmt) {
 IconData columnGlyph(UsageColumn c) => keyGlyphs[c.key] ?? kindGlyph(c);
 
 /// Shape and colour of a level (never colour alone).
-(IconData, Color, String) levelGlyph(Level level) => switch (level) {
-  Level.green => (Icons.check_circle_outline, AppPalette.success, 'on target'),
-  Level.grey => (
-    Icons.radio_button_unchecked,
-    AppPalette.mutedOnDark,
-    'no data',
-  ),
-  Level.red => (Icons.warning_amber, AppPalette.danger, 'off target'),
+(IconData, Color) levelGlyph(Level level) => switch (level) {
+  Level.green => (Icons.check_circle_outline, AppPalette.success),
+  Level.grey => (Icons.radio_button_unchecked, AppPalette.mutedOnDark),
+  Level.red => (Icons.warning_amber, AppPalette.danger),
 };
 
 /// The validated categorical ramp (`web_ui/src/tokens.css` `--cat-*`), in

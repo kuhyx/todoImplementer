@@ -98,10 +98,10 @@ void main() {
     final out = track.run(() => client.put(url, body: body));
     await pumpEventQueue();
     expect(seen, [
-      'Sending the request: connecting',
-      'Sending the request: uploading',
-      'Sending the request: uploading, 16 of 20 KB',
-      'Sending the request: waiting for the first reply',
+      'connecting',
+      'uploading',
+      'uploading, 16/20 KB',
+      'awaiting',
     ]);
     reply.complete(http.StreamedResponse(const Stream.empty(), 200));
     await out;

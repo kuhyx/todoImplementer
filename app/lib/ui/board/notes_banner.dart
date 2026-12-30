@@ -10,12 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 
 /// The banner's text.
-const kNotesBannerText = 'Get a notification when a card needs you or is done';
+const kNotesBannerText = 'Notifications?';
 
 /// The banner's text when the browser could not draw a notification.
-const kNotesUndrawnText =
-    'This browser cannot draw notifications here. In about:config set '
-    'alerts.useSystemBackend to false';
+const kNotesUndrawnText = 'about:config → alerts.useSystemBackend=false';
 
 /// The banner for [notes].
 class NotesBanner extends StatelessWidget {

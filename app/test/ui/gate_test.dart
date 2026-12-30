@@ -255,12 +255,12 @@ void main() {
     expect(find.byType(LoadProgress), findsNothing);
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pump();
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    expect(find.text('Waiting for Google'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
     auth.picker!.complete();
     await _settle(tester);
-    expect(find.text('Step 2 of 2'), findsOneWidget);
-    expect(find.text('Signing in to the database'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('database'), findsOneWidget);
     auth.firebase!.complete();
     await _settle(tester);
     expect(find.byKey(const Key('sign-in')), findsNothing);

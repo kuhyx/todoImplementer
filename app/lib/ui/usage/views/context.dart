@@ -27,19 +27,19 @@ Future<List<UsageBlock>> contextView(ViewContext c, String _) async {
       UsageTile(Icons.description_outlined, 'Files', '${files.length}'),
       UsageTile(
         Icons.report_outlined,
-        'Over a limit',
+        'Over',
         '$over',
         level: over > 0 ? Level.red : Level.green,
       ),
-      UsageTile(Icons.today, 'Standing cost per day', usd(perDay)),
+      UsageTile(Icons.today, r'$/day', usd(perDay)),
       UsageTile(
         Icons.call_made,
-        'Calls per day',
+        'Calls/day',
         '${numOf(d, 'calls_per_day').round()}',
       ),
     ]),
     rank(
-      'Costliest files (USD per day)',
+      'Costliest',
       Icons.today,
       (costly..sort((a, b) => b.$2.compareTo(a.$2))).take(10).toList(),
       usd,
@@ -47,7 +47,7 @@ Future<List<UsageBlock>> contextView(ViewContext c, String _) async {
     ),
     TableBlock(
       id: 'files',
-      semantics: 'Context files',
+      semantics: 'Files',
       icon: Icons.description_outlined,
       rows: [
         for (final f in files)
@@ -93,7 +93,7 @@ Future<List<UsageBlock>> fileView(ViewContext c, String path) async {
         UsageTile(Icons.format_list_numbered, 'Lines', plain(at(f, 'lines'))),
         UsageTile(
           Icons.today,
-          'Standing cost per day',
+          r'$/day',
           usd(at(f, 'usd_per_day')),
           level: str(f, 'status') == 'ok' ? Level.green : Level.red,
         ),
@@ -115,13 +115,13 @@ Future<List<UsageBlock>> fileView(ViewContext c, String path) async {
     if (history.length > 1)
       chart(
         ChartKind.line,
-        'Size over time',
+        'Size',
         Icons.history,
         [for (final h in history) stamp(at(h, 'ts')).substring(0, 10)],
         column(history, 'bytes'),
         compact,
       ),
-    ListBlock(Icons.commit, 'Git history', [
+    ListBlock(Icons.commit, 'History', [
       for (final l in strs(detail, 'git_log')) (l, null),
     ]),
     ContentBlock(strOr(detail, 'content')),

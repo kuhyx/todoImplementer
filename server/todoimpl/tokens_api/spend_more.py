@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.tokens_api import spend_more_blocks
 from todoimpl.tokens_api.db import ratio
 from todoimpl.tokens_api.registry import panel
+from .captions import SPEND_MORE as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -21,15 +22,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 CUMULATIVE_MONTHS = 3  # the line chart's series: one colour per month
-CAPTION = (
-    "Spend = the API-call cost inside the filters. Cumulative: running total "
-    "within each month (the last three months in range). Heatmap: local "
-    "weekday x hour of each call. 5-hour blocks: the ccusage rule -- a block "
-    "starts at its first call's hour and lasts 5 hours; $/hour is over the "
-    "time between its first and last call. The plan's real window is "
-    "account-wide, so a cwd/model/scope filter shows only that slice of each "
-    "block. Rate limits: API errors named rate_limit (or another *limit*)."
-)
 
 _MONTHS = (
     "SELECT substr(day, 1, 7), SUM(usd), COUNT(*) FROM turns WHERE"

@@ -97,7 +97,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:maxLines="1"
-                    android:text="Needs you"
+                    android:text="needs"
                     android:textColor="@color/widget_muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -165,7 +165,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Nothing runs"
+            android:text="idle"
             android:textColor="@color/widget_muted"
             android:textSize="14sp"
             android:visibility="gone" />

@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Fix it +3 more'), findsOneWidget);
     expect(find.text('demo'), findsOneWidget);
     expect(find.text('done manually'), findsNothing);
-    expect(find.byTooltip('done manually'), findsOneWidget);
+    expect(find.byTooltip('manual'), findsOneWidget);
     expect(find.byIcon(Icons.done_all), findsOneWidget);
   });
 }

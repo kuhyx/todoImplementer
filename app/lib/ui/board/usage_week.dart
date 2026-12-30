@@ -188,13 +188,13 @@ class _UsageWeekState extends State<UsageWeek> {
           child: LoadProgress(
             _load,
             key: const Key('usage-week-loading'),
-            what: 'the older weeks',
+            spoken: 'the older weeks',
           ),
         )
       else ...[
         IconButton(
           key: const Key('usage-week-before'),
-          tooltip: 'Week before',
+          tooltip: 'earlier',
           onPressed: !_whole && _back < _most ? () => _step(1) : null,
           icon: const Icon(Icons.chevron_left),
         ),
@@ -209,13 +209,13 @@ class _UsageWeekState extends State<UsageWeek> {
         ),
         IconButton(
           key: const Key('usage-week-after'),
-          tooltip: 'Week after',
+          tooltip: 'later',
           onPressed: !_whole && _back > 0 ? () => _step(-1) : null,
           icon: const Icon(Icons.chevron_right),
         ),
         (_whole ? IconButton.filled : IconButton.new)(
           key: const Key('usage-week-whole'),
-          tooltip: 'All weeks',
+          tooltip: 'all',
           isSelected: _whole,
           onPressed: _most == 0 ? null : () => setState(() => _whole = !_whole),
           icon: const Icon(Icons.zoom_out_map),

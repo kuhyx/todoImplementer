@@ -18,13 +18,14 @@ from todoimpl.todo_mcp.model import TodoError
 
 from . import cache, store
 from .keystatus import ROTATE_COMMAND, KeyStatus, status
+from todoimpl.prompts.titles import ROTATE_KEY
 
 if TYPE_CHECKING:
     from todoimpl.todo_mcp.client import TodoClient
 
 log = logging.getLogger("todoimpl.apikey")
 REPO = "kuhyx/todoImplementer"
-TITLE = "MANUAL WORK REQUIRED: rotate Claude API key"
+TITLE = ROTATE_KEY
 COMMAND = ROTATE_COMMAND
 INTERVAL = 3600.0
 POLL = 30.0

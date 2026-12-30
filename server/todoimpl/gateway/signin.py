@@ -143,10 +143,10 @@ def check(client: Client, conn_id: str, now: float) -> dict[str, Any]:  # noqa: 
     if ended is not None:
         return ended
     if pending is None:
-        return _answer("none", message="no sign-in is waiting: start one")
+        return _answer("none", message="unstarted")
     if now >= pending.expires:
         _drop(conn_id, pending)
-        return _answer("expired", message="the code expired before it was approved: start again")
+        return _answer("expired", message="expired")
     if pending.verifier:  # PKCE: the callback does the work, nothing to ask the provider
         return _answer("waiting", pending)
     status, data = _call(pending.poll)
@@ -159,8 +159,8 @@ def check(client: Client, conn_id: str, now: float) -> dict[str, Any]:  # noqa: 
         log.info("gateway sign-in approved for %s: token saved", conn_id)
         return _answer("done", row=row)
     ends = {
-        403: ("denied", "the sign-in was denied on the provider's page"),
-        410: ("expired", "the code expired: start again"),
+        403: ("denied", "denied"),
+        410: ("expired", "expired"),
     }
     if status in ends:
         _drop(conn_id, pending)
@@ -182,12 +182,12 @@ def land(client: Client, nonce: str, code: str, now: float) -> dict[str, Any]:
     with _lock:
         found = [(i, p) for i, p in _pending.items() if p.nonce and hmac.compare_digest(p.nonce, nonce)]
     if not found:
-        return _answer("none", message="this sign-in is not the board's current one: press sign in again")
+        return _answer("none", message="stale")
     conn_id, pending = found[0]
     if not _drop(conn_id, pending):
-        return _answer("none", message="this sign-in was already used: press sign in again")
+        return _answer("none", message="used")
     if now >= pending.expires:
-        ended = _answer("expired", message="the sign-in took longer than 10 minutes: start again")
+        ended = _answer("expired", message="timeout")
     else:
         status, data = _call(pkce.EXCHANGE, pkce.body(code, pending.verifier))
         key = data.get("key") if isinstance(data, dict) else None
@@ -196,7 +196,7 @@ def land(client: Client, nonce: str, code: str, now: float) -> dict[str, Any]:
         else:
             why = f"HTTP {status}" if status else "unreachable"
             ended = _answer(
-                "denied", message=f"the provider did not swap the code for a key ({why}): start again"
+                "denied", message=f"refused: {why}"
             )
     with _lock:
         _ended[conn_id] = ended
@@ -208,6 +208,6 @@ def _save(client: Client, conn_id: str, key: str, now: float) -> dict[str, Any]:
     try:
         row = connect.set_key(client, conn_id, key, now)
     except (connect.ConnectError, GatewayError) as exc:
-        return _answer("denied", message=f"the key could not be saved: {exc}")
+        return _answer("denied", message=f"unsaved: {exc}")
     log.info("gateway sign-in approved for %s: key saved", conn_id)
     return _answer("done", row=row)

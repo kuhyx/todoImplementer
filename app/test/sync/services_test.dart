@@ -77,9 +77,9 @@ void main() {
     );
     final load = LoadSteps(last: const []);
     final track = load.track(Steps.googleSignIn);
-    expect(load.words, 'Waiting for Google');
+    expect(load.words, 'Google');
     await track.run(() => s.auth!.googleToken(serverClientId: 'w'));
-    expect(load.words, 'Signing in to the database');
+    expect(load.words, 'database');
     expect((load.number, load.total), (2, 2));
   });
 

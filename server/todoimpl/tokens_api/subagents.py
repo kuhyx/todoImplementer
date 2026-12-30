@@ -17,6 +17,7 @@ from todoimpl.tokens_api.db import ratio
 from todoimpl.tokens_api.model_group import group_of
 from todoimpl.tokens_api.registry import panel
 from todoimpl.tokens_api.subagents_routing import routing
+from .captions import SUBAGENTS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -25,18 +26,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 UNLINKED = "(unlinked)"
-CAPTION = (
-    "Leverage = tokens returned to the parent (the Agent call's result, "
-    "estimated at 4 chars/token) / tokens the subagent spent (input + cache "
-    "read + cache write + output over its calls). 0.01 means 100 tokens read "
-    "per token handed back: that is the point of a search agent (the reading "
-    "stays out of the parent's context); a high value means a big answer that "
-    "lands in the parent's context anyway. USD and calls are the agent's calls "
-    "inside the filters; wall / active time is the whole agent's. The return "
-    "lookup, worktree spawns and routing-hook counts are the parent's calls, "
-    "so they ignore the model and scope filters (the parent's model differs); "
-    "worktree rows list only spawns whose agent is inside the filters."
-)
 
 _AGENTS = (
     "WITH t AS (SELECT key, MAX(model) AS model, SUM(usd) AS usd,"

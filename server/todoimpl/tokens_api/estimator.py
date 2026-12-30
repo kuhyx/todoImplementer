@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import db
 from todoimpl.tokens_api.registry import panel
+from .captions import ESTIMATOR as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -29,18 +30,6 @@ SOURCE = "task-size-miss"
 FILTERED_BY = (
     "sessions: date, cwd, model and scope (on their API calls);"
     " gate-miss events: date range only (they carry no session, cwd or model)"
-)
-CAPTION = (
-    "Estimate = the task-size hook's est_calls from the first prompt; actual"
-    " = the session's API calls under the filters (subagents' calls count"
-    " toward their parent session). A miss is actual > 2x the estimate (over)"
-    " or < 0.5x (under); within 2x is the hit rate; a 0 estimate has no"
-    " ratio and counts as over. The estimator was tuned"
-    " on main-thread calls only, so scope=main is the like-for-like reading;"
-    " a date range that cuts a session counts only its calls inside the"
-    " range, and estimates whose session has no calls in range are left out."
-    " Gate misses: sessions that reached the context gate anyway, by why the"
-    " estimator did not stop them (predicted-fits is its real error)."
 )
 
 _SESSIONS = (

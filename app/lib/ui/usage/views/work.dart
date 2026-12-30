@@ -38,17 +38,17 @@ Future<List<UsageBlock>> itemsView(ViewContext c, String _) async {
       UsageTile(Icons.source_outlined, 'Repos', '${repos.length}'),
       UsageTile(
         Icons.inventory_2_outlined,
-        'USD per shipped part',
+        r'$/part',
         usd(numOf(compare, 'usd_per_part')),
       ),
       UsageTile(
         Icons.person_outline,
-        'Manual USD per session',
+        r'Manual $/session',
         usd(numOf(compare, 'usd_per_session')),
       ),
       UsageTile(
         Icons.today_outlined,
-        'Manual USD per day',
+        r'Manual $/day',
         usd(numOf(compare, 'usd_per_day')),
       ),
     ]),
@@ -78,12 +78,12 @@ Future<List<UsageBlock>> itemsView(ViewContext c, String _) async {
         Col.count('sessions', 'Sessions'),
         Col.count('calls', 'Calls'),
         Col.money('usd', 'USD'),
-        Col.money('mean_usd', 'USD per session'),
+        Col.money('mean_usd', r'$/session'),
       ],
     ),
-    rank('USD per repo', Icons.source_outlined, pairs(repos, 'repo'), usd),
+    rank(r'$/repo', Icons.source_outlined, pairs(repos, 'repo'), usd),
     rank(
-      'USD per stage',
+      r'$/stage',
       Icons.stairs_outlined,
       pairs(stages, 'stage'),
       usd,
@@ -121,11 +121,11 @@ Future<List<UsageBlock>> itemsView(ViewContext c, String _) async {
 }
 
 const _efficiency = <(String, String, IconData)>[
-  ('done', 'Spend per finished session', Icons.task_alt),
-  ('commits', 'Spend per surviving commit', Icons.commit),
-  ('estimate', 'Spend per estimated call', Icons.calculate_outlined),
-  ('notes_weekly', 'Notes per week', Icons.date_range),
-  ('notes', 'Spend per todo note', Icons.sticky_note_2_outlined),
+  ('done', r'$/session', Icons.task_alt),
+  ('commits', r'$/commit', Icons.commit),
+  ('estimate', r'$/call', Icons.calculate_outlined),
+  ('notes_weekly', 'Notes/week', Icons.date_range),
+  ('notes', r'$/note', Icons.sticky_note_2_outlined),
 ];
 
 /// Spend per finished session, commit, estimate and note.
@@ -137,12 +137,8 @@ Future<List<UsageBlock>> efficiencyView(ViewContext c, String _) async {
     'notes',
     'notes_weekly',
   ]);
-  final captions = objOr(d, 'captions') ?? const {};
   return [
-    for (final (id, name, icon) in _efficiency) ...[
-      if (str(captions, id.replaceAll('_weekly', '')) case final cap
-          when cap.isNotEmpty)
-        BannerBlock(Level.grey, cap),
+    for (final (id, name, icon) in _efficiency)
       TableBlock(
         id: id,
         semantics: name,
@@ -150,7 +146,6 @@ Future<List<UsageBlock>> efficiencyView(ViewContext c, String _) async {
         rows: objs(d, id),
         columns: inferColumns(objs(d, id)),
       ),
-    ],
   ];
 }
 
@@ -179,10 +174,10 @@ UsageTile _metric(IconData icon, String name, Json m, String Function(num) f) {
 }
 
 const _autonomy = <(String, String, IconData)>[
-  ('done_unassisted', 'Done unassisted', Icons.task_alt),
-  ('permission_asks', 'Permissions asked', Icons.lock_open_outlined),
-  ('questions_asked', 'Questions asked', Icons.help_outline),
-  ('criteria_failed', 'Criteria failed', Icons.rule),
+  ('done_unassisted', 'Unassisted', Icons.task_alt),
+  ('permission_asks', 'Permissions', Icons.lock_open_outlined),
+  ('questions_asked', 'Questions', Icons.help_outline),
+  ('criteria_failed', 'Failures', Icons.rule),
 ];
 
 /// How much of the work ran without kuhy, from the `usage` node.
@@ -197,13 +192,9 @@ Future<List<UsageBlock>> autonomyView(ViewContext c, String _) async {
     TilesBlock([
       for (final (k, name, icon) in _autonomy)
         _metric(icon, name, objOr(a, k) ?? const {}, fmtOf(k)),
-      UsageTile(Icons.done_all, 'Finished cards', plain(at(done, 'finished'))),
-      UsageTile(Icons.style_outlined, 'Cards read', compact(at(a, 'cards'))),
-      UsageTile(
-        Icons.restore,
-        'Rebuilt from disk',
-        compact(at(a, 'backfilled')),
-      ),
+      UsageTile(Icons.done_all, 'Finished', plain(at(done, 'finished'))),
+      UsageTile(Icons.style_outlined, 'Cards', compact(at(a, 'cards'))),
+      UsageTile(Icons.restore, 'Rebuilt', compact(at(a, 'backfilled'))),
     ]),
     for (final (i, (k, name, icon)) in _autonomy.indexed)
       _weekly(name, icon, objOr(a, k) ?? const {}, fmtOf(k), i),
@@ -220,7 +211,7 @@ ChartBlock _weekly(
   final weeks = objs(m, 'weekly');
   return chart(
     ChartKind.bar,
-    '$name per week',
+    '$name/week',
     icon,
     [for (final w in weeks) dayLabel(str(w, 'week'))],
     [for (final w in weeks) at(w, 'value')],

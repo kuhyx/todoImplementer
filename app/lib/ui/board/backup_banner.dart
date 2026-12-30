@@ -11,8 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/uninstall_backup.dart';
 
 /// The banner's text.
-const kBackupBannerText =
-    "Drafts and unsent tasks aren't backed up: allow storage";
+const kBackupBannerText = 'Backup?';
 
 /// The banner for [backup].
 class BackupBanner extends StatefulWidget {

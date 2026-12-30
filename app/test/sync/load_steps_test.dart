@@ -23,8 +23,8 @@ void main() {
       track.done();
       expect(load.words, LoadStep.show.words);
     });
-    expect(seen.first, '1 of 6: Encrypting the request');
-    expect(seen.last, '5 of 6: The PC prepares the answer');
+    expect(seen.first, '1 of 6: encrypting');
+    expect(seen.last, '5 of 6: preparing');
     expect(load.value, 1);
   });
 
@@ -81,7 +81,7 @@ void main() {
     expect(load.words, LoadStep.download.words);
     body.add(List.filled(2048, 32));
     await pumpEventQueue();
-    expect(load.words, 'Downloading, 2 of 4 KB');
+    expect(load.words, 'downloading, 2/4 KB');
     body.add([...List.filled(2046, 32), 123, 125]);
     unawaited(body.close());
     await out;

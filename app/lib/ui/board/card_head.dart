@@ -38,7 +38,7 @@ class CardWhy extends StatelessWidget {
     if (card.status != 'finished') return card.needs?.text ?? '';
     return card.current.startsWith('the session ended')
         ? card.current
-        : 'says done: check it';
+        : 'done?';
   }
 
   @override

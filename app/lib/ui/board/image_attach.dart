@@ -126,7 +126,7 @@ class ImageAttach extends ChangeNotifier {
       final staged = (out as RelayOk).data['upload'];
       final id = staged is Map ? staged['id'] : null;
       if (id is! String) {
-        const why = 'image_upload answered no upload id';
+        const why = 'missing: upload.id';
         return (
           const <Json>[],
           const RelayFailed(code: 'internal', error: why),

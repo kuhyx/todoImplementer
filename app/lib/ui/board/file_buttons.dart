@@ -56,7 +56,7 @@ class MadeFile {
   static RelayOutcome _said(RelayOutcome out) => switch (out) {
     RelayOk(:final data) when data['ok'] == false => RelayFailed(
       code: 'disabled',
-      error: str(data, 'summary', 'it did not open'),
+      error: str(data, 'summary', 'unopened'),
     ),
     _ => out,
   };
@@ -130,7 +130,7 @@ class _FileButtonsState extends State<FileButtons> {
     final MadeFile(:name, :reason) = widget.file;
     final failure = _failure;
     final file = reason == null ? 'open $name' : '$name: $reason';
-    final folder = reason == null ? 'open its folder' : 'folder: $reason';
+    final folder = reason == null ? 'folder' : 'folder: $reason';
     final onFile = reason == null ? () => _open(folder: false) : null;
     final onFolder = reason == null ? () => _open(folder: true) : null;
     if (widget.small) {

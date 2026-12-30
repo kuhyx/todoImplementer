@@ -9,6 +9,7 @@ in context (creation + carry, see ``carry``), not the calls' own output.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from .captions import TOOLS_LOOPS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -16,11 +17,6 @@ if TYPE_CHECKING:
     from todoimpl.tokens_api.db import Filters
 
 REPEATS = 2  # more than this many identical calls is a loop
-CAPTION = (
-    "Loops: the same transcript repeating an identical tool call (same name and "
-    "input, so the same sig) more than twice; cost = the copies' context "
-    "creation + carry. A deliberate re-run (a test after each fix) counts too."
-)
 
 _LOOPS = (
     "SELECT key, MIN(name), MIN(target), COUNT(*), SUM(create_usd + carry_usd)"

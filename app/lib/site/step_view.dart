@@ -18,7 +18,7 @@ const _steps = <String, (IconData, String)>{
   'spec': (Icons.question_mark, 'spec'),
   'plan': (Icons.checklist, 'plan'),
   'implement': (Icons.build_outlined, 'implement'),
-  'live_check': (Icons.visibility_outlined, 'live check'),
+  'live_check': (Icons.visibility_outlined, 'live'),
   'checks': (Icons.rule, 'checks'),
   'ship': (Icons.local_shipping_outlined, 'ship'),
 };

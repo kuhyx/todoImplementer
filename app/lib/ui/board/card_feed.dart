@@ -62,7 +62,7 @@ class CardFeed extends StatelessWidget {
     if (detail == null) {
       return failed
           ? const SizedBox.shrink()
-          : Center(child: LoadProgress(wait, what: 'the card'));
+          : Center(child: LoadProgress(wait, spoken: 'the card'));
     }
     return SingleChildScrollView(
       child: Column(

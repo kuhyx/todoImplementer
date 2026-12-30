@@ -14,7 +14,7 @@ class SuggestedMark extends StatelessWidget {
   const new({super.key});
 
   /// What it says to a screen reader and in its tooltip.
-  static const word = 'suggested by the Activity app';
+  static const word = 'suggested';
 
   @override
   Widget build(BuildContext context) => const Tooltip(
@@ -85,8 +85,8 @@ String actionTooltip(String id) => switch (id) {
   'lesson-approve' => 'lesson',
   'copy-resume' => 'copy',
   'open' => 'open',
-  'open-file' => 'open file',
-  'open-folder' => 'open folder',
+  'open-file' => 'file',
+  'open-folder' => 'folder',
   'go' => 'go',
   'copy-fix' => 'fix',
   'rerun' => 'rerun',
@@ -94,7 +94,7 @@ String actionTooltip(String id) => switch (id) {
   'deny' => 'deny',
   'wont' => 'wont',
   'done-manually' => 'manual',
-  'done-when' => 'done when',
+  'done-when' => 'goal',
   'model' => 'model',
   'merge' => 'merge',
   'dismiss' => 'dismiss',

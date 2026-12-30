@@ -17,8 +17,8 @@ from todoimpl.tokens_api.anomalies_tokens_rules import TRAILING_DAYS, category, 
 from todoimpl.tokens_api.db import day_of
 from todoimpl.tokens_api.registry import panel
 from todoimpl.tokens_api.spend_more import DAILY_SPEND
-from todoimpl.tokens_api.tools_loops import CAPTION as LOOP_CAPTION
 from todoimpl.tokens_api.tools_loops import loops
+from .captions import ANOMALIES_TOKENS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -28,15 +28,6 @@ if TYPE_CHECKING:
 TOP = 25
 OVER = 20.0
 DAY_S = 86400
-CAPTION = (
-    "Spikes: days spending more than 2x the median of the 7 days before "
-    "(days without spend count as $0; a $0 median flags nothing). Expensive: "
-    "sessions (main transcript + subagents, inside the filters) over the "
-    "`over` query parameter (default $20). Categories: calls by family -- "
-    "polling (sleep / until / while / watch / Monitor), lint-test (pytest, "
-    "vitest, eslint, ruff, pre-commit, ... lint / test / check), vcs (git *) "
-    "-- with their context cost (creation + carry). " + LOOP_CAPTION
-)
 
 _SESSIONS = (
     "SELECT main_key, MIN(day), SUM(usd), COUNT(*) FROM turns WHERE"

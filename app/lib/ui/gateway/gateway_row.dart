@@ -112,7 +112,7 @@ class _GatewayRowState extends State<GatewayRow> {
     _button(
       'page',
       Icons.key_outlined,
-      'Get a $name key',
+      'key: $name',
       () => widget.onOpen(str(widget.conn, 'keyPage')),
     ),
     if (widget.waiting case final w?)
@@ -123,7 +123,7 @@ class _GatewayRowState extends State<GatewayRow> {
         () => widget.onOpen(str(w, 'url')),
       )
     else if (flag(widget.conn, 'signIn'))
-      _button('signin', Icons.login, 'Sign $name in', widget.onSignIn),
+      _button('signin', Icons.login, 'login: $name', widget.onSignIn),
     SizedBox(
       width: 180,
       child: TextField(
@@ -134,13 +134,8 @@ class _GatewayRowState extends State<GatewayRow> {
         onSubmitted: (_) => _save(),
       ),
     ),
-    _button('save', Icons.check, 'Save the key for $name', _save),
-    _button(
-      'paste',
-      Icons.content_paste,
-      'Save the copied key for $name',
-      widget.onPaste,
-    ),
+    _button('save', Icons.check, 'save: $name', _save),
+    _button('paste', Icons.content_paste, 'paste: $name', widget.onPaste),
   ];
 
   @override
@@ -169,10 +164,10 @@ class _GatewayRowState extends State<GatewayRow> {
             _button(
               'dashboard',
               Icons.open_in_new,
-              'Reconnect $name in the dashboard',
+              'reconnect: $name',
               widget.onDashboard,
             ),
-          _button('test', Icons.refresh, 'Test $name again', widget.onTest),
+          _button('test', Icons.refresh, 'test: $name', widget.onTest),
           if (widget.load case final load?)
             LoadProgress(load)
           else if (widget.waiting != null)

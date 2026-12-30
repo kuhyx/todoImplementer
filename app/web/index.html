@@ -40,19 +40,19 @@
       const files = (window.todoimplFiles = []);
       const box = document.getElementById('load'), [count, time, size, rate] = box.querySelectorAll('span');
       const left = new Map([
-        ['/flutter_bootstrap.js', 'Getting the starter'],
-        ['/main.dart.js', 'Downloading the app'],
-        ['/canvaskit.wasm', 'Downloading the drawing engine'],
+        ['/flutter_bootstrap.js', 'starter'],
+        ['/main.dart.js', 'app'],
+        ['/canvaskit.wasm', 'engine'],
         ...(document.querySelector('meta[name="todoimpl-csrf"]') ? [
-          location.pathname === '/sessions' ? ['/api/sessions', 'Reading the sessions'] : ['/api/board', 'Reading the board'],
+          location.pathname === '/sessions' ? ['/api/sessions', 'sessions'] : ['/api/board', 'board'],
         ] : []),
-        ['', 'Starting the app'],
+        ['', 'starting'],
       ]);
       const total = left.size, past = [];
       const text = (bytes, all) => (all < 1e6 ? `${Math.round(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
       const draw = () => {
         const done = total - left.size, now = performance.now();
-        count.textContent = `Step ${done + 1} of ${total}`;
+        count.textContent = `${done + 1}/${total}`;
         time.textContent = `${Math.floor(now / 1000)} s`;
         box.children[2].textContent = left.values().next().value;
         const all = files.reduce((sum, file) => sum + file.all, 0), got = files.reduce((sum, file) => sum + file.got, 0);
@@ -62,7 +62,7 @@
           past.push([now, got]);
           while (past.length > 2 && now - past[0][0] > 3000) past.shift();
           const speed = (1000 * (got - past[0][1])) / (now - past[0][0] || 1);
-          size.textContent = `${text(got, all).split(' ')[0]} of ${text(all, all)}, ${text(all - got, all)} left`;
+          size.textContent = `${text(got, all).split(' ')[0]}/${text(all, all)}`;
           rate.textContent = got < all && speed ? `${text(speed, speed)}/s, ${Math.ceil((all - got) / speed)} s left` : '';
         }
         box.querySelector('progress').value = part;

@@ -17,33 +17,13 @@ import 'package:todo_implementer/ui/shade.dart';
 const kChipsWidth = 260.0;
 
 const Map<String, (IconData, Color, String)> _results = {
-  'deployed': (
-    Icons.rocket_launch_outlined,
-    AppPalette.success,
-    'gate green, fixes pushed and deployed',
-  ),
-  'green': (Icons.check, AppPalette.success, 'gate green, nothing pushed'),
-  'pushed': (Icons.upload, AppPalette.success, 'gate green, fixes pushed'),
-  'readonly': (
-    Icons.visibility_outlined,
-    AppPalette.success,
-    'no gate, lint only',
-  ),
-  'red': (
-    Icons.error_outline,
-    AppPalette.danger,
-    'a step failed, tickets filed',
-  ),
-  'slow': (
-    Icons.hourglass_bottom,
-    AppPalette.warning,
-    'a step ran past 60 s, ticket filed',
-  ),
-  'stopped': (
-    Icons.close,
-    AppPalette.mutedOnDark,
-    'stopped: a Claude route opened',
-  ),
+  'deployed': (Icons.rocket_launch_outlined, AppPalette.success, 'deployed'),
+  'green': (Icons.check, AppPalette.success, 'green'),
+  'pushed': (Icons.upload, AppPalette.success, 'pushed'),
+  'readonly': (Icons.visibility_outlined, AppPalette.success, 'lint'),
+  'red': (Icons.error_outline, AppPalette.danger, 'failed'),
+  'slow': (Icons.hourglass_bottom, AppPalette.warning, 'slow'),
+  'stopped': (Icons.close, AppPalette.mutedOnDark, 'stopped'),
 };
 
 /// What the providers' free quotas still allow, summed; null when none told.
@@ -94,13 +74,13 @@ class FreeChips extends StatelessWidget {
       _chip(
         'free-left',
         Icons.battery_charging_full,
-        'Free quota left, summed over providers (gateway $state)',
+        'left: $state',
         text: compact(freeLeft(free)),
       ),
       _chip(
         'free-used',
         Icons.toll_outlined,
-        'Free tokens used today (gateway $state)',
+        'used: $state',
         text: compact(freeUsed(free)),
       ),
     ];
@@ -113,7 +93,7 @@ class FreeChips extends StatelessWidget {
     yield _chip(
       'nolimit',
       active ? Icons.build : Icons.build_outlined,
-      'No-limit runner: ${active ? 'on, no Claude route' : 'resting'}',
+      active ? 'tokenless' : 'resting',
       text: repo,
     );
     if (_results[strOr(row, 'result')] case (
@@ -176,7 +156,7 @@ class GatewayButton extends StatelessWidget {
     final failing = intOr(objOr(free, 'counts') ?? const {}, 'failing') ?? 0;
     return IconButton(
       key: const Key('gateway'),
-      tooltip: failing > 0 ? 'gateway: $failing failing' : 'gateway',
+      tooltip: failing > 0 ? 'failing: $failing' : 'gateway',
       onPressed: onTap,
       icon: Icon(
         Icons.hub_outlined,

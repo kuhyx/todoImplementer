@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import db
 from todoimpl.tokens_api.registry import panel
+from .captions import PREFIX as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -29,18 +30,6 @@ TOP = 25
 FILTERED_BY = (
     "date range only for sizes, prunes and snapshots (they are global);"
     " calls/day honours date, cwd, model and scope"
-)
-CAPTION = (
-    "Standing prefix = context loaded on every API call. Per-surface tokens"
-    " replay the stored size history (git + prune runs) of the always-loaded"
-    " files, bytes/4; the audit estimate is token_audit's standing_tokens_est"
-    " (all surfaces, from disk). $/day = tokens x API calls/day (calls in the"
-    " range under every filter / range days) x the cache-read price; it"
-    " assumes every call, subagents included, carries the whole prefix."
-    " Skill/agent descriptions and repo CLAUDE.md files are not in the"
-    " per-surface view: their history is whole-file bytes, or only loads in"
-    " one repo. Sizes and snapshots are global: cwd/model/scope do not narrow"
-    " them."
 )
 
 _CALLS = (
@@ -197,8 +186,8 @@ def build(conn: sqlite3.Connection, filters: Filters) -> dict[str, Any]:
             ),
         },
         "series": [
-            {"label": "always-loaded files", "points": points},
-            {"label": "audit estimate (all surfaces)", "points": audit},
+            {"label": "files", "points": points},
+            {"label": "audit", "points": audit},
         ],
         "surfaces": _surfaces(start, end, calls, price),
         "prunes": prunes,

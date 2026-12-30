@@ -375,7 +375,8 @@ class _AppGateState extends State<AppGate> {
             tooltip: 'signin',
             icon: const Icon(Icons.login),
           ),
-          if (_signInLoad case final load?) LoadProgress(load, what: 'signin'),
+          if (_signInLoad case final load?)
+            LoadProgress(load, spoken: 'signin'),
           if (_signInError case final e?)
             Icon(
               Icons.error_outline,

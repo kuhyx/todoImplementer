@@ -16,13 +16,13 @@ void main() {
         home: Scaffold(body: Center(child: LoadProgress(load))),
       ),
     );
-    expect(find.text('Step 1 of 6'), findsOneWidget);
+    expect(find.text('1/6'), findsOneWidget);
     now = now.add(const Duration(seconds: 5));
     track.at(LoadStep.claim);
     now = now.add(const Duration(seconds: 60));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Step 4 of 6'), findsOneWidget);
-    expect(find.text('Waiting for the PC to take it'), findsOneWidget);
+    expect(find.text('4/6'), findsOneWidget);
+    expect(find.text('queued'), findsOneWidget);
     expect(find.text('1 min 5 s'), findsOneWidget);
     expect(find.text('1 min 0 s'), findsOneWidget); // the step's own
     final bar = tester.widget<LinearProgressIndicator>(
@@ -60,13 +60,13 @@ void main() {
     await tester.tap(find.text('Cancel'));
     expect(taps, ['retry', 'cancel']);
 
-    const words = 'Sending the request: waiting for the first reply';
+    const words = 'awaiting';
     await tester.tap(find.text(words));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     final log = find.byType(LoadLog);
     Finder row(String text) =>
         find.descendant(of: log, matching: find.text(text));
-    expect(row('Encrypting the request'), findsOneWidget);
+    expect(row('encrypting'), findsOneWidget);
     expect(row('0.2 s'), findsOneWidget);
     expect(row(words), findsOneWidget);
     expect(row('7.0 s'), findsOneWidget);

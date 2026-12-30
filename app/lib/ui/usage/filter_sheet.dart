@@ -9,8 +9,8 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/usage/route.dart';
 
 const _scopeGlyphs = <String, (IconData, String)>{
-  'all': (Icons.all_inclusive, 'All sessions'),
-  'main': (Icons.person_outline, 'Main sessions'),
+  'all': (Icons.all_inclusive, 'All'),
+  'main': (Icons.person_outline, 'Main'),
   'sub': (Icons.smart_toy_outlined, 'Subagents'),
 };
 
@@ -140,7 +140,7 @@ class _FilterSheetState extends State<FilterSheet> {
           _pick(
             'window',
             Icons.history,
-            'Snapshot window',
+            'Snapshot',
             strs(coverage, 'snapshots'),
           ),
           _date('from', Icons.first_page, 'From'),

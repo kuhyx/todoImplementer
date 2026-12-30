@@ -319,7 +319,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
             ),
             if (_failure case final failure?) failureWords(failure),
             // The demo's prompts are text: no pictures to attach there.
-            if (_load case final load?) LoadProgress(load, what: 'the task'),
+            if (_load case final load?) LoadProgress(load, spoken: 'the task'),
             if (siteApp)
               Align(alignment: Alignment.centerRight, child: _send(ok))
             else

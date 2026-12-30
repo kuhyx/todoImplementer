@@ -86,7 +86,7 @@ def banner(sonnet: ArmCounts, opus: ArmCounts, label: str = "judgment") -> dict[
     """RED / GREEN / GREY verdict for the top of every /tokens view."""
     n = min(sonnet.n, opus.n)
     if n < MIN_N:
-        return {"level": "grey", "text": f"A/B {label} agents: collecting (n={n})"}
+        return {"level": "grey", "text": f"{label}: n={n}"}
     for name in ("redo", "correction"):
         ks, ko = getattr(sonnet, name), getattr(opus, name)
         low_s, _ = wilson(ks, sonnet.n)
@@ -94,12 +94,11 @@ def banner(sonnet: ArmCounts, opus: ArmCounts, label: str = "judgment") -> dict[
         if ks / sonnet.n > ko / opus.n and low_s > high_o:
             return {
                 "level": "red",
-                "text": f"QUALITY DROP: Sonnet {name} rate {ks}/{sonnet.n} vs Opus "
-                f"{ko}/{opus.n} (95% CIs do not overlap)",
+                "text": f"{name}: Sonnet {ks}/{sonnet.n} > {ko}/{opus.n}",
             }
     return {
         "level": "green",
-        "text": f"A/B {label} agents: no detectable drop (n={n})",
+        "text": f"{label}: n={n}",
     }
 
 

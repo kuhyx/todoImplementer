@@ -61,14 +61,14 @@ String loadTime(Duration elapsed) {
 
 /// The loader of a page, a sheet or a list.
 class LoadProgress extends StatelessWidget {
-  /// Creates the loader of [steps]; [what] names what is loaded.
-  const new(this.steps, {this.what, super.key});
+  /// Creates the loader of [steps]; [spoken] names what is loaded.
+  const new(this.steps, {this.spoken, super.key});
 
   /// The wait it shows.
   final LoadSteps steps;
 
   /// What is loaded, for the screen reader ("the transcript").
-  final String? what;
+  final String? spoken;
 
   /// The widest it gets: a bar over a whole PC window reads as a border.
   static const double maxWidth = 360;
@@ -79,7 +79,7 @@ class LoadProgress extends StatelessWidget {
     builder: (context) {
       final theme = Theme.of(context);
       final small = theme.textTheme.bodySmall;
-      final count = 'Step ${steps.number} of ${steps.total}';
+      final count = '${steps.number}/${steps.total}';
       final time = loadTime(steps.elapsed);
       final running = steps.running;
       void open() => unawaited(_openLog(context));
@@ -91,7 +91,7 @@ class LoadProgress extends StatelessWidget {
           children: [
             Semantics(
               button: true,
-              label: ['Loading', ?what].join(' '),
+              label: ['Loading', ?spoken].join(' '),
               value: '$count, ${steps.words}, $time',
               hint: 'Opens the live log',
               onTap: open,

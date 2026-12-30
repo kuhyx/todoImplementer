@@ -71,7 +71,7 @@ class _PromptButtonsState extends State<PromptButtons> {
         children: [
           for (final a in offered) _button(a),
           if (_busy != null)
-            LoadProgress(_load, what: _busy == 'allow' ? 'Allow' : 'Deny'),
+            LoadProgress(_load, spoken: _busy == 'allow' ? 'Allow' : 'Deny'),
         ],
       ),
     );

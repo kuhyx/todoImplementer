@@ -102,7 +102,7 @@ void main() {
       current: 'says done: all green',
       needs: null,
     );
-    expect(find.text('says done: check it'), findsOne);
+    expect(find.text('done?'), findsOne);
     expect(find.text('all green'), findsOne);
     expect(find.text('do it'), findsNothing); // still slim
   });
@@ -226,7 +226,7 @@ void main() {
     }
     expect(find.text('the older words'), findsOne);
     expect(_key('transcript-working'), findsOne);
-    expect(find.textContaining('Claude is working'), findsOne);
+    expect(find.byIcon(Icons.hourglass_top), findsOne);
     expect(find.byKey(const ValueKey('tool-t1')), findsNothing);
     feed.dispose();
   });

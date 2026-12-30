@@ -8,7 +8,7 @@ import 'package:todo_implementer/ui/board/action_bar.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 
 /// The Done when input's question, as on the web drawer.
-const doneWhy = 'Start needs a done line: how will you tell this is done?';
+const doneWhy = '▶ goal?';
 
 /// The field and the button of [action].
 class DoneWhenRow extends StatelessWidget {
@@ -51,7 +51,6 @@ class DoneWhenRow extends StatelessWidget {
             decoration: InputDecoration(
               prefixIcon: Icon(actionIcon(action.id)),
               labelText: doneWhy,
-              hintText: 'e.g. the page shows the new menu',
             ),
           ),
         ),

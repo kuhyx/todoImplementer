@@ -21,8 +21,7 @@ import 'package:todo_implementer/ui/board/part_draft.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 
 /// Under a draft whose part was changed elsewhere after it was begun.
-const kPartMoved =
-    'Your draft. The part has changed since: cancel, then edit, shows it.';
+const kPartMoved = 'changed: ✕ → ✎';
 
 /// The parts of [card], each with its pencil, and the one open editor.
 class PartEdits extends StatefulWidget {
@@ -263,7 +262,7 @@ class PartEditsState extends State<PartEdits> {
               _pencil(p),
             ],
           ),
-          if (_busy == p.id) LoadProgress(_load, what: 'the part'),
+          if (_busy == p.id) LoadProgress(_load, spoken: 'the part'),
           if (_open == p.id) _editor(p),
         ],
         if (failure != null)

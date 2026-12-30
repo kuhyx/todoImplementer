@@ -368,7 +368,7 @@ class _CardSheetState extends State<CardSheet> {
                       ? MoreButton(
                           prefix: 'sheet',
                           open: _more,
-                          alert: alertOf(card),
+                          spoken: alertOf(card),
                           onTap: () => setState(() => _more = !_more),
                         )
                       : null,

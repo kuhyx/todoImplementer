@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.registry import panel
+from .captions import EXPORT as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -101,12 +102,7 @@ QUERIES = {"turns": _TURNS, "calls": _CALLS, "marks": _MARKS}
 def build(conn: sqlite3.Connection, filters: Filters) -> dict[str, Any]:
     """Newest rows first; every filter and table parameter applies."""
     return {
-        "caption": (
-            "Raw rows under the filters, newest first: API calls (turns), tool "
-            "calls (calls, with creation/carry cost) and context marks (hooks, "
-            "attachments, compactions, API errors). Use Show all, then CSV / "
-            "Copy as JSON, or the API with t.<table>.limit=0."
-        ),
+        "caption": CAPTION,
         **{
             name: [
                 dict(zip(columns, row, strict=True))

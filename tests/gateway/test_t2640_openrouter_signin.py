@@ -130,7 +130,7 @@ def test_t2640_the_callback_saves_the_key_and_the_check_says_done(
     [
         ({}, b"no sign-in code"),
         ({"code": "c"}, b"no sign-in code"),
-        ({"code": "c", "state": "forged"}, b"not the board's current one"),
+        ({"code": "c", "state": "forged"}, b"stale"),
     ],
 )
 def test_t2640_a_callback_without_the_boards_state_saves_nothing(

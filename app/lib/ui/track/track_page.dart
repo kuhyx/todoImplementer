@@ -141,7 +141,7 @@ class _TrackPageState extends State<TrackPage> {
                   const Divider(),
                   IconButton(
                     key: const Key('track-issues'),
-                    tooltip: 'issue log',
+                    tooltip: 'issues',
                     alignment: Alignment.centerLeft,
                     icon: const Icon(Icons.bug_report_outlined),
                     onPressed: () =>
@@ -176,7 +176,7 @@ class _LogView extends StatelessWidget {
     body: FutureBuilder<RelayOutcome>(
       future: _reply,
       builder: (context, reply) => switch (reply.data) {
-        null => Center(child: LoadProgress(_load, what: 'the log')),
+        null => Center(child: LoadProgress(_load, spoken: 'the log')),
         RelayOk(:final data) => SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(str(data, 'text')),

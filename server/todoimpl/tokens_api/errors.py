@@ -15,6 +15,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api.registry import panel
+from .captions import ERRORS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -23,14 +24,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 RATE_LIMIT = "rate_limit"
-CAPTION = (
-    "API errors as the transcript logged them (rate_limit covers both the "
-    "per-minute rate limit and the plan's session/usage limit; the detail "
-    "says which). Interrupts = turns the user stopped. Tool error rate = "
-    "failing calls / all calls of that tool or kind in the filter; a "
-    "non-zero exit code counts as an error even when it was expected "
-    "(grep with no match, a red test run)."
-)
 
 _API_TYPES = (
     "SELECT name, SUM(count), COUNT(DISTINCT main_key), MAX(ts) FROM marks WHERE"

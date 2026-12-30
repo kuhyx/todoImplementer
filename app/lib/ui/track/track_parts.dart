@@ -20,9 +20,9 @@ const _buckets = {
 };
 
 const _steps = {
-  'manager': 'The manager and its free workers are at work',
-  'checks': 'The server runs the checks',
-  'verdict': 'The server judges the round',
+  'manager': 'working',
+  'checks': 'checking',
+  'verdict': 'judging',
 };
 
 /// A child's verdict glyph and colour.
@@ -116,14 +116,14 @@ class TrackHead extends StatelessWidget {
             if (needs > 0)
               stat(
                 Icons.pan_tool_outlined,
-                'Needs you',
+                'needs',
                 value: needs,
                 color: AppPalette.warning,
               ),
             if (resting != null) restingStat(resting, now),
             stat(
               Icons.timer_outlined,
-              'Estimated time left',
+              'left',
               value: duration(eta['seconds'] as num?),
             ),
             stat(
@@ -133,7 +133,7 @@ class TrackHead extends StatelessWidget {
             ),
             stat(
               Icons.width_normal_outlined,
-              'Round width',
+              'width',
               value:
                   intOr(round ?? const {}, 'width') ?? intOr(counts, 'width'),
             ),
@@ -153,11 +153,7 @@ class TrackHead extends StatelessWidget {
                 ),
               ),
             if (issues > 0)
-              stat(
-                Icons.bug_report_outlined,
-                'Free-model issues',
-                value: issues,
-              ),
+              stat(Icons.bug_report_outlined, 'issues', value: issues),
           ],
         ),
       ],
@@ -176,8 +172,8 @@ class TrackRounds extends StatelessWidget {
   String _why(Json c) => [
     '${str(c, 'repo')}: ${str(c, 'verdict')}',
     if (str(c, 'detail').isNotEmpty) str(c, 'detail'),
-    if (!flag(c, 'ok')) 'did not count',
-    if (!flag(c, 'free')) 'not a free worker',
+    if (!flag(c, 'ok')) 'uncounted',
+    if (!flag(c, 'free')) 'paid',
   ].join(', ');
 
   Widget _chip(Json c) {
@@ -200,17 +196,12 @@ class TrackRounds extends StatelessWidget {
       children: [
         stat(
           Icons.width_normal_outlined,
-          'Round ${intOr(r, 'n')} width',
+          '#${intOr(r, 'n')} width',
           value: width,
         ),
-        if (next > width)
-          stat(Icons.trending_up, 'The next round is wider', value: next),
+        if (next > width) stat(Icons.trending_up, 'wider', value: next),
         if (started > 0 && ended > 0)
-          stat(
-            Icons.schedule,
-            'The round took',
-            value: duration(ended - started),
-          ),
+          stat(Icons.schedule, 'took', value: duration(ended - started)),
         Wrap(
           spacing: 4,
           children: [for (final c in objs(r, 'children')) _chip(c)],
@@ -267,21 +258,12 @@ class TrackKid extends StatelessWidget {
       if (kid['elapsed'] case final num s)
         stat(Icons.schedule, 'Elapsed', value: duration(s)),
       if (n('issues') > 0)
-        stat(
-          Icons.bug_report_outlined,
-          'Free-model issues',
-          value: n('issues'),
-        ),
+        stat(Icons.bug_report_outlined, 'issues', value: n('issues')),
       if (resting != null) restingStat(resting, now),
-      if (flag(kid, 'free')) stat(Icons.money_off, 'Free worker'),
-      if (n('attempts') > 0)
-        stat(Icons.replay, 'Worker runs', value: n('attempts')),
+      if (flag(kid, 'free')) stat(Icons.money_off, 'free'),
+      if (n('attempts') > 0) stat(Icons.replay, 'runs', value: n('attempts')),
       if (n('killed') > 0)
-        stat(
-          Icons.dangerous_outlined,
-          'Worker runs killed by a signal',
-          value: n('killed'),
-        ),
+        stat(Icons.dangerous_outlined, 'killed', value: n('killed')),
       if (verdict != null)
         stat(
           verdictGlyph(verdict).$1,
@@ -309,7 +291,7 @@ class TrackKid extends StatelessWidget {
           trailing: flag(kid, 'log')
               ? IconButton(
                   key: Key('log-$id'),
-                  tooltip: 'worker log',
+                  tooltip: 'log',
                   icon: const Icon(Icons.article_outlined),
                   onPressed: onLog,
                 )
@@ -368,12 +350,7 @@ class TrackIssueGroup extends StatelessWidget {
                 'Issues',
                 value: intOr(group, 'count'),
               ),
-              if (fixed > 0)
-                stat(
-                  Icons.build_outlined,
-                  'Fixed by the manager',
-                  value: fixed,
-                ),
+              if (fixed > 0) stat(Icons.build_outlined, 'fixed', value: fixed),
             ],
           ),
         ),

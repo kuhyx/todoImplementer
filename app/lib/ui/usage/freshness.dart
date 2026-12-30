@@ -70,7 +70,7 @@ class Freshness extends StatelessWidget {
                 child: LoadProgress(
                   load,
                   key: const ValueKey('usage-refreshing'),
-                  what: 'newer numbers',
+                  spoken: 'newer numbers',
                 ),
               ),
             ),

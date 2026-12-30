@@ -59,7 +59,7 @@ class Needs:
 
 
 def _run_failed(run: RunState) -> Needs:
-    text = run.error or f"The run stopped in stage {run.stage} without an error message: open Activity"
+    text = run.error or f"stopped: {run.stage}"
     perm = run.extra.get("permission")
     if run.stage == "failed" and isinstance(perm, dict):
         return Needs("permission", text, "permission", 1, perm.get("command"))
@@ -108,7 +108,7 @@ def _term(run: RunState) -> Needs:
     if term_kind(run) == "permission":
         view = run.extra.get(TERM) or {}
         if not view.get("ask"):
-            why = f"Claude asks for permission (Open in terminal): {text or 'see there'}"
+            why = f"permission: {text}" if text else "permission"
             return Needs("claude_question", why, "questions", 1, unseen=True)
         why = f"Allow this command? A message, or 2 minutes with no answer, means no. {text}".strip()
         return Needs("permission", why, "permission", 1, view.get("command"), unseen=True)

@@ -164,12 +164,8 @@ class _RepoChooserState extends State<RepoChooser> {
                     runSpacing: AppSpacing.xs,
                     children: [
                       if (!w.single) ...[
-                        _scopeChip(RepoScope.none, Icons.block, 'No repo'),
-                        _scopeChip(
-                          RepoScope.all,
-                          Icons.select_all,
-                          'All repos',
-                        ),
+                        _scopeChip(RepoScope.none, Icons.block, 'none'),
+                        _scopeChip(RepoScope.all, Icons.select_all, 'all'),
                       ],
                       for (final r in shown)
                         FilterChip(

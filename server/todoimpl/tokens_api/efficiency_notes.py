@@ -11,15 +11,9 @@ import json
 from typing import Any
 
 from todoimpl.tokens_api import db, paths
+from .captions import EFFICIENCY_NOTES as CAPTION
 
 NOTES = ".claude/token-report/notes.json"
-CAPTION = (
-    "USD per completed todo note: lifetime spend of sessions linked to notes "
-    "done or abandoned that week / notes done that week. Links come from "
-    "note_claim.sh, todo-images prompts, a fuzzy first-prompt match and handoff "
-    "chains (token_audit). The date range picks weeks by done date; cwd, model "
-    "and scope do not apply."
-)
 Row = dict[str, Any]
 
 

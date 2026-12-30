@@ -1,7 +1,7 @@
 """Efficiency panel: three weekly 0-token ratios, computed live under the filters.
 
 Each carries a caption naming exactly what it measures and its weakness; the
-frontend shows the caption under the chart, so the number is never read
+API sends the caption with the number, so the number is never read
 without its caveat.
 """
 
@@ -11,30 +11,12 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import efficiency_notes, efficiency_weeks
 from todoimpl.tokens_api.registry import panel
+from .captions import EFFICIENCY_CAPTIONS as CAPTIONS
 
 if TYPE_CHECKING:
     import sqlite3
 
     from todoimpl.tokens_api.db import Filters
-
-CAPTIONS = {
-    "done": (
-        "USD per DONE session: a week's spend on status-tagged sessions / those "
-        "ending on DONE:. Weakness: DONE is self-reported, and one session can "
-        "finish several tasks or half of one; untagged sessions are left out."
-    ),
-    "commits": (
-        "USD per surviving commit: a week's spend / its Claude commits still "
-        "standing 14 days later (not reverted, >=50% of added lines still blamed "
-        "to them). Weakness: commit size varies wildly and younger commits are "
-        "pending."
-    ),
-    "estimate": (
-        "USD per estimated size unit: spend of sessions the task-size estimator "
-        "sized / its pre-work est_calls. Noisy (estimator precision ~0.7)."
-    ),
-    "notes": efficiency_notes.CAPTION,
-}
 
 
 @panel("efficiency", "Efficiency", order=30)

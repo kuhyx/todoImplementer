@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.tokens_api import hooks_budget
 from todoimpl.tokens_api.registry import panel
+from .captions import HOOKS as CAPTION
 
 if TYPE_CHECKING:
     import sqlite3
@@ -24,14 +25,6 @@ if TYPE_CHECKING:
 
 TOP = 25
 STOPS = ("Stop", "SubagentStop")
-CAPTION = (
-    "Per hook (hookName + script). fires = hook_run events; runtime = their "
-    "summed duration as the harness reported it (hooks without a duration "
-    "count as 0, so the mean can read low). Injected = hook_context + "
-    "hook_run tokens with their creation + carry cost (estimated 4 "
-    "chars/token). retry $ = the API calls a block or Stop bounce forced. "
-    "Context and errors logged without a script name form their own row."
-)
 
 _PER_HOOK = (
     "SELECT name, detail,"

@@ -53,8 +53,8 @@ def test_build_log_lands_in_its_own_meta_row(tmp_path: Path) -> None:
     assert stored["ab"]["arms"]["sonnet"]["n"] == 0
     assert stored["ab_build"]["arms"]["sonnet"]["n"] == 1
     assert stored["ab_build"]["arms"]["opus"]["n"] == 0
-    assert stored["ab_build"]["banner"]["text"].startswith("A/B build agents")
-    assert stored["ab"]["banner"]["text"].startswith("A/B judgment agents")
+    assert stored["ab_build"]["banner"]["text"].startswith("build: n=")
+    assert stored["ab"]["banner"]["text"].startswith("judgment: n=")
     assert rows == [("t2",)]
 
 

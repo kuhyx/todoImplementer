@@ -312,7 +312,7 @@ class _SessionSheetState extends State<SessionSheet> {
               if (_talking ?? _load case final load?)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: LoadProgress(load, what: 'the session'),
+                  child: LoadProgress(load, spoken: 'the session'),
                 ),
               SessionCompose(
                 session: s,
@@ -329,7 +329,7 @@ class _SessionSheetState extends State<SessionSheet> {
                   MoreButton(
                     prefix: 'session',
                     open: _more,
-                    alert: s.turnFailed
+                    spoken: s.turnFailed
                         ? '${spoken['failed']}: ${s.turn?.reason ?? ''}'
                         : s.continuedBy == null
                         ? ''

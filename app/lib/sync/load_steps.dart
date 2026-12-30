@@ -14,64 +14,64 @@ import 'package:flutter/foundation.dart';
 /// One step of a wait, in the words the user reads.
 enum LoadStep {
   /// Before any relay said what it does.
-  wait('Waiting for the answer'),
+  wait('waiting'),
 
   /// The request's body is sealed with the e2e key.
-  seal('Encrypting the request'),
+  seal('encrypting'),
 
   /// The Firebase id token, refreshed when it is old.
-  signIn('Checking the sign-in'),
+  signIn('sign-in'),
 
   /// The request is on its way to the database.
-  write('Sending the request'),
+  write('sending'),
 
   /// Written; the PC has not taken it yet.
-  claim('Waiting for the PC to take it'),
+  claim('queued'),
 
   /// The PC took it and works on the answer.
-  work('The PC prepares the answer'),
+  work('preparing'),
 
   /// Asked over HTTP, no answer yet.
-  ask('Asking the server'),
+  ask('asking'),
 
   /// The answer's bytes arrive.
-  download('Downloading'),
+  download('downloading'),
 
   /// Decrypting and reading the answer.
-  open('Reading the answer'),
+  open('reading'),
 
   /// The page draws it.
-  show('Showing it'),
+  show('showing'),
 
   /// App start: the login a reinstall lost.
-  login('Restoring the login'),
+  login('login'),
 
   /// App start: this install's id.
-  device('Reading the device id'),
+  device('device'),
 
   /// App start: the lists kept on the phone.
-  kept('Opening the saved lists'),
+  kept('lists'),
 
   /// App start: writes that were never sent.
-  unsent('Looking for unsent changes'),
+  unsent('unsent'),
 
   /// The gate: is somebody signed in.
-  session('Looking for the sign-in'),
+  session('session'),
 
   /// Sign-in: Google's own account picker, up to its token.
-  google('Waiting for Google'),
+  google('Google'),
 
   /// Sign-in: Firebase takes the Google token and opens the session.
-  exchange('Signing in to the database'),
+  exchange('database'),
 
   /// The gate: the encryption key's file.
-  keyFile('Getting the encryption key'),
+  keyFile('key'),
 
   /// The gate: the key is opened with the passphrase.
-  keyOpen('Opening the encryption key'),
+  keyOpen('unlocking'),
 
   /// Files picked on the device are read.
-  readFiles('Reading the files');
+  readFiles('files');
 
   const new(this.words);
 
@@ -88,7 +88,7 @@ enum SendPhase {
   upload('uploading'),
 
   /// All of it is out, the database said nothing yet.
-  reply('waiting for the first reply');
+  reply('awaiting');
 
   const new(this.words);
 
@@ -262,10 +262,10 @@ class LoadTrack {
   };
 
   String get _words {
-    final words = [steps[_at].words, ?_phase?.words].join(': ');
+    final words = _phase?.words ?? steps[_at].words;
     if (_bytes == 0) return words;
     return switch (_of) {
-      final of? => '$words, ${_kb(_bytes)} of ${_kb(of)} KB',
+      final of? => '$words, ${_kb(_bytes)}/${_kb(of)} KB',
       null => '$words, ${_kb(_bytes)} KB',
     };
   }
