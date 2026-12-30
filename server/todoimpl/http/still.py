@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import logging
 import math
+import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 
@@ -33,6 +34,7 @@ STATUS_GLYPH: Final = {
     **dict.fromkeys(("needs_you", "paused_limit"), "n"),
     **dict.fromkeys(("backlog", "yours", "unsent"), "o"),
     "finished": "f",
+    "done_manually": "D",
 }
 STATUS_TONE: Final = {  # the class that colors a tile; none is the muted one
     **dict.fromkeys(("needs_you", "waiting_phone_update"), "w"),
@@ -42,6 +44,7 @@ STATUS_TONE: Final = {  # the class that colors a tile; none is the muted one
 }
 KIND: Final = {"working": ("r", "a"), "needs": ("n", "w")}  # a session's glyph and tone
 PRIORITY: Final = {"urgent": 0, "high": 1, "medium": 2, "normal": 2, "low": 3}
+MONTHS: Final = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()  # in no locale
 LANE: Final = {"kuhy": 0, "board": 1, "app": 2}
 
 
@@ -153,15 +156,30 @@ def _tile(tile: Mapping[str, Any]) -> str:
 
 
 def _line(card: Mapping[str, Any]) -> str:
-    """Return the line under the title: the repo, or the task when the title is the repo's name (`cardLine`)."""
+    """Return the line under the title: the repo, or the task when the title is the repo's name (`cardLine`).
+
+    A finished card says no status there: its glyph does. A finished note of many repos says its day.
+    """
     repo = str(card.get("repo") or "").split("/")[-1]
+    done = card.get("column") == "done"
+    if not repo and done and card.get("umbrella") and card.get("updated"):
+        return _day(int(card["updated"]))
     if not repo or repo.lower() != str(card.get("title") or "").lower():
         return repo
     parts = card.get("parts") or ()
     now = [p for p in parts if p.get("state") == "working"]
     now += [p for p in parts if p.get("state") not in {"held", "done"}]
     part = next(iter(now), parts[-1] if parts else {})
+    if done:
+        return str(part.get("title") or "")[:160]
     return str(part.get("title") or card.get("current") or repo)[:160]
+
+
+def _day(at: int) -> str:
+    """Return the day as the app writes it (`dayOf`): 29 Dec, with the year when it is not this one."""
+    then = time.localtime(at)
+    day = f"{then.tm_mday} {MONTHS[then.tm_mon - 1]}"
+    return day if then.tm_year == time.localtime().tm_year else f"{day} {then.tm_year}"
 
 
 def _ends(tile: Mapping[str, Any], where: str) -> str:

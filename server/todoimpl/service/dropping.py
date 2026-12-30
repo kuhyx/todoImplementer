@@ -16,6 +16,7 @@ from todoimpl.runner.scheduler import RunnerError
 from todoimpl.runner.stopping import refusal
 from todoimpl.todo_mcp.model import TodoError
 
+from . import donetitle
 from .view import ItemView
 
 if TYPE_CHECKING:
@@ -56,7 +57,13 @@ def done_manually(backend: ServiceBackend, id8: str) -> None:
         again = run is not None and run.extra.get(REOPENED) and shown is not None and shown.status == "done"
         # a card a message opened again: its notes are closed already
         found = shown if again else view.done_manually(id8, EVIDENCE)
-        backend.scheduler.done_manually(id8, repo=found.repo, title=found.title, repotask=bool(found.parts))
+        backend.scheduler.done_manually(
+            id8,
+            repo=found.repo,
+            title=found.item.title,
+            repotask=bool(found.parts),
+            tasks=donetitle.of_parts(found),
+        )
 
     backend._click(id8, "done_manually", finish)  # noqa: SLF001 - the shared click path
 

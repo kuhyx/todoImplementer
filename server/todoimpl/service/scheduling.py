@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
 
 class SchedulerLike(Protocol):
@@ -32,8 +32,14 @@ class SchedulerLike(Protocol):
     def cancel(self, id8: str) -> None:  # noqa: D102
         ...
 
-    def done_manually(  # noqa: D102
-        self, id8: str, *, repo: str | None = None, title: str = "", repotask: bool = False
+    def done_manually(  # noqa: D102, PLR0913
+        self,
+        id8: str,
+        *,
+        repo: str | None = None,
+        title: str = "",
+        repotask: bool = False,
+        tasks: Sequence[str] = (),
     ) -> None: ...
 
     def mark(self, id8: str, key: str, value: dict[str, Any] | None) -> None:  # noqa: D102

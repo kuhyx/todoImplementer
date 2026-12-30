@@ -113,6 +113,8 @@ IconData cardStatusIcon(String status) => switch (status) {
   // checks): its flag, never the Done check (kuhy, 2026-12-22: "if it is
   // not done yet why doe sit show in done column?")
   'finished' => Icons.flag_outlined,
+  // he closed it himself: its own glyph, so the words need no line
+  'done_manually' => Icons.done_all,
   _ => Icons.check_circle_outline,
 };
 
@@ -126,14 +128,18 @@ class _Badges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = Icon(
+      cardStatusIcon(card.status),
+      key: ValueKey('card-status-${card.status}'),
+      size: AppTextSize.body,
+      color: color,
+    );
     return Row(
       children: [
-        Icon(
-          cardStatusIcon(card.status),
-          key: ValueKey('card-status-${card.status}'),
-          size: AppTextSize.body,
-          color: color,
-        ),
+        if (card.status == 'done_manually')
+          Tooltip(message: 'done manually', child: status)
+        else
+          status,
         if (card.suggested) ...[
           const SizedBox(width: AppSpacing.xs),
           const SuggestedMark(),

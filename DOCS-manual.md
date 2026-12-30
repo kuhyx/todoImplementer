@@ -30,6 +30,25 @@ like after a shipped cycle (`status.CYCLE_ENDS`); Start begins the next cycle, a
 card again (a card already shipped or done manually with no part left is refused). The click is an intervention
 (`interventions.jsonl`, kind `done_manually`).
 
+## A Done card names its work
+
+kuhy made this wish on 2026-12-30 (`ec42c854-0`).
+
+- `service/donetitle.py` gives the card the name of its first task.
+- More tasks add a count, like `Fix the login +3 more`.
+- `repocards._order` picks the first task.
+- The click keeps the task names in `run.extra["done_tasks"]`.
+  The next run drops them.
+- An old card has no such list, so it reads `parts.json`.
+  A card that Ship closed takes just the tasks with a tick.
+- `item.title` keeps the name of the note.
+  The todo client needs that name for its check.
+- The small line shows the repo.
+- The `done_all` mark takes the place of the words.
+- The app gives the card its new name at the tap.
+  `model/done_now.dart` holds that code.
+- `http/still.py` draws the same name, line, and mark.
+
 ## A message wakes a Done card
 
 kuhy made this wish on 2026-12-24 (`21b9c44a-0`).

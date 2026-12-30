@@ -60,7 +60,13 @@ class FakeScheduler:
         self._rec("cancel", id8)
 
     def done_manually(
-        self, id8: str, *, repo: str | None = None, title: str = "", repotask: bool = False
+        self,
+        id8: str,
+        *,
+        repo: str | None = None,
+        title: str = "",
+        repotask: bool = False,
+        tasks: object = (),
     ) -> None:
         self._rec("done_manually", id8, repo, title, repotask)
 

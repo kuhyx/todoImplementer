@@ -232,3 +232,20 @@ def test_an_empty_list_is_a_strip_beside_full_ones_only() -> None:
     assert strips == ["backlog", "needs_you", "done"]
     assert len(re.findall(r'<ul class="[^"]*\bz" data-n="0"', page)) == len(strips)
     assert not re.search(r'class="[^"]*\bz"', still.draw(board()))
+
+
+def test_a_done_card_says_its_day_or_repo_and_its_status_only_as_a_glyph() -> None:
+    kids = {"done": 4, "total": 4}
+    noon = int(time.mktime((2023, 11, 14, 12, 0, 0, 0, 0, -1)))
+    words = {"status": "done_manually", "current": "done manually", "updated": noon + 1}
+    page = still.draw(
+        board(
+            card("one", "done", title="Fix the login +3 more", repo="kuhyx/demo", **words),
+            card("two", "done", title="demo", repo="kuhyx/demo", **words),
+            card("auto", "done", repo=None, umbrella=kids, **words | {"updated": noon}),
+        )
+    )
+    assert re.findall(r"<i>([^<]*)</i>", page) == ["demo", "14 Nov 2023"]  # last done first
+    assert "done manually" not in page
+    assert page.count('href="#g-D"') == 3
+    assert 'id="g-D"' in page

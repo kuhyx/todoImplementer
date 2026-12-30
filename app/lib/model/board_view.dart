@@ -231,13 +231,20 @@ class ColumnView {
 /// The line under a card's title: its repo, or the task it is on when the
 /// title is the repo's name already (kuhy, 2026-12-28); else its last words.
 /// With more tasks still open, their number comes first.
+/// In Done the status is a glyph, never words here, and a finished note of
+/// many repos (it has none itself) says its day.
 String cardLine(TaskCard c) {
   final repo = c.repo?.split('/').last ?? '';
+  final done = c.column == 'done';
+  if (repo.isEmpty && done && c.umbrella != null) {
+    return dayOf(c.updated, DateTime.now());
+  }
   if (repo.isEmpty || repo.toLowerCase() != c.title.toLowerCase()) return repo;
   final part =
       c.parts.where((p) => p.state == 'working').firstOrNull ??
       c.parts.where((p) => !{'held', 'done'}.contains(p.state)).firstOrNull ??
       c.parts.lastOrNull;
+  if (done) return part?.title ?? '';
   final left = c.parts
       .where((p) => !{'held', 'done', 'built'}.contains(p.state))
       .length;
@@ -247,6 +254,20 @@ String cardLine(TaskCard c) {
     repo,
   ].firstWhere((t) => t.isNotEmpty);
   return left > 1 ? '$left tasks: $line' : line;
+}
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// The day of [updated] (epoch s): 29 Dec, with the year when it is not
+/// [now]'s; '' when it is null.
+String dayOf(int? updated, DateTime now) {
+  if (updated == null) return '';
+  final at = DateTime.fromMillisecondsSinceEpoch(updated * 1000);
+  final day = '${at.day} ${_months[at.month - 1]}';
+  return at.year == now.year ? day : '$day ${at.year}';
 }
 
 /// Every column with its filtered tiles in order ([ViewState.sortOf]), but

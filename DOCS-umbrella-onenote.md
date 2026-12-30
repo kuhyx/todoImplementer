@@ -67,6 +67,10 @@ Nolimit: all
   CLI makes it when absent (read back before anything moves onto it). A tick's new reds go on in one read-modify-
   write (`TodoClient.edit_body`, under the lock `tick_child` takes). A red an open child holds is never added twice;
   one seen again after its child was ticked gets a new child.
+- A Done note takes the name of its first task, like `Fix kartka +3 more`.
+  `service/donetitle.py` holds the code, and `DOCS-manual.md` tells you more.
+  It skips each task that the board dropped.
+  The card shows the day below the name.
 - **15 KB (T2647).** A child's text is capped at 1.2 KB when filed (`compact.trim_ticket`), and a ticked child keeps
   only its heading, title line and signatures (`compact.compact`, on every `edit_body`). A note the next child
   would push past 15 KB gets the header line `Full: yes`: `find` skips it, it drains what it holds (still a

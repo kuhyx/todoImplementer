@@ -57,6 +57,24 @@ void main() {
     expect(stillPending(board, {'b1'}), isEmpty);
   });
 
+  test('a card named after its repo is named after its tasks at the tap', () {
+    Map<String, dynamic> card(String title, List<String> tasks) => {
+      'title': title,
+      'repo': 'kuhyx/demo',
+      'parts': [
+        {'title': 'runs elsewhere', 'state': 'held'},
+        for (final t in tasks) {'title': t, 'state': 'todo'},
+      ],
+    };
+    expect(doneTitle(card('demo', ['Fix it'])), 'Fix it');
+    expect(doneTitle(card('demo', ['Fix it', 'b', 'c'])), 'Fix it +2 more');
+    expect(doneTitle(card('Pay', ['Fix it'])), 'Pay');
+    expect(doneTitle(card('demo', [])), 'demo');
+    final long = doneTitle(card('demo', ['Fix the login ' * 9, 'b']));
+    expect(long, endsWith('… +1 more'));
+    expect(long.length, lessThan(85));
+  });
+
   testWidgets('one tap: the sheet closes and the card is in Done', (
     tester,
   ) async {

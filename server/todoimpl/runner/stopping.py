@@ -24,11 +24,13 @@ from . import adopt, cardslice, modelswitch, reap
 from .files import read_json, write_json
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from .scheduler import Scheduler
 
 FILE = "done-manually.json"
+TASKS = "done_tasks"  # run.extra: the titles of the parts the click closed (service/donetitle.py)
 log = logging.getLogger("todoimpl.runner")
 
 
@@ -90,10 +92,18 @@ def refusal(stage: str | None, *, repotask: bool) -> str | None:
     return f"The card is already {stage}" if over and not (repotask and stage in CYCLE_ENDS) else None
 
 
-def done_manually(
-    sched: Scheduler, card: str, *, repo: str | None = None, title: str = "", repotask: bool = False
+def done_manually(  # noqa: PLR0913
+    sched: Scheduler,
+    card: str,
+    *,
+    repo: str | None = None,
+    title: str = "",
+    repotask: bool = False,
+    tasks: Sequence[str] = (),
 ) -> None:
     """Rest the card at `done_manually`; with no run it gets one (`repo`, `title`, `repotask` describe it).
+
+    `tasks` are the titles of the parts it closes: the Done card is called after them (service/donetitle.py).
 
     The notes are closed by the caller first. A live drive is stopped; the stage follows when it has ended.
     """
@@ -103,7 +113,8 @@ def done_manually(
         st = store.load(sched.root / card)
         if st is not None and (msg := refusal(st.stage, repotask=repotask)) is not None:
             raise RunnerError(msg, "disabled")
-        write_json(sched.root / card / FILE, {"repo": repo, "title": title, "repotask": repotask})
+        wanted = {"repo": repo, "title": title, "repotask": repotask, "tasks": list(tasks)}
+        write_json(sched.root / card / FILE, wanted)
         if st is not None and st.stage == term_driver.STAGE:
             term_host.kill(card)  # Done ends the card's terminal session (DOCS-term.md)
         (sched.root / card / modelswitch.FILE).unlink(missing_ok=True)
@@ -126,6 +137,9 @@ def settle(sched: Scheduler, card: str) -> bool:
     )
     if wanted.get("repotask"):  # ClosedNotes rebuilds the Done card of a repo task from these two
         st.extra.update(repotask=True, repotask_title=wanted.get("title") or st.repo or card)
+        st.extra.pop(TASKS, None)  # an earlier cycle's
+        if wanted.get("tasks"):
+            st.extra[TASKS] = wanted["tasks"]
     st.stage, st.error = MANUAL_STAGE, None
     st.extra.pop(REOPENED, None)
     sched.save(card, st)

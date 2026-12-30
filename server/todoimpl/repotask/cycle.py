@@ -44,6 +44,7 @@ def new_cycle(st: RunState, run_dir: Path, now: float) -> None:
         "escalate_reason",
         "last_reply",
         "notes",
+        "done_tasks",  # what a Done manually click closed (service/donetitle.py)
     )
     for key in keys:
         st.extra.pop(key, None)

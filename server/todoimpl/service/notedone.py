@@ -30,6 +30,8 @@ from todoimpl.runner.scheduler import RunnerError
 from todoimpl.todo_mcp.items import sections, split_items
 from todoimpl.todo_mcp.model import TodoError
 
+from . import donetitle
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -60,6 +62,7 @@ class Gone:
     repo: str | None
     title: str
     repotask: bool
+    tasks: tuple[str, ...] = ()  # what the Done card is called after (`donetitle.py`)
 
 
 def _keys(card: CardTask) -> tuple[str, ...]:
@@ -118,7 +121,7 @@ class NoteDoneWatcher:
         shown = {t.id for t in snap.tasks}
         open_cards = {t.id: t for t in snap.tasks if t.status != "done"}
         gone = {
-            i: Gone(i, _keys(c), c.repo, c.title, bool(c.parts))
+            i: Gone(i, _keys(c), c.repo, c.item.title, bool(c.parts), tuple(donetitle.of_parts(c)))
             for i, c in self._seen.items()
             if i not in open_cards  # gone, or turned into its Done twin
         }
@@ -192,7 +195,11 @@ class NoteDoneWatcher:
             return
         try:
             self._scheduler.done_manually(
-                found.card, repo=found.repo, title=found.title, repotask=found.repotask
+                found.card,
+                repo=found.repo,
+                title=found.title,
+                repotask=found.repotask,
+                tasks=found.tasks,
             )
         except RunnerError as exc:  # shipping, or already done: leave it be
             log.info("note-done %s: not rested: %s", found.card, exc.message)

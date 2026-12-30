@@ -29,7 +29,7 @@ def _offered(card: dict[str, object]) -> dict[str, object] | None:
 
 def test_t2064_a_repo_card_closes_every_note_and_rests_in_done_manually(rig: Rig) -> None:
     repo = rig.repo()
-    first = rig.note(repo, "Wire the reporter", "## a\nx\n\n## b (Tk gate)\ny")
+    first = rig.note(repo, "Wire the reporter", "## a\nlonger than z\n\n## b (Tk gate)\nlonger than z")
     second = rig.note(repo, "other note", "z")
     card = rig.card(repo)
     assert _offered(card) == ACTION
@@ -40,9 +40,10 @@ def test_t2064_a_repo_card_closes_every_note_and_rests_in_done_manually(rig: Rig
     assert rig.world.calls() == []  # no Claude turn
     rig.cache.refresh()
     validate("board", rig.backend.board())
-    shown = rig.card(repo)
+    shown = next(c for c in rig.backend.board()["tasks"] if c["id"] == card["id"])
     assert (shown["status"], shown["column"], shown["stage"]) == ("done_manually", "done", "done_manually")
     assert shown["actions"] == []
+    assert (shown["title"], shown["repo"]) == ("other note +2 more", repo)  # what was done, not the repo (ec42c854-0)
 
 
 def test_t2064_the_done_card_survives_a_server_restart(rig: Rig) -> None:

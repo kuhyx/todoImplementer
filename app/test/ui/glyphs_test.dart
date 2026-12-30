@@ -65,6 +65,7 @@ void _finishedIsNoDoneCheck() {
       'check', () {
     expect(cardStatusIcon('finished'), Icons.flag_outlined);
     expect(cardStatusIcon('done'), Icons.check_circle_outline);
+    expect(cardStatusIcon('done_manually'), Icons.done_all);
     expect(cardStatusIcon('finished'), isNot(cardStatusIcon('done')));
   });
 }

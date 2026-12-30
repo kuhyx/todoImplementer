@@ -23,7 +23,7 @@ from todoimpl.repotask.ids import norm, repo_card_id
 from todoimpl.todo_mcp.items import Item
 from todoimpl.todo_mcp.model import Task
 
-from . import repoalias
+from . import donetitle, repoalias
 from .cards import CardTask, card_tasks
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ class ClosedNotes:
         for id8 in sorted(self._shipped_ids() - open_ids):
             if id8 not in self._cards:
                 try:
-                    self._cards[id8] = card_tasks(self._note(id8))
+                    self._cards[id8] = [donetitle.of_note(c) for c in card_tasks(self._note(id8))]
                 except Exception as exc:  # noqa: BLE001 - one unreachable closed note must not blank the board
                     log.warning("closed note %s not fetched: %s", id8, exc)
                     continue
@@ -135,11 +135,12 @@ class ClosedNotes:
                 continue
             repo = canonical(run.repo)
             title = str(run.extra.get("repotask_title") or repo)
+            shown = donetitle.of_run(directory, run, repo)
             item = Item(directory.name.partition("-")[0], 0, title, run.note_body or "", repo, "done", None)
             rank, key = (directory.name == repo_card_id(repo), run.updated), norm(repo)
             if key not in found or rank > found[key][0]:
                 found[key] = (
                     rank,
-                    CardTask(directory.name, title, item.body, repo, "done", "medium", None, item),
+                    CardTask(directory.name, shown, item.body, repo, "done", "medium", None, item),
                 )
         return [card for _, card in found.values()]
