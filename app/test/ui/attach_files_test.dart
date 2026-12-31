@@ -52,6 +52,13 @@ void main() {
     expect(attach.images, isEmpty);
   });
 
+  test('a very long file name keeps its ending, inside the limit', () async {
+    final attach = ImageAttach(TextEditingController());
+    await attach.addFile(pdf, '${'a' * 240}.pdf');
+    expect(attach.names.single, hasLength(kMaxFileName));
+    expect(attach.names.single, endsWith('a.pdf'));
+  });
+
   testWidgets('a paste on the page goes to the strip on top', (tester) async {
     final takes = <Future<void> Function(String, Uint8List)>[];
     pageFiles = (take) {

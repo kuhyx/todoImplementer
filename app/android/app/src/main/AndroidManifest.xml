@@ -93,6 +93,8 @@
     <queries>
         <!-- Push.login starts its service. -->
         <package android:name="com.kuhy.app_store"/>
+        <!-- The camera button opens it (Camera.kt). -->
+        <package android:name="com.kuhy.camera"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

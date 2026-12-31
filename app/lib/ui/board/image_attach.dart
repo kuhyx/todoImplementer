@@ -27,6 +27,9 @@ import 'package:todo_implementer/ui/board/image_tags.dart';
 /// RTDB's 10 MB string limit.
 const int kMaxImageBytes = 9 * 512 * 1024;
 
+/// The longest file name the server takes (`relay-request.schema.json`).
+const int kMaxFileName = 200;
+
 /// Sends one relay request (the board relay's `send`).
 typedef SendKind = Future<RelayOutcome> Function(String kind, Json body);
 
@@ -199,8 +202,9 @@ class ImageAttach extends ChangeNotifier {
   Future<void> addFile(Uint8List bytes, String name) async {
     if (imageType(bytes) != null) return await add(bytes);
     if (bytes.length > kMaxImageBytes) return refuse(ImageProblem.size);
+    final cut = math.max(0, name.length - kMaxFileName); // its ending stays
     _images.add(bytes);
-    _names.add(name.trim().isEmpty ? 'file' : name);
+    _names.add(name.trim().isEmpty ? 'file' : name.substring(cut));
     _ids.add(null);
     _problem = null;
     text.value = insertTag(text.value, _images.length, kind: 'File');

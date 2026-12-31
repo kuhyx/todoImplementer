@@ -17,6 +17,10 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    /** image_picker starts the camera here (Camera.kt). */
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) =
+        super.startActivityForResult(Camera.aim(intent, packageManager), requestCode, options)
+
     override fun onDestroy() {
         share.close()
         super.onDestroy()

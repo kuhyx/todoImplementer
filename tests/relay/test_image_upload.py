@@ -45,3 +45,23 @@ def test_t2446_an_image_over_one_staging_chunk_is_staged_intact(fake: FakeRtdb, 
     claimed = uploads.claim([result["data"]["upload"]["id"]], uploads.root())
     assert not isinstance(claimed, str)
     assert claimed[0].path.read_bytes() == data
+
+
+def test_19902e26_a_pdf_goes_up_with_its_name(fake: FakeRtdb, router: Router) -> None:
+    # The app names every file that is no image; the envelope took `data_b64` alone, so no PDF could be sent.
+    pdf = b"%PDF-1.7\n" + b"\0" * 64
+    body = {"data_b64": base64.b64encode(pdf).decode(), "name": "spis-z-natury.pdf"}
+    [result] = answer(fake, board_handlers(router), [req("image_upload", body)])
+    assert result["ok"] is True, result
+    upload = result["data"]["upload"]
+    assert upload["name"] == "spis-z-natury.pdf"
+    claimed = uploads.claim([upload["id"]], uploads.root())
+    assert not isinstance(claimed, str)
+    assert claimed[0].path.read_bytes() == pdf
+
+
+def test_19902e26_a_name_that_is_no_short_text_is_refused(fake: FakeRtdb, router: Router) -> None:
+    data = base64.b64encode(PNG).decode()
+    bad = [req("image_upload", {"data_b64": data, "name": name}) for name in (5, "a" * 201)]
+    results = answer(fake, board_handlers(router), bad)
+    assert [(r["ok"], r["code"]) for r in results] == [(False, "bad_request")] * 2

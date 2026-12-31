@@ -116,7 +116,7 @@ No node holds these `GET` routes:
 | `task_shot` | `GET /api/task/<card>/shot/<name>` | `{card, name}` | `{png_b64}`, at most 4 MB of PNG |
 | `umbrella`, `umbrella_log` | `GET /api/umbrella/<card>[/log/<log>]` | `{card}`, `{card, log}` | `umbrella.schema.json` |
 | `tokens` | `GET /api/tokens[<path>]?<query>` | `{path, query}` | the tokens router's body |
-| `image_upload` | none (stages like `POST /api/upload`) | `{data_b64}` | `{upload: {id, name, size}}`; 40 MB req cap |
+| `image_upload` | none (stages like `POST /api/upload`) | `{data_b64, name?}` (`name`: any file that is no image) | `{upload: {id, name, size}}`; 40 MB req cap |
 | `snapshot_refresh` | `GET /api/board`, `/api/usage`, `/api/sessions`, `/api/merges` | `{}` | `{}`; nodes republished |
 | `notify_test` | none | `{}` | `{}`; sends one ping to the asking device |
 
@@ -149,6 +149,11 @@ whatever"): an item that is no image is `[File #N]` in the same numbering, a sta
 picker has no type filter; file chips show the name), an inline one as `{data_b64, name}` (the app's Files button,
 `file_selector`, 4.5 MB). The inbox copy keeps the name's extension, the note's legend reads `kuhy attached files:`
 with `[File #N] = <path>` lines, and New task links it as `[File #N]` above `[<n>.<ext>](…)`.
+
+The `Camera` button starts `com.kuhy.camera` (`Camera.kt`).
+The app must give that name.
+The phone takes `Google Camera` when the app gives no name.
+Kuhy keeps that one off.
 
 ## Results and errors
 

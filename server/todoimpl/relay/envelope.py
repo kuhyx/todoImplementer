@@ -39,6 +39,10 @@ def _text(value: object, pattern: re.Pattern[str]) -> bool:
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
+def _file_name(value: object) -> bool:
+    return isinstance(value, str) and len(value) <= MAX_NAME
+
+
 def _shape(kind: str) -> tuple[frozenset[str], dict[str, Any]]:
     """Return the exact body keys of a kind and the checks for the keys that are not `args`."""
     card = {"card": lambda v: _text(v, CARD_ID)}
@@ -117,6 +121,8 @@ def _body_problem(kind: str, body: object) -> str | None:
         return _transcript_problem(body)
     if kind == "task_detail" and body.get("diff") is False:  # optional: the answer comes without the diff
         body = {k: v for k, v in body.items() if k != "diff"}
+    if kind == "image_upload" and _file_name(body.get("name")):  # optional: any file but an image has one
+        body = {k: v for k, v in body.items() if k != "name"}
     keys, checks = _shape(kind)
     if set(body) != keys:
         return f"body must be exactly {sorted(keys)}"
