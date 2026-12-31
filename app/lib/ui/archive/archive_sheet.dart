@@ -203,8 +203,12 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
         for (final v in values)
           ChoiceChip(
             key: ValueKey('archive-$id-$v'),
-            avatar: Icon(icon(v), semanticLabel: v),
-            label: const SizedBox.shrink(),
+            label: Icon(
+              icon(v),
+              semanticLabel: v,
+              size: AppTextSize.title,
+              color: v == now ? Theme.of(context).colorScheme.onPrimary : null,
+            ),
             showCheckmark: false,
             selected: v == now,
             onSelected: _load != null
