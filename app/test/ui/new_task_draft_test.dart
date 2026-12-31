@@ -41,6 +41,12 @@ Future<FakeRelay> _board(WidgetTester tester) async {
   return relay;
 }
 
+/// The system's back, which closes the sheet: it draws no close button.
+Future<void> _back(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await settle(tester);
+}
+
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
   await tester.pump();
@@ -86,10 +92,10 @@ void main() {
   testWidgets('[T2493] closing keeps the draft; a typed box wins over a '
       'draft that loads late', (tester) async {
     await _refused(tester);
-    await _tap(tester, find.byType(CloseButton));
+    await _back(tester);
     await _tap(tester, _key('new-task'));
     expect(_text(tester), 'Logo\nbigger [Image #1] ');
-    await _tap(tester, find.byType(CloseButton));
+    await _back(tester);
     final late = Completer<NewTaskDraft?>();
     newTaskDrafts = _Slow(late.future);
     await _tap(tester, _key('new-task'));

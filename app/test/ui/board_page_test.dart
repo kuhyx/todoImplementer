@@ -316,6 +316,14 @@ void main() {
         error: 'no net',
       );
     await tester.pumpAndSettle();
+    // a phone has the strip behind the status button, red for this board
+    expect(find.byIcon(Icons.key_off), findsNothing);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.memory)).color,
+      AppPalette.danger,
+    );
+    await tester.tap(find.byKey(const Key('status')));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.key_off), findsOneWidget);
     await tester.tap(find.byKey(const Key('credits')));
     await tester.tap(find.byKey(const Key('refresh')));
@@ -358,6 +366,12 @@ void main() {
         },
       ),
     );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.memory)).color,
+      AppPalette.warning,
+    );
+    await tester.tap(find.byKey(const Key('status')));
     await tester.pumpAndSettle();
     final icon = tester.widget<Icon>(find.byIcon(Icons.key_off));
     expect(icon.color, AppPalette.warning);

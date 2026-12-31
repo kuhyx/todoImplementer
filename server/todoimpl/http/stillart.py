@@ -27,12 +27,11 @@ DEVICE_GLYPH: Final = {"laptop": "l", "phone": "p"}
 STYLE: Final = """
 body{margin:0}
 #still{--b:#f6f4f3;--k:#fcfbfb;--f:#fcfbfb;--e:#e0dad7;--t:#211d1b;--m:#70625b;--p:#333;--r:40px;--q:30px;--l:10px;
-position:fixed;inset:0;box-sizing:border-box;padding:48px 8px 80px;display:flex;flex-direction:column;
+position:fixed;inset:0;box-sizing:border-box;padding:0 8px 80px;display:flex;flex-direction:column;
 font:500 14px/20px Roboto,sans-serif;letter-spacing:.25px;background:var(--b);color:var(--t);overflow:hidden;
 user-select:none}
 @media(prefers-color-scheme:dark){#still{--b:#211d1b;--k:#2b2624;--f:#38312e;--e:#463e3a;--t:#eceae9;--m:#aaa09a;--p:#fff}}
 @media(pointer:coarse){#still{--r:48px;--q:48px;--l:14px}}
-#still.s{padding-top:0}
 #still svg{width:24px;height:24px;fill:currentColor;flex:none}
 #still .m{color:var(--m)}
 #still header,#still h2{height:48px;margin:0;display:flex;align-items:center;flex:none}
@@ -40,6 +39,8 @@ user-select:none}
 align-items:center;background:var(--f);border:1px solid var(--e);border-radius:8px;color:var(--m)}
 #still header p svg{width:18px;height:18px}
 #still header>svg{margin:0 12px;color:var(--p)}#still header>.m{color:var(--m)}
+#still header>i{flex:none;width:24px;margin:0 12px}
+@media(min-width:900px){#still:not(.s) header{margin-right:50%}#still:not(.s) header>i{display:none}}
 #still small{font:12px/17px Roboto,sans-serif;color:var(--m)}
 #still div{display:flex}#still div:last-of-type{flex:1;min-height:0}
 #still h2{flex:1;position:relative;justify-content:center;color:var(--m)}

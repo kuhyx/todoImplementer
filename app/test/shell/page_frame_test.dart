@@ -106,6 +106,8 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
+    await tester.tap(find.byKey(const Key('status')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('gateway')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

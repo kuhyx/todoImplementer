@@ -16,6 +16,7 @@ import 'package:todo_implementer/model/sent_tasks.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/share_in.dart';
+import 'package:todo_implementer/ui/back_room.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
@@ -254,6 +255,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
           null => const Icon(Icons.add_task, semanticLabel: 'Add'),
         },
       ),
+      backRoom(),
     ],
   );
 
@@ -261,8 +263,8 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   Widget build(BuildContext context) {
     final ok =
         newTaskValid(_body.text) && _targets().isNotEmpty && _load == null;
-    return Scaffold(
-      appBar: AppBar(leading: const CloseButton()),
+    return AppPage(
+      name: 'new task',
       // The send row stays above the navigation bar.
       body: SafeArea(
         top: false,

@@ -133,6 +133,9 @@ class _BoardPageState extends State<BoardPage> {
   final List<RelayFailed> _errors = [];
   RelayFailed? _last;
   Json? _usage;
+
+  /// Whether a narrow window shows the status strip.
+  bool _status = false;
   StreamSubscription<Json>? _usageSub;
 
   /// Draws the tiles' times again: a board that stays the same is not read
@@ -353,45 +356,70 @@ class _BoardPageState extends State<BoardPage> {
     // with no card at all there is no room to give away
     final strips = wide && view.any((v) => v.total > 0);
     final last = _last;
+    final strip = widget.header != null
+        ? null
+        : StatusStrip(
+            board: board,
+            usage: _usage,
+            planWeeks: widget.planWeeks,
+            onGateway: widget.onGateway,
+            errors: _errors.length,
+            onCredits: (on) => _global('credits_fallback', {
+              'args': {'enabled': on},
+            }),
+            onOverride: (model, effort, hours) => _global('run_override', {
+              'args': {
+                'model': model,
+                'effort': effort,
+                'hours': ?hours, // RTDB would drop a null
+              },
+            }),
+            onRefresh: () => _global('snapshot_refresh', const {}),
+            onCopyErrors: _copyErrors,
+          );
+    final toolbar = Toolbar(
+      board: board,
+      state: _state,
+      // with all columns on screen the button is not Done's
+      sort: _state.sortOf(wide ? '' : active),
+      onChanged: (s) => setState(() => _state = s),
+      onNewTask: () => _door.open(
+        repo: const {'', yours, suggested}.contains(_state.repo)
+            ? null
+            : _state.repo,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       child: Column(
         children: [
-          widget.header ??
-              StatusStrip(
-                board: board,
-                usage: _usage,
-                planWeeks: widget.planWeeks,
-                onGateway: widget.onGateway,
-                errors: _errors.length,
-                onCredits: (on) => _global('credits_fallback', {
-                  'args': {'enabled': on},
-                }),
-                onOverride: (model, effort, hours) => _global('run_override', {
-                  'args': {
-                    'model': model,
-                    'effort': effort,
-                    'hours': ?hours, // RTDB would drop a null
-                  },
-                }),
-                onRefresh: () => _global('snapshot_refresh', const {}),
-                onCopyErrors: _copyErrors,
-              ),
           BackupAsk(backup: widget.backup ?? sdcardBackup),
           if (widget.notes case final notes?) NotesAsk(notes: notes),
           if (last != null) failureNote(last, key: const Key('board-failure')),
-          Toolbar(
-            board: board,
-            state: _state,
-            // with all columns on screen the button is not Done's
-            sort: _state.sortOf(wide ? '' : active),
-            onChanged: (s) => setState(() => _state = s),
-            onNewTask: () => _door.open(
-              repo: const {'', yours, suggested}.contains(_state.repo)
-                  ? null
-                  : _state.repo,
+          if (wide)
+            Row(
+              children: [
+                Expanded(child: toolbar),
+                if (strip != null) Expanded(child: strip),
+                ?widget.header,
+              ],
+            )
+          else ...[
+            Row(
+              children: [
+                if (strip != null)
+                  StatusButton(
+                    board: board,
+                    errors: _errors.length,
+                    open: _status,
+                    onPressed: () => setState(() => _status = !_status),
+                  ),
+                Expanded(child: toolbar),
+                ?widget.header,
+              ],
             ),
-          ),
+            if (_status) ?strip,
+          ],
           ColumnTabs(
             view: view,
             active: wide ? null : active,

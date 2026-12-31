@@ -107,24 +107,28 @@ class _TrackPageState extends State<TrackPage> {
       objOr(track ?? const {}, 'issues') ?? const {},
       'groups',
     );
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(str(track ?? const {}, 'title')),
-        actions: [
-          if (_failed case final f?)
-            failureGlyph(f, key: const Key('track-failed')),
-        ],
-      ),
+    final title = str(track ?? const {}, 'title');
+    return AppPage(
+      name: title,
       body: track == null
           ? Center(
               child: switch (_failed) {
                 null => LoadProgress(_wait),
-                final f => failureWords(f),
+                final f => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    failureGlyph(f, key: const Key('track-failed')),
+                    failureWords(f),
+                  ],
+                ),
               },
             )
           : ListView(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.all(AppSpacing.md).add(AppPage.room),
               children: [
+                if (_failed case final f?)
+                  failureGlyph(f, key: const Key('track-failed')),
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
                 TrackHead(track: track, now: now),
                 const Divider(),
                 TrackRounds(rounds: objs(track, 'rounds')),
@@ -171,14 +175,14 @@ class _LogView extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
+  Widget build(BuildContext context) => AppPage(
+    name: 'log',
     body: FutureBuilder<RelayOutcome>(
       future: _reply,
       builder: (context, reply) => switch (reply.data) {
         null => Center(child: LoadProgress(_load, spoken: 'the log')),
         RelayOk(:final data) => SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md).add(AppPage.room),
           child: SelectableText(str(data, 'text')),
         ),
         final RelayFailed f => Center(

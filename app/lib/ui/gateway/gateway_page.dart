@@ -210,29 +210,25 @@ class _GatewayPageState extends State<GatewayPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Icon(
-        Icons.hub_outlined,
-        semanticLabel: 'OmniRoute connections',
+  Widget build(BuildContext context) => AppPage(
+    name: 'OmniRoute connections',
+    actions: [
+      IconButton(
+        key: const Key('gateway-reload'),
+        tooltip: 'refresh',
+        icon: const Icon(Icons.refresh),
+        onPressed: _read,
       ),
-      actions: [
-        if (_failed case final f?)
-          failureGlyph(f, key: const Key('gateway-failed')),
-        IconButton(
-          key: const Key('gateway-reload'),
-          tooltip: 'refresh',
-          icon: const Icon(Icons.refresh),
-          onPressed: _read,
-        ),
-      ],
-    ),
+    ],
     body: switch (_rows) {
       null when _failed == null => Center(child: LoadProgress(_wait)),
       final rows => ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.md).add(AppPage.room),
         children: [
-          if (_failed case final f?) failureWords(f),
+          if (_failed case final f?) ...[
+            failureGlyph(f, key: const Key('gateway-failed')),
+            failureWords(f),
+          ],
           for (final conn in rows ?? const <Json>[]) _row(conn),
         ],
       ),

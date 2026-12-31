@@ -39,6 +39,7 @@ Future<FakeRelay> _pump(WidgetTester tester, {Json? now}) async {
     ),
   );
   await tester.pumpAndSettle();
+  await _tap(tester, 'status'); // a phone's strip is behind it
   return relay;
 }
 

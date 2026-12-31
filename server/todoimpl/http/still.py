@@ -94,7 +94,7 @@ def _page(columns: list[tuple[dict[str, Any], list[dict[str, Any]]]], most: int)
         heads += f'<h2 class="{tone}" aria-label="{label}">{glyph(COLUMN_GLYPH.get(key, "k"))}{count}</h2>'
         on = ("on" if key == shown else "") + none
         lists += f'<ul class="{on}" data-n="{len(tiles)}">{"".join(map(_tile, tiles[:most]))}</ul>'
-    bar = f"<header><p>{glyph('s')}</p>{glyph('u')}{glyph('y')}{glyph('a', 'm')}</header>"
+    bar = f"<header><i></i><p>{glyph('s')}</p>{glyph('u')}{glyph('y')}{glyph('a', 'm')}</header>"
     return frame("k", 0.6, f"{bar}<div>{heads}</div><div>{lists}</div>")
 
 

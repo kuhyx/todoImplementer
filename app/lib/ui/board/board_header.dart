@@ -1,4 +1,4 @@
-/// The strip over the board: health glyphs (stale board, overage alert, API
+/// The status strip of the board (beside the search row when wide): health glyphs (stale board, overage alert, API
 /// key, plan limit), running slots, the plan and credits rings beside the
 /// temporary default model's button (`override_sheet.dart`) and the
 /// free-credits switch, copy-errors and refresh; then the search field and the repo and sort pickers. Every
@@ -79,7 +79,7 @@ class StatusStrip extends StatelessWidget {
           const Icon(Icons.hourglass_bottom, color: AppPalette.warning),
         Badge.count(
           count: b.slotsUsed,
-          isLabelVisible: b.slotsUsed > 0,
+          isLabelVisible: !open && b.slotsUsed > 0,
           child: const Icon(Icons.memory),
         ),
         Expanded(child: FreeChips(usage: usage)),
@@ -110,6 +110,60 @@ class StatusStrip extends StatelessWidget {
           icon: const Icon(Icons.refresh),
         ),
       ],
+    );
+  }
+}
+
+/// Opens the status strip where the search row has no room for it; its colour
+/// tells that something there is wrong.
+class StatusButton extends StatelessWidget {
+  /// Creates the button.
+  const new({
+    required this.board,
+    required this.errors,
+    required this.open,
+    required this.onPressed,
+    super.key,
+  });
+
+  /// The board.
+  final Board board;
+
+  /// Failures recorded this session.
+  final int errors;
+
+  /// Whether the strip is shown.
+  final bool open;
+
+  /// Shows or hides the strip.
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = board;
+    final bad =
+        errors > 0 ||
+        b.error != null ||
+        b.alert != null ||
+        b.apiKeyLevel == 'error';
+    final warn = b.apiKeyLevel != 'ok' || b.limitActive;
+    return IconButton(
+      key: const Key('status'),
+      tooltip: 'status',
+      isSelected: open,
+      onPressed: onPressed,
+      icon: Badge.count(
+        count: b.slotsUsed,
+        isLabelVisible: !open && b.slotsUsed > 0,
+        child: Icon(
+          Icons.memory,
+          color: bad
+              ? AppPalette.danger
+              : warn
+              ? AppPalette.warning
+              : null,
+        ),
+      ),
     );
   }
 }

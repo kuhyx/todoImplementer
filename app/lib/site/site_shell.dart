@@ -42,14 +42,11 @@ class SiteShell extends StatelessWidget {
           child: switch (snap.data) {
             final r? => BoardPage(
               relay: r,
-              header: Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  key: const Key('reset-sample'),
-                  tooltip: 'sample',
-                  icon: const Icon(Icons.restart_alt, semanticLabel: 'sample'),
-                  onPressed: () => unawaited(r.reset()),
-                ),
+              header: IconButton(
+                key: const Key('reset-sample'),
+                tooltip: 'sample',
+                icon: const Icon(Icons.restart_alt, semanticLabel: 'sample'),
+                onPressed: () => unawaited(r.reset()),
               ),
             ),
             null => Center(child: LoadProgress(_load, spoken: 'the demo')),

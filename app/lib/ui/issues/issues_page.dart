@@ -169,10 +169,16 @@ class _IssuesPageState extends State<IssuesPage> {
         _toolbar(issues),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount: shown.length,
+            padding: const EdgeInsets.all(AppSpacing.md).add(AppPage.room),
+            itemCount: shown.length + 1,
             separatorBuilder: (_, _) => const Divider(),
-            itemBuilder: (_, i) => _IssueRow(issue: shown[i], now: now),
+            // the umbrella task these are issues of, then its issues
+            itemBuilder: (_, i) => i == 0
+                ? Text(
+                    widget.task,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  )
+                : _IssueRow(issue: shown[i - 1], now: now),
           ),
         ),
       ],
@@ -180,28 +186,40 @@ class _IssuesPageState extends State<IssuesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.task),
-      actions: [
-        if (_failed case final f?)
+  Widget build(BuildContext context) => AppPage(
+    name: widget.task,
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // a failed re-read, over the issues it could not replace
+        if (_failed case final f? when _issues != null)
           failureGlyph(f, key: const Key('issues-failed')),
+        Expanded(
+          child: switch (_issues) {
+            null when _failed == null => Center(child: LoadProgress(_wait)),
+            null => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  failureGlyph(_failed!, key: const Key('issues-failed')),
+                  failureWords(_failed!),
+                ],
+              ),
+            ),
+            [] => const Center(
+              child: Icon(
+                Icons.check_circle_outline,
+                key: Key('issues-none'),
+                size: AppSpacing.xxl,
+                color: AppPalette.success,
+                semanticLabel: 'no issues logged',
+              ),
+            ),
+            final issues => _list(issues),
+          },
+        ),
       ],
     ),
-    body: switch (_issues) {
-      null when _failed == null => Center(child: LoadProgress(_wait)),
-      null => Center(child: failureWords(_failed!)),
-      [] => const Center(
-        child: Icon(
-          Icons.check_circle_outline,
-          key: Key('issues-none'),
-          size: AppSpacing.xxl,
-          color: AppPalette.success,
-          semanticLabel: 'no issues logged',
-        ),
-      ),
-      final issues => _list(issues),
-    },
   );
 }
 

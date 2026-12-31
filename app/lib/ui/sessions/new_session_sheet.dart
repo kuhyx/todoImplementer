@@ -14,6 +14,7 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/back_room.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/board/model_picker.dart';
@@ -135,6 +136,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
           null => Icon(Icons.send, semanticLabel: spoken['new']),
         },
       ),
+      backRoom(),
     ],
   );
 
@@ -143,10 +145,11 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
     final repo = _repo;
     final ok = repo != null && _text.text.trim().isNotEmpty && _load == null;
     final choices = modelChoices(_board);
-    return Scaffold(
-      appBar: AppBar(leading: const CloseButton()),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(
+    return AppPage(
+      name: 'new session',
+      body: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           0,
           AppSpacing.md,

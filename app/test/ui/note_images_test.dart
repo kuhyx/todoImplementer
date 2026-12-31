@@ -71,10 +71,8 @@ void main() {
     );
     // A test decodes a picture only on real time; before that it has no size.
     await tester.runAsync(
-      () => precacheImage(
-        tester.widget<Image>(full).image,
-        tester.element(full),
-      ),
+      () =>
+          precacheImage(tester.widget<Image>(full).image, tester.element(full)),
     );
     await tester.pumpAndSettle();
     expect(tester.getSize(full).isEmpty, isFalse);

@@ -173,6 +173,8 @@ void main() {
   ) async {
     final bar = FakeBar();
     await _open(tester, bar);
+    await tester.tap(find.byKey(const Key('status')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('gateway')));
     await _settle(tester);
     expect(bar.current, '/gateway');
