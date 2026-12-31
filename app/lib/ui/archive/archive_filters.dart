@@ -101,7 +101,7 @@ class _ArchiveFiltersState extends State<ArchiveFilters> {
             'mine',
             Align(
               alignment: Alignment.centerLeft,
-              child: Switch(
+              child: Checkbox(
                 key: const Key('archive-mine'),
                 value: _q.mine,
                 onChanged: (on) => _set(_q.copyWith(mine: on)),

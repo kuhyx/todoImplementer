@@ -99,10 +99,10 @@ class StatusStrip extends StatelessWidget {
         UsageGauges(board: b, usage: usage, planWeeks: planWeeks),
         if (b.runOverride case final now?)
           OverrideButton(value: now, onPick: onOverride),
-        Switch(
+        Checkbox(
           key: const Key('credits'),
           value: b.creditsEnabled,
-          onChanged: onCredits,
+          onChanged: (on) => onCredits(on!),
         ),
         IconButton(
           key: const Key('refresh'),

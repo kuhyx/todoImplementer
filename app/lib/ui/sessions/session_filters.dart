@@ -114,7 +114,7 @@ class _SessionFiltersState extends State<SessionFilters> {
             'show-done',
             Align(
               alignment: Alignment.centerLeft,
-              child: Switch(
+              child: Checkbox(
                 key: const Key('filter-done'),
                 value: _q.showDone,
                 onChanged: (on) => _set(_q.copyWith(showDone: on)),
