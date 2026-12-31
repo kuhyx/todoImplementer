@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Final
 
+from todoimpl.http.archive import STAMP
 from todoimpl.http.routes import CARD_ID
 
 from . import kinds
@@ -60,6 +61,7 @@ def _shape(kind: str) -> tuple[frozenset[str], dict[str, Any]]:
             frozenset({"folder", "file"}),
             {"folder": lambda v: _text(v, IMAGE_FOLDER), "file": lambda v: _text(v, IMAGE_FILE)},
         ),
+        "notes": (frozenset({"since"}), {"since": lambda v: _text(v, STAMP)}),
         "snapshot_refresh": (frozenset(), {}),
         "notify_test": (frozenset(), {}),
         "image_upload": (frozenset({"data_b64"}), {"data_b64": lambda v: isinstance(v, str) and len(v) > 0}),

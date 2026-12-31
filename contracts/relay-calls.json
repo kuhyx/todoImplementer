@@ -375,6 +375,21 @@
   }
  },
  {
+  "kind": "note_set",
+  "body": {
+   "card": "T 1/a",
+   "group": "g1",
+   "args": {
+    "x": "ż"
+   }
+  },
+  "method": "POST",
+  "target": "/api/notes/set",
+  "sent": {
+   "x": "ż"
+  }
+ },
+ {
   "kind": "credits_fallback",
   "body": {
    "card": "T 1/a",
@@ -668,6 +683,24 @@
   },
   "method": "GET",
   "target": "/api/image/2026/a%20b.png",
+  "sent": null
+ },
+ {
+  "kind": "notes",
+  "body": {
+   "since": ""
+  },
+  "method": "GET",
+  "target": "/api/notes?since=",
+  "sent": null
+ },
+ {
+  "kind": "notes",
+  "body": {
+   "since": "2026-12-31T13:20:00.123Z-0000-ab12-9f"
+  },
+  "method": "GET",
+  "target": "/api/notes?since=2026-12-31T13%3A20%3A00.123Z-0000-ab12-9f",
   "sent": null
  }
 ]

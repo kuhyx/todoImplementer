@@ -20,6 +20,7 @@ READS: dict[str, list[dict[str, Any]]] = {
     "tokens": [{"path": "/overview", "query": "days=7&repo=a"}, {"path": "", "query": ""}],
     "session_transcript": [{"id": "s1"}, {"id": "s1", "before": 40}, {"id": "s1", "after": 90}],
     "image_get": [{"folder": "2026", "file": "a b.png"}],
+    "notes": [{"since": ""}, {"since": "2026-12-31T13:20:00.123Z-0000-ab12-9f"}],
 }
 
 

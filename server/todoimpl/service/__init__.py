@@ -24,6 +24,7 @@ from todoimpl.umbrella import registry
 from . import repoalias
 from .backend import ServiceBackend
 from .cache import TaskCache
+from .archive import NoteArchive, store_path
 from .cards import CardTask
 from .closed import ClosedNotes
 from .known_repos import KnownRepos
@@ -145,6 +146,7 @@ def build_backend(
     auto_merge = AutoMerge(backend.merge_service)
     new_tasks = NewTaskService(client, cache, known=lambda: backend.known_repos())
     backend.new_task_service = new_tasks
+    backend.note_archive = NoteArchive(client, store_path(), wrote=cache.poke)  # the app's Notes page
     # One statement for both: the asks and a part's own text (POST .../part-edit, 856c0f0a).
     backend.ask_service, backend.part_service = (
         AskService(cache, scheduler, root),

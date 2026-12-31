@@ -9,7 +9,7 @@ from contract_lib import validate
 from jsonschema import ValidationError
 from relayfakes import DEV, req
 from test_parity import bodies
-from todoimpl.http import asks, merge, newtask, partedit, sessions, settings
+from todoimpl.http import archive, asks, merge, newtask, partedit, sessions, settings
 from todoimpl.http.routes import ACTION_PATH
 from todoimpl.relay import envelope, kinds
 
@@ -25,7 +25,7 @@ def schema_kinds() -> set[str]:
 
 def test_the_allowlist_is_the_contracts() -> None:
     assert set(kinds.ALL) == schema_kinds()
-    assert len(kinds.ALL) == len(set(kinds.ALL)) == 48
+    assert len(kinds.ALL) == len(set(kinds.ALL)) == 50
 
 
 def test_lanes() -> None:
@@ -39,7 +39,7 @@ def test_lanes() -> None:
 def test_each_write_kind_posts_to_a_real_route(kind: str) -> None:
     call = kinds.ROUTED[kind].call(bodies(CARD)[kind])
     assert call.method == "POST"
-    assert call.target in {newtask.PATH, settings.PATH, settings.OVERRIDE_PATH} or any(r.fullmatch(call.target) for r in POST_ROUTES)
+    assert call.target in {newtask.PATH, archive.SET_PATH, settings.PATH, settings.OVERRIDE_PATH} or any(r.fullmatch(call.target) for r in POST_ROUTES)
 
 
 def test_a_card_is_asked_for_with_or_without_its_diff() -> None:
@@ -94,6 +94,8 @@ BAD = [
     req("image_get", {"folder": "..", "file": "1.jpg"}),
     req("image_get", {"folder": "a", "file": "../1.jpg"}),
     req("image_get", {"folder": "a", "file": "1.jpg", "x": 1}),
+    req("notes", {}),
+    req("notes", {"since": "yesterday"}),
     req("umbrella_log", {"card": CARD, "log": "a/b"}),
     req("live_watch", {"card": CARD}),  # the phone's live feed mirror is gone
     req("notify_test", {"x": 1}),

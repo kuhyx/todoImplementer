@@ -1,4 +1,5 @@
-"""GET routes that live in their own modules: the umbrella track, note images (T2535), the OmniRoute panel, a session's transcript."""
+"""GET routes that live in their own modules: the umbrella track, note images (T2535), the OmniRoute panel, a session's
+transcript, the archive of every note."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.newtask import imagelinks, images
 
-from . import gateway, umbrella
+from . import archive, gateway, umbrella
 from . import sessions as sessions_http
 from .reply import Reply, error_reply
 
@@ -26,6 +27,8 @@ def route(path: str, backend: Backend, query: str = "") -> Callable[[], Reply] |
         return gateway.listing
     if path == gateway.CALLBACK_PATH:  # T2640: OpenRouter's sign-in comes back here
         return lambda: gateway.landing(query)
+    if path == archive.GET_PATH:  # the app's Notes page (82fa6b6d-0)
+        return lambda: archive.listing(backend, query)
     if match := IMAGE_PATH.fullmatch(path):
         return lambda: image(match.group(1))
     if found := sessions_http.TRANSCRIPT_PATH.fullmatch(path):

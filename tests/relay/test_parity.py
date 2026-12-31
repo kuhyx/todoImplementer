@@ -42,6 +42,7 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "ask_approve": {"card": card, "args": {"ask": "shot"}},
         "ask_reject": {"card": card, "args": {"ask": "shot"}},
         "new_task": {"args": {"text": "x"}},  # refused by the route the same way on both sides
+        "note_set": {"args": {"id": "aaaa1111", "status": "done"}},
         "credits_fallback": {"args": {"enabled": True}},
         "run_override": {"args": {"model": "claude-opus-5-6", "effort": "max", "hours": 4}},
         "merge_merge": {"group": GROUP, "args": {}},
@@ -61,6 +62,7 @@ def bodies(card: str) -> dict[str, dict[str, Any]]:
         "umbrella": {"card": card},
         "umbrella_log": {"card": card, "log": card},
         "tokens": {"path": "/schema", "query": ""},
+        "notes": {"since": ""},
         "image_get": {"folder": "3d6cd2ea-de63", "file": "1.jpg"},  # no such image: 404 on both sides
     }
 

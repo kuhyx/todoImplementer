@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
-from todoimpl.http import bodies, newtask, settings
+from todoimpl.http import archive, bodies, newtask, settings
 from todoimpl.http import sessions as sessions_http
 from todoimpl.tokens_api import router as tokens_api
 
@@ -98,6 +98,9 @@ READS: Final[dict[str, Kind]] = {
     "image_get": Kind(
         "read", lambda b: Call("GET", f"/api/image/{_seg(b['folder'])}/{_seg(b['file'])}")
     ),  # T2535
+    "notes": Kind(  # one page of the note archive, changed after a stamp (82fa6b6d-0)
+        "read", lambda b: Call("GET", f"{archive.GET_PATH}?{urlencode({'since': b['since']})}")
+    ),
 }
 ROUTED: Final[dict[str, Kind]] = {
     **{f"task_{a.replace('-', '_')}": _task(a) for a in bodies.ACTIONS if a not in bodies.PC_ONLY},
@@ -106,6 +109,7 @@ ROUTED: Final[dict[str, Kind]] = {
         "act", lambda b: Call("POST", f"/api/task/{_seg(b['card'])}/part-edit", _json(b["args"]))
     ),
     "new_task": _args(newtask.PATH),
+    "note_set": _args(archive.SET_PATH),
     "credits_fallback": _args(settings.PATH),
     "run_override": _args(settings.OVERRIDE_PATH),
     **{f"merge_{v}": _merge(v) for v in ("merge", "dismiss")},
