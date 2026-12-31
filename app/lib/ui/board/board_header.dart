@@ -1,4 +1,5 @@
-/// The status strip of the board (beside the search row when wide): health glyphs (stale board, overage alert, API
+/// The status strip of the board (beside the search row when wide): health
+/// glyphs (stale board, overage alert, API
 /// key, plan limit), running slots, the plan and credits rings beside the
 /// temporary default model's button (`override_sheet.dart`) and the
 /// free-credits switch, copy-errors and refresh; then the search field and the repo and sort pickers. Every
@@ -79,7 +80,7 @@ class StatusStrip extends StatelessWidget {
           const Icon(Icons.hourglass_bottom, color: AppPalette.warning),
         Badge.count(
           count: b.slotsUsed,
-          isLabelVisible: !open && b.slotsUsed > 0,
+          isLabelVisible: b.slotsUsed > 0,
           child: const Icon(Icons.memory),
         ),
         Expanded(child: FreeChips(usage: usage)),
