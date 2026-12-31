@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
 # The app's own pages: each path is index.html, and the app opens the page its URL names (app/lib/shell).
-PAGES = frozenset({"sessions", "usage", "issues", "gateway"})
+PAGES = frozenset({"sessions", "usage", "archive", "issues", "gateway"})
 
 PACKED: Final = {
     "br": ".br",

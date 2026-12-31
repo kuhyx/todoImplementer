@@ -22,6 +22,7 @@ import 'package:todo_implementer/sync/offline_relay.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/page_env.dart';
 import 'package:todo_implementer/sync/services.dart';
+import 'package:todo_implementer/ui/archive/archive_page.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 import 'package:todo_implementer/ui/gateway/gateway_page.dart';
 import 'package:todo_implementer/ui/issues/issues_page.dart';
@@ -77,6 +78,12 @@ class _AppGateState extends State<AppGate> {
     _ => null,
   });
 
+  /// The note the address names: the Notes page opens it and clears it.
+  late final _note = ValueNotifier<String?>(switch (widget.services.page) {
+    final page? when page.page == 'archive' => page.hashValue('note'),
+    _ => null,
+  });
+
   /// The session card he tapped last: its sheet opens on it when the list of
   /// sessions is behind the board.
   BoardSession? _tile;
@@ -126,6 +133,7 @@ class _AppGateState extends State<AppGate> {
     _toBoard.dispose();
     _jump.dispose();
     _card.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -272,6 +280,7 @@ class _AppGateState extends State<AppGate> {
     if (_first(page) case final over?) return _push(over, address);
     if (page.page == null) _card.value = page.hashValue('task');
     if (page.page == 'sessions') _jump.value = page.hashValue('session');
+    if (page.page == 'archive') _note.value = page.hashValue('note');
   }
 
   /// A tap on a task in the Tasks app: its card opens; a sheet that is open
@@ -361,6 +370,10 @@ class _AppGateState extends State<AppGate> {
               },
             ),
       usage: usage == null ? null : UsagePage(relay: usage),
+      archive: switch (s.archive) {
+        final feed? => ArchivePage(feed: feed, jump: _note),
+        null => null,
+      },
     );
   }
 

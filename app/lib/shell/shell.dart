@@ -22,24 +22,29 @@ class ShellPage {
   final String semantics;
 }
 
-/// The board, sessions and usage pages, in navigation order.
+/// The board, sessions, usage and notes pages, in navigation order.
 const shellPages = <ShellPage>[
   ShellPage(key: 'board', icon: Icons.view_kanban_outlined, semantics: 'Board'),
   ShellPage(key: 'sessions', icon: Icons.terminal, semantics: 'Sessions'),
   ShellPage(key: 'usage', icon: Icons.insights_outlined, semantics: 'Usage'),
+  ShellPage(
+    key: 'archive',
+    icon: Icons.inventory_2_outlined,
+    semantics: 'Notes',
+  ),
 ];
 
-/// Three-page shell: icon-only navigation bar over the page bodies, each kept
+/// Four-page shell: icon-only navigation bar over the page bodies, each kept
 /// alive once opened; a hidden one runs no animation.
 ///
-/// The board page plugs in through [board]; sessions and usage are still
-/// their page glyph until P4b/P4c.
+/// A page that is null (the relay is not ready) is its glyph.
 class Shell extends StatefulWidget {
   /// Creates the shell; [board] is the board page body (null: its glyph).
   const new({
     this.board,
     this.sessions,
     this.usage,
+    this.archive,
     this.jump,
     this.home,
     this.initial,
@@ -79,6 +84,9 @@ class Shell extends StatefulWidget {
 
   /// The usage page, once the relay is ready.
   final Widget? usage;
+
+  /// The page of every note, once the relay is ready.
+  final Widget? archive;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -154,7 +162,7 @@ class _ShellState extends State<Shell> {
   }
 
   /// The browser went to another address: turns to its page. A page that is
-  /// none of the three (`/issues`) opens over the board.
+  /// none of the shell's (`/issues`) opens over the board.
   void _wish() {
     final path = widget.address?.wanted.value?.split('#').first;
     _go(max(0, shellPages.indexWhere((p) => '/${p.key}' == path)));
@@ -165,6 +173,7 @@ class _ShellState extends State<Shell> {
         'board' => widget.board,
         'sessions' => widget.sessions,
         'usage' => widget.usage,
+        'archive' => widget.archive,
         _ => null,
       } ??
       Center(

@@ -101,6 +101,7 @@ belongs to the browser device gate and goes away with it.
 | `run_override` | `POST /api/settings/run-override` | `{args}`; args = `$defs/run_override` (no `hours`: no end) |
 | `merge_merge`, `merge_dismiss` | `POST /api/merge/<group>/<merge or dismiss>` | `{group, args: {}}` |
 | `session_resume`, `session_mark`, `session_delete`, `session_handoff` | `POST /api/sessions/<verb>` | `{args}`; args = `sessions.schema.json#/$defs/<verb>_body` |
+| `note_set` | `POST /api/notes/set` | `{args}`; args = `notes.schema.json#/$defs/set_body` (`DOCS-notes-page.md`) |
 
 The twelve task actions: `start`, `spec-answers`, `spec-ok`, `send`, `ship`, `close`, `cancel`, `lesson-approve`,
 `go`, `rerun`, `wont`, `done-manually` (kind = `task_` + the action with `-` turned to `_`). `new_task` then starts the card, as the route does.
@@ -115,6 +116,7 @@ No node holds these `GET` routes:
 | `task_issues` | `GET /api/task/<card>/issues` | `{card}` | the route's body |
 | `task_shot` | `GET /api/task/<card>/shot/<name>` | `{card, name}` | `{png_b64}`, at most 4 MB of PNG |
 | `umbrella`, `umbrella_log` | `GET /api/umbrella/<card>[/log/<log>]` | `{card}`, `{card, log}` | `umbrella.schema.json` |
+| `notes` | `GET /api/notes?since=<stamp>` | `{since}` | `notes.schema.json` (`DOCS-notes-page.md`) |
 | `tokens` | `GET /api/tokens[<path>]?<query>` | `{path, query}` | the tokens router's body |
 | `image_upload` | none (stages like `POST /api/upload`) | `{data_b64, name?}` (`name`: any file that is no image) | `{upload: {id, name, size}}`; 40 MB req cap |
 | `snapshot_refresh` | `GET /api/board`, `/api/usage`, `/api/sessions`, `/api/merges` | `{}` | `{}`; nodes republished |

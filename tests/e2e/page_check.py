@@ -21,7 +21,7 @@ from pathlib import Path
 from cdp_driver import Cdp, goto, launch, page_ws
 
 SIZES = {"pc": (1440, 900), "wide": (1920, 1080), "phone": (412, 915)}
-PAGES = ("/", "/sessions", "/usage", "/issues", "/gateway")
+PAGES = ("/", "/sessions", "/usage", "/archive", "/issues", "/gateway")
 TITLE = f"page check {int(time.time())}"
 REAL_PORT = ":8786"
 REPO = "e2e-demo"  # the sandbox's public repo

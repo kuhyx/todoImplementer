@@ -69,6 +69,7 @@ HttpCall? _read(String kind, Json b) => switch (kind) {
   'image_get' => HttpCall.read(
     '/api/image/${_seg(b, 'folder')}/${_seg(b, 'file')}',
   ),
+  'notes' => HttpCall.read('/api/notes?since=${_seg(b, 'since')}'),
   _ => null,
 };
 
@@ -96,6 +97,7 @@ HttpCall? callOf(String kind, Json body) {
       '/api/settings/run-override',
       args,
     ),
+    _ when kind == 'note_set' => HttpCall.write('/api/notes/set', args),
     'task' => HttpCall.write('/api/task/${_seg(body, 'card')}/$verb', args),
     'ask' when _askVerbs.contains(verb) => HttpCall.write(
       '/api/task/${_seg(body, 'card')}/ask/$verb',

@@ -16,7 +16,7 @@ If the board stream breaks, the app waits 2 seconds and tries once more.
 It then makes each wait twice as long, up to 60 seconds.
 So a break in the net does not wipe the board.
 
-`app/lib/sync/outbox.dart` keeps each `new_task` or `task_send` that the app could not send.
+`app/lib/sync/outbox.dart` keeps each `new_task`, `task_send` or `note_set` that the app could not send.
 It keeps those that end in `offline`, but none that end in `timeout`.
 The app shows such a card at once, with a mark.
 The next board read sends them all, the first one first.

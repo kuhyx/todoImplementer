@@ -11,8 +11,15 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/local_copy.dart';
 
-/// The request kinds that carry kuhy's own text and are kept offline.
-const kOutboxKinds = {'new_task', 'task_send', 'session_send', 'session_new'};
+/// The request kinds that carry kuhy's own words, or his change of a note, and
+/// are kept offline.
+const kOutboxKinds = {
+  'new_task',
+  'task_send',
+  'session_send',
+  'session_new',
+  'note_set',
+};
 
 /// The queue of unsent writes in [local].
 class Outbox {

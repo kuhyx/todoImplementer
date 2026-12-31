@@ -12,6 +12,7 @@ limits = "No agent runs here: you paste prompts into your own and run the checks
 
 [one_word]
 content = [
+  "app/lib/ui/archive/archive_spoken.dart",
   "app/lib/ui/sessions/session_spoken.dart",
   "app/lib/ui/usage/usage_spoken.dart",
   "app/demo/main.dart",

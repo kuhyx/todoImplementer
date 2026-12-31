@@ -14,6 +14,8 @@ import 'package:todo_implementer/notify/desk_alerts.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/shell/last_tab.dart';
+import 'package:todo_implementer/sync/archive_feed.dart';
+import 'package:todo_implementer/sync/archive_store.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/early_client.dart';
 import 'package:todo_implementer/sync/given_tasks.dart';
@@ -60,6 +62,7 @@ class AppServices {
     required this.relay,
     this.sessions,
     this.usage,
+    this.archive,
     this.page,
     this.push,
     this.notes,
@@ -95,6 +98,7 @@ class AppServices {
       relay: relay,
       sessions: relay.sessions,
       usage: relay,
+      archive: ArchiveFeed(relay: relay, store: platformArchiveStore()),
       page: page,
       notes: shown == null ? null : DeskNotes(relay: relay, alerts: shown),
     );
@@ -204,6 +208,7 @@ class AppServices {
         moves: () => rev.changesOf('usage'),
         local: local,
       ),
+      archive: ArchiveFeed(relay: relay, store: platformArchiveStore()),
       push: android
           ? PhonePush(
               put: (node) =>
@@ -235,6 +240,9 @@ class AppServices {
 
   /// The sessions page's sessions feed (null: the page glyph).
   final SessionsFeed? sessions;
+
+  /// Every note of the todo store (null in tests of the board alone).
+  final ArchiveFeed? archive;
 
   /// Registers the phone for the board's pings (null: not on Android).
   final PhonePush? push;

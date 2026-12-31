@@ -28,6 +28,9 @@ String cardAddress(String id) => '/#task=$id';
 /// A session's sheet on the Sessions page.
 String sessionAddress(String id) => '/sessions#session=$id';
 
+/// A note's sheet on the Notes page.
+String archiveAddress(String id) => '/archive#note=$id';
+
 /// An umbrella card's tracking view.
 String trackAddress(String id) => '/#umbrella=$id';
 
