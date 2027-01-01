@@ -135,6 +135,35 @@ def test_zero_budget_leaves_work_pending_and_resumes(tmp_path: Path) -> None:
     assert first.parsed + rest.parsed == 3
 
 
+def test_killed_pass_keeps_the_finished_batches(
+    tmp_path: Path, db: Callable[[], sqlite3.Connection], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _tree(tmp_path / "projects")
+    monkeypatch.setattr(ingest, "BATCH_FILES", 1)
+    real, seen = ingest.walk.walk_file, []
+
+    def _dies_on_the_third(path: Path, root: Path) -> object:
+        seen.append(path)
+        if len(seen) == 3:
+            raise KeyboardInterrupt
+        return real(path, root)
+
+    monkeypatch.setattr(ingest.walk, "walk_file", _dies_on_the_third)
+    with pytest.raises(KeyboardInterrupt):
+        _run(tmp_path)
+    assert db().execute("SELECT COUNT(*) FROM files").fetchone()[0] == 2
+    assert db().execute("SELECT COUNT(*) FROM session_summary").fetchone()[0] >= 1
+
+
+def test_finalize_finds_a_sessions_turns_by_index(
+    tmp_path: Path, db: Callable[[], sqlite3.Connection]
+) -> None:
+    _tree(tmp_path / "projects")
+    _run(tmp_path)
+    plan = db().execute("EXPLAIN QUERY PLAN SELECT usd FROM turns WHERE main_key = 's1'").fetchall()
+    assert "turns_main" in plan[0][3]
+
+
 def test_daily_rollup_matches_turns(tmp_path: Path, db: Callable[[], sqlite3.Connection]) -> None:
     _tree(tmp_path / "projects")
     _run(tmp_path)

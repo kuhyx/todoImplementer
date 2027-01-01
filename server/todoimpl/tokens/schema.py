@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS turns(
     model TEXT, usd REAL, context INT, prompt_idx INT, input INT,
     cache_write INT, cache_read INT, output INT);
 CREATE INDEX IF NOT EXISTS turns_key ON turns(key);
+CREATE INDEX IF NOT EXISTS turns_main ON turns(main_key);
 CREATE INDEX IF NOT EXISTS turns_day ON turns(day);
 CREATE TABLE IF NOT EXISTS prompts(
     key TEXT, idx INT, ts REAL, prompt_id TEXT, text TEXT);

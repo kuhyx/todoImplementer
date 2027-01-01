@@ -37,6 +37,8 @@ if TYPE_CHECKING:
 
 ROOT = Path.home() / ".claude" / "projects"
 DEFAULT_BUDGET = 40.0
+# Files per commit: a pass that is killed (systemd's start timeout) loses at most this many.
+BATCH_FILES = 200
 EXIT_PENDING = 75  # EX_TEMPFAIL: run again to continue
 
 
@@ -67,6 +69,13 @@ def _changed(conn: sqlite3.Connection, root: Path) -> list[tuple[Path, tuple[int
     return sorted(out, key=lambda item: item[1][1])
 
 
+def _settle(conn: sqlite3.Connection, mains: set[str]) -> None:
+    """Rebuild the summaries of these main sessions and commit them with their rows."""
+    for main_key in sorted(mains):
+        finalize.refresh(conn, main_key)
+    conn.commit()
+
+
 def run(
     root: Path | None = None,
     db_path: Path | None = None,
@@ -82,6 +91,7 @@ def run(
     try:
         todo = _changed(conn, root)
         mains: set[str] = set()
+        pending: set[str] = set()
         parsed = gone = 0
         for path, stat in todo:
             if parsed and time.monotonic() > deadline:
@@ -92,11 +102,14 @@ def run(
                 gone += 1
                 continue
             store.write(conn, facts, str(path), stat)
-            mains.add(facts.parent_session or facts.key)
+            pending.add(facts.parent_session or facts.key)
             parsed += 1
-        for main_key in sorted(mains):
-            finalize.refresh(conn, main_key)
-        conn.commit()
+            if parsed % BATCH_FILES == 0:
+                _settle(conn, pending)
+                mains |= pending
+                pending.clear()
+        _settle(conn, pending)
+        mains |= pending
         complete = parsed + gone == len(todo)
         if complete:
             aux.snapshots(conn, report_dir)
