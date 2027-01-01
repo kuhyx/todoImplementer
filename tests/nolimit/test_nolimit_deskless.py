@@ -34,6 +34,16 @@ def test_76985112_a_step_gets_no_display_that_hangs(world: Env, server: socket.s
         assert steps.step_env({"DISPLAY": ":9"})["DISPLAY"] == ":9"  # a caller's display still wins
 
 
+def test_5a02dfad_a_step_starts_its_xvfb_without_glx_while_the_desktop_hangs(
+    world: Env, server: socket.socket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # live 2027-01-01: pytest-xvfb's own server opened the hung graphics card, and no pytest step got to a test
+    monkeypatch.setattr(deskless, "XVFB", "echo")
+    with server:
+        for _ in range(2):  # the second step finds the file there
+            assert steps.run("gate", "Xvfb :5 -screen 0", world.tmp).tail == ":5 -screen 0 -extension GLX"
+
+
 def test_a_display_that_answers_stays(world: Env, server: socket.socket) -> None:
     def refuse() -> None:
         client, _ = server.accept()

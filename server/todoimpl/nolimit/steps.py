@@ -136,7 +136,7 @@ def run(  # noqa: PLR0913 - one step's knobs
 def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return a step's env: the gate step cap, the tool PATH (the server's minus its venv), what the PC lacks, the caller's."""
     path = tool_path(venvless.strip(os.environ)["PATH"])
-    return {**STEP_ENV, "PATH": path, **lentlibs.env(), **deskless.env(), **(env or {})}
+    return {**STEP_ENV, "PATH": path, **lentlibs.env(), **deskless.env(path), **(env or {})}
 
 
 def own_pool(cwd: Path) -> dict[str, str]:

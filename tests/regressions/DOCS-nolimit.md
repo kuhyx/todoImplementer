@@ -38,3 +38,4 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | eac2e13d | A commit step never runs a note of the build queue | tests/nolimit/test_commit_prep.py |
 | 76985112 | A step never waits for a dead screen | tests/nolimit/test_nolimit_deskless.py, tests/test_fast_stamp_steps.py |
 | 172b9110 | The runner splits a long deploy into steps | tests/nolimit/test_nolimit_run.py |
+| 5a02dfad | A test screen never waits for the dead card | tests/nolimit/test_nolimit_deskless.py |
