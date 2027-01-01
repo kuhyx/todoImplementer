@@ -3,7 +3,9 @@
 Three builds at once each take 29 % longer than one with the PC to itself, two with a half of the processor
 each 5 % (`halves`, 2026-12-27). A build of 40 s has room for that, one of 55 s has not: of 118 builds that
 other work pushed over 60 s on 26 and 27 December, 104 take 45 to 60 s alone. So the board remembers how long
-each build would take alone (`contention.Meter`), and `STEPS` says in how much company it may run.
+each build would take alone (`contention.Meter`), and `STEPS` says in how much company it may run. What a held build
+ran so far counts like a past run: nobody had timed kartka's coverage run, and after 150 s of it a build of 52 s was
+still let in beside it and took 69 (2027-01-01).
 
 Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
 compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as
@@ -134,19 +136,24 @@ class Company:
         found = read_json(root / TIMES)
         self._times: dict[str, list[float]] = found if isinstance(found, dict) else {}
 
-    def look(self, live: Iterable[Ticket], builds: Mapping[Hashable, float]) -> None:
-        """Say for each live ticket how many builds may run with it; `builds`: the CPU s of the held ones."""
+    def look(self, live: Iterable[Ticket], builds: Mapping[Hashable, float], ran: Mapping[Hashable, float]) -> None:
+        """Say for each live ticket how many builds may run with it.
+
+        `builds`: the CPU s of the held ones; `ran`: the s each would have taken alone so far.
+        """
         tickets, now = {(t.seq, t.pid): t for t in live}, time.time()
         self._names = {k: self._names[k] if k in self._names else build_of(t) for k, t in tickets.items()}
         words = [f"{now + FRESH:.0f}", str(self._use.look(now, builds))]
-        words += [f"{buildroom.said_as(t)}={self._most(key, t)}" for key, t in tickets.items()]
+        words += [f"{buildroom.said_as(t)}={self._most(key, t, ran.get(key, 0.0))}" for key, t in tickets.items()]
         atomic.write_text(self._root / buildroom.MOST, " ".join(words) + "\n", durable=False)
 
-    def _most(self, key: tuple[int, int], ticket: Ticket) -> int:
+    def _most(self, key: tuple[int, int], ticket: Ticket, ran: float) -> int:
         if buildroom.whole(ticket):
             return 1
         runs = self._times.get(self._names[key] or "")
-        return next((most for limit, most in STEPS if max(runs) < limit), 1) if runs else UNKNOWN
+        longest = max(ran, *runs) if runs else ran
+        most = next((most for limit, most in STEPS if longest < limit), 1)
+        return most if runs else min(UNKNOWN, most)
 
     def ended(self, ticket: Ticket, meter: Meter) -> None:
         """Remember how long a build that ended would have taken alone."""

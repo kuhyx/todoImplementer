@@ -191,7 +191,8 @@ class Ceiling:
             whole = {(t.seq, t.pid) for t in held if buildroom.whole(t)}
             self._halves.look({key: use for key, use in used.items() if key not in whole})
         if self._company is not None:
-            self._company.look(queue, {key: cpu for key, (_, cpu) in used.items()})
+            ran = {key: one.meter.alone for key, one in self._held.items()}
+            self._company.look(queue, {key: cpu for key, (_, cpu) in used.items()}, ran)
         if self._disk is not None:
             self._disk.look({pid for pids, _ in used.values() for pid in pids})
         if self._held or self._saved:

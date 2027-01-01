@@ -65,6 +65,8 @@ A build of `55 s` then broke the limit of `60 s`.
 - The board lets three builds run at once if each needs less than `45 s`.
 - The board lets two builds run at once if each needs less than `53 s`.
 - A build of `53 s` or more gets the full PC.
+- The board counts the time of a live build too.
+  A live build of `53 s` or more gets no new build next to it.
 - A new build can share the PC with one build.
 - Other work can fill the PC too.
   The board counts the cores that this work leaves free.

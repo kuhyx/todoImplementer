@@ -122,23 +122,39 @@ def test_a_build_near_the_limit_gets_no_company(tmp_path: Path, monkeypatch: pyt
     ):
         if ran is not None:
             board.ended(one, ran)
-        board.look([one], {})
+        board.look([one], {}, {})
         assert _said(tmp_path)[1:] == ["3", f"000000000001:{os.getpid()}={most}"]
     assert int(_said(tmp_path)[0]) > time.time()
     again = company.Company(tmp_path)  # a restarted server knows it still
-    again.look([one, _held(2, "ninja"), _held(3, "cargo build")], {})
+    again.look([one, _held(2, "ninja"), _held(3, "cargo build")], {}, {})
     assert [word[-1] for word in _said(tmp_path)[2:]] == ["1", "1", "2"]
     for _ in range(company.RUNS):
         again.ended(one, _ran(30))
-    again.look([one], {})
+    again.look([one], {}, {})
     assert _said(tmp_path)[2].endswith("=3")
+
+
+@pytest.mark.usefixtures("pc")
+def test_a_build_that_turns_out_long_gets_no_new_company(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """kartka's first coverage run took 314 s; after 150 s a build of 52 s joined it and took 69 (2027-01-01)."""
+    monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: "kuhyx/x")
+    monkeypatch.setattr(buildroom, "PROC", tmp_path)
+    board, one, next_one = company.Company(tmp_path), _held(), _held(2, "flutter test --coverage")
+    key = (one.seq, one.pid)
+    for past, ran, most in ((None, 20, 2), (None, 50, 2), (None, 54, 1), (None, 150, 1), (28, 20, 3), (28, 46, 2), (28, 54, 1)):
+        if past is not None:
+            board.ended(one, _ran(past))
+        board.look([one, next_one], {key: 1.0}, {key: float(ran)})
+        assert [int(word[-1]) for word in _said(tmp_path)[2:]] == [most, 2]
+        # The queue lets the next one in only when the lowest of these allows two.
+        assert buildroom.most(tmp_path, [one, next_one]) == min(most, 2)
 
 
 @pytest.mark.usefixtures("pc")
 def test_a_build_outside_a_repo_is_not_remembered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: None)
     board = company.Company(tmp_path)
-    board.look([_held()], {})
+    board.look([_held()], {}, {})
     board.ended(_held(), _ran(58))
     assert not (tmp_path / company.TIMES).exists()
 
@@ -149,9 +165,9 @@ def test_only_the_newest_builds_are_kept(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(company, "build_of", lambda ticket: ticket.command)
     board = company.Company(tmp_path)
     for command in ("a", "b", "a", "c"):
-        board.look([_held(command=command)], {})
+        board.look([_held(command=command)], {}, {})
         board.ended(_held(command=command), _ran(30))
-        board.look([], {})
+        board.look([], {}, {})
     assert json.loads((tmp_path / company.TIMES).read_text()) == {"a": [30, 30], "c": [30]}
 
 
@@ -159,7 +175,8 @@ def test_the_ceiling_tells_what_the_builds_use_and_when_one_ends(monkeypatch: py
     told: list[object] = []
 
     class Record:
-        def look(self, live: list[buildqueue.Ticket], builds: dict[tuple[int, int], float]) -> None:
+        def look(self, live: list[buildqueue.Ticket], builds: dict[tuple[int, int], float], ran: object) -> None:
+            assert ran == dict.fromkeys(builds, pytest.approx(0, abs=5))
             told.append((live, sorted(builds)))
 
         def ended(self, ticket: buildqueue.Ticket, _meter: contention.Meter) -> None:
