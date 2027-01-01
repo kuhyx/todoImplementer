@@ -1,11 +1,14 @@
 /// The top of an open card or session: a click anywhere in it closes it
 /// (d169c86d-1: 22 clicks went beside the small handle there), and an X
-/// stands in its corner. A button under the finger still gets its own click.
+/// stands in its corner. A button under the finger still gets its own click;
+/// text that can be selected is no button, so a click on it closes too.
 library;
 
 import 'dart:async';
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -42,14 +45,45 @@ class _CardTopState extends State<CardTop> {
     super.dispose();
   }
 
+  /// Where and when a finger went down on text in the strip; the text keeps
+  /// each click for itself, so the strip watches the finger.
+  PointerDownEvent? _onText;
+
   void _close() {
     if (!_opening.isActive) unawaited(Navigator.maybePop(context));
+  }
+
+  void _down(PointerDownEvent down) {
+    _onText = null;
+    if (down.localPosition.dy > CardTop.height) return;
+    if (down.buttons != kPrimaryButton) return;
+    final hit = BoxHitTestResult();
+    (context.findRenderObject()! as RenderBox).hitTest(
+      hit,
+      position: down.localPosition,
+    );
+    final text = hit.path.any(
+      (at) => switch (at.target) {
+        RenderEditable(:final readOnly) => readOnly,
+        _ => false,
+      },
+    );
+    if (text) _onText = down;
+  }
+
+  /// A drag or a long press selects the text, and closes nothing.
+  void _up(PointerUpEvent up) {
+    final down = _onText;
+    _onText = null;
+    if (down == null || down.pointer != up.pointer) return;
+    if ((up.position - down.position).distance > kTouchSlop) return;
+    if (up.timeStamp - down.timeStamp < kLongPressTimeout) _close();
   }
 
   @override
   Widget build(BuildContext context) {
     final muted = context.shade(AppPalette.mutedOnDark);
-    return GestureDetector(
+    final strip = GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTapUp: (tap) {
@@ -84,5 +118,6 @@ class _CardTopState extends State<CardTop> {
         ],
       ),
     );
+    return Listener(onPointerDown: _down, onPointerUp: _up, child: strip);
   }
 }

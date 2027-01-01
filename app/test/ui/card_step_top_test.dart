@@ -60,7 +60,7 @@ void main() {
                       onPressed: () => pressed++,
                       child: const Text('real'),
                     ),
-                    const Expanded(child: Text('body')),
+                    const Expanded(child: SelectableText('body\nmore\nend')),
                   ],
                 ),
               ),
@@ -86,6 +86,17 @@ void main() {
     await tester.pumpAndSettle();
     expect((pressed, strip.evaluate().length), (1, 1));
     await tester.tapAt(tester.getTopLeft(strip) + const Offset(40, 90));
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    await open();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final text = find.text('body\nmore\nend');
+    final word = tester.getTopLeft(text) + const Offset(8, 2);
+    expect(word.dy - tester.getTopLeft(strip).dy, lessThan(CardTop.height));
+    await tester.dragFrom(word, const Offset(40, 0)); // selects
+    await tester.pumpAndSettle();
+    expect(strip, findsOneWidget);
+    await tester.tapAt(word); // text is no button
     await tester.pumpAndSettle();
     expect(strip, findsNothing);
     await open();
