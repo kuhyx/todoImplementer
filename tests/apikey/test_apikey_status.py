@@ -107,11 +107,11 @@ def test_banner_levels_and_text() -> None:
         "check_failed": "error",
     }
     for state, level in cases.items():
-        field = status.board_field(status.KeyStatus(state, expires, "why"))  # type: ignore[arg-type]
+        field = status.board_field(status.KeyStatus(state, expires, "check failed: why"))  # type: ignore[arg-type]
         assert field["level"] == level
         assert field["state"] == state
         assert field["expires"] == "2026-12-01"
-        assert "why" in field["text"]
+        assert ("why" if state == "check_failed" else "2026-12-01") in field["text"]
         assert (status.ROTATE_COMMAND in field["text"]) == (level != "ok")
     assert status.board_field(status.KeyStatus("missing", None, "x"))["expires"] is None
 

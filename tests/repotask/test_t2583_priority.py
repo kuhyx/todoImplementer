@@ -64,7 +64,7 @@ def test_t2583_start_names_the_higher_backlog_card_it_would_jump(rig: Rig) -> No
     top, under = rig.card(high), rig.card(low)
     assert _action(top, "start") is not None
     assert "waits" not in (_action(top, "start") or {})
-    assert (_action(under, "start") or {})["waits"] == {"id": top["id"], "title": "alpha", "priority": "high"}
+    assert (_action(under, "start") or {})["waits"] == {"id": top["id"], "title": "urgent", "priority": "high"}
     detail = rig.backend.task(under["id"])
     assert detail is not None
     validate("task", detail)

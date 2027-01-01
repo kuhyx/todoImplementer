@@ -79,16 +79,23 @@ def test_a_build_counts_for_three_cpus_before_it_has_shown_its_use() -> None:
 
 
 @pytest.fixture
-def split(monkeypatch: pytest.MonkeyPatch) -> halves.Halves:
-    """Return the placement for a PC whose CPUs form two halves, with no emulator (a real one is never touched)."""
-    cpus = sorted(os.sched_getaffinity(0))
+def split(monkeypatch: pytest.MonkeyPatch) -> Iterator[halves.Halves]:
+    """Yield the placement for a PC whose CPUs form two halves, with no emulator (a real one is never touched).
+
+    One CPU is left out: the PC's own board moves every build that has all CPUs or a real half, so this test's
+    processes too, in the middle of a test.
+    """
+    before = os.sched_getaffinity(0)
+    cpus = sorted(before)[1:]
     if len(cpus) < 2:
         pytest.skip("one CPU has no halves")
+    os.sched_setaffinity(0, cpus)
     half = len(cpus) // 2
     monkeypatch.setattr(halves, "groups", lambda: [frozenset(cpus[:half]), frozenset(cpus[half:])])
     monkeypatch.setattr(halves, "emulators", list)
     monkeypatch.setattr(halves, "background", frozenset)
-    return halves.Halves()
+    yield halves.Halves()
+    os.sched_setaffinity(0, before)
 
 
 SPIN = """import os, sys, threading, time

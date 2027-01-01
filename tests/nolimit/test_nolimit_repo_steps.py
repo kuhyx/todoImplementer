@@ -10,11 +10,13 @@ from nolimitfakes import kuhy_repo, remote_log
 from runnerfakes import Env
 from todoimpl.errors.sources import state_base
 from todoimpl.nolimit import bump, coverage, fixes, repos, run, status, worktree
+from todoimpl.runner.worktree import git
 
 NOW = 1_800_000_000.0
 GAPS = {
     "files": [{"path": f"src/m{i}.py", "missed_lines": "3-4", "missed_branch_count": 1} for i in range(2)]
 }
+PNPM_FILES = ("package.json", "pnpm-lock.yaml")
 FRESHNESS = "scripts/check_dependency_freshness.sh"
 
 
@@ -88,6 +90,17 @@ def test_t2588_a_bump_that_turns_the_gate_red_is_dropped_with_a_ticket(world: En
     assert run.visit(load(world), NOW) == status.GREEN  # nothing left to push
     assert remote_log(world)[0] == "commands"
     assert [r["signature"] for r in records()] == ["nolimit-bump"]
+
+
+@pytest.mark.usefixtures("no_fixes")
+def test_704e31c3_a_bump_deep_in_the_repo_renews_the_lock_beside_it(world: Env) -> None:
+    fake_tool(world, "pnpm", "cp package.json pnpm-lock.yaml")
+    pins_script(world, "pathlib.Path('panel/web/package.json').write_text('new')")
+    locks = {f"{rel}/{name}": "old" for rel in ("panel/web", "other/web") for name in PNPM_FILES}
+    repo = kuhy_repo(world, test="cmp panel/web/*", files={FRESHNESS: "exit 0\n", **locks})
+    assert run.visit(load(world), NOW) == status.PUSHED
+    shown = git(repo, "show", "--name-only", "--format=", "origin/main").stdout.split()
+    assert shown == ["panel/web/package.json", "panel/web/pnpm-lock.yaml"]  # the untouched one stays
 
 
 @pytest.mark.usefixtures("no_fixes")

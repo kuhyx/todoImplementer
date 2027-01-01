@@ -195,7 +195,7 @@ def test_running_stands_by_start_and_no_update_moves_a_card() -> None:
 def test_a_card_named_as_its_repo_says_its_task(more: dict[str, Any], line: str) -> None:
     more["parts"] = [{"id": f"a-{i}", **part} for i, part in enumerate(more.get("parts", ()))]
     page = still.draw(board(card("a", **{"title": "Demo", "repo": "x/demo", **more})))
-    assert re.findall(r"<i>([^<]*)</i>", page) == [line]
+    assert re.findall(r"<i>([^<]+)</i>", page) == [line]
 
 
 def test_a_title_is_text_and_never_markup() -> None:
@@ -245,7 +245,7 @@ def test_a_done_card_says_its_day_or_repo_and_its_status_only_as_a_glyph() -> No
             card("auto", "done", repo=None, umbrella=kids, **words | {"updated": noon}),
         )
     )
-    assert re.findall(r"<i>([^<]*)</i>", page) == ["demo", "14 Nov 2023"]  # last done first
+    assert re.findall(r"<i>([^<]+)</i>", page) == ["demo", "14 Nov 2023"]  # last done first
     assert "done manually" not in page
     assert page.count('href="#g-D"') == 3
     assert 'id="g-D"' in page

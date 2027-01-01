@@ -9,6 +9,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+from nolimitfakes import commit
+from runnerfakes import sh
 from todoimpl.nolimit import bump, fixes, steps, worktree
 
 if TYPE_CHECKING:
@@ -50,6 +52,8 @@ def test_only_flutter_commands_are_wrapped(tmp_path: Path) -> None:
 
 def test_the_bump_relocks_with_fvm_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _tree(tmp_path, "app/pubspec.lock", "app/.fvmrc")
+    sh(tmp_path, "git", "init", "-q")
+    commit(tmp_path, "app/pubspec.lock", "old", "base")
     ran: list[str] = []
 
     def fake(name: str, command: str, _cwd: Path, **_kw: object) -> steps.Step:

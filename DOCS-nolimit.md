@@ -78,6 +78,9 @@ A repo whose step was cut is done for the cycle like any other and is tried agai
 5. `bump.py`, only in a repo with `scripts/check_dependency_freshness.sh`: `~/.claude/scripts/apply_dep_pins.py
    .`, relock (`uv lock`, `pnpm install --lockfile-only`, `flutter pub get`), the setup again so the new pins
    are installed, one commit (#6, T2588).
+
+   The bump can change a file in a deep folder. Then it makes a new lock file in that folder.
+
 6. The full gate, once, on both commits (`gate-steps` lists its commands, T2676). In a repo with
    `scripts/check_gate_stamp.sh` the gate is that tool's own steps instead (`stamp.py`): `full --list`, then
    `step <id>` per id, each its own 60 s step (a cut one is the slow-step ticket); no ids runs `write`. The
