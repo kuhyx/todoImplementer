@@ -138,3 +138,27 @@ def test_a_setup_that_changes_the_tree_is_red(world: Env, monkeypatch: pytest.Mo
     assert record["signature"] == "nolimit-setup-dirty"
     assert "README.md" in str(record["detail"])
     assert remote_log(world) == ["commands", "init"]
+
+
+def test_172b9110_a_long_deploy_runs_as_the_steps_its_lister_prints(
+    world: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # live 2026-12-31: herosi's and wake-alarm's deploys build for minutes, and one step is cut at 60 s
+    monkeypatch.setattr(fixes, "autofix", lambda _wt: FIX)
+    log = world.tmp / "deploys"
+    steps_of = f"printf '%s\\n' 'echo build >> {log}' 'echo push >> {log}'"
+    path = kuhy_repo(world, test="true", deploy="exit 2", deploy_steps=steps_of)
+    repo = repos.load(path)
+    assert repo is not None
+    assert run.visit(repo, NOW) == status.DEPLOYED  # `deploy: exit 2` never ran
+    assert log.read_text(encoding="utf-8").split() == ["build", "push"]
+
+
+@pytest.mark.parametrize("lister", ["true", "exit 3", "printf '%s\\n' false 'echo late >> /nowhere/x'"])
+def test_172b9110_a_deploy_without_steps_or_with_a_red_one_is_red(
+    world: Env, monkeypatch: pytest.MonkeyPatch, lister: str
+) -> None:
+    monkeypatch.setattr(fixes, "autofix", lambda _wt: FIX)
+    repo = repos.load(kuhy_repo(world, test="true", deploy="true", deploy_steps=lister))
+    assert repo is not None
+    assert run.visit(repo, NOW) == status.RED

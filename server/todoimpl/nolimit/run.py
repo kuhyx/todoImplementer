@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 COMMIT = "git add -A && git commit -q -m 'Apply lint and format autofixes' -m 'No-limit runner.'"
 GATE_STEPS = "gate-steps"  # the CLAUDE.md bullet that prints the gate as separate commands (T2676)
+DEPLOY_STEPS = "deploy-steps"  # the same for a deploy of more than 60 s (172b9110)
 MAX_GATE_STEPS = 100
 PUSH = (
     "git fetch -q origin && git merge-base --is-ancestor origin/{base} HEAD && git push -q origin HEAD:{base}"
@@ -77,7 +78,7 @@ class Visit:
         """Run one step unless a route opened, filing nothing."""
         if not self.still():
             raise EndedError(status.STOPPED)
-        done = steps.run(name, command, tree.path, keep=keep, lists=lists or name == GATE_STEPS)
+        done = steps.run(name, command, tree.path, keep=keep, lists=lists or name in {GATE_STEPS, DEPLOY_STEPS})
         if done.stopped:  # a deploy's SIGTERM, or no build slot: not the repo's fault, the next visit tries again
             raise EndedError(status.STOPPED)
         return done
@@ -183,7 +184,18 @@ class Visit:
         deploy = deployline.declared(deployline.claude_md(tree.path))
         if deploy is None or deployline.is_none(deploy):
             return status.PUSHED
-        return status.DEPLOYED if self.step("deploy", deploy, tree).passed else status.RED
+        return status.DEPLOYED if self._deployed(deploy, tree) else status.RED
+
+    def _deployed(self, deploy: str, tree: Tree) -> bool:
+        """Run the deploy: one step, or each command its `deploy-steps` lister prints, until one is not green."""
+        lister = self.repo.commands.get(DEPLOY_STEPS)
+        if lister is None:
+            return self.step("deploy", deploy, tree).passed
+        listed = self.step(DEPLOY_STEPS, lister, tree, MAX_GATE_STEPS)
+        commands = [line.strip() for line in listed.tail.splitlines() if line.strip()]
+        if listed.passed and not commands:
+            tickets.red(self.repo, steps.failed(DEPLOY_STEPS, lister, "it printed no deploy commands"), self.now)
+        return listed.passed and bool(commands) and all(self.step("deploy", c, tree).passed for c in commands)
 
 
 def visit(repo: Repo, now: float, still: Callable[[], bool] = lambda: True, *, push: bool = True) -> str:
