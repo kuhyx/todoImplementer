@@ -63,6 +63,22 @@ def test_send_pastes_the_text_and_presses_enter(socket: str, tmp_path: Path) -> 
     _until(lambda: not host.exists("c-0"))
 
 
+def test_f5c8036b_a_message_goes_out_from_a_pane_scrolled_back(socket: str, tmp_path: Path) -> None:
+    """kuhy, 2027-01-01: "showed as send but when i opened the task it was gone": copy mode ate the Enter."""
+    out = tmp_path / "typed.txt"
+    host.start("c-5", tmp_path, tmp_path, f"cat > {out}")
+    _until(
+        lambda: (
+            host.run("display-message", "-p", "-t", host.pane("c-5"), "#{pane_current_command}").stdout.strip()
+            == "cat"
+        )
+    )
+    host.run("copy-mode", "-t", host.pane("c-5"))
+    assert host.run("display-message", "-p", "-t", host.pane("c-5"), "#{pane_in_mode}").stdout.strip() == "1"
+    keys.send("c-5", "no, not yet")
+    _until(lambda: out.read_text(encoding="utf-8") == "no, not yet\n")  # cat gets a line only with its Enter
+
+
 def test_a_dead_pane_stays_and_start_respawns_it(socket: str, tmp_path: Path) -> None:
     host.start("c-1", tmp_path, tmp_path, "true")
     _until(lambda: host.exists("c-1") and not host.alive("c-1"))  # remain-on-exit: the session stays, dead

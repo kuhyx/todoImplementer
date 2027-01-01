@@ -15,7 +15,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from . import host
+from . import host, keys
 
 QUESTION = re.compile(r"^\s*Do you want\b.*\?\s*$")
 CHOICE = re.compile(r"^\s*(?:❯\s*)?(\d)\.\s+(\S.*?)\s*$")
@@ -124,10 +124,7 @@ def dismiss(card: str) -> None:
 
 
 def _press(card: str, key: str) -> None:
-    done = host.run("send-keys", "-t", host.pane(card), key)
-    if done.returncode != 0:
-        msg = f"tmux send-keys failed: {done.stderr.strip()[:300]}"
-        raise RuntimeError(msg)
+    keys.press(card, key)
     deadline = time.monotonic() + GONE_WAIT  # the card's next reading must not find it again
     while read(host.screen(card)) is not None and time.monotonic() < deadline:
         time.sleep(0.1)

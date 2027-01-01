@@ -77,7 +77,10 @@ same transcript goes on:
 
 ## What the board does to a session
 
-- Send pastes the text and then sends the Enter key (`term/keys.py`).
+- `term/keys.py` pastes the text and then sends the `Enter` key.
+- tmux drops each key while he looks at old lines in the window.
+- So the board ends that view before each key.
+- The board says "Sent" once Claude takes the text.
 - Claude Code queues the text while a turn runs.
 - Send on a dead session runs `claude --resume <id> <text>` in the same tmux session. A capped one, or one still handing off: DOCS-term-reboot.md.
 - A model pick types `/model <id>` in the session.

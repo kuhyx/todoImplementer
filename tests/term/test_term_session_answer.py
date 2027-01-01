@@ -25,7 +25,9 @@ def test_b6f1e5cb_allow_and_deny_press_the_keys_of_that_prompt_in_his_own_pane_o
     """kuhy, 2026-12-29, asked whether his own sessions get the buttons too: "yes"."""
     shows, pressed = {"s-11111111": pane("rm -rf /tmp/x")}, []
 
-    def run(*args: str) -> Any:
+    def run(*args: str, **_: Any) -> Any:
+        if args[0] == "copy-mode":  # each key first ends a scrolled-back view
+            return SimpleNamespace(returncode=0, stderr="")
         assert args[:2] == ("send-keys", "-t")
         pressed.append(args[2:])
         shows["s-11111111"] = "● Removed"

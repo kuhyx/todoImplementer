@@ -1,10 +1,15 @@
 """Type into a card's session the way kuhy does: a bracketed paste, then Enter.
 
 Mid-turn Claude Code queues the message and takes it at the next tool call, as when he types in the terminal.
+
+A pane scrolled back with the wheel stays in tmux's copy mode, its window closed or not: a paste passes, and tmux
+eats every key. Two of kuhy's messages sat in Claude's box that way while the app said sent (f5c8036b-0,
+2027-01-01). So each key first ends that mode, and a message counts as sent once the box let go of it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -13,28 +18,61 @@ from typing import Any
 
 from todoimpl import atomic
 
-from . import host
+from . import host, inputbox
 
 BUFFER = "todoimpl-send"
 CONFIRM = "Switch model?"  # Claude Code's dialog for a model switch mid-conversation
 CONFIRM_WAIT = 3.0
 SAVE_WAIT = 3.0  # after a confirmed switch: how long to watch settings.json for Claude Code's write
+SHOW_WAIT = 1.0  # how long a paste may take to show in the input box
+ENTER_WAITS = (1.0, 5.0)  # after each Enter: how long the box may hold the message
+NOT_TAKEN = "Claude's input box still holds the message: Enter did not send it. Send it again"
 ABSENT = object()  # settings.json had no "model" key
 
 
-def send(card: str, text: str) -> None:
-    """Paste `text` into the card's session and press Enter. Raises RuntimeError when tmux refuses."""
+def press(card: str, key: str) -> None:
+    """Press one key in the card's session, scrolled back or not. Raises RuntimeError when tmux refuses."""
     target = host.pane(card)
-    steps = (
-        (("load-buffer", "-b", BUFFER, "-"), text),
-        (("paste-buffer", "-p", "-d", "-b", BUFFER, "-t", target), None),
-        (("send-keys", "-t", target, "Enter"), None),
-    )
-    for args, stdin in steps:
-        done = host.run(*args, stdin=stdin)
-        if done.returncode != 0:
-            msg = f"tmux {args[0]} failed: {done.stderr.strip()[:300]}"
-            raise RuntimeError(msg)
+    host.run("copy-mode", "-q", "-t", target)
+    _tmux("send-keys", "-t", target, key)
+
+
+def send(card: str, text: str) -> None:
+    """Paste `text` into the card's session and press Enter until its input box lets go of it.
+
+    Raises RuntimeError when tmux refuses or the box keeps the message.
+    """
+    # a send the box kept is there already: a second paste would put it in twice
+    if not _bare(inputbox.words(card) or "").endswith(_bare(text) or "\0"):
+        _tmux("load-buffer", "-b", BUFFER, "-", stdin=text)
+        _tmux("paste-buffer", "-p", "-d", "-b", BUFFER, "-t", host.pane(card))
+        _until(card, SHOW_WAIT, empty=False)
+    for wait in ENTER_WAITS:
+        press(card, "Enter")
+        if _until(card, wait, empty=True):
+            return
+    raise RuntimeError(NOT_TAKEN)
+
+
+def _until(card: str, wait: float, *, empty: bool) -> bool:
+    """Watch the input box until it is empty (or holds words); True at once when the pane shows no box."""
+    deadline = time.monotonic() + wait
+    while (words := inputbox.words(card)) is not None and (words == "") is not empty:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def _bare(text: str) -> str:
+    return "".join(text.split())  # the box wraps its lines
+
+
+def _tmux(*args: str, stdin: str | None = None) -> None:
+    done = host.run(*args, stdin=stdin)
+    if done.returncode != 0:
+        msg = f"tmux {args[0]} failed: {done.stderr.strip()[:300]}"
+        raise RuntimeError(msg)
 
 
 def model(card: str, name: str, *, wait: float | None = None) -> None:
@@ -56,7 +94,7 @@ def model(card: str, name: str, *, wait: float | None = None) -> None:
             break  # a fresh session switched at once and saved it
         shown = host.run("capture-pane", "-p", "-t", host.pane(card)).stdout
         if CONFIRM in shown:
-            host.run("send-keys", "-t", host.pane(card), "Enter")
+            press(card, "Enter")
             confirmed = True
             break
         time.sleep(0.2)
@@ -145,4 +183,5 @@ def restore_default(path: Path, saved: object, *, wait: float) -> bool:
 
 def escape(card: str) -> None:
     """Press Escape: the running turn stops, as when kuhy presses it."""
-    host.run("send-keys", "-t", host.pane(card), "Escape")
+    with contextlib.suppress(RuntimeError):  # no session: nothing runs
+        press(card, "Escape")
