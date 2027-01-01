@@ -14,7 +14,7 @@ dependencies = [
     "httpx==0.29.0",
     "msgspec==0.23.0",
     "pillow==13.0.0",
-    "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.3.1#subdirectory=rtdb_relay",
+    "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.3.6#subdirectory=rtdb_relay",
 ]
 
 [dependency-groups]
@@ -27,7 +27,7 @@ dev = [
     "pytest-cov==7.1.0",
     "pytest-xdist==3.9.0",
     "ruff==0.17.8",
-    "types-jsonschema==4.26.0.20261224",
+    "types-jsonschema==4.26.0.20261230",
 ]
 
 [tool.uv]

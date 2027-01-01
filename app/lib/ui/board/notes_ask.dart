@@ -48,7 +48,7 @@ class NotesAsk extends StatelessWidget {
         child: ListTile(
           leading: Icon(
             Icons.notifications_off_outlined,
-            color: AppPillTone.warning.color,
+            color: context.statusColors.warning,
           ),
           title: const Text(kNotesUndrawnText),
         ),

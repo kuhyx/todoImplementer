@@ -56,7 +56,7 @@ class _BackupAskState extends State<BackupAsk> with WidgetsBindingObserver {
             child: ListTile(
               leading: Icon(
                 Icons.sd_card_alert,
-                color: AppPillTone.danger.color,
+                color: context.statusColors.danger,
               ),
               title: const Text(kBackupAskText),
               trailing: IconButton(
