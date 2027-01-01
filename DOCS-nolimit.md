@@ -155,6 +155,17 @@ now, whatever the trigger.
 The strip (`app/lib/ui/board/free_chips.dart`) shows a wrench, the repo name and the result glyph, dimmed
 while the runner rests; a resting runner with no visit yet shows nothing. Words live only in `title` and `aria-label`.
 
+## When the browser lacks a file
+
+The PC can lose a file that the browser needs to start.
+This breaks each test with a browser.
+
+- `lentlibs.py` finds the lost file before each step.
+- It takes the file from the store of old packages.
+- It puts the file in `<run root>/lent-libs`.
+- Just that step can see the file.
+- A file that the store lacks makes the step red.
+
 ## The night run tests the code of each repo
 
 kuhy wants no checks on GitHub (2026-12-24).

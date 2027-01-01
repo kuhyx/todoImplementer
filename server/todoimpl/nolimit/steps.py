@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from todoimpl.nolimit import lentlibs
 from todoimpl.runner import venvless
 from todoimpl.runner.checks import run_capped
 from todoimpl.runner.gatehost import STEP_ENV
@@ -131,9 +132,9 @@ def run(  # noqa: PLR0913 - one step's knobs
 
 
 def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Return a step's env: the gate step cap, the tool PATH (the server's minus its venv), the caller's."""
+    """Return a step's env: the gate step cap, the tool PATH (the server's minus its venv), what Chromium misses, the caller's."""
     path = tool_path(venvless.strip(os.environ)["PATH"])
-    return {**STEP_ENV, "PATH": path, **(env or {})}
+    return {**STEP_ENV, "PATH": path, **lentlibs.env(), **(env or {})}
 
 
 def failed(name: str, command: str, why: str) -> Step:
