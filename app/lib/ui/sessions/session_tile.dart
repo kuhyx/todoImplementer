@@ -42,7 +42,7 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.shade(statusTone(session.status));
+    final tone = context.tone(statusTone(session.status));
     final muted = session.done;
     return Semantics(
       button: true,
@@ -77,7 +77,7 @@ class SessionTile extends StatelessWidget {
                       kContinueIcon,
                       key: const Key('tile-continues'),
                       size: AppTextSize.body,
-                      color: context.shade(AppPalette.mutedOnDark),
+                      color: context.tone(Tone.muted),
                     ),
                   Expanded(
                     child: Text(
@@ -86,8 +86,8 @@ class SessionTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: muted
-                            ? context.shade(AppPalette.mutedOnDark)
-                            : context.shade(AppPalette.textOnDark),
+                            ? context.tone(Tone.muted)
+                            : context.tone(Tone.text),
                         fontSize: AppTextSize.label,
                       ),
                     ),
@@ -100,7 +100,7 @@ class SessionTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: context.shade(AppPalette.mutedOnDark),
+                color: context.tone(Tone.muted),
                 fontSize: AppTextSize.caption,
               ),
             ),
@@ -116,25 +116,25 @@ class SessionTile extends StatelessWidget {
                 Icon(
                   markIcon(session.mark),
                   size: AppTextSize.body,
-                  color: context.shade(AppPalette.mutedOnDark),
+                  color: context.tone(Tone.muted),
                 ),
-                ..._turn(),
+                ..._turn(context),
                 const Spacer(),
                 if (session.device case final device?) ...[
                   DeviceGlyph(device),
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 if (selected)
-                  const Icon(
+                  Icon(
                     Icons.check_box,
                     key: Key('tile-selected'),
                     size: AppTextSize.body,
-                    color: AppPalette.accent,
+                    color: context.tone(Tone.accent),
                   ),
                 Text(
                   age,
                   style: TextStyle(
-                    color: context.shade(AppPalette.mutedOnDark),
+                    color: context.tone(Tone.muted),
                     fontSize: AppTextSize.caption,
                   ),
                 ),
@@ -148,30 +148,30 @@ class SessionTile extends StatelessWidget {
 
   /// The phone or page turn: running, waiting for kuhy, or failed (a tap
   /// on the glyph shows the server's reason).
-  List<Widget> _turn() => [
+  List<Widget> _turn(BuildContext context) => [
     if (session.turnRuns && session.status != SessionStatus.running)
-      const Icon(
+      Icon(
         Icons.autorenew,
         key: Key('tile-running'),
         size: AppTextSize.body,
-        color: AppPalette.info,
+        color: context.tone(Tone.info),
       ),
     if (session.waiting)
-      const Icon(
+      Icon(
         Icons.notifications_active_outlined,
         key: Key('tile-waiting'),
         size: AppTextSize.body,
-        color: AppPalette.warning,
+        color: context.tone(Tone.warning),
       ),
     if (session.turnFailed)
       tapTip(
         session.turn?.reason ?? '',
         key: const Key('tile-failure-tip'),
-        const Icon(
+        Icon(
           Icons.error_outline,
           key: Key('tile-failure'),
           size: AppTextSize.body,
-          color: AppPalette.danger,
+          color: context.tone(Tone.danger),
         ),
       ),
   ];

@@ -23,12 +23,13 @@ const _dotsHeight = 20.0;
 const _maxDots = 12;
 
 /// Height a stackable block needs at [width] (null: it takes whole pages).
-double? stackHeight(UsageBlock b, double width) => switch (b) {
-  TilesBlock() => tilesHeight(b, width),
-  BannerBlock() => bannerHeight,
-  ChartBlock() => chartHeight,
-  _ => null,
-};
+double? stackHeight(UsageBlock b, double width, [double grow = 1]) =>
+    switch (b) {
+      TilesBlock() => tilesHeight(b, width, grow),
+      BannerBlock() => bannerHeight * grow,
+      ChartBlock() => chartHeight * grow,
+      _ => null,
+    };
 
 /// The pages of [blocks] in a box of [size]; table rows come from [rowsOf].
 List<Widget Function()> paginate(
@@ -37,6 +38,7 @@ List<Widget Function()> paginate(
   required List<Json> Function(TableBlock) rowsOf,
   required Widget Function(TableBlock, List<Json>, int) table,
   required Widget Function(ListBlock, List<(String, UsageRoute?)>) list,
+  double grow = 1,
 }) {
   final pages = <Widget Function()>[];
   var stack = <UsageBlock>[];
@@ -52,7 +54,7 @@ List<Widget Function()> paginate(
   int per(double row, double header) =>
       math.max(1, ((size.height - header) / row).floor());
   for (final b in blocks) {
-    final h = stackHeight(b, size.width);
+    final h = stackHeight(b, size.width, grow);
     if (h != null) {
       if (stack.isNotEmpty && used + _gap + h > size.height) flush();
       used += (stack.isEmpty ? 0 : _gap) + h;
@@ -62,14 +64,14 @@ List<Widget Function()> paginate(
     flush();
     if (b is TableBlock) {
       final rows = rowsOf(b);
-      final n = per(rowHeight, tableHeader);
+      final n = per(rowHeight * grow, tableHeader * grow);
       for (var i = 0; i == 0 || i * n < rows.length; i++) {
         final slice = rows.skip(i * n).take(n).toList();
         final page = i;
         pages.add(() => table(b, slice, page));
       }
     } else if (b is ListBlock) {
-      final n = per(rowHeight, 0);
+      final n = per(rowHeight * grow, 0);
       for (var i = 0; i == 0 || i * n < b.entries.length; i++) {
         final slice = b.entries.skip(i * n).take(n).toList();
         pages.add(() => list(b, slice));
@@ -88,7 +90,15 @@ class _StackPage extends StatelessWidget {
   final List<UsageBlock> blocks;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final column = _column();
+    // Only larger text can make a page taller than its box; then it scrolls.
+    return textGrowth(context) > 1
+        ? SingleChildScrollView(child: column)
+        : column;
+  }
+
+  Widget _column() => Column(
     children: [
       for (final (i, b) in blocks.indexed) ...[
         if (i > 0) const SizedBox(height: _gap),
@@ -157,6 +167,7 @@ class _BlockPagerState extends State<BlockPager> {
           page: i,
         ),
         list: (l, entries) => ListPage(l, entries, open: widget.open),
+        grow: textGrowth(context),
       );
       final at = _page.clamp(0, pages.length - 1);
       return Column(
@@ -187,7 +198,7 @@ class _BlockPagerState extends State<BlockPager> {
                               Icons.circle,
                               size: 7,
                               color: i == at
-                                  ? AppPalette.accent
+                                  ? context.tone(Tone.accent)
                                   : context.shade(AppPalette.lineDark),
                             ),
                           ),

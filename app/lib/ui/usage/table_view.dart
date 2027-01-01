@@ -70,7 +70,7 @@ class TablePage extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       SizedBox(
-        height: tableHeader,
+        height: tableHeader * textGrowth(context),
         child: TableHeader(
           block: block,
           state: state,
@@ -80,7 +80,7 @@ class TablePage extends StatelessWidget {
       ),
       for (final row in rows)
         SizedBox(
-          height: rowHeight,
+          height: rowHeight * textGrowth(context),
           child: _RowTile(
             block: block,
             row: row,
@@ -95,7 +95,7 @@ class TablePage extends StatelessWidget {
         Expanded(
           child: Icon(
             Icons.inbox_outlined,
-            color: context.shade(AppPalette.mutedOnDark),
+            color: context.tone(Tone.muted),
             semanticLabel: 'No rows',
           ),
         ),
@@ -124,26 +124,36 @@ class _RowTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       onTap: onTap,
       onLongPress: onLongPress,
-      title: Text(
-        cols.first.show(row),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      // One row inside the title: a trailing widget may not take the whole
+      // tile, which the values do with text at 200%. They wrap instead.
+      title: Row(
         children: [
-          for (final c in rest) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Semantics(
-              label: c.label,
-              child: Text(
-                c.show(row),
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
+          Expanded(
+            child: Text(
+              cols.first.show(row),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              children: [
+                for (final c in rest)
+                  Semantics(
+                    label: c.label,
+                    child: Text(
+                      c.show(row),
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           if (cols.any((c) => c.link != null))
             const Icon(Icons.chevron_right, size: 18),
         ],

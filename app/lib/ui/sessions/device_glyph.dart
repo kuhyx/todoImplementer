@@ -24,7 +24,7 @@ class DeviceGlyph extends StatelessWidget {
         _ => Icons.computer,
       },
       size: AppTextSize.body,
-      color: context.shade(AppPalette.mutedOnDark),
+      color: context.tone(Tone.muted),
     ),
   );
 }

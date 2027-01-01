@@ -290,13 +290,9 @@ void main() {
     expect(_color(tester, 'gauge-credits'), AppPalette.danger);
     expect(_bar(tester, 'gauge-plan').value, 0.0); // no usage read yet
     await _pump(tester, _board(credits: _credits(enabled: false)));
-    final dim = tester.widget<Opacity>(
-      find.descendant(
-        of: find.byKey(const Key('gauge-credits')),
-        matching: find.byType(Opacity),
-      ),
-    );
-    expect(dim.opacity, lessThan(1));
+    final off = _color(tester, 'gauge-credits');
+    expect(off, isNot(AppPalette.accent));
+    expect(off, isNot(AppPalette.danger));
   });
 
   testWidgets('a plan at its limit is red', (tester) async {

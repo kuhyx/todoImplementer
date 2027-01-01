@@ -31,7 +31,7 @@ class ArchiveTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = context.shade(AppPalette.mutedOnDark);
+    final muted = context.tone(Tone.muted);
     final small = TextStyle(color: muted, fontSize: AppTextSize.caption);
     return Semantics(
       button: true,
@@ -49,9 +49,7 @@ class ArchiveTile extends StatelessWidget {
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: note.open
-                      ? context.shade(AppPalette.textOnDark)
-                      : muted,
+                  color: note.open ? context.tone(Tone.text) : muted,
                   fontSize: AppTextSize.label,
                 ),
               ),
@@ -69,7 +67,7 @@ class ArchiveTile extends StatelessWidget {
                 Icon(
                   noteIcon(note.status),
                   size: AppTextSize.body,
-                  color: context.shade(noteTone(note.status)),
+                  color: context.tone(noteTone(note.status)),
                 ),
                 Icon(
                   priorityIcon(note.priority),

@@ -1,9 +1,9 @@
 /// Glyphs and tones of the Notes page.
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/ui/archive/archive_spoken.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Glyph of a note's status.
 IconData noteIcon(String status) => switch (status) {
@@ -14,10 +14,10 @@ IconData noteIcon(String status) => switch (status) {
 };
 
 /// Tone of a note's status: what is still open stands out.
-Color noteTone(String status) => switch (status) {
-  'todo' => AppPalette.warning,
-  'in progress' => AppPalette.info,
-  _ => AppPalette.mutedOnDark,
+Tone noteTone(String status) => switch (status) {
+  'todo' => Tone.warning,
+  'in progress' => Tone.info,
+  _ => Tone.muted,
 };
 
 /// An icon button of the page, [id] in its key and its spoken name.
@@ -30,9 +30,11 @@ Widget archiveButton(
   label: spoken[id],
   button: true,
   excludeSemantics: true,
-  child: IconButton(
-    key: Key('archive-$id'),
-    onPressed: onTap,
-    icon: Icon(icon, color: on ? AppPalette.accent : null),
+  child: Builder(
+    builder: (context) => IconButton(
+      key: Key('archive-$id'),
+      onPressed: onTap,
+      icon: Icon(icon, color: context.maybeTone(on ? Tone.accent : null)),
+    ),
   ),
 );

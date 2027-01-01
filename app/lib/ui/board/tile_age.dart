@@ -25,7 +25,7 @@ class TileAge extends StatelessWidget {
       child: Text(
         ageOf(DateTime.fromMillisecondsSinceEpoch(at * 1000), DateTime.now()),
         style: TextStyle(
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           fontSize: AppTextSize.caption,
         ),
       ),

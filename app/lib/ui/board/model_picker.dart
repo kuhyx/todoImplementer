@@ -120,9 +120,13 @@ class _ModelPickerState extends State<ModelPicker> {
                       spacing: AppSpacing.xs,
                       children: [
                         Text(c.label),
-                        const Icon(
+                        Icon(
                           Icons.auto_mode,
                           size: 16,
+                          // A chip gives its label no icon colour.
+                          color: c.id == current
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface,
                           semanticLabel: 'default',
                         ),
                       ],

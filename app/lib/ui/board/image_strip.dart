@@ -19,6 +19,7 @@ import 'package:todo_implementer/sync/page_files.dart';
 import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/pc_input.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Where a picked image comes from.
 enum PickFrom {
@@ -254,7 +255,7 @@ class _ImageStripState extends State<ImageStrip> {
     return Icon(
       problemGlyph(problem).$1,
       key: Key('${widget.prefix}-image-problem'),
-      color: AppPalette.danger,
+      color: context.tone(Tone.danger),
       semanticLabel: problemGlyph(problem).spoken,
     );
   }

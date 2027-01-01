@@ -87,21 +87,18 @@ class UsageWeekPainter extends CustomPainter {
       if (next != null) line.lineTo(tip.dx, y(numOf(next, 'used')));
     }
     final pen = Paint()
-      ..color = AppPalette.accent
+      ..color = scheme.primary
       ..strokeWidth = _long ? 1 : 2
       ..style = PaintingStyle.stroke;
     canvas
-      ..drawPath(
-        area,
-        Paint()..color = AppPalette.accent.withValues(alpha: 0.12),
-      )
+      ..drawPath(area, Paint()..color = scheme.primary.withValues(alpha: 0.12))
       ..drawPath(read, pen)
       ..drawPath(
         guess,
-        Paint.from(pen)..color = AppPalette.accent.withValues(alpha: 0.5),
+        Paint.from(pen)..color = scheme.primary.withValues(alpha: 0.5),
       );
     if (now < end) {
-      canvas.drawCircle(tip, 3, Paint()..color = AppPalette.accent);
+      canvas.drawCircle(tip, 3, Paint()..color = scheme.primary);
     }
   }
 
@@ -124,7 +121,7 @@ class UsageWeekPainter extends CustomPainter {
       Paint()..color = scheme.onSurfaceVariant.withValues(alpha: 0.15),
     );
     final hit = guess['hits_at'] is num ? numOf(guess, 'hits_at') : null;
-    final color = hit == null ? AppPalette.accent : AppPalette.danger;
+    final color = hit == null ? scheme.primary : scheme.error;
     final last = hit == null ? spot(points.last, 'used') : Offset(x(hit), y(1));
     final line = Path()
       ..addPolygon([

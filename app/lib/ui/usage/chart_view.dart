@@ -3,6 +3,8 @@
 library;
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/services.dart';
+import 'package:todo_implementer/ui/usage/tiles_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/ui/shade.dart';
@@ -17,7 +19,7 @@ const chartHeight = 200.0;
 const rankRows = 6;
 
 TextStyle _small(BuildContext context) =>
-    TextStyle(fontSize: 11, color: context.shade(AppPalette.mutedOnDark));
+    TextStyle(fontSize: 11, color: context.tone(Tone.muted));
 
 /// One chart.
 class ChartView extends StatefulWidget {
@@ -39,7 +41,7 @@ class _ChartViewState extends State<ChartView> {
   Widget _header() {
     final i = _selected;
     return SizedBox(
-      height: 24,
+      height: 24 * textGrowth(context),
       child: Row(
         children: [
           Icon(b.icon, size: 16, semanticLabel: b.semantics),
@@ -73,9 +75,15 @@ class _ChartViewState extends State<ChartView> {
     );
   }
 
+  void _step(int by) {
+    final count = b.labels.length;
+    if (count == 0) return;
+    setState(() => _selected = (_selected + by) % count);
+  }
+
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: chartHeight,
+    height: chartHeight * textGrowth(context),
     child: Column(
       children: [
         _header(),
@@ -83,21 +91,26 @@ class _ChartViewState extends State<ChartView> {
           child: b.kind == ChartKind.rank
               ? _Rank(b)
               : LayoutBuilder(
-                  builder: (context, box) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (d) => setState(
-                      () => _selected = indexAt(
-                        d.localPosition.dx,
-                        box.maxWidth,
-                        b.labels.length,
+                  builder: (context, box) => _ByKey(
+                    label: b.semantics,
+                    onStep: _step,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTapDown: (d) => setState(
+                        () => _selected = indexAt(
+                          d.localPosition.dx,
+                          box.maxWidth,
+                          b.labels.length,
+                        ),
                       ),
-                    ),
-                    child: CustomPaint(
-                      size: Size(box.maxWidth, box.maxHeight),
-                      painter: ChartPainter(
-                        b,
-                        _selected,
-                        Theme.of(context).colorScheme,
+                      child: CustomPaint(
+                        size: Size(box.maxWidth, box.maxHeight),
+                        painter: ChartPainter(
+                          b,
+                          _selected,
+                          Theme.of(context).colorScheme,
+                        ),
                       ),
                     ),
                   ),
@@ -106,15 +119,47 @@ class _ChartViewState extends State<ChartView> {
         if (b.kind != ChartKind.rank && b.labels.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: yGutter),
-            child: Row(
-              children: [
-                Text(b.labels.first, style: _small(context)),
-                const Spacer(),
-                Text(b.labels.last, style: _small(context)),
-              ],
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: AppSpacing.sm,
+                children: [
+                  Text(b.labels.first, style: _small(context)),
+                  Text(b.labels.last, style: _small(context)),
+                ],
+              ),
             ),
           ),
       ],
+    ),
+  );
+}
+
+/// What a tap on the plot does, by keyboard: Enter or an arrow picks the next
+/// or the previous point. The card shows its ring while the plot has the keys.
+class _ByKey extends StatelessWidget {
+  const new({required this.label, required this.onStep, required this.child});
+
+  final String label;
+  final ValueChanged<int> onStep;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      label: label,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => onStep(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () => onStep(1),
+        },
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          onTap: () => onStep(1),
+          child: child,
+        ),
+      ),
     ),
   );
 }

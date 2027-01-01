@@ -158,7 +158,11 @@ class _OverrideSheetState extends State<OverrideSheet> {
     ChoiceChip(
       key: ValueKey('override-$half-$usualChoice'),
       tooltip: 'usual',
-      label: const Icon(Icons.auto_mode, size: 18),
+      label: Icon(
+        Icons.auto_mode,
+        size: 18,
+        color: _chipInk(context, on: picked == usualChoice),
+      ),
       selected: picked == usualChoice,
       onSelected: (_) => setState(() => pick(usualChoice)),
     ),
@@ -170,6 +174,12 @@ class _OverrideSheetState extends State<OverrideSheet> {
         onSelected: (_) => setState(() => pick(c.id)),
       ),
   ];
+
+  // A chip gives its label a text colour but no icon colour.
+  static Color _chipInk(BuildContext context, {required bool on}) {
+    final scheme = Theme.of(context).colorScheme;
+    return on ? scheme.onPrimary : scheme.onSurface;
+  }
 
   static String _long(int h) => h < 48 ? '$h hours' : '${h ~/ 24} days';
 

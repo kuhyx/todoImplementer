@@ -9,6 +9,11 @@ import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
 import 'package:todo_implementer/ui/usage/glyphs.dart';
 
+/// How much taller a row of text is than at the size of 100%: fixed heights
+/// grow by it, so that larger text is not cut off (WCAG 1.4.4).
+double textGrowth(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(AppTextSize.body) / AppTextSize.body;
+
 /// Height of one tile row.
 const tileHeight = 64.0;
 
@@ -16,9 +21,9 @@ const tileHeight = 64.0;
 int tilesPerRow(double width) => (width / 128).floor().clamp(2, 6);
 
 /// Height [TilesBlock] needs at [width].
-double tilesHeight(TilesBlock b, double width) {
+double tilesHeight(TilesBlock b, double width, [double grow = 1]) {
   final rows = (b.tiles.length / tilesPerRow(width)).ceil();
-  return rows * tileHeight + (rows - 1) * AppSpacing.xs;
+  return rows * tileHeight * grow + (rows - 1) * AppSpacing.xs;
 }
 
 /// A grid of [UsageTile]s, laid out to [tilesHeight].
@@ -39,7 +44,11 @@ class TilesView extends StatelessWidget {
         runSpacing: AppSpacing.xs,
         children: [
           for (final t in block.tiles)
-            SizedBox(width: w, height: tileHeight, child: _Tile(t)),
+            SizedBox(
+              width: w,
+              height: tileHeight * textGrowth(context),
+              child: _Tile(t),
+            ),
         ],
       );
     },
@@ -72,14 +81,10 @@ class _Tile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  tile.icon,
-                  size: 16,
-                  color: context.shade(AppPalette.mutedOnDark),
-                ),
+                Icon(tile.icon, size: 16, color: context.tone(Tone.muted)),
                 const Spacer(),
                 if (mark != null)
-                  Icon(mark.$1, size: 16, color: context.shade(mark.$2)),
+                  Icon(mark.$1, size: 16, color: context.tone(mark.$2)),
               ],
             ),
             Row(
@@ -102,13 +107,13 @@ class _Tile extends StatelessWidget {
                         ? Icons.flag_outlined
                         : (way ? Icons.north : Icons.south),
                     size: 12,
-                    color: context.shade(AppPalette.mutedOnDark),
+                    color: context.tone(Tone.muted),
                   ),
                   Text(
                     t,
                     style: TextStyle(
                       fontSize: AppTextSize.caption,
-                      color: context.shade(AppPalette.mutedOnDark),
+                      color: context.tone(Tone.muted),
                     ),
                   ),
                 ],
@@ -128,7 +133,7 @@ AppPillTone _tone(Level level) => switch (level) {
 };
 
 /// Height of a banner.
-const bannerHeight = 40.0;
+const bannerHeight = 48.0;
 
 /// A level glyph; tapping it shows the server's text in a sheet.
 class BannerView extends StatelessWidget {
@@ -143,7 +148,7 @@ class BannerView extends StatelessWidget {
     final (icon, _) = levelGlyph(block.level);
     final word = levelName(block.level);
     return SizedBox(
-      height: bannerHeight,
+      height: bannerHeight * textGrowth(context),
       child: AppCard(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         onTap: block.text.isEmpty
@@ -194,7 +199,7 @@ class ListPage extends StatelessWidget {
     children: [
       for (final (text, route) in entries)
         SizedBox(
-          height: rowHeight,
+          height: rowHeight * textGrowth(context),
           child: ListTile(
             leading: Icon(block.icon, size: 18),
             title: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),

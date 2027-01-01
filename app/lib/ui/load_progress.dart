@@ -89,27 +89,29 @@ class LoadProgress extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              button: true,
-              label: ['Loading', ?spoken].join(' '),
-              value: '$count, ${steps.words}, $time',
-              hint: 'Opens the live log',
-              onTap: open,
-              excludeSemantics: true,
+            // Merged, so the spoken node is the one the keyboard reaches.
+            MergeSemantics(
               child: AppTap(
                 onTap: open,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpacing.xs,
-                  children: [
-                    _line(small, count, time),
-                    LinearProgressIndicator(value: steps.value),
-                    _line(small, steps.words, switch (running) {
-                      final track? => loadTime(track.stepElapsed),
-                      null => null,
-                    }),
-                  ],
+                child: Semantics(
+                  button: true,
+                  label: ['Loading', ?spoken].join(' '),
+                  value: '$count, ${steps.words}, $time',
+                  hint: 'Opens the live log',
+                  excludeSemantics: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      _line(small, count, time),
+                      LinearProgressIndicator(value: steps.value),
+                      _line(small, steps.words, switch (running) {
+                        final track? => loadTime(track.stepElapsed),
+                        null => null,
+                      }),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -165,7 +167,6 @@ class LoadMark extends StatelessWidget {
         children: [
           Text(
             '${steps.number}',
-            textScaler: TextScaler.noScaling,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(height: 1),
           ),
           AppProgress.small(value: steps.value),

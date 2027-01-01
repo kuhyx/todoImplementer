@@ -31,6 +31,7 @@ import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/sessions_page.dart';
 import 'package:todo_implementer/ui/track/track_page.dart';
 import 'package:todo_implementer/ui/usage/usage_page.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The first wait before retrying an unreachable key server.
 const kKeyRetryFirst = Duration(seconds: 2);
@@ -226,13 +227,13 @@ class _AppGateState extends State<AppGate> {
     }
     if (!widget.services.config.isComplete) {
       // Built without tool/write_firebase_config.dart values.
-      return const Scaffold(
+      return Scaffold(
         body: Center(
           child: Icon(
             Icons.settings_suggest_outlined,
             key: Key('not-configured'),
             size: AppSpacing.xxl,
-            color: AppPalette.danger,
+            color: context.tone(Tone.danger),
           ),
         ),
       );
@@ -397,7 +398,7 @@ class _AppGateState extends State<AppGate> {
             Icon(
               Icons.error_outline,
               key: const Key('sign-in-error'),
-              color: AppPalette.danger,
+              color: context.tone(Tone.danger),
               semanticLabel: '$e',
             ),
         ],
@@ -412,7 +413,11 @@ class _AppGateState extends State<AppGate> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            E2ePassphraseButton(locked: true, onSaved: _retryKey),
+            E2ePassphraseButton(
+              locked: true,
+              onSaved: _retryKey,
+              label: 'Passphrase',
+            ),
             const SizedBox(width: AppSpacing.md),
             IconButton(
               key: const Key('unlock-retry'),

@@ -65,19 +65,29 @@ class StatusStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = board;
-    final keyColor = b.apiKeyLevel == 'error'
-        ? AppPalette.danger
-        : AppPalette.warning;
+    final keyColor = b.apiKeyLevel == 'error' ? Tone.danger : Tone.warning;
     return Row(
       children: [
         if (b.error case final e?)
-          Icon(Icons.cloud_off, color: AppPalette.danger, semanticLabel: e),
+          Icon(
+            Icons.cloud_off,
+            color: context.tone(Tone.danger),
+            semanticLabel: e,
+          ),
         if (b.alert case final a?)
-          Icon(Icons.money_off, color: AppPalette.danger, semanticLabel: a),
+          Icon(
+            Icons.money_off,
+            color: context.tone(Tone.danger),
+            semanticLabel: a,
+          ),
         if (b.apiKeyLevel != 'ok')
-          Icon(Icons.key_off, color: keyColor, semanticLabel: b.apiKeyText),
+          Icon(
+            Icons.key_off,
+            color: context.tone(keyColor),
+            semanticLabel: b.apiKeyText,
+          ),
         if (b.limitActive)
-          const Icon(Icons.hourglass_bottom, color: AppPalette.warning),
+          Icon(Icons.hourglass_bottom, color: context.tone(Tone.warning)),
         Badge.count(
           count: b.slotsUsed,
           isLabelVisible: b.slotsUsed > 0,
@@ -101,6 +111,7 @@ class StatusStrip extends StatelessWidget {
           OverrideButton(value: now, onPick: onOverride),
         Checkbox(
           key: const Key('credits'),
+          semanticLabel: 'Use credits',
           value: b.creditsEnabled,
           onChanged: (on) => onCredits(on!),
         ),
@@ -158,11 +169,13 @@ class StatusButton extends StatelessWidget {
         isLabelVisible: !open && b.slotsUsed > 0,
         child: Icon(
           Icons.memory,
-          color: bad
-              ? AppPalette.danger
-              : warn
-              ? AppPalette.warning
-              : null,
+          color: context.maybeTone(
+            bad
+                ? Tone.danger
+                : warn
+                ? Tone.warning
+                : null,
+          ),
         ),
       ),
     );
@@ -211,7 +224,7 @@ class Toolbar extends StatelessWidget {
         tooltip: 'repo',
         icon: Icon(
           Icons.filter_list,
-          color: state.repo.isEmpty ? null : AppPalette.accent,
+          color: context.maybeTone(state.repo.isEmpty ? null : Tone.accent),
         ),
         onSelected: (r) => onChanged(state.copyWith(repo: r)),
         itemBuilder: (_) => [
@@ -234,7 +247,7 @@ class Toolbar extends StatelessWidget {
               child: SortRow(
                 icon: sortIcon(s),
                 word: sortWord(s),
-                color: s == sort ? AppPalette.accent : null,
+                picked: s == sort,
               ),
             ),
         ],
@@ -270,10 +283,7 @@ class _RepoRow extends StatelessWidget {
       ] else
         Text(value.split('/').last),
       const Spacer(),
-      Text(
-        '$count',
-        style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
-      ),
+      Text('$count', style: TextStyle(color: context.tone(Tone.muted))),
     ],
   );
 }
@@ -327,7 +337,9 @@ class ColumnTabs extends StatelessWidget {
                       // dot; the other counts are no alerts and stay quiet
                       backgroundColor: v.column.id == 'needs_you'
                           ? null
-                          : Theme.of(context).colorScheme.outline,
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
                       textColor: v.column.id == 'needs_you'
                           ? null
                           : Theme.of(context).colorScheme.onSurface,
@@ -352,7 +364,7 @@ class _StripHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.shade(AppPalette.mutedOnDark);
+    final color = context.tone(Tone.muted);
     return Semantics(
       label: '${view.column.label}, 0',
       excludeSemantics: true,

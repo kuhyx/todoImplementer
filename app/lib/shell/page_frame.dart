@@ -12,6 +12,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/http_calls.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/page_env.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// How often the page looks which build answered its last read; it asks
 /// `/version` itself only when it read nothing for a while (a hidden tab).
@@ -117,11 +118,11 @@ class _PageFrameState extends State<PageFrame> {
           valueListenable: widget.relay.online,
           builder: (context, online, _) => online
               ? const SizedBox.shrink()
-              : const Center(
+              : Center(
                   child: Icon(
                     Icons.cloud_off,
                     key: Key('server-offline'),
-                    color: AppPalette.danger,
+                    color: context.tone(Tone.danger),
                     semanticLabel: 'server not answering',
                   ),
                 ),

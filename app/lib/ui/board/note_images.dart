@@ -12,6 +12,7 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Thumbnail edge in logical pixels.
 const double kThumb = 72;
@@ -129,9 +130,9 @@ class _ThumbState extends State<NoteThumb> {
           return Center(child: LoadMark(_load));
         }
         if (bytes == null) {
-          return const Icon(
+          return Icon(
             Icons.broken_image_outlined,
-            color: AppPalette.danger,
+            color: context.tone(Tone.danger),
           );
         }
         final picture = Image.memory(

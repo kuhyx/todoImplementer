@@ -54,7 +54,7 @@ class CardWhy extends StatelessWidget {
             text,
             key: const Key('sheet-needs'),
             maxLines: 4,
-            style: TextStyle(color: context.shade(statusColor(card.status))),
+            style: TextStyle(color: context.tone(statusColor(card.status))),
           ),
           // T1680: what Go would run, before he presses it
           if (card.needs?.command case final command?)
@@ -90,14 +90,14 @@ class CardHead extends StatelessWidget {
   final void Function(RelayFailed failure) onError;
 
   Widget _meta(BuildContext context, TaskCard card) {
-    final muted = TextStyle(color: context.shade(AppPalette.mutedOnDark));
+    final muted = TextStyle(color: context.tone(Tone.muted));
     return Row(
       children: [
         Icon(
           cardStatusIcon(card.status),
           key: ValueKey('sheet-status-${card.status}'),
           size: AppTextSize.body,
-          color: context.shade(statusColor(card.status)),
+          color: context.tone(statusColor(card.status)),
         ),
         const SizedBox(width: AppSpacing.sm),
         if ([?card.repo, ...card.repos] case final repos when repos.isNotEmpty)

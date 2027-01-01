@@ -93,7 +93,7 @@ class SessionsToolbar extends StatelessWidget {
                       child: SortRow(
                         icon: sortIcon(k),
                         word: sortWord(k),
-                        color: query.sort == k ? AppPalette.accent : null,
+                        picked: query.sort == k,
                       ),
                     ),
                 ],
@@ -103,7 +103,7 @@ class SessionsToolbar extends StatelessWidget {
               'filters',
               Icon(
                 Icons.filter_list,
-                color: filtered ? AppPalette.accent : null,
+                color: context.maybeTone(filtered ? Tone.accent : null),
               ),
               () => _filters(context),
             ),
@@ -117,7 +117,7 @@ class SessionsToolbar extends StatelessWidget {
               '$shown/${all.length}',
               key: const Key('sessions-count'),
               style: TextStyle(
-                color: context.shade(AppPalette.mutedOnDark),
+                color: context.tone(Tone.muted),
                 fontSize: AppTextSize.caption,
               ),
             ),
@@ -172,7 +172,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.shade(statusTone(status));
+    final tone = context.tone(statusTone(status));
     return Semantics(
       label: '${statusName(status)} ($count)',
       button: true,

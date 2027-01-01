@@ -33,11 +33,11 @@ Future<void> openIssuesPage(
   ),
 );
 
-(IconData, Color, String) _glyph(IssueState? state) => switch (state) {
-  null => (Icons.bug_report_outlined, AppPalette.textOnDark, 'all'),
-  IssueState.open => (Icons.circle_outlined, AppPalette.warning, 'open'),
-  IssueState.fixed => (Icons.check_circle_outline, AppPalette.success, 'fixed'),
-  IssueState.raw => (Icons.article_outlined, AppPalette.mutedOnDark, 'raw'),
+(IconData, Tone, String) _glyph(IssueState? state) => switch (state) {
+  null => (Icons.bug_report_outlined, Tone.text, 'all'),
+  IssueState.open => (Icons.circle_outlined, Tone.warning, 'open'),
+  IssueState.fixed => (Icons.check_circle_outline, Tone.success, 'fixed'),
+  IssueState.raw => (Icons.article_outlined, Tone.muted, 'raw'),
 };
 
 IconData _keyIcon(IssueKey key) => switch (key) {
@@ -119,7 +119,7 @@ class _IssuesPageState extends State<IssuesPage> {
         // one-look: a count of tickets is no alert, so it is not the red dot
         backgroundColor: Theme.of(context).colorScheme.outline,
         textColor: Theme.of(context).colorScheme.onSurface,
-        child: Icon(icon, color: context.shade(color)),
+        child: Icon(icon, color: context.tone(color)),
       ),
     );
   }
@@ -129,7 +129,9 @@ class _IssuesPageState extends State<IssuesPage> {
     tooltip: key.name,
     icon: Icon(
       _keyIcon(key),
-      color: _query.picks.containsKey(key) ? AppPalette.accent : null,
+      color: context.maybeTone(
+        _query.picks.containsKey(key) ? Tone.accent : null,
+      ),
     ),
     onSelected: (v) => _show(_query.pick(key, v.isEmpty ? null : v)),
     itemBuilder: (_) => [
@@ -206,12 +208,12 @@ class _IssuesPageState extends State<IssuesPage> {
                 ],
               ),
             ),
-            [] => const Center(
+            [] => Center(
               child: Icon(
                 Icons.check_circle_outline,
                 key: Key('issues-none'),
                 size: AppSpacing.xxl,
-                color: AppPalette.success,
+                color: context.tone(Tone.success),
                 semanticLabel: 'no issues logged',
               ),
             ),
@@ -233,14 +235,14 @@ class _IssueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = TextStyle(color: context.shade(AppPalette.mutedOnDark));
+    final muted = TextStyle(color: context.tone(Tone.muted));
     final (icon, color, name) = _glyph(issue.state);
     final ts = issue.ts;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.sm,
       children: [
-        Icon(icon, color: context.shade(color), semanticLabel: name),
+        Icon(icon, color: context.tone(color), semanticLabel: name),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

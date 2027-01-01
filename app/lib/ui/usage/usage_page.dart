@@ -22,6 +22,7 @@ import 'package:todo_implementer/ui/usage/glyphs.dart';
 import 'package:todo_implementer/ui/usage/pager.dart';
 import 'package:todo_implementer/ui/usage/phases.dart';
 import 'package:todo_implementer/ui/usage/views/load.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// One-word tooltip for each tab icon.
 String tabTooltip(UsageView v) => switch (v) {
@@ -323,7 +324,12 @@ class UsageError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: AppPalette.danger, semanticLabel: code),
+          Icon(
+            icon,
+            size: 48,
+            color: context.tone(Tone.danger),
+            semanticLabel: code,
+          ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

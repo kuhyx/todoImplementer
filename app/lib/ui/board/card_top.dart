@@ -6,7 +6,6 @@ library;
 
 import 'dart:async';
 
-import 'package:design_system/design_system.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,7 +81,7 @@ class _CardTopState extends State<CardTop> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = context.shade(AppPalette.mutedOnDark);
+    final muted = context.tone(Tone.muted);
     final strip = GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,

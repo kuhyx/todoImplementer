@@ -16,14 +16,14 @@ import 'package:todo_implementer/ui/shade.dart';
 /// The width from which the chips fit beside the strip's glyphs.
 const kChipsWidth = 260.0;
 
-const Map<String, (IconData, Color, String)> _results = {
-  'deployed': (Icons.rocket_launch_outlined, AppPalette.success, 'deployed'),
-  'green': (Icons.check, AppPalette.success, 'green'),
-  'pushed': (Icons.upload, AppPalette.success, 'pushed'),
-  'readonly': (Icons.visibility_outlined, AppPalette.success, 'lint'),
-  'red': (Icons.error_outline, AppPalette.danger, 'failed'),
-  'slow': (Icons.hourglass_bottom, AppPalette.warning, 'slow'),
-  'stopped': (Icons.close, AppPalette.mutedOnDark, 'stopped'),
+const Map<String, (IconData, Tone, String)> _results = {
+  'deployed': (Icons.rocket_launch_outlined, Tone.success, 'deployed'),
+  'green': (Icons.check, Tone.success, 'green'),
+  'pushed': (Icons.upload, Tone.success, 'pushed'),
+  'readonly': (Icons.visibility_outlined, Tone.success, 'lint'),
+  'red': (Icons.error_outline, Tone.danger, 'failed'),
+  'slow': (Icons.hourglass_bottom, Tone.warning, 'slow'),
+  'stopped': (Icons.close, Tone.muted, 'stopped'),
 };
 
 /// What the providers' free quotas still allow, summed; null when none told.
@@ -107,7 +107,7 @@ class FreeChips extends StatelessWidget {
           builder: (context) => Icon(
             icon,
             size: AppTextSize.body,
-            color: context.shade(color),
+            color: context.tone(color),
             semanticLabel: t,
           ),
         ),
@@ -160,7 +160,7 @@ class GatewayButton extends StatelessWidget {
       onPressed: onTap,
       icon: Icon(
         Icons.hub_outlined,
-        color: failing > 0 ? AppPalette.warning : null,
+        color: context.maybeTone(failing > 0 ? Tone.warning : null),
       ),
     );
   }

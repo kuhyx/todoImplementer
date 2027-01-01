@@ -28,7 +28,7 @@ class StepLine extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: context.shade(AppPalette.textOnDark),
+            color: context.tone(Tone.text),
             fontSize: AppTextSize.caption,
           ),
         ),
@@ -60,7 +60,7 @@ class TileRepo extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           fontSize: AppTextSize.caption,
         ),
       ),

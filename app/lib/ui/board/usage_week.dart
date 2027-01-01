@@ -181,7 +181,7 @@ class _UsageWeekState extends State<UsageWeek> {
             setState(() => _error = null);
             unawaited(_read());
           },
-          icon: const Icon(Icons.refresh, color: AppPalette.danger),
+          icon: Icon(Icons.refresh, color: context.tone(Tone.danger)),
         )
       else if (_all == null)
         Flexible(
@@ -196,14 +196,14 @@ class _UsageWeekState extends State<UsageWeek> {
           key: const Key('usage-week-before'),
           tooltip: 'earlier',
           onPressed: !_whole && _back < _most ? () => _step(1) : null,
-          icon: const Icon(Icons.chevron_left),
+          icon: Icon(Icons.chevron_left),
         ),
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               '${_day(start)} – ${_day(end)}',
-              style: TextStyle(color: context.shade(AppPalette.mutedOnDark)),
+              style: TextStyle(color: context.tone(Tone.muted)),
             ),
           ),
         ),

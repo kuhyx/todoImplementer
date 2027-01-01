@@ -106,7 +106,15 @@ class _RepoChooserState extends State<RepoChooser> {
     key: Key('nt-repo-${s.name}'),
     selected: w.scope == s,
     showCheckmark: false,
-    label: Icon(icon, semanticLabel: spoken, size: AppSpacing.md),
+    // A chip gives its label no icon colour.
+    label: Icon(
+      icon,
+      semanticLabel: spoken,
+      size: AppSpacing.md,
+      color: w.scope == s
+          ? Theme.of(context).colorScheme.onPrimary
+          : Theme.of(context).colorScheme.onSurface,
+    ),
     onSelected: (_) => w.onScope(s),
   );
 

@@ -132,7 +132,7 @@ class _SessionFiltersState extends State<SessionFilters> {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         children: [
-          Icon(icon, color: context.shade(AppPalette.mutedOnDark)),
+          Icon(icon, color: context.tone(Tone.muted)),
           const SizedBox(width: AppSpacing.md),
           Expanded(child: control),
         ],

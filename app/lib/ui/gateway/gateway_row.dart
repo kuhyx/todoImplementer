@@ -23,11 +23,11 @@ String gatewayState(Json conn) {
   ].join();
 }
 
-(IconData, Color) _glyph(String state) => switch (state) {
-  'ok' => (Icons.check_circle_outline, AppPalette.success),
-  'cooling' => (Icons.ac_unit, AppPalette.accent),
-  'off' => (Icons.power_off_outlined, AppPalette.mutedOnDark),
-  _ => (Icons.error_outline, AppPalette.danger),
+(IconData, Tone) _glyph(String state) => switch (state) {
+  'ok' => (Icons.check_circle_outline, Tone.success),
+  'cooling' => (Icons.ac_unit, Tone.accent),
+  'off' => (Icons.power_off_outlined, Tone.muted),
+  _ => (Icons.error_outline, Tone.danger),
 };
 
 /// The row of [conn].
@@ -152,7 +152,7 @@ class _GatewayRowState extends State<GatewayRow> {
         children: [
           tapTip(
             said,
-            Icon(icon, color: context.shade(color), semanticLabel: said),
+            Icon(icon, color: context.tone(color), semanticLabel: said),
           ),
           SizedBox(
             width: 160,
@@ -181,7 +181,7 @@ class _GatewayRowState extends State<GatewayRow> {
               Icon(
                 out.ok ? Icons.check : Icons.close,
                 key: Key('gw-said-${str(conn, 'id')}'),
-                color: out.ok ? AppPalette.success : AppPalette.danger,
+                color: context.tone(out.ok ? Tone.success : Tone.danger),
                 semanticLabel: out.text,
               ),
             ),

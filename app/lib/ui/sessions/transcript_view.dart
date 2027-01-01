@@ -142,7 +142,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         Icon(
           Icons.cloud_upload_outlined,
           size: AppTextSize.body,
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           semanticLabel: spoken['unsent'],
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -160,7 +160,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         Icon(
           Icons.schedule_send_outlined,
           size: AppTextSize.body,
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           semanticLabel: spoken['sent'],
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -191,7 +191,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         style: TextStyle(
           fontSize: AppTextSize.caption,
           fontStyle: FontStyle.italic,
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
         ),
       ),
     ),
@@ -207,9 +207,7 @@ class _TranscriptViewState extends State<TranscriptView> {
           text,
           style: TextStyle(
             fontSize: AppTextSize.caption,
-            color: muted
-                ? context.shade(AppPalette.mutedOnDark)
-                : context.shade(AppPalette.textOnDark),
+            color: muted ? context.tone(Tone.muted) : context.tone(Tone.text),
           ),
         ),
       );
@@ -218,7 +216,7 @@ class _TranscriptViewState extends State<TranscriptView> {
     final open = _open.contains(key);
     final small = TextStyle(
       fontSize: AppTextSize.caption,
-      color: context.shade(AppPalette.mutedOnDark),
+      color: context.tone(Tone.muted),
     );
     final head = [?e.name, if (e.text.isNotEmpty) e.text].join(': ');
     return Padding(
@@ -236,9 +234,7 @@ class _TranscriptViewState extends State<TranscriptView> {
                 Icon(
                   e.agent ? Icons.smart_toy_outlined : Icons.build_outlined,
                   size: AppTextSize.body,
-                  color: e.error
-                      ? AppPalette.danger
-                      : context.shade(AppPalette.mutedOnDark),
+                  color: context.tone(e.error ? Tone.danger : Tone.muted),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -254,13 +250,13 @@ class _TranscriptViewState extends State<TranscriptView> {
                     Icons.content_cut,
                     key: ValueKey('tool-cut-$key'),
                     size: AppTextSize.body,
-                    color: AppPalette.warning,
+                    color: context.tone(Tone.warning),
                     semanticLabel: spoken['cut'],
                   ),
                 Icon(
                   open ? Icons.expand_less : Icons.expand_more,
                   size: AppTextSize.body,
-                  color: context.shade(AppPalette.mutedOnDark),
+                  color: context.tone(Tone.muted),
                 ),
               ],
             ),
@@ -288,11 +284,7 @@ class _TranscriptViewState extends State<TranscriptView> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: AppTextSize.body,
-          color: context.shade(AppPalette.mutedOnDark),
-        ),
+        Icon(icon, size: AppTextSize.body, color: context.tone(Tone.muted)),
         const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: SelectableText(
@@ -300,9 +292,7 @@ class _TranscriptViewState extends State<TranscriptView> {
             style: TextStyle(
               fontSize: AppTextSize.caption,
               fontFamily: 'monospace',
-              color: error
-                  ? AppPalette.danger
-                  : context.shade(AppPalette.textOnDark),
+              color: context.tone(error ? Tone.danger : Tone.text),
             ),
           ),
         ),

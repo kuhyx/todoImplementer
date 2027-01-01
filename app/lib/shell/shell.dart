@@ -183,7 +183,7 @@ class _ShellState extends State<Shell> {
         child: Icon(
           page.icon,
           size: AppSpacing.xxl * 2,
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           semanticLabel: page.semantics,
         ),
       );

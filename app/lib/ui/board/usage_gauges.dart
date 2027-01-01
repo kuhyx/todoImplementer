@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Plan use from 80 % on is a warning; a full window is red.
 const kPlanWarn = 0.8;
@@ -38,11 +39,11 @@ double creditsUsed(Board b) {
   return (numOf(b.credits, 'spent_period_usd') / cap).clamp(0, 1).toDouble();
 }
 
-Color _planColor(double used) => used >= 1
-    ? AppPalette.danger
+Tone _planColor(double used) => used >= 1
+    ? Tone.danger
     : used >= kPlanWarn
-    ? AppPalette.warning
-    : AppPalette.accent;
+    ? Tone.warning
+    : Tone.accent;
 
 String _when(num epoch) {
   final t = DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round());
@@ -156,18 +157,29 @@ class UsageGauges extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _gauge(context, 'gauge-plan', plan, _planColor(plan), Icons.bolt),
+        _gauge(
+          context,
+          'gauge-plan',
+          plan,
+          context.tone(_planColor(plan)),
+          Icons.bolt,
+        ),
         KeyedSubtree(
           key: const Key('gauge-credits'),
-          child: Opacity(
-            opacity: board.creditsEnabled ? 1 : 0.4,
-            child: _gauge(
-              context,
-              'gauge-credits-tap',
-              creditsUsed(board),
-              hot ? AppPalette.danger : AppPalette.accent,
-              Icons.toll_outlined,
+          // Off is a muted glyph, not a faded one: the gauge still takes taps,
+          // so it keeps its contrast.
+          child: _gauge(
+            context,
+            'gauge-credits-tap',
+            creditsUsed(board),
+            context.tone(
+              !board.creditsEnabled
+                  ? Tone.muted
+                  : hot
+                  ? Tone.danger
+                  : Tone.accent,
             ),
+            Icons.toll_outlined,
           ),
         ),
       ],

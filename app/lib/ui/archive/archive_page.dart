@@ -257,7 +257,7 @@ class _ArchivePageState extends State<ArchivePage> {
         '$shown/${all.length}',
         key: const Key('archive-count'),
         style: TextStyle(
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           fontSize: AppTextSize.caption,
         ),
       ),
@@ -317,7 +317,7 @@ class _StatusChip extends StatelessWidget {
             // On the gold fill the tone would not show.
             color: on
                 ? Theme.of(context).colorScheme.onPrimary
-                : context.shade(noteTone(status)),
+                : context.tone(noteTone(status)),
           ),
           Text('$count'),
         ],

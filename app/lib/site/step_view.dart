@@ -99,7 +99,7 @@ class _SiteStepViewState extends State<SiteStepView> {
               key: ValueKey('step-$step${i == at ? '-current' : ''}'),
               semanticLabel: _steps[step]!.$2,
               color: i == at
-                  ? AppPalette.accent
+                  ? context.tone(Tone.accent)
                   : i < at
                   ? null
                   : context.shade(AppPalette.lineDark),
@@ -277,7 +277,7 @@ class _SiteStepViewState extends State<SiteStepView> {
             SelectableText(
               why,
               key: const Key('step-refusal'),
-              style: const TextStyle(color: AppPalette.danger),
+              style: TextStyle(color: context.tone(Tone.danger)),
             ),
           ..._history(n),
         ],

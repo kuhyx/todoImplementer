@@ -192,11 +192,11 @@ class _FileButtonsState extends State<FileButtons> {
           actionIcon(id),
           key: failed == null ? null : const Key('file-failure'),
           size: AppTextSize.body,
-          color: context.shade(switch (failed) {
-            _? => AppPalette.danger,
-            null when onTap == null => AppPalette.lineDark,
-            null => AppPalette.info,
-          }),
+          color: switch (failed) {
+            _? => context.tone(Tone.danger),
+            null when onTap == null => context.shade(AppPalette.lineDark),
+            null => context.tone(Tone.info),
+          },
         ),
       ),
     ),

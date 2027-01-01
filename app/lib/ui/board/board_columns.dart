@@ -83,9 +83,7 @@ class BoardColumns extends StatelessWidget {
                 child: Text(
                   'Empty',
                   key: const Key('empty-column'),
-                  style: TextStyle(
-                    color: context.shade(AppPalette.mutedOnDark),
-                  ),
+                  style: TextStyle(color: context.tone(Tone.muted)),
                 ),
               )
             : BoardGrid(

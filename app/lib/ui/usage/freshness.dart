@@ -2,11 +2,11 @@
 /// them: a thin bar while reading, the age of an old copy, a failed refresh.
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/format.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// An answer older than this shows its age.
 const kShownOld = Duration(seconds: 120);
@@ -92,7 +92,7 @@ class Freshness extends StatelessWidget {
                     tooltip: 'retry',
                     icon: Icon(
                       Icons.sync_problem,
-                      color: AppPalette.danger,
+                      color: context.tone(Tone.danger),
                       semanticLabel: '$e',
                     ),
                     onPressed: retry,

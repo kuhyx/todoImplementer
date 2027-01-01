@@ -3,11 +3,11 @@
 /// (textgate).
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/shade.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show tapTip;
 
 export 'session_spoken.dart';
@@ -25,13 +25,13 @@ IconData statusIcon(SessionStatus s) => switch (s) {
 
 /// Tone: what wants kuhy is danger, unknown is warning, live work is info,
 /// finished is muted.
-Color statusTone(SessionStatus s) => switch (s) {
-  SessionStatus.needsAction || SessionStatus.question => AppPalette.danger,
-  SessionStatus.untagged => AppPalette.warning,
-  SessionStatus.running => AppPalette.info,
+Tone statusTone(SessionStatus s) => switch (s) {
+  SessionStatus.needsAction || SessionStatus.question => Tone.danger,
+  SessionStatus.untagged => Tone.warning,
+  SessionStatus.running => Tone.info,
   SessionStatus.done ||
   SessionStatus.continuing ||
-  SessionStatus.abandoned => AppPalette.mutedOnDark,
+  SessionStatus.abandoned => Tone.muted,
 };
 
 /// The continue glyph: a `cont-auto-<id>` session continues another.
@@ -106,16 +106,18 @@ Widget outcomeGlyph(SessionOutcome o, {Key? key}) {
   final words = o.summary.isEmpty ? o.kind.name : o.summary;
   return tapTip(
     words,
-    Icon(
-      outcomeIcon(o.kind),
-      key: key,
-      color: switch (o.kind) {
-        OutcomeKind.ok => AppPalette.success,
-        // No colour: the icon takes the theme's muted one.
-        OutcomeKind.queued => null,
-        _ => AppPalette.danger,
-      },
-      semanticLabel: words,
+    Builder(
+      builder: (context) => Icon(
+        outcomeIcon(o.kind),
+        key: key,
+        color: context.maybeTone(switch (o.kind) {
+          OutcomeKind.ok => Tone.success,
+          // No colour: the icon takes the theme's muted one.
+          OutcomeKind.queued => null,
+          _ => Tone.danger,
+        }),
+        semanticLabel: words,
+      ),
     ),
   );
 }

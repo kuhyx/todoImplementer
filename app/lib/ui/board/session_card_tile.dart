@@ -24,10 +24,10 @@ IconData sessionKindIcon(String kind) => switch (kind) {
 };
 
 /// Tone of a session card's kind.
-Color sessionKindTone(String kind) => switch (kind) {
-  'working' => AppPalette.info,
-  'needs' => AppPalette.warning,
-  _ => AppPalette.mutedOnDark,
+Tone sessionKindTone(String kind) => switch (kind) {
+  'working' => Tone.info,
+  'needs' => Tone.warning,
+  _ => Tone.muted,
 };
 
 /// Screen-reader name of a session card's kind.
@@ -74,8 +74,8 @@ class SessionCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = session.kind == 'finished' ? onDone : null;
-    final tone = context.shade(
-      done == null ? sessionKindTone(session.kind) : AppPalette.info,
+    final tone = context.tone(
+      done == null ? sessionKindTone(session.kind) : Tone.info,
     );
     final file = MadeFile.ofSession(relay, session);
     final fileButtons = file == null
@@ -109,7 +109,7 @@ class SessionCardTile extends StatelessWidget {
                 maxLines: asks || session.step != null ? 2 : 4,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: context.shade(AppPalette.textOnDark),
+                  color: context.tone(Tone.text),
                   fontSize: AppTextSize.label,
                 ),
               ),
@@ -125,7 +125,7 @@ class SessionCardTile extends StatelessWidget {
                   maxLines: 5,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: context.shade(AppPalette.mutedOnDark),
+                    color: context.tone(Tone.muted),
                     fontSize: AppTextSize.caption,
                   ),
                 ),
@@ -136,7 +136,7 @@ class SessionCardTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: context.shade(AppPalette.mutedOnDark),
+                  color: context.tone(Tone.muted),
                   fontSize: AppTextSize.caption,
                 ),
               ),
@@ -183,7 +183,7 @@ class SessionCardTile extends StatelessWidget {
                     size: AppTextSize.body,
                     color: session.terminal == null
                         ? context.shade(AppPalette.lineDark)
-                        : context.shade(AppPalette.mutedOnDark),
+                        : context.tone(Tone.muted),
                   ),
               ],
             ),

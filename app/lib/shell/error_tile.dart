@@ -39,7 +39,7 @@ class ErrorTile extends StatelessWidget {
           child: Icon(
             Icons.error_outline,
             size: AppSpacing.xxl * 2,
-            color: AppPalette.danger,
+            color: context.tone(Tone.danger),
             semanticLabel: text,
           ),
         ),

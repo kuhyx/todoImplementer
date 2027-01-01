@@ -14,6 +14,7 @@ import 'package:todo_implementer/ui/board/image_attach.dart';
 import 'package:todo_implementer/ui/board/image_strip.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// The read-only chip of [model] (no picker: a send runs on it).
 Widget modelChip(String model) => Semantics(
@@ -80,12 +81,14 @@ class SessionCompose extends StatelessWidget {
         label: spoken['stop'],
         button: true,
         excludeSemantics: true,
-        child: IconButton(
-          key: const Key('session-stop'),
-          tooltip: sessionTooltip('stop'),
-          color: AppPalette.danger,
-          onPressed: busy ? null : onStop,
-          icon: _icon(Icons.stop),
+        child: Builder(
+          builder: (context) => IconButton(
+            key: const Key('session-stop'),
+            tooltip: sessionTooltip('stop'),
+            color: context.tone(Tone.danger),
+            onPressed: busy ? null : onStop,
+            icon: _icon(Icons.stop),
+          ),
         ),
       );
     }

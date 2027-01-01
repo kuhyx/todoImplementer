@@ -2,10 +2,10 @@
 /// names are screen-reader text only (textgate).
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Windows at least this wide are a desktop: resume is offered.
 const desktopWidth = 600.0;
@@ -16,19 +16,21 @@ Widget sessionButton(
   IconData icon,
   VoidCallback? onPressed, {
   VoidCallback? onLongPress,
-  Color? color,
+  Tone? color,
   String? label,
 }) => Semantics(
   label: label ?? spoken[id],
   button: true,
   excludeSemantics: true,
-  child: IconButton(
-    key: Key('session-$id'),
-    color: color,
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    tooltip: sessionTooltip(id),
-    icon: Icon(icon),
+  child: Builder(
+    builder: (context) => IconButton(
+      key: Key('session-$id'),
+      color: context.maybeTone(color),
+      onPressed: onPressed,
+      onLongPress: onLongPress,
+      tooltip: sessionTooltip(id),
+      icon: Icon(icon),
+    ),
   ),
 );
 
@@ -53,5 +55,5 @@ Widget deleteButton({required bool live, required VoidCallback onConfirm}) =>
       Icons.delete_outline,
       live ? HapticFeedback.heavyImpact : null,
       onLongPress: live ? onConfirm : null,
-      color: AppPalette.danger,
+      color: Tone.danger,
     );

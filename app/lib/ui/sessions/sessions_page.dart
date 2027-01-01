@@ -358,7 +358,7 @@ class _SessionsPageState extends State<SessionsPage> {
             count: unsent,
             child: Icon(
               Icons.cloud_upload_outlined,
-              color: context.shade(AppPalette.mutedOnDark),
+              color: context.tone(Tone.muted),
               semanticLabel: spoken['unsent'],
             ),
           ),

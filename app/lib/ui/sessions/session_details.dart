@@ -48,14 +48,14 @@ class SessionDetails extends StatelessWidget {
     children: [
       Icon(
         statusIcon(s.status),
-        color: context.shade(statusTone(s.status)),
+        color: context.tone(statusTone(s.status)),
         semanticLabel: statusName(s.status),
       ),
       if (s.continues != null)
         Icon(
           kContinueIcon,
           key: const Key('sheet-continues'),
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
           semanticLabel: spoken['continues'],
         ),
       const SizedBox(width: AppSpacing.sm),
@@ -73,7 +73,7 @@ class SessionDetails extends StatelessWidget {
           key: const Key('sheet-turn-failed'),
           Icon(
             Icons.error_outline,
-            color: AppPalette.danger,
+            color: context.tone(Tone.danger),
             semanticLabel: '${spoken['failed']}: ${s.turn?.reason ?? ''}',
           ),
         ),
@@ -102,11 +102,7 @@ class SessionDetails extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              size: AppTextSize.body,
-              color: context.shade(AppPalette.mutedOnDark),
-            ),
+            Icon(icon, size: AppTextSize.body, color: context.tone(Tone.muted)),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: SelectableText(

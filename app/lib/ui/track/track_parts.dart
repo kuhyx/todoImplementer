@@ -13,10 +13,10 @@ import 'package:todo_implementer/ui/shade.dart';
 typedef Expand = ({bool Function(String) has, void Function(String) toggle});
 
 const _buckets = {
-  'done': (Icons.check_circle_outline, AppPalette.success),
-  'running': (Icons.play_circle_outline, AppPalette.accent),
-  'queued': (Icons.schedule, AppPalette.mutedOnDark),
-  'failed': (Icons.error_outline, AppPalette.danger),
+  'done': (Icons.check_circle_outline, Tone.success),
+  'running': (Icons.play_circle_outline, Tone.accent),
+  'queued': (Icons.schedule, Tone.muted),
+  'failed': (Icons.error_outline, Tone.danger),
 };
 
 const _steps = {
@@ -26,16 +26,16 @@ const _steps = {
 };
 
 /// A child's verdict glyph and colour.
-(IconData, Color) verdictGlyph(String verdict) => switch (verdict) {
-  'clean' => (Icons.check, AppPalette.success),
-  'coached' => (Icons.school_outlined, AppPalette.accent),
-  'fixed' => (Icons.build_outlined, AppPalette.warning),
-  'escalate' => (Icons.trending_up, AppPalette.danger),
-  _ => (Icons.bolt, AppPalette.mutedOnDark),
+(IconData, Tone) verdictGlyph(String verdict) => switch (verdict) {
+  'clean' => (Icons.check, Tone.success),
+  'coached' => (Icons.school_outlined, Tone.accent),
+  'fixed' => (Icons.build_outlined, Tone.warning),
+  'escalate' => (Icons.trending_up, Tone.danger),
+  _ => (Icons.bolt, Tone.muted),
 };
 
 /// A glyph with an optional value; [label] is its tooltip.
-Widget stat(IconData icon, String label, {Object? value, Color? color}) =>
+Widget stat(IconData icon, String label, {Object? value, Tone? color}) =>
     tapTip(
       label,
       Row(
@@ -45,7 +45,7 @@ Widget stat(IconData icon, String label, {Object? value, Color? color}) =>
             builder: (context) => Icon(
               icon,
               size: 16,
-              color: color == null ? null : context.shade(color),
+              color: context.maybeTone(color),
               semanticLabel: label,
             ),
           ),
@@ -61,7 +61,7 @@ Widget restingStat(Json resting, double now) {
     Icons.bedtime_outlined,
     'Resting: ${str(resting, 'kind')}',
     value: until > now ? duration(until - now) : null,
-    color: AppPalette.warning,
+    color: Tone.warning,
   );
 }
 
@@ -99,7 +99,7 @@ class TrackHead extends StatelessWidget {
                       key: Key('bar-$key-$i'),
                       height: 4,
                       margin: const EdgeInsets.symmetric(horizontal: 1),
-                      color: context.shade(value.$2),
+                      color: context.tone(value.$2),
                     ),
                   ),
             ],
@@ -118,7 +118,7 @@ class TrackHead extends StatelessWidget {
                 Icons.pan_tool_outlined,
                 'needs',
                 value: needs,
-                color: AppPalette.warning,
+                color: Tone.warning,
               ),
             if (resting != null) restingStat(resting, now),
             stat(
@@ -147,7 +147,7 @@ class TrackHead extends StatelessWidget {
                       Icon(
                         i <= at ? Icons.circle : Icons.circle_outlined,
                         size: 12,
-                        color: i == at ? AppPalette.accent : null,
+                        color: context.maybeTone(i == at ? Tone.accent : null),
                       ),
                   ],
                 ),
@@ -178,11 +178,7 @@ class TrackRounds extends StatelessWidget {
 
   Widget _chip(Json c) {
     final (icon, color) = verdictGlyph(str(c, 'verdict'));
-    return stat(
-      icon,
-      _why(c),
-      color: flag(c, 'ok') ? color : AppPalette.danger,
-    );
+    return stat(icon, _why(c), color: flag(c, 'ok') ? color : Tone.danger);
   }
 
   Widget _column(Json r) {
@@ -280,7 +276,7 @@ class TrackKid extends StatelessWidget {
           leading: Icon(
             Icons.circle,
             size: 12,
-            color: context.shade(statusColor(status)),
+            color: context.tone(statusColor(status)),
             semanticLabel: status,
           ),
           title: Text(str(kid, 'repo'), overflow: TextOverflow.ellipsis),

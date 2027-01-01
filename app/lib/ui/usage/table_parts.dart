@@ -104,7 +104,15 @@ class TableHeader extends StatelessWidget {
               ChoiceChip(
                 key: ValueKey('sort-by-${c.key}'),
                 selected: c.key == state.sortKey,
-                label: Icon(columnGlyph(c), size: 18, semanticLabel: c.label),
+                // A chip gives its label no icon colour.
+                label: Icon(
+                  columnGlyph(c),
+                  size: 18,
+                  semanticLabel: c.label,
+                  color: c.key == state.sortKey
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
                 onSelected: (_) => Navigator.pop(ctx, c.key),
               ),
           ],

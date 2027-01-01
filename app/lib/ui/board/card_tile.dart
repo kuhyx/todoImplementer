@@ -30,7 +30,7 @@ class CardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.shade(statusColor(card.status));
+    final color = context.tone(statusColor(card.status));
     final needs = card.needs;
     final line = cardLine(card);
     // a card named as its repo may have these words in its line already
@@ -65,7 +65,7 @@ class CardTile extends StatelessWidget {
                       maxLines: step == null ? 4 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: context.shade(AppPalette.textOnDark),
+                        color: context.tone(Tone.text),
                         fontSize: AppTextSize.label,
                       ),
                     ),
@@ -78,7 +78,7 @@ class CardTile extends StatelessWidget {
                         Icons.cloud_upload_outlined,
                         key: const Key('card-unsent'),
                         size: AppTextSize.body,
-                        color: context.shade(AppPalette.mutedOnDark),
+                        color: context.tone(Tone.muted),
                       ),
                     ),
                 ],
@@ -91,7 +91,7 @@ class CardTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: context.shade(AppPalette.mutedOnDark),
+                  color: context.tone(Tone.muted),
                   fontSize: AppTextSize.caption,
                 ),
               ),
@@ -99,7 +99,7 @@ class CardTile extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             _Badges(
               card: card,
-              color: context.shade(color),
+              color: color,
               file: file,
               line: step == null ? '' : line,
             ),
@@ -168,7 +168,7 @@ class _Badges extends StatelessWidget {
             '${u.done}/${u.total}',
             key: const Key('card-kids'),
             style: TextStyle(
-              color: context.shade(AppPalette.mutedOnDark),
+              color: context.tone(Tone.muted),
               fontSize: AppTextSize.caption,
             ),
           ),
@@ -180,14 +180,14 @@ class _Badges extends StatelessWidget {
           Icon(
             Icons.sticky_note_2_outlined,
             size: AppTextSize.body,
-            color: context.shade(AppPalette.mutedOnDark),
+            color: context.tone(Tone.muted),
           ),
           const SizedBox(width: AppSpacing.xs),
           Text(
             '${card.openNotes}',
             key: const Key('card-notes'),
             style: TextStyle(
-              color: context.shade(AppPalette.mutedOnDark),
+              color: context.tone(Tone.muted),
               fontSize: AppTextSize.caption,
             ),
           ),
@@ -198,7 +198,7 @@ class _Badges extends StatelessWidget {
         Icon(
           Icons.terminal,
           size: AppTextSize.body,
-          color: context.shade(AppPalette.mutedOnDark),
+          color: context.tone(Tone.muted),
         ),
       ],
     );

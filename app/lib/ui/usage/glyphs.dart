@@ -2,11 +2,11 @@
 /// with a screen-reader label, never words), and the chart palette.
 library;
 
-import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/usage/columns.dart';
 import 'package:todo_implementer/model/usage/route.dart';
 import 'package:todo_implementer/ui/usage/blocks.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 export 'usage_spoken.dart';
 
@@ -115,10 +115,10 @@ IconData kindGlyph(UsageColumn c) => switch (c.fmt) {
 IconData columnGlyph(UsageColumn c) => keyGlyphs[c.key] ?? kindGlyph(c);
 
 /// Shape and colour of a level (never colour alone).
-(IconData, Color) levelGlyph(Level level) => switch (level) {
-  Level.green => (Icons.check_circle_outline, AppPalette.success),
-  Level.grey => (Icons.radio_button_unchecked, AppPalette.mutedOnDark),
-  Level.red => (Icons.warning_amber, AppPalette.danger),
+(IconData, Tone) levelGlyph(Level level) => switch (level) {
+  Level.green => (Icons.check_circle_outline, Tone.success),
+  Level.grey => (Icons.radio_button_unchecked, Tone.muted),
+  Level.red => (Icons.warning_amber, Tone.danger),
 };
 
 /// The validated categorical ramp (`web_ui/src/tokens.css` `--cat-*`), in

@@ -6,6 +6,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
+import 'package:todo_implementer/ui/shade.dart';
 
 /// Marks what the Activity app (personal-activity-tracker) suggested: a card,
 /// a part, the filter that shows only those.
@@ -17,12 +18,12 @@ class SuggestedMark extends StatelessWidget {
   static const word = 'suggested';
 
   @override
-  Widget build(BuildContext context) => const Tooltip(
+  Widget build(BuildContext context) => Tooltip(
     message: word,
     child: Icon(
       Icons.lightbulb_outline,
       size: AppTextSize.body,
-      color: AppPalette.accent,
+      color: context.tone(Tone.accent),
     ),
   );
 }
@@ -160,12 +161,14 @@ Widget tapTip(String message, Widget child, {Key? key, VoidCallback? onTap}) =>
 /// A refusal's code glyph in red; a tap shows the server's error text.
 Widget failureGlyph(RelayFailed f, {required Key key}) => tapTip(
   f.error,
-  Icon(
-    codeIcon(f.code),
-    key: key,
-    // null: he gave it up himself, which is no error
-    color: f.code == 'cancelled' ? null : AppPalette.danger,
-    semanticLabel: f.error,
+  Builder(
+    builder: (context) => Icon(
+      codeIcon(f.code),
+      key: key,
+      // null: he gave it up himself, which is no error
+      color: context.maybeTone(f.code == 'cancelled' ? null : Tone.danger),
+      semanticLabel: f.error,
+    ),
   ),
 );
 
@@ -173,11 +176,13 @@ Widget failureGlyph(RelayFailed f, {required Key key}) => tapTip(
 /// did not say what is wrong (kuhy, 2026-12-23: "no error message no what is
 /// wrong"). Screen readers get it from the glyph, which always stands by.
 Widget failureWords(RelayFailed f) => ExcludeSemantics(
-  child: SelectableText(
-    f.error,
-    style: const TextStyle(
-      fontSize: AppTextSize.caption,
-      color: AppPalette.danger,
+  child: Builder(
+    builder: (context) => SelectableText(
+      f.error,
+      style: TextStyle(
+        fontSize: AppTextSize.caption,
+        color: context.tone(Tone.danger),
+      ),
     ),
   ),
 );
@@ -196,10 +201,10 @@ Widget failureNote(RelayFailed f, {required Key key}) => Padding(
 );
 
 /// The colour a status is drawn in.
-Color statusColor(String status) => switch (status) {
-  'needs_you' || 'waiting_phone_update' => AppPalette.warning,
-  'working' || 'shipping' || 'queued' => AppPalette.accent,
-  'paused_limit' => AppPalette.danger,
-  'finished' => AppPalette.success,
-  _ => AppPalette.mutedOnDark,
+Tone statusColor(String status) => switch (status) {
+  'needs_you' || 'waiting_phone_update' => Tone.warning,
+  'working' || 'shipping' || 'queued' => Tone.accent,
+  'paused_limit' => Tone.danger,
+  'finished' => Tone.success,
+  _ => Tone.muted,
 };

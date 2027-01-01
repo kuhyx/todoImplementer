@@ -95,7 +95,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
   @override
   Widget build(BuildContext context) {
     final muted = TextStyle(
-      color: context.shade(AppPalette.mutedOnDark),
+      color: context.tone(Tone.muted),
       fontSize: AppTextSize.caption,
     );
     return SafeArea(
@@ -207,7 +207,9 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
               icon(v),
               semanticLabel: v,
               size: AppTextSize.title,
-              color: v == now ? Theme.of(context).colorScheme.onPrimary : null,
+              color: v == now
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : Theme.of(context).colorScheme.onSurface,
             ),
             showCheckmark: false,
             selected: v == now,
