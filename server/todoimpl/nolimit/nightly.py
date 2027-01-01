@@ -34,7 +34,6 @@ from todoimpl import atomic
 from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
 from todoimpl.runner import disktmp, scratch, sweep
-from todoimpl.runner.checks import pool_env
 from todoimpl.runner.files import read_json
 from todoimpl.runner.worktree import GitError, git
 
@@ -88,14 +87,13 @@ def _missed(repo: repos.Repo, done: steps.Step, now: float) -> str:
 
 def visit(repo: repos.Repo, now: float, tree: worktree.Tree) -> str:
     """Run every night step of `repo`, also after a red one; file what failed and return the result."""
-    env = {**CAPS, **pool_env(tree.path)}  # its own 4 GiB: side by side they OOM-killed each other
     missed = set[str]()
     for name, command in fixes.setup(tree.path):
-        done = steps.run(name, command, tree.path, env, LIMIT, KEEP)
+        done = steps.run(name, command, tree.path, CAPS, LIMIT, KEEP)
         if not done.passed:
             return _missed(repo, done, now)
     for name, command in commands(repo, tree.path):
-        done = steps.run(name, command, tree.path, env, LIMIT, KEEP)
+        done = steps.run(name, command, tree.path, CAPS, LIMIT, KEEP)
         if not done.passed:
             missed.add(_missed(repo, done, now))
     if missed:

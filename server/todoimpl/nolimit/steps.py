@@ -7,6 +7,8 @@ Started from a Claude session, capped.sh itself stops the step at that session's
 exit 143 and its `TIME CAP` message last. That is a cut too, and `capped` tells it from one at `limit`.
 Steps run at a board gate step's cap (`gatehost.STEP_ENV`: 4 GiB, 20 % CPU, T2618): at capped.sh's 10 % a
 kcd2 visit with a bump ran past 60 s.
+Each worktree's steps have a memory pool of their own (`checks.pool_env`): in the pool shared by every job
+without a session, other jobs' memory counted too, and the kernel killed osm-transit-planner's tests (exit -15, bba2f94b).
 A step's PATH is the server's own plus, at its end, the dirs of the tools the runner names (ruff, uv, flutter
 in ~/.local/bin from the passwd home; fvm, pnpm, git in /usr/bin): a runner started by hand from a shell
 without ~/.local/bin found `ruff` missing (exit 127, tickets 1a1eba56, 301ada93).
@@ -28,7 +30,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.nolimit import lentlibs
 from todoimpl.runner import venvless
-from todoimpl.runner.checks import run_capped
+from todoimpl.runner.checks import pool_env, run_capped
 from todoimpl.runner.gatehost import STEP_ENV
 
 if TYPE_CHECKING:
@@ -118,7 +120,7 @@ def run(  # noqa: PLR0913 - one step's knobs
     """
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
         began = time.monotonic()
-        code = run_capped(wrapped(listing(command) if lists else command, limit), cwd, limit + BACKSTOP, out, step_env(env))
+        code = run_capped(wrapped(listing(command) if lists else command, limit), cwd, limit + BACKSTOP, out, {**own_pool(cwd), **step_env(env)})
         seconds = time.monotonic() - began
         out.seek(0)
         lines = out.read().splitlines()
@@ -135,6 +137,11 @@ def step_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return a step's env: the gate step cap, the tool PATH (the server's minus its venv), what Chromium misses, the caller's."""
     path = tool_path(venvless.strip(os.environ)["PATH"])
     return {**STEP_ENV, "PATH": path, **lentlibs.env(), **(env or {})}
+
+
+def own_pool(cwd: Path) -> dict[str, str]:
+    """Return the env that gives `cwd`'s steps their own 4 GiB; inside a Claude session its pool holds them."""
+    return {} if os.environ.get("CLAUDE_CODE_SESSION_ID") else pool_env(cwd)
 
 
 def failed(name: str, command: str, why: str) -> Step:

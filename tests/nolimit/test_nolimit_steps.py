@@ -77,6 +77,18 @@ def test_t2618_a_step_runs_at_the_gate_steps_cap_and_a_caller_env_wins(world: En
     assert steps.run("cap", "echo $CAP_MEM", world.tmp, {"CAP_MEM": "2G"}).tail == "2G"
 
 
+def test_bba2f94b_each_worktrees_steps_have_a_memory_pool_of_their_own(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    # live: osm's coverage run was killed (exit -15) because other jobs filled the pool all runner steps shared
+    pool = "echo $CLAUDE_CODE_SESSION_ID"
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    for name in ("osm-planner", "plainfix"):
+        (world.tmp / name).mkdir()
+    assert steps.run("gate", pool, world.tmp / "osm-planner").tail == "todoimplosmplanner"
+    assert steps.run("gate", pool, world.tmp / "plainfix").tail == "todoimplplainfix"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "abc")  # a session's own budget is never left
+    assert steps.run("gate", pool, world.tmp / "plainfix").tail == "abc"
+
+
 def test_1a1eba56_a_step_finds_local_bin_tools_without_them_on_the_callers_path(
     world: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
