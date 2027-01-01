@@ -88,6 +88,9 @@ def package(tmp_path: Path) -> Path:
         "fvm dart test -j 4 -r compact test/a_test.dart test/b_test.dart test/c_test.dart test/d_test.dart",
         "dart test test/a_test.dart?name=x --plain-name sliders -t unit",
         "dart run tool/cover.dart test/a_test.dart lib/x.dart",
+        "dart compile exe tool/cover.dart -o /tmp/x",
+        "fvm dart compile kernel tool/cover.dart -o build/x.dill",
+        "dart compile aot-snapshot tool/cover.dart -o x.aot",
     ],
 )
 def test_a_few_tests_of_a_pure_dart_package_are_small(package: Path, line: str) -> None:
@@ -110,6 +113,8 @@ def test_a_few_tests_of_a_pure_dart_package_are_small(package: Path, line: str) 
         "dart run tool/cover.dart",
         "dart run tool/cover.dart lib/x.dart",
         "dart compile exe tool/cover.dart",
+        "dart compile js tool/cover.dart -o x.js",
+        "dart compile exe tool/gone.dart -o x",
     ],
 )
 def test_any_other_dart_run_is_a_build(package: Path, line: str) -> None:
@@ -123,3 +128,4 @@ def test_a_flutter_package_or_no_package_is_a_build(package: Path, spec: str | N
     else:
         (package / "pubspec.yaml").write_text(spec)
     assert not _small(package, "dart", "test", "test/a_test.dart")
+    assert not _small(package, *"dart compile exe tool/cover.dart -o x".split())

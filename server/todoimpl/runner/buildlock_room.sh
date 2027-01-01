@@ -187,7 +187,7 @@ small_test() {
 # no Flutter SDK in ./pubspec.yaml. One file peaked at 0.3 GB, with coverage 0.7 GB; four took 0.6 and 1.1 GB
 # (2026-12-25). No file, a folder, live tests, a browser platform and an unknown flag wait as before.
 small_pure() {
-	grep -qs . pubspec.yaml && ! grep -qE '^[^#]*sdk:[[:space:]]*.?flutter' pubspec.yaml || return 1
+	pure_dart || return 1
 	local verb="${1:-}" word files=0
 	shift
 	if [[ "$verb" == run ]]; then
@@ -214,6 +214,19 @@ small_pure() {
 		esac
 	done
 	((files >= 1 && files <= 4))
+}
+
+# small_compile ARGS...: true for `dart compile exe|kernel|aot-snapshot FILE.dart -o OUT` in a package with no Flutter
+# SDK in ./pubspec.yaml. The gate of utils, 60 files: 2.4 s on one core, 0.2 GB (2027-01-01); it stood 11th of 14,
+# and each commit there compiles two of them. `js` and `wasm` are builds: dart2js takes more than 1 GB.
+small_compile() {
+	[[ $# == 4 && "$1" =~ ^(exe|kernel|aot-snapshot)$ && "$2" == *.dart && -f "$2" && "$3" == -o ]] || return 1
+	pure_dart
+}
+
+# pure_dart: true in a package that does not name the Flutter SDK.
+pure_dart() {
+	grep -qs . pubspec.yaml && ! grep -qE '^[^#]*sdk:[[:space:]]*.?flutter' pubspec.yaml
 }
 
 # small_browser ARGS...: true for `--with playwright python FILE.py` when FILE starts one browser, once, and
@@ -257,7 +270,7 @@ one_launch() {
 
 # small_tool TOOL ARGS...: true for short jobs that need little memory: small_test, small_pure, small_browser, `flutter
 # gen-l10n`, `dart run coverage:format_coverage`, site_app's smoke.py (one page in one headless browser) and
-# todo's MCP kernel (one exact `dart compile`, 0.2 GB). A repo's coverage run asked for a slot three times, for
+# todo's MCP kernel (0.2 GB) and a compile in any pure Dart package (small_compile). A repo's coverage run asked for a slot three times, for
 # gen-l10n, the tests and format_coverage, each behind ~50 jobs (2026-12-24).
 small_tool() {
 	[[ "${1##*/}" == fvm ]] && shift
@@ -268,7 +281,7 @@ small_tool() {
 	"dart test") small_pure "${@:2}" ;;
 	"dart run") [[ "${3:-}" == coverage:format_coverage ]] || small_dart "${3:-}" || small_pure "${@:2}" ;;
 	"dart "*.dart) small_dart "$2" ;;
-	"dart compile") [[ $# == 6 && "${*:3:3}" == "kernel mcp/todo_mcp.dart -o" ]] ;;
+	"dart compile") [[ "${*:3:3}" == "kernel mcp/todo_mcp.dart -o" && $# == 6 ]] || small_compile "${@:3}" ;;
 	"uv run")
 		shift 2
 		while [[ "${1:-}" =~ ^(-q|--quiet|-s|--script|--no-project|--offline)$ ]]; do shift; done

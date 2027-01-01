@@ -155,6 +155,10 @@ So these jobs now have their own line and four slots.
   Four files with coverage took `1.1 GB`.
   Live tests and browser tests take a build slot.
 - It takes `dart compile kernel mcp/todo_mcp.dart -o` and one file.
+- It takes `dart compile exe x.dart -o y` in a package without Flutter.
+  It also takes `kernel` and `aot-snapshot`.
+  The gate of `utils` took `0.2 GB` and `2.4 s` on 2027-01-01.
+  A page for the web, `js` or `wasm`, takes a build slot.
 - It takes `pnpm exec wrangler d1 migrations apply` with `--local`.
   It never takes a `--remote` run.
 - Next to a live build, a small job needs `2 GB`.
