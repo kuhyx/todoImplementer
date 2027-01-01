@@ -5,7 +5,8 @@ each 5 % (`halves`, 2026-12-27). A build of 40 s has room for that, one of 55 s 
 other work pushed over 60 s on 26 and 27 December, 104 take 45 to 60 s alone. So the board remembers how long
 each build would take alone (`contention.Meter`), and `STEPS` says in how much company it may run. What a held build
 ran so far counts like a past run: nobody had timed kartka's coverage run, and after 150 s of it a build of 52 s was
-still let in beside it and took 69 (2027-01-01).
+still let in beside it and took 69 (2027-01-01). Once it runs for longer than any company allows, its own use of the
+CPUs decides: one that only waits (an app driven by a program, 0.3 CPUs for 6 min) kept 16 builds in the queue.
 
 Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
 compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as
@@ -48,6 +49,7 @@ TICK = os.sysconf("SC_CLK_TCK")
 MANY = 3  # builds at once at most (the slots)
 UNKNOWN = 2  # for a build nobody has timed yet
 STEPS = ((45.0, MANY), (53.0, 2))  # under so many s alone: in this much company (45 * 1.29, 53 * 1.05 < 60)
+LIGHT = 1.0  # CPUs: a long build that uses fewer on average slows nobody down
 TIMES = "build-times.json"  # under the run root: build -> the s its last runs would have taken alone
 RUNS = 5  # runs kept of each build: the slowest counts, as a second run may find most of its work done
 SHORTEST = 10.0  # s: a run that ended sooner says nothing, it failed
@@ -136,22 +138,25 @@ class Company:
         found = read_json(root / TIMES)
         self._times: dict[str, list[float]] = found if isinstance(found, dict) else {}
 
-    def look(self, live: Iterable[Ticket], builds: Mapping[Hashable, float], ran: Mapping[Hashable, float]) -> None:
+    def look(self, live: Iterable[Ticket], builds: Mapping[Hashable, float], ran: Mapping[Hashable, Meter]) -> None:
         """Say for each live ticket how many builds may run with it.
 
-        `builds`: the CPU s of the held ones; `ran`: the s each would have taken alone so far.
+        `builds`: the CPU s of the held ones; `ran`: how each of them did so far.
         """
         tickets, now = {(t.seq, t.pid): t for t in live}, time.time()
         self._names = {k: self._names[k] if k in self._names else build_of(t) for k, t in tickets.items()}
         words = [f"{now + FRESH:.0f}", str(self._use.look(now, builds))]
-        words += [f"{buildroom.said_as(t)}={self._most(key, t, ran.get(key, 0.0))}" for key, t in tickets.items()]
+        words += [f"{buildroom.said_as(t)}={self._most(key, t, ran.get(key))}" for key, t in tickets.items()]
         atomic.write_text(self._root / buildroom.MOST, " ".join(words) + "\n", durable=False)
 
-    def _most(self, key: tuple[int, int], ticket: Ticket, ran: float) -> int:
+    def _most(self, key: tuple[int, int], ticket: Ticket, ran: Meter | None) -> int:
         if buildroom.whole(ticket):
             return 1
         runs = self._times.get(self._names[key] or "")
-        longest = max(ran, *runs) if runs else ran
+        so_far = ran.alone if ran else 0.0
+        if ran and so_far >= STEPS[-1][0]:
+            return UNKNOWN if ran.cpu < LIGHT * so_far else 1
+        longest = max(so_far, *runs) if runs else so_far
         most = next((most for limit, most in STEPS if longest < limit), 1)
         return most if runs else min(UNKNOWN, most)
 

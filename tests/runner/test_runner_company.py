@@ -102,8 +102,8 @@ def _said(root: Path) -> list[str]:
     return (root / buildroom.MOST).read_text().split()
 
 
-def _ran(alone: float, wall: float = 70, unknown: float = 0) -> contention.Meter:
-    return contention.Meter(since=100, last=100 + wall, alone=alone, unknown=unknown)
+def _ran(alone: float, wall: float = 70, unknown: float = 0, cpus: float = 3) -> contention.Meter:
+    return contention.Meter(since=100, last=100 + wall, alone=alone, unknown=unknown, cpu=cpus * alone)
 
 
 @pytest.mark.usefixtures("pc")
@@ -144,10 +144,15 @@ def test_a_build_that_turns_out_long_gets_no_new_company(tmp_path: Path, monkeyp
     for past, ran, most in ((None, 20, 2), (None, 50, 2), (None, 54, 1), (None, 150, 1), (28, 20, 3), (28, 46, 2), (28, 54, 1)):
         if past is not None:
             board.ended(one, _ran(past))
-        board.look([one, next_one], {key: 1.0}, {key: float(ran)})
+        board.look([one, next_one], {key: 1.0}, {key: _ran(ran)})
         assert [int(word[-1]) for word in _said(tmp_path)[2:]] == [most, 2]
         # The queue lets the next one in only when the lowest of these allows two.
         assert buildroom.most(tmp_path, [one, next_one]) == min(most, 2)
+    # One that only waits slows nobody down: an app driven by a program took 0.3 CPUs for 6 min, with 16 builds queued.
+    for past, cpus, most in ((28, 0.3, 2), (351, 0.3, 2), (351, 1.0, 1)):
+        board.ended(one, _ran(past))
+        board.look([one, next_one], {key: 1.0}, {key: _ran(351, cpus=cpus)})
+        assert int(_said(tmp_path)[2][-1]) == most
 
 
 @pytest.mark.usefixtures("pc")
@@ -175,8 +180,8 @@ def test_the_ceiling_tells_what_the_builds_use_and_when_one_ends(monkeypatch: py
     told: list[object] = []
 
     class Record:
-        def look(self, live: list[buildqueue.Ticket], builds: dict[tuple[int, int], float], ran: object) -> None:
-            assert ran == dict.fromkeys(builds, pytest.approx(0, abs=5))
+        def look(self, live: list[buildqueue.Ticket], builds: dict[tuple[int, int], float], ran: dict[tuple[int, int], contention.Meter]) -> None:
+            assert {key: meter.alone for key, meter in ran.items()} == dict.fromkeys(builds, pytest.approx(0, abs=5))
             told.append((live, sorted(builds)))
 
         def ended(self, ticket: buildqueue.Ticket, _meter: contention.Meter) -> None:
