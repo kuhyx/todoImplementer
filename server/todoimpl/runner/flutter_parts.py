@@ -11,8 +11,9 @@ file calls the main() of every test file.
 A big suite of such a package gets one generated file per part, with or without coverage, and one flutter run tests
 them side by side. Every part once had a flutter run and so a compiler of its own, 1.4 to 1.9 GB each: on a full PC
 only two fitted, and tutor's 262 files took 61 to 71 s. One compiler with four testers takes 3.9 GB, and 50 s from
-nothing (e9dfd767). Tests that share state break in one program, so `# buildlock: coverage-parts` keeps a
-program per file and only cuts the suite (539d47e3).
+nothing (e9dfd767). Files that cannot share a program (a live or golden test, another config) run beside them, each
+on its own or with those of its config (de806170). Tests that share state break in one program, so
+`# buildlock: coverage-parts` keeps a program per file and only cuts the suite (539d47e3).
 
 The faster mode passes code that does not compile, so this fails such a run itself (`CHECKED`, 9174cc3b).
 
@@ -173,12 +174,17 @@ def main(command: list[str]) -> int:
     parts = min(MAX_PARTS, len(split[1]) // (int(slow[1]) if slow else FILES_PER_PART)) if split else 0
     if any(word.startswith(("--branch-coverage", "--merge-coverage")) for word in command[at:]):
         parts = 0  # flutter_lcov.py knows line counts only
-    bundle = _beside(BUNDLE)["bundle"]
+    bundles = _beside(BUNDLE)
+    bundle = bundles["bundle"]
+    sets, apart = bundles["sort_out"](split[1]) if bundled and split else ([], [])
     if bundled and (coverage or parts > 1):
-        one = bundle(split[1]) if split else None
-        if coverage and (split is None or one is None or parts < 2):
-            os.execvp(command[0], [*command[:at], *split[0], str(one)] if split and one else command)
-        bundled = one is not None
+        # Files that need a program of their own run beside the generated ones, in the same flutter run. A plain
+        # run with such files is better off in the faster mode, which takes them all.
+        fits = bool(sets) and (coverage or (len(sets) == 1 and not apart))
+        if coverage and (split is None or not fits or parts < 2):
+            programs = [*map(bundle, sets), *apart]
+            os.execvp(command[0], [*command[:at], *split[0], *map(str, programs)] if split and fits else command)
+        bundled = fits
     view = _beside(VIEW)["view"]() if parts > 1 and not bundled and FAST in command else None
     shared = view is not None and view.tester().exists()  # one flutter, with a tester per part
     if parts > 2:  # two at least: one run of a big suite takes longer than a card's 60 s
@@ -201,7 +207,8 @@ def main(command: list[str]) -> int:
     checked["pass_signals"](runs)
     shares, width = _share(files, parts), 1
     if bundled:  # one compiler for all of them, which builds what they share once
-        shares, width = [[bundle(dealt) or dealt[0] for dealt in shares]], parts
+        dealt_out = [bundle(dealt) or dealt[0] for dealt in _share(sets[0], parts) if dealt]
+        shares, width = [[*dealt_out, *map(bundle, sets[1:]), *apart]], parts
         rest = [word for word in rest if word != FAST]
     with tempfile.TemporaryDirectory(prefix="flutter-parts-") as tmp:
         testers = _beside(TESTERS)

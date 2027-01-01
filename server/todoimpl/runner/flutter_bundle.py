@@ -53,6 +53,21 @@ def _binds(file: Path, seen: set[Path]) -> bool:
     return bool(BINDING.search(text)) or any(_binds(other, seen) for other in near - seen if other not in seen)
 
 
+def sort_out(files: list[Path]) -> tuple[list[list[Path]], list[Path]]:
+    """Return the files that can share a program, by the config they run in, the biggest set first, and the others.
+
+    One live or golden test once kept a whole suite out of the mode: kartka's 540 files then compiled one by one,
+    and a coverage run took 263 s, 73 % of it compiling (de806170, d2c43923).
+    """
+    sets: dict[Path | None, list[Path]] = {}
+    for file in files:
+        if not ALONE.search(file.read_text(encoding="utf-8")):
+            sets.setdefault(_config(file), []).append(file)
+    shared = sorted((found for found in sets.values() if len(found) > 1), key=len, reverse=True)
+    together = {file for found in shared for file in found}
+    return shared, [file for file in files if file not in together]
+
+
 def bundle(files: list[Path]) -> Path | None:
     """Write the test file that runs all `files` as one program; None when one of them must run on its own."""
     configs = {_config(f) for f in files}

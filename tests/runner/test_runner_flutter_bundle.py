@@ -30,16 +30,45 @@ def test_a_coverage_run_compiles_one_file_that_calls_every_test_file(package: Pa
     assert (bundle.parent / "../../../test/ui/a000_test.dart").resolve().exists()
 
 
-@pytest.mark.parametrize("text", ["@Tags(['slow'])\nlibrary;\n", "@TestOn('linux')\nlibrary;\n", "matchesGoldenFile('a.png');\n", None])
-def test_a_file_a_bundle_would_change_keeps_the_plain_coveragerun(package: Path, text: str | None) -> None:
+@pytest.mark.parametrize("text", ["@Tags(['slow'])\nlibrary;\n", "@TestOn('linux')\nlibrary;\n", "matchesGoldenFile('a.png');\n"])
+@pytest.mark.parametrize("count", [3, 2 * flutter_parts.FILES_PER_PART])
+def test_de806170_a_file_a_bundle_would_change_runs_on_its_own_beside_it(package: Path, text: str, count: int) -> None:
     (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
-    put_files(package, 3)
-    if text is None:  # a second config, for some of the files only
-        (package / "test/flutter_test_config.dart").write_text("")
-        (package / "test/ui/flutter_test_config.dart").write_text("")
-        (package / "test/other_test.dart").write_text("void main() {}\n")
-    else:
-        (package / "test/other_test.dart").write_text(text)
+    put_files(package, count)
+    (package / "test/other_test.dart").write_text(text)
+    _, runs = run(package, "flutter", "test", "--coverage")
+    assert len(runs) == 1, "one compiler for all"
+    *generated, last = runs[0]["files"]
+    assert last == "test/other_test.dart"
+    assert len(generated) == (1 if count == 3 else 2)
+    called = "".join((package / f).read_text() for f in generated)
+    assert all(called.count(f"group('test/ui/a{n:03}_test.dart'") == 1 for n in range(count))
+    assert "other_test" not in called
+
+
+@pytest.mark.parametrize("count", [3, 2 * flutter_parts.FILES_PER_PART])
+def test_de806170_files_of_another_config_get_a_bundle_of_their_own(package: Path, count: int) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    put_files(package, count)
+    (package / "test/flutter_test_config.dart").write_text("")
+    for folder, files in (("two", 2), ("one", 1)):
+        (package / "test" / folder).mkdir()
+        (package / f"test/{folder}/flutter_test_config.dart").write_text("")
+        put_files(package, files, f"{folder}/b")
+    _, runs = run(package, "flutter", "test", "--coverage")
+    assert len(runs) == 1
+    *generated, last = runs[0]["files"]
+    assert last == "test/one/b000_test.dart", "nothing to share its program with"
+    texts = [(package / f).read_text() for f in generated]
+    assert "test/two/flutter_test_config.dart" in texts[-1]
+    assert texts[-1].count("group('test/two/") == 2
+    assert all("test/two/" not in text and "/test/flutter_test_config.dart" in text for text in texts[:-1])
+
+
+def test_a_coverage_run_with_nothing_to_share_stays_plain(package: Path) -> None:
+    (package / "dart_test.yaml").write_text("# buildlock: one-bundle-coverage\n")
+    put_files(package, 1)
+    (package / "test/other_test.dart").write_text("@Tags(['slow'])\nlibrary;\n")
     _, runs = run(package, "flutter", "test", "--coverage")
     assert [r["argv"][-1] for r in runs] == ["--coverage"]
 

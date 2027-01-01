@@ -66,7 +66,10 @@
 - A test with `testWidgets` turns the network off for all files.
 - So `ownNetwork` turns it on again for the others.
 - All tests can share one `flutter_test_config.dart`.
-- Two of these files turn this mode off.
+- Each such file gets its own big test file.
+- `flutter` tests a `live` file on its own, next to the big file.
+- One such file once turned this mode off for all files.
+- The 540 files of `kartka` took `263 s` that way.
 - It cuts a set of 80 or more files here too.
 - One run of `flutter` does all the parts.
 - So the PC builds the shared code once.
