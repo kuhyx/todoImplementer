@@ -185,7 +185,11 @@ class _SessionSheetState extends State<SessionSheet> {
         kind == kSessionSend &&
         (out.kind == OutcomeKind.ok || out.kind == OutcomeKind.queued);
     if (gone) await _draft.sent();
-    if (!mounted) return;
+    if (!mounted) {
+      // closed before the answer: the next sheet shows what went out
+      if (gone && out.kind == OutcomeKind.ok) _feed.follow(text: prompt ?? '');
+      return;
+    }
     setState(() {
       _talking = null;
       _outcome = out;

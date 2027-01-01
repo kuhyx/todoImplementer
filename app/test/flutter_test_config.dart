@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_implementer/shell/night_lock.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
+import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/sync/step_times.dart';
 import 'package:todo_implementer/ui/board/new_task_draft.dart';
 
@@ -15,6 +16,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   nightClock = () => DateTime(2026, 11, 21, 12);
   setUp(() {
     StepTimes.here = null;
+    keptSent.clear();
     LoadTrack.onEnd = null;
     newTaskDrafts = MemoryNewTaskDrafts();
     final kept = <String, NewTaskDrafts>{};

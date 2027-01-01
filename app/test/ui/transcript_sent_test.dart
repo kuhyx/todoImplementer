@@ -53,6 +53,61 @@ void main() {
     feed.dispose();
   });
 
+  group('f5c8036b: a sheet opened again', () {
+    FakeRelay reads(List<RelayOk> pages) => FakeRelay()
+      ..outcomes['session_transcript'] = pages.last
+      ..scripts['session_transcript'] = pages;
+
+    Future<void> sendAndClose({bool late = false}) async {
+      final feed = TranscriptFeed(id, reads([page(const [])]).send);
+      await feed.open();
+      if (late) feed.dispose();
+      feed.follow(text: 'again');
+      if (!late) feed.dispose();
+    }
+
+    test('still shows a message claude has not taken in, and an older prompt '
+        'with the same words does not take it off', () async {
+      for (final late in [false, true]) {
+        keptSent.clear();
+        await sendAndClose(late: late);
+        final relay = reads([
+          page([entryJson('prompt', text: 'again')]),
+          page(const []),
+        ]);
+        final feed = TranscriptFeed(id, relay.send);
+        await feed.open();
+        expect(feed.sent, ['again']);
+        expect(relay.sent.last.$2['after'], 100); // read from the send on
+        feed.dispose();
+      }
+    });
+
+    test('drops one taken in meanwhile, even pages back', () async {
+      await sendAndClose();
+      final relay = reads([
+        page([entryJson('reply', text: 'long after')], end: 900),
+        page([entryJson('prompt', text: 'again')], end: 900),
+      ]);
+      final feed = TranscriptFeed(id, relay.send);
+      await feed.open();
+      expect(feed.sent, isEmpty);
+      expect(keptSent, isEmpty);
+      feed.dispose();
+    });
+
+    test('drops one once claude does nothing any more', () async {
+      final long = DateTime.now().subtract(kSentGrace * 2);
+      keptSent[id] = (texts: ['/compact'], from: 100, at: long);
+      final relay = reads([RelayOk(pageJson(id, const [], end: 200))]);
+      final feed = TranscriptFeed(id, relay.send);
+      await feed.open();
+      expect(feed.sent, isEmpty);
+      expect(keptSent, isEmpty);
+      feed.dispose();
+    });
+  });
+
   testWidgets('the sheet shows it last with the sent glyph, until it is read '
       'as a prompt', (tester) async {
     pixel6a(tester);

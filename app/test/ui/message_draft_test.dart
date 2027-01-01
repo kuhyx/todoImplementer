@@ -132,6 +132,35 @@ void main() {
     _empty(tester, 'session-text', 'session');
   });
 
+  // kuhy, 2027-01-01: "showed as send but when i opened the task it was gone"
+  testWidgets('f5c8036b a message sent mid-turn still shows after a close', (
+    tester,
+  ) async {
+    final feed = FakeSessionsFeed();
+    final relay = await _pump(
+      tester,
+      (r) => SessionsPage(feed: feed.feed, relay: r, clock: () => sessionsNow),
+    );
+    relay.outcomes['session_send'] = _ok;
+    relay.outcomes['session_transcript'] = RelayOk(
+      pageJson(_s, [entryJson('reply', text: 'working')], running: true),
+    );
+    feed.push([sessionJson(id: _s, title: 'alpha')]);
+    await settle(tester);
+    final tile = find.byKey(const ValueKey('session-$_s'));
+    await _tap(tester, tile);
+    await tester.enterText(_key('session-text'), 'also this');
+    await settle(tester);
+    await _tap(tester, _key('session-send'));
+    final sent = find.byKey(const ValueKey('transcript-sent-0'));
+    expect(sent, findsOneWidget);
+    await _close(tester);
+    expect(sent, findsNothing);
+    await _tap(tester, tile);
+    expect(sent, findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('a new session keeps its prompt over a close', (tester) async {
     final feed = FakeSessionsFeed();
     final relay = await _pump(

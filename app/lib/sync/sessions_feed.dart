@@ -247,6 +247,19 @@ String sentKey(String text) {
       : longest;
 }
 
+/// Messages sent to a session that no prompt read since holds yet, where its
+/// transcript ended at the first of them (null: not read yet), and when the
+/// last one went.
+typedef KeptSent = ({List<String> texts, int? from, DateTime at});
+
+/// [KeptSent] by session id, for as long as the app runs: a sheet closed and
+/// opened again mid-turn still shows them (kuhy, 2027-01-01: "when i opened
+/// the task it was gone").
+final keptSent = <String, KeptSent>{};
+
+/// A claude that does nothing this long after a send has taken it in.
+const kSentGrace = Duration(seconds: 60);
+
 /// Session [id]'s transcript as the sheet shows it. [open] reads the newest
 /// page, [older] the page before it, and while a turn runs a poll every
 /// [every] reads what came after; [close] (the sheet closing) and a page
@@ -293,9 +306,9 @@ class TranscriptFeed extends ChangeNotifier {
   /// An older page is being read.
   bool get loadingOlder => olderLoad != null;
 
-  /// Messages sent from the sheet that no prompt read since holds yet,
-  /// oldest first.
-  List<String> sent = const [];
+  /// Messages sent from this sheet, or the one before it, that no prompt read
+  /// since holds yet, oldest first.
+  late List<String> sent = keptSent[id]?.texts ?? const [];
 
   int _start = 0;
   int _end = 0;
@@ -329,13 +342,26 @@ class TranscriptFeed extends ChangeNotifier {
         ? await _read(const {})
         : await first.run(() => _read(const {}));
     if (page == null) return;
-    _arrived(page.entries);
+    final kept = keptSent[id];
+    final from = kept?.from;
+    if (from == null) _arrived(page.entries);
     entries = foldEntries(const [], page.entries);
     _start = page.start;
     _end = page.end;
     more = page.more;
     running = page.running;
     loaded = true;
+    if (kept != null && from != null) {
+      if (!running && DateTime.now().difference(kept.at) > kSentGrace) {
+        _wait(const []);
+      } else {
+        notifyListeners(); // the page shows while the rest is read
+        final since = await _read({'after': from});
+        if (_closed) return;
+        _arrived(since?.entries ?? const []);
+        running = running || sent.isNotEmpty;
+      }
+    }
     _arm();
     notifyListeners();
   }
@@ -357,13 +383,13 @@ class TranscriptFeed extends ChangeNotifier {
   /// A turn was sent, stopped or seen running: poll until a page says it
   /// ended (a stop gets one more read, which shows where it ended). A sent
   /// [text] shows as sent until a prompt holding it is read.
+  /// After [close] the text is kept for the next sheet.
   void follow({String text = ''}) {
+    final said = text.trim().isNotEmpty;
+    if (said) _wait([...sent, _squash(text)], at: DateTime.now());
     if (_closed) return;
     running = true;
-    if (text.trim().isNotEmpty) {
-      sent = [...sent, _squash(text)];
-      notifyListeners();
-    }
+    if (said) notifyListeners();
     if (!loaded) return;
     _arm();
   }
@@ -393,8 +419,18 @@ class TranscriptFeed extends ChangeNotifier {
       if (e.kind != EntryKind.prompt) continue;
       final text = _squash(e.text);
       final at = sent.indexWhere((m) => text.contains(sentKey(m)));
-      if (at >= 0) sent = [...sent]..removeAt(at);
+      if (at >= 0) _wait([...sent]..removeAt(at));
     }
+  }
+
+  /// [texts] are the messages that wait now, here and for the next sheet.
+  void _wait(List<String> texts, {DateTime? at}) {
+    sent = texts;
+    final was = keptSent.remove(id);
+    final last = at ?? was?.at;
+    if (texts.isEmpty || last == null) return;
+    final from = was == null ? (loaded ? _end : null) : was.from;
+    keptSent[id] = (texts: texts, from: from, at: last);
   }
 
   /// The sheet closed: no more reads.

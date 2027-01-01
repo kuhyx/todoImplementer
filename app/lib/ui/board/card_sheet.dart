@@ -250,10 +250,10 @@ class _CardSheetState extends State<CardSheet> {
     });
     if (out is RelayFailed) return await _settle(out);
     await _draft.sent();
+    _feed?.follow(text: text); // kept for the next sheet if this one closed
     if (!mounted) return;
     _message.clear();
     _images.clear();
-    _feed?.follow(text: text);
     await _load();
   }
 
