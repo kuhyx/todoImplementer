@@ -6,6 +6,7 @@ A session runs the gate one step per call (`make lines ...`, `make types`, web s
 passed on; a tree with every step marked is fresh.
 """
 
+import subprocess
 from pathlib import Path
 
 import fast_stamp
@@ -92,3 +93,22 @@ def test_t2485_make_fast_skips_a_suite_the_board_already_ran() -> None:
     # reruns only the cheap steps, not the whole suite a second time.
     recipe = (ROOT / "Makefile").read_text().split("\nfast:\n", 1)[1].split("\n\n", 1)[0]
     assert 'fast_stamp.py tested . "$$k" || $(MAKE)' in recipe
+
+
+def test_76985112_all_parts_of_the_app_suite_count_as_web_test(tmp_path: Path) -> None:
+    # live 2026-12-31: `make web-test` as one step took about 100 s, and the no-limit runner cuts a step at 60 s
+    repo = make_repo(tmp_path)
+    tree = fast_stamp.key(repo)
+    mark_all(repo, tree, [s for s in fast_stamp.BASE if s != "web-test"] + ["test", "web-test1of2"])
+    assert fast_stamp.main(["web-tested", str(repo), tree]) == 1
+    assert not fast_stamp.fresh(repo)
+    mark_all(repo, tree, ["web-test2of2"])
+    assert fast_stamp.main(["web-tested", str(repo), tree]) == 0
+    assert fast_stamp.fresh(repo)
+
+
+def test_76985112_the_gate_lists_the_app_suite_in_parts() -> None:
+    lister = ["bash", str(ROOT / "scripts/gate_steps.sh")]
+    lines = subprocess.run(lister, capture_output=True, text=True, check=False).stdout.splitlines()
+    assert "make web-test" not in lines
+    assert [x for x in lines if "web-test" in x] == [f"make web-test-part PART={k}" for k in range(1, 5)]

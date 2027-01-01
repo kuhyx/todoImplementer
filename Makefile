@@ -7,7 +7,7 @@ CAP ?= $(HOME)/.claude/scripts/capped.sh
 UV := $(CAP) uv run --frozen
 MESSAGE ?=
 
-.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-test apk relay-calls
+.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish web-test-part test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-test apk relay-calls
 
 # The tree's key is taken before the steps run and stored once they pass; pre-commit skips the gate for a
 # tree that already passed (scripts/fast_stamp.py, T2410). A suite that already passed on this tree (the board's
@@ -157,6 +157,16 @@ web-test:
 	@$(KEY); $(SKIP) || for s in $$(seq 0 $$(($(APP_SHARDS) - 1))); do \
 	(cd app && $(APPCAP) flutter test --reporter failures-only --total-shards $(APP_SHARDS) --shard-index "$$s") || exit 1; \
 	done; $(MARK)
+
+# One of those calls alone, PART 1..APP_SHARDS: together they take about 100 s, so a caller whose own step ends at
+# 60 s (the no-limit runner, scripts/gate_steps.sh) runs one per step. All parts on one tree count as `web-test`.
+web-test-part:
+	@$(KEY); { [[ -n "$$k" ]] && python3 scripts/fast_affected.py skip web-test "$$k" && \
+	echo "web-test: no input changed since a green tree"; } || \
+	(cd app && $(APPCAP) flutter test --reporter failures-only --total-shards $(APP_SHARDS) \
+	--shard-index "$$(($(PART) - 1))") && { $(STAMP_MARK) web-test$(PART)of$(APP_SHARDS) "$$k"; } && \
+	{ [[ -z "$$k" ]] || ! python3 scripts/fast_stamp.py web-tested . "$$k" || \
+	python3 scripts/fast_affected.py remember web-test "$$k"; }
 
 # The kind -> route table both halves of the PC page's link are tested against (relay/kinds.py, http_calls.dart).
 relay-calls:

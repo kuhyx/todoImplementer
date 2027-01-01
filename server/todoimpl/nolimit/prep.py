@@ -26,18 +26,18 @@ STAGE = "git add -A"
 MAX_STEPS = 100
 
 
-def ready(repo: Repo, run: Callable[[str, str, int], steps.Step]) -> bool:
-    """Stage the tree and run the repo's `commit-prep` steps via `run(name, command, keep)`; True = commit.
+def ready(repo: Repo, run: Callable[[str, str, int, bool], steps.Step]) -> bool:
+    """Stage the tree and run the repo's `commit-prep` steps via `run(name, command, keep, lists)`; True = commit.
 
     `run` files the tickets of a red or cut step (the caller's own step runner).
     """
     lister = repo.commands.get(BULLET)
     if lister is None:
         return True
-    if not run("commit-stage", STAGE, steps.TAIL_LINES).passed:
+    if not run("commit-stage", STAGE, steps.TAIL_LINES, False).passed:
         return False
-    listed = run(BULLET, lister, MAX_STEPS)
+    listed = run(BULLET, lister, MAX_STEPS, True)  # its stdout alone: a build queue note is no step
     if not listed.passed:
         return False
     commands = [line.strip() for line in listed.tail.splitlines() if line.strip()]
-    return all(run(BULLET, command, steps.TAIL_LINES).passed for command in commands)
+    return all(run(BULLET, command, steps.TAIL_LINES, False).passed for command in commands)

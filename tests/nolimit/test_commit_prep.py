@@ -84,3 +84,12 @@ def test_the_autofix_commit_runs_the_prep_too(world: Env, monkeypatch: pytest.Mo
     monkeypatch.setattr(fixes, "autofix", lambda _wt: [("fix", "echo x >> deps.txt")])
     assert run.visit(repo, NOW) == status.PUSHED
     assert remote_log(world)[0] == "Apply lint and format autofixes"
+
+
+def test_eac2e13d_a_queue_note_of_the_lister_is_no_prep_step(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    # live 2027-01-01: tutor's lister waited for a build slot, and "waiting for build lock held by 656f0d08-0
+    # (dart test) since ..." ran as its first step: "syntax error near unexpected token `('"
+    note = "echo 'waiting for build lock held by x (dart test)' >&2"
+    repo = _repo(world, monkeypatch, commit_prep=f"{note}; echo 'sh stamp.sh'")
+    assert run.visit(repo, NOW) == status.PUSHED
+    assert _signatures(filed=True) == []

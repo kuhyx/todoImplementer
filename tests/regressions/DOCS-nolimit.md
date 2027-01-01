@@ -35,3 +35,5 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | ff5f4800 | The night run makes no `ticket` for a step that a session cuts | tests/nolimit/test_nolimit_nightly.py |
 | aa9ef870 | A step keeps each line that names a red test | tests/nolimit/test_nolimit_steps.py |
 | d52a30df | The runner never runs a note of the build queue as a gate step | tests/nolimit/test_nolimit_steps.py |
+| eac2e13d | A commit step never runs a note of the build queue | tests/nolimit/test_commit_prep.py |
+| 76985112 | A step never waits for a dead screen | tests/nolimit/test_nolimit_deskless.py, tests/test_fast_stamp_steps.py |

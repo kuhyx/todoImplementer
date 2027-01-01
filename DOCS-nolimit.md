@@ -166,6 +166,15 @@ This breaks each test with a browser.
 - Just that step can see the file.
 - A file that the store lacks makes the step red.
 
+## When the PC hangs its screen
+
+A bug can stop the screen of the PC.
+This stops each test with a browser.
+
+- `deskless.py` checks the screen before each step.
+- A dead screen makes the step run with no screen.
+- The step keeps a good screen.
+
 ## The night run tests the code of each repo
 
 kuhy wants no checks on GitHub (2026-12-24).

@@ -27,6 +27,7 @@ SCRATCH = "fast-key-index"
 STEPS = "fast-steps"
 BASE = ("private", "md", "web-build", "web-test")
 COV = re.compile(r"cov-of-([1-9]\d*)")
+WEB_PART = re.compile(r"web-test[1-9]\d*of([1-9]\d*)")
 
 
 def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
@@ -72,7 +73,11 @@ def _marked(repo: Path, tree: str) -> set[str]:
     """Return the steps whose last pass was on `tree`."""
     folder = _git_path(repo, STEPS)
     files = folder.iterdir() if folder.is_dir() else iter(())
-    return {f.name for f in files if f.read_text().strip() == tree}
+    done = {f.name for f in files if f.read_text().strip() == tree}
+    counts = {int(m[1]) for step in done if (m := WEB_PART.fullmatch(step))}
+    if any(all(f"web-test{k}of{n}" in done for k in range(1, n + 1)) for n in counts):
+        done.add("web-test")  # every part of the app's suite (`make web-test-part`)
+    return done
 
 
 def _tested(done: set[str]) -> bool:
@@ -109,10 +114,13 @@ def main(argv: list[str]) -> int:
             return 0
         case ["tested", repo, tree]:
             return 0 if _tested(_marked(Path(repo), tree)) else 1
+        case ["web-tested", repo, tree]:
+            return 0 if "web-test" in _marked(Path(repo), tree) else 1
         case ["check", *rest]:
             return 0 if fresh(Path(rest[0] if rest else ".")) else 1
         case _:
             usage = "key [repo] | record <repo> <key> | mark <repo> <step> <key> | tested <repo> <key>"
+            usage += " | web-tested <repo> <key>"
             print(f"usage: fast_stamp.py {usage} | check [repo]", file=sys.stderr)
             return 2
 

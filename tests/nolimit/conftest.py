@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runner"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from runnerfakes import Env, make_env
-from todoimpl.nolimit import lentlibs
+from todoimpl.nolimit import deskless, lentlibs
 
 
 @pytest.fixture
@@ -21,5 +21,6 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Env:
         monkeypatch.setenv(key, value)
     monkeypatch.setenv("TODOIMPL_SRC", str(built.src))
     monkeypatch.setattr(lentlibs, "BROWSER", tmp_path / "no-browser")  # the PC's own may miss a library
+    monkeypatch.setattr(deskless, "SOCKETS", tmp_path / "no-desktop")  # the PC's own may hang
     monkeypatch.delenv("CLAUDECODE", raising=False)
     return built

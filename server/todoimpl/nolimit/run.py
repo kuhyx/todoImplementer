@@ -58,9 +58,11 @@ class Visit:
         self.repo, self.now, self.still, self.push = repo, now, still, push
         self.red = False
 
-    def step(self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES) -> steps.Step:
+    def step(  # noqa: PLR0913 - one step's knobs
+        self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES, *, lists: bool = False
+    ) -> steps.Step:
         """Run one step unless a route opened; a cut step ends the visit, a red one files its failures."""
-        done = self._quiet(name, command, tree, keep)
+        done = self._quiet(name, command, tree, keep, lists=lists)
         if done.slow:
             tickets.slow(self.repo, done, self.now)
             raise EndedError(status.SLOW)
@@ -69,11 +71,13 @@ class Visit:
             self.red = True
         return done
 
-    def _quiet(self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES) -> steps.Step:
+    def _quiet(  # noqa: PLR0913 - one step's knobs
+        self, name: str, command: str, tree: Tree, keep: int = steps.TAIL_LINES, *, lists: bool = False
+    ) -> steps.Step:
         """Run one step unless a route opened, filing nothing."""
         if not self.still():
             raise EndedError(status.STOPPED)
-        done = steps.run(name, command, tree.path, keep=keep, lists=name == GATE_STEPS)
+        done = steps.run(name, command, tree.path, keep=keep, lists=lists or name == GATE_STEPS)
         if done.stopped:  # a deploy's SIGTERM, or no build slot: not the repo's fault, the next visit tries again
             raise EndedError(status.STOPPED)
         return done
@@ -164,7 +168,7 @@ class Visit:
         for name, command in fixes.autofix(tree.path):
             if not self.step(name, command, tree).passed:
                 worktree.discard(tree)
-        if worktree.dirty(tree) and prep.ready(self.repo, lambda n, c, keep: self.step(n, c, tree, keep)):
+        if worktree.dirty(tree) and prep.ready(self.repo, lambda n, c, keep, lists: self.step(n, c, tree, keep, lists=lists)):
             self.step("commit", COMMIT, tree)
         if not self._gated(tree, gate) or self.red:
             worktree.discard(tree)

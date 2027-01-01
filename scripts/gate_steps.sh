@@ -33,7 +33,9 @@ fi
 k=$(python3 scripts/fast_stamp.py key 2>/dev/null)
 rc=0
 n=$(python3 scripts/fast_affected.py chunks "$k" 2>/dev/null) || rc=$?
-printf '%s\n' "make private" "make md" "make web-build" "make web-test"
+printf '%s\n' "make private" "make md" "make web-build"
+parts=$(sed -n 's/^APP_SHARDS ?= *\([0-9][0-9]*\).*/\1/p' Makefile)
+for i in $(seq 1 "$parts"); do echo "make web-test-part PART=$i"; done
 if [[ $rc -eq 3 ]]; then
 	shards=$(sed -n 's/^SHARDS ?= *\([0-9][0-9]*\).*/\1/p' Makefile)
 	d="${TMPDIR:-/tmp}/todoimpl-gate-$k"

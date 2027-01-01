@@ -69,9 +69,9 @@ def _relocked(wt: Path, lockfile: str) -> list[str]:
 def _commit(repo: Repo, tree: Tree, now: float) -> bool:
     """Relock and install every lockfile the bump touched, then commit; False (changes dropped) on failure."""
 
-    def prep_step(name: str, command: str, keep: int) -> steps.Step:
+    def prep_step(name: str, command: str, keep: int, lists: bool) -> steps.Step:  # noqa: FBT001 - prep.ready's
         """Run one `commit-prep` step; a cut or red one files its ticket."""
-        done = steps.run(name, command, tree.path, keep=keep)
+        done = steps.run(name, command, tree.path, keep=keep, lists=lists)
         _ok(repo, done, now)
         return done
 
