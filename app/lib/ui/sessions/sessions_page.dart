@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/model/sessions_view.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -254,6 +255,10 @@ class _SessionsPageState extends State<SessionsPage> {
           if (_selected.contains(s.id) && listed.contains(s.id)) s.id,
       ];
       final showBulk = ids.isNotEmpty || _bulk != null;
+      place.holds(
+        'sessions',
+        showBulk || _load != null || _errors.isNotEmpty || !_query.isEmpty,
+      );
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         child: Column(

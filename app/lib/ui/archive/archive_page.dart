@@ -9,6 +9,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/archive.dart';
 import 'package:todo_implementer/model/sessions_view.dart' show ageOf;
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/sync/archive_feed.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
@@ -172,6 +173,7 @@ class _ArchivePageState extends State<ArchivePage> {
     if (all == null) return Center(child: _waiting());
     final now = widget.clock();
     final items = visibleNotes(all, _query);
+    place.holds('archive', !_query.isEmpty);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       child: Column(

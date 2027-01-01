@@ -2,6 +2,8 @@ package com.kuhy.todo_implementer
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,7 +16,18 @@ class MainActivity : FlutterActivity() {
     /** A restored activity still holds the intent it began with: that share was taken then. */
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) share.received(intent)
+        Still.opened(this)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        Still.touch()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        Still.touch()
+        return super.dispatchKeyEvent(event)
     }
 
     /** image_picker starts the camera here (Camera.kt). */
@@ -29,6 +42,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         share.connect(flutterEngine.dartExecutor.binaryMessenger)
+        Still.connect(flutterEngine.dartExecutor.binaryMessenger)
         widget = WidgetBoard.connect(applicationContext, flutterEngine.dartExecutor.binaryMessenger) {
             picked(intent, first = true)
         }
@@ -79,6 +93,7 @@ class MainActivity : FlutterActivity() {
     /** He looks at the board: what the notification said is on the screen. */
     override fun onResume() {
         super.onResume()
+        Still.shown(this, true)
         Push.watched = true
         Push.clear(this)
         BoardWidget.arm(this)
@@ -86,6 +101,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         Push.watched = false
+        Still.shown(this, false)
         BoardWidget.draw(this)
         super.onPause()
     }

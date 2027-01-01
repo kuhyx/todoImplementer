@@ -15,6 +15,7 @@ import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/sessions.dart' show Session;
 import 'package:todo_implementer/shell/last_tab.dart';
 import 'package:todo_implementer/shell/page_frame.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/http_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
@@ -75,13 +76,13 @@ class _AppGateState extends State<AppGate> {
   /// which opens that session's sheet and clears it.
   late final _jump = ValueNotifier<String?>(switch (widget.services.page) {
     final page? when page.page == 'sessions' => page.hashValue('session'),
-    _ => null,
+    _ => place.back('session'),
   });
 
   /// The note the address names: the Notes page opens it and clears it.
   late final _note = ValueNotifier<String?>(switch (widget.services.page) {
     final page? when page.page == 'archive' => page.hashValue('note'),
-    _ => null,
+    _ => place.back('note'),
   });
 
   /// The session card he tapped last: its sheet opens on it when the list of
@@ -91,7 +92,7 @@ class _AppGateState extends State<AppGate> {
   /// The card the address names: the board opens its sheet and clears it.
   late final _card = ValueNotifier<String?>(switch (widget.services.page) {
     final page? when page.page == null => page.hashValue('task'),
-    _ => null,
+    _ => place.back('task'),
   });
 
   /// A tap on the home screen's widget, for the shell and the board.
@@ -296,6 +297,8 @@ class _AppGateState extends State<AppGate> {
     final tap = widget.services.home?.tapped;
     if (tap == null) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
+    // So does one that still waits for its list (after an update).
+    _card.value = _jump.value = _note.value = null;
     if (tap.what == 'session') {
       _jump.value = tap.id;
       return;

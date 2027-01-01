@@ -15,6 +15,7 @@ import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/shell/last_tab.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -30,8 +31,8 @@ import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
 import 'package:todo_implementer/ui/board/new_task_door.dart';
 import 'package:todo_implementer/ui/board/notes_ask.dart';
+import 'package:todo_implementer/ui/board/show_card.dart';
 import 'package:todo_implementer/ui/board/usage_week.dart';
-import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
 
 /// How long a tap on the notification waits for the board as it is now; then
@@ -211,6 +212,7 @@ class _BoardPageState extends State<BoardPage> {
   Future<void> _needsYou() async {
     if (!mounted || !(widget.needsYou?.take() ?? false)) return;
     final load = LoadSteps(last: const []);
+    widget.onColumn?.call('needs_you');
     setState(() {
       _state = _state.copyWith(column: 'needs_you');
       _fresh = load;
@@ -314,27 +316,15 @@ class _BoardPageState extends State<BoardPage> {
     ClipboardData(text: _errors.map((e) => '${e.code}: ${e.error}').join('\n')),
   );
 
-  /// Shows [card]'s sheet; [still] is without the slide, a quarter of the
-  /// second a page may take to load (DOCS-page-load.md).
-  void _open(TaskCard card, {bool still = false}) => showModalBottomSheet<void>(
-    context: context,
-    sheetAnimationStyle: still ? AnimationStyle.noAnimation : null,
-    routeSettings: RouteSettings(name: cardAddress(card.id)),
-    isScrollControlled: true,
-    // full screen, not Material 3's 640 dp wide sheet: all the room goes to
-    // the session (kuhy, 2026-12-16)
-    useSafeArea: true,
-    constraints: const BoxConstraints(),
-    showDragHandle: true,
-    builder: (_) => ClickPlace.open(
-      card.name,
-      child: CardSheet(
-        card: card,
-        relay: widget.relay,
-        onError: _record,
-        onDoneManually: _doneManually,
-        live: _live,
-      ),
+  void _open(TaskCard card, {bool still = false}) => showCard(
+    context,
+    still: still,
+    CardSheet(
+      card: card,
+      relay: widget.relay,
+      onError: _record,
+      onDoneManually: _doneManually,
+      live: _live,
     ),
   );
 
@@ -346,6 +336,15 @@ class _BoardPageState extends State<BoardPage> {
     }
     if (read == null) return const SizedBox.shrink();
     _openWanted(read);
+    place.holds(
+      'board',
+      _status ||
+          _errors.isNotEmpty ||
+          _doneNow.isNotEmpty ||
+          _state.query.isNotEmpty ||
+          _state.repo.isNotEmpty ||
+          _state.sort != null,
+    );
     // a tap the PC's board shows as Done is no longer drawn by hand
     _doneNow = stillPending(read, _doneNow);
     final board = doneNow(read, _doneNow);

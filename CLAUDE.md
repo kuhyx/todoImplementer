@@ -17,7 +17,7 @@ Phone over mobile data (Host-based device gate, pairing QR, cookie, device store
 Native Flutter app (phone + PC, Firebase RTDB relay, notes through his app-store; the PC page is the same app): `DOCS-native-app.md`; relay kinds,
 nodes and guards: `DOCS-native-app-relay.md`; how a node is written and read:
 `DOCS-native-app-relay-publish.md`; notifications (app-store wakes the app): `DOCS-native-app-relay-wake.md`; what the phone keeps
-and how it saves its charge: `DOCS-native-app-relay-phone.md`.
+and how it saves its charge: `DOCS-native-app-relay-phone.md`; an update while the app is in use: `DOCS-native-app-update.md`.
 Page load budget (1 s, 14 KB), kept answers, light answers, message drafts, the kept CSRF token: `DOCS-page-load.md`.
 App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
 the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.

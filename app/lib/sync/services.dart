@@ -14,6 +14,7 @@ import 'package:todo_implementer/notify/desk_alerts.dart';
 import 'package:todo_implementer/notify/desk_notes.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/shell/last_tab.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/sync/archive_feed.dart';
 import 'package:todo_implementer/sync/archive_store.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
@@ -152,6 +153,9 @@ class AppServices {
     start?.at(LoadStep.kept);
     final backup = sdcardBackup;
     final prefs = await SharedPreferences.getInstance();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await place.open(prefs);
+    }
     LoadTrack.onEnd = (StepTimes.here = StepTimes(prefs)).add;
     final local = PrefsLocalCopy(
       prefs,

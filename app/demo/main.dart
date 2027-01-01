@@ -6,20 +6,42 @@ import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/model/json.dart';
+import 'package:todo_implementer/shell/last_tab.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/board_page.dart';
 
-void main() => runApp(
-  MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: buildLightTheme(),
-    darkTheme: buildDarkTheme(),
-    home: Shell(board: BoardPage(relay: _DemoRelay())),
-  ),
-);
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  // As the app does: an update put in while it is open brings it back here.
+  await place.open(prefs);
+  final last = LastTab(prefs);
+  final card = ValueNotifier(place.back('task'));
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      navigatorObservers: [place],
+      builder: (_, child) => KeepPlace(child: child!),
+      home: Shell(
+        initial: last.page,
+        onPage: last.keepPage,
+        board: BoardPage(
+          relay: _DemoRelay(),
+          openCard: card,
+          column: last.column,
+          onColumn: last.keepColumn,
+        ),
+      ),
+    ),
+  );
+}
 
 class _DemoRelay implements BoardRelay {
   @override

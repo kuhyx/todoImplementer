@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -110,6 +111,7 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    place.tab = shellPages[_index].key;
     widget.jump?.addListener(_follow);
     widget.home?.addListener(_home);
     widget.address
@@ -150,6 +152,7 @@ class _ShellState extends State<Shell> {
       _index = i;
       _opened.add(i);
     });
+    place.tab = shellPages[i].key;
     widget.address?.tab(_path(i));
     widget.onPage?.call(shellPages[i].key);
   }

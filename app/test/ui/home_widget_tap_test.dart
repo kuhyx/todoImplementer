@@ -15,11 +15,13 @@ import 'package:todo_implementer/model/sessions.dart';
 import 'package:todo_implementer/notify/phone_push.dart';
 import 'package:todo_implementer/shell/app.dart';
 import 'package:todo_implementer/shell/last_tab.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/home_widget.dart';
 import 'package:todo_implementer/sync/layout.dart';
 import 'package:todo_implementer/sync/services.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
+import 'package:todo_implementer/ui/sessions/session_sheet.dart';
 
 import '../support/detail_harness.dart';
 import '../support/fakes.dart';
@@ -172,6 +174,48 @@ void main() {
     await tap(tester, 'column', 'running'); // the same one again
     await tap(tester, 'session', 's');
     expect(at(tester), 'sessions');
+  });
+
+  group('the first start after an update', () {
+    Future<void> updated(String address, String tab) async {
+      await kept({
+        'todoimpl.place': '{"at": "$address", "scroll": {}}',
+        'todoimpl.last_page': tab,
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('todoimpl/place'),
+            (call) async => call.method == 'back' ? true : null,
+          );
+      place = Place();
+      await place.open(prefs);
+    }
+
+    tearDown(() => place = Place());
+
+    testWidgets('opens the card that was open', (tester) async {
+      await updated('/#task=a', 'board');
+      await app(tester);
+      expect(sheets(tester), ['a']);
+      expect(at(tester), 'needs_you');
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('opens the session that was open', (tester) async {
+      await updated('/sessions#session=s', 'sessions');
+      await app(tester);
+      expect(at(tester), 'sessions');
+      expect(find.byType(SessionSheet), findsOneWidget);
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('a tap that starts the app wins', (tester) async {
+      await updated('/#task=a', 'board');
+      await app(tester, first: {'what': 'column', 'id': 'done'});
+      expect(sheets(tester), isEmpty);
+      expect(at(tester), 'done');
+      await tester.pump(const Duration(seconds: 20));
+    });
   });
 
   testWidgets('the tap that starts the app wins over the last tab', (

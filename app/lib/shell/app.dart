@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
     as mui
     show DefaultMaterialLocalizations;
 import 'package:todo_implementer/shell/night_lock.dart';
+import 'package:todo_implementer/shell/place.dart';
 import 'package:todo_implementer/shell/shell.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
@@ -47,9 +48,9 @@ class TodoImplementerApp extends StatelessWidget {
       onGenerateTitle: (_) => address?.title ?? kPageTitle,
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
-      navigatorObservers: [?address],
+      navigatorObservers: [?address, place],
       builder: (context, child) {
-        final app = child ?? const SizedBox();
+        final app = KeepPlace(child: child ?? const SizedBox());
         return nightLock ? NightLock(child: app) : app;
       },
       // crdt_sync_flutter's dialogs (passphrase) are material_ui widgets: they

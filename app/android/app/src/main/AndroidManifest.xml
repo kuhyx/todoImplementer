@@ -58,6 +58,11 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- The app store asks here for a still moment to put an update in (Still.kt). -->
+        <provider
+            android:name=".StoreProvider"
+            android:authorities="com.kuhy.todo_implementer.store"
+            android:exported="true"/>
         <receiver
             android:name=".WakeReceiver"
             android:exported="true"
