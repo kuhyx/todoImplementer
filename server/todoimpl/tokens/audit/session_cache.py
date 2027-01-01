@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 KIND = "session"
+# Part of the entry; raise it when the same file now parses to something else.
+PARSER = "2"
 
 
 def _dump(session: Session, bounds: records.Bounds) -> dict[str, Any]:
@@ -48,12 +50,12 @@ def _covers(data: dict[str, Any], window: records.Window) -> bool:
 
 def load(path: Path, window: records.Window) -> Session:
     """Return the session of ``path`` restricted to ``window``."""
-    data = filecache.load(KIND, path)
+    data = filecache.load(KIND, path, PARSER)
     if data is not None and _covers(data, window):
         return _restore(parse.new_session(path), data)
     bounds = records.Bounds()
     events = list(parse.iter_events(path, window, bounds))
     session = imagecost.annotate(parse.fill(parse.new_session(path), events), events)
     if bounds.inside(window):
-        filecache.store(KIND, path, _dump(session, bounds))
+        filecache.store(KIND, path, _dump(session, bounds), PARSER)
     return session

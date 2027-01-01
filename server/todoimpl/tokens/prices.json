@@ -1,10 +1,11 @@
 {
-  "_source": "claude-api skill model table (cached 2026-09-25, read 2026-10-04; the Fable 5.2 row from the table cached 2026-11-03, read 2026-11-20; the Haiku 5.5 row (up to 100K-token prompts, cache read 0.1x input; longer prompts cost $0.50 in, $2.50 out, not modelled) and the Mythos 5.2 row (same model and price as Fable 5.2) from the same skill's models.md and model-migration.md, read 2026-11-20). Gateway models (free OmniRoute chain) cost kuhy nothing and are priced 0. USD per million tokens. Cache writes are priced as multiples of input: 5m = 1.25x, 1h = 2x (verified 2026-10-04: a claude -p probe's total_cost_usd matched opus-5-5 at 2x for its 1h write to 7 digits). Entries marked assumed_cache_read use the standard 0.1x-of-input ratio because the table does not list them.",
+  "_source": "claude-api skill model table (cached 2026-09-25, read 2026-10-04; the Fable 5.2 row from the table cached 2026-11-03, read 2026-11-20; the Haiku 5.5 row (up to 100K-token prompts, cache read 0.1x input; longer prompts cost $0.50 in, $2.50 out, not modelled) and the Mythos 5.2 row (same model and price as Fable 5.2) from the same skill's models.md and model-migration.md, read 2026-11-20; the Opus 5.6 and Sonnet 5.6 rows from platform.claude.com/docs/en/about-claude/pricing, read 2027-01-01). Gateway models (free OmniRoute chain) cost kuhy nothing and are priced 0. USD per million tokens. Cache writes are priced as multiples of input: 5m = 1.25x, 1h = 2x (verified 2026-10-04: a claude -p probe's total_cost_usd matched opus-5-5 at 2x for its 1h write to 7 digits). Entries marked assumed_cache_read use the standard 0.1x-of-input ratio because the table does not list them.",
   "default": "claude-opus-5-5",
   "models": {
     "claude-mythos-5-2": { "input": 8.0, "output": 40.0, "cache_read": 0.2 },
     "claude-fable-5-2": { "input": 8.0, "output": 40.0, "cache_read": 0.2 },
     "claude-fable-5-1": { "input": 10.0, "output": 50.0, "cache_read": 0.25 },
+    "claude-opus-5-6": { "input": 4.0, "output": 20.0, "cache_read": 0.2 },
     "claude-opus-5-5": { "input": 4.0, "output": 20.0, "cache_read": 0.2 },
     "claude-opus-5": {
       "input": 5.0,
@@ -12,6 +13,7 @@
       "cache_read": 0.5,
       "assumed_cache_read": true
     },
+    "claude-sonnet-5-6": { "input": 2.0, "output": 10.0, "cache_read": 0.1 },
     "claude-sonnet-5-5": { "input": 2.0, "output": 10.0, "cache_read": 0.2 },
     "claude-sonnet-5": {
       "input": 2.0,

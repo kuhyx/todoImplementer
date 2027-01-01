@@ -12,7 +12,9 @@ import argparse
 import json
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+from itertools import repeat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -30,6 +32,8 @@ from todoimpl.tokens.audit import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from todoimpl.tokens.audit.model import Session
 
 TRANSCRIPT_ROOT = Path.home() / ".claude" / "projects"
@@ -40,6 +44,10 @@ SECONDS_PER_DAY = 86400
 # means a session was mis-attributed.
 MAX_DRIFT = 0.01
 EXIT_DRIFT = 2
+# From this many transcripts on, a pool parses them; fewer are not worth its start.
+POOL_MIN_FILES = 500
+POOL_WORKERS = 6
+POOL_CHUNK = 16
 EXIT_NO_DATA = 3
 
 
@@ -97,14 +105,23 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _load_all(paths: list[Path], window: tuple[float, float]) -> Iterator[Session]:
+    """Every path's session, in order; a large window is parsed by a few processes.
+
+    A cold window is gigabytes of transcripts: one process needs over a minute
+    for it, which is past the 60 s cap on one action (token round 2027-01-01).
+    """
+    if len(paths) < POOL_MIN_FILES:
+        yield from (session_cache.load(path, window) for path in paths)
+        return
+    with ProcessPoolExecutor(max_workers=POOL_WORKERS) as pool:
+        yield from pool.map(session_cache.load, paths, repeat(window), chunksize=POOL_CHUNK)
+
+
 def _collect(root: Path, since: float, until: float) -> list[Session]:
     """Load and annotate every transcript inside the window."""
-    sessions: list[Session] = []
-    window = (since, until)
-    for path in discover.find_transcripts(root, since):
-        session = session_cache.load(path, window)
-        if session.turns:
-            sessions.append(session)
+    paths = list(discover.find_transcripts(root, since))
+    sessions = [session for session in _load_all(paths, (since, until)) if session.turns]
     filecache.prune()
     return sessions
 

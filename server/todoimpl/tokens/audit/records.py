@@ -136,6 +136,11 @@ class TurnMerger:
         self._held = turn
         return done
 
+    @property
+    def holding(self) -> bool:
+        """Whether a turn is held, so more of its records may follow."""
+        return self._held is not None
+
     def flush(self) -> Turn | None:
         """Release the held turn, if any."""
         done, self._held = self._held, None

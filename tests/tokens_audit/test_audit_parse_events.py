@@ -80,3 +80,33 @@ def test_events_carry_expected_types(tmp_path: Path) -> None:
 @pytest.mark.parametrize("payload", [None, "abcdefgh"])
 def test_result_tokens_handles_missing_content(payload: str | None) -> None:
     assert parse._result_tokens({"content": payload}) >= 0
+
+
+def _streamed(tmp_path: Path) -> Path:
+    """One message whose second tool call is written after the first one's result."""
+    usage = {"input_tokens": 1, "output_tokens": 2}
+    records: list[object] = []
+    for call in ("a", "b"):
+        use = _assistant(usage, [{"type": "tool_use", "id": call, "name": "Bash", "input": {}}])
+        use["message"] |= {"id": "m1"}  # type: ignore[operator]
+        result = {"type": "tool_result", "tool_use_id": call, "content": "x" * 40}
+        records += [use, {"type": "user", "message": {"role": "user", "content": [result]}}]
+    last = _assistant(usage, [{"type": "text", "text": "done"}])
+    last["message"] |= {"id": "m2"}  # type: ignore[operator]
+    return _write(tmp_path, [*records, last])
+
+
+def test_a_result_between_two_blocks_does_not_end_the_message(tmp_path: Path) -> None:
+    events = list(parse.iter_events(_streamed(tmp_path)))
+    assert [kind for kind, _ in events] == ["turn", "tool", "tool", "turn"]
+    first = events[0][1]
+    assert isinstance(first, Turn)
+    assert first.tool_calls == 2
+
+
+def test_a_saved_request_does_not_count_its_calls_again(tmp_path: Path) -> None:
+    path = _streamed(tmp_path)
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    blobs = [{"type": "api-request-blob", "message": {"content": r["message"]["content"]}} for r in lines]
+    doubled = _write(tmp_path, [r for pair in zip(lines, blobs, strict=True) for r in pair], "twice.jsonl")
+    assert len(parse.load_session(doubled).tools) == 2

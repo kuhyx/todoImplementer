@@ -33,6 +33,9 @@ if TYPE_CHECKING:
 # Divisor turning rendered characters into an approximate token count. Four is
 # the usual English-text rule of thumb and is only ever used for ranking tools,
 # never for the reconciled totals.
+# Claude Code 2.1.35x also saves each message it sends as a record of its own; its
+# blocks repeat the user/assistant records' (1.75x the tool calls, 2027-01-01).
+REQUEST_BLOB = "api-request-blob"
 CHARS_PER_TOKEN = 4
 
 # Median billed size of one screenshot, measured from real transcripts by
@@ -57,6 +60,8 @@ def _load_line(line: str) -> dict[str, Any] | None:
 
 def _blocks(record: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the content blocks of a record's message, if it has any."""
+    if record.get("type") == REQUEST_BLOB:
+        return []
     message = record.get("message")
     if not isinstance(message, dict):
         return []
@@ -101,6 +106,11 @@ def iter_events(
     """
     pending: dict[str, dict[str, Any]] = {}
     merger = records.TurnMerger()
+    # Results of the held turn. Claude Code runs a tool while the message still
+    # streams, so a result may stand between two blocks of one message; the turn
+    # ends at the next message, not at its first result (2027-01-01: that cut
+    # the calls per message from 2-3 to 1.1).
+    waiting: list[tuple[str, object]] = []
     with path.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             record = _load_line(line)
@@ -110,46 +120,27 @@ def iter_events(
                 bounds.see(record)
             if not records.in_window(record, window):
                 continue
-            pairs: list[tuple[str, object]] = []
-            for block in _blocks(record):
-                pairs += _block_events(block, pending, merger)
-            yield from pairs
+            calls = [_result_of(block, pending) for block in _blocks(record)]
+            waiting += [("tool", call) for call in calls if call is not None]
             found = turns.usage_of(record)
-            if found is not None:
-                done = merger.push(turns.build_turn(record, *found))
-                if done is not None:
-                    yield "turn", done
+            done = merger.push(turns.build_turn(record, *found)) if found is not None else None
+            if done is not None:
+                yield "turn", done
+            if done is not None or not merger.holding:
+                yield from waiting
+                waiting.clear()
     held = merger.flush()
     if held is not None:
         yield "turn", held
+    yield from waiting
 
 
-def _block_events(
-    block: dict[str, Any],
-    pending: dict[str, dict[str, Any]],
-    merger: records.TurnMerger,
-) -> list[tuple[str, object]]:
-    """Events one content block emits: remember a ``tool_use``, pair a result.
-
-    A ``tool_result`` ends the assistant message before it, so the held turn is
-    released first to keep the stream in transcript order.
-    """
+def _result_of(block: dict[str, Any], pending: dict[str, dict[str, Any]]) -> ToolCall | None:
+    """Return the call a ``tool_result`` block completes; remember a ``tool_use`` block."""
     kind = block.get("type")
-    if kind == "tool_use":
-        call_id = block.get("id")
-        if isinstance(call_id, str):
-            pending[call_id] = block
-        return []
-    if kind != "tool_result":
-        return []
-    out: list[tuple[str, object]] = []
-    held = merger.flush()
-    if held is not None:
-        out.append(("turn", held))
-    call = _pair_result(block, pending)
-    if call is not None:
-        out.append(("tool", call))
-    return out
+    if kind == "tool_use" and isinstance(block.get("id"), str):
+        pending[block["id"]] = block
+    return _pair_result(block, pending) if kind == "tool_result" else None
 
 
 def _pair_result(

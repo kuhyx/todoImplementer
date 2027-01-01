@@ -62,7 +62,15 @@ def test_list_content_prompt_is_read(tmp_path: Path) -> None:
     assert links["s1"].notes == (fx.NOTE_B,)
 
 
-def test_score_is_symmetric_dice_or_title() -> None:
+def test_best_scores_by_dice_or_title() -> None:
     note = notes_backlog.Note("n", "alpha beta gamma delta", "x", "low", "todo", None)
-    assert notes_link.score("alpha beta gamma delta", note) == 1.0
-    assert notes_link.score("zeta eta theta iota", note) == 0.0
+    index = notes_link.Index([note])
+    assert index.best("alpha beta gamma delta") == (1.0, 0.0, "n")
+    assert index.best("alpha beta other words") == (0.5, 0.0, "n")
+    assert index.best("zeta eta theta iota") == (0.0, 0.0, "")
+
+
+def test_the_newer_of_two_equal_notes_wins() -> None:
+    old = notes_backlog.Note("old", "title", "alpha beta gamma delta", "low", "todo", 1.0)
+    new = notes_backlog.Note("new", "title", "alpha beta gamma delta", "low", "todo", 2.0)
+    assert notes_link.Index([new, old]).best("alpha beta gamma delta") == (1.0, 2.0, "new")

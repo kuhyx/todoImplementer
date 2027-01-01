@@ -47,15 +47,21 @@ def _file_counts(path: Path, pattern: re.Pattern[str]) -> dict[str, int]:
     """Count matches of *pattern* in one transcript, cached per file (T1997).
 
     Read as bytes: the patterns match ASCII only, so decoding 7 GB of text
-    first (the old cost) found nothing extra.
+    first (the old cost) found nothing extra. One read counts every family:
+    with an entry per pattern under one key the MCP and the skill scan threw
+    each other's entries out, and each run read every transcript twice.
     """
-    hit = filecache.load("calls", path, pattern.pattern)
-    if hit is not None:
-        return {str(k): int(v) for k, v in hit.items()}
-    raw = re.compile(pattern.pattern.encode())
-    counts = Counter(m.decode(errors="replace") for m in raw.findall(path.read_bytes()))
-    filecache.store("calls", path, counts, pattern.pattern)
-    return dict(counts)
+    families = dict.fromkeys((_MCP_CALL.pattern, _SKILL_CALL.pattern, pattern.pattern))
+    extra = "\n".join(families)
+    hit = filecache.load("calls", path, extra)
+    if hit is None:
+        body = path.read_bytes()
+        hit = {
+            family: Counter(m.decode(errors="replace") for m in re.findall(family.encode(), body))
+            for family in families
+        }
+        filecache.store("calls", path, hit, extra)
+    return {str(k): int(v) for k, v in hit[pattern.pattern].items()}
 
 
 def _transcripts() -> Iterator[Path]:
