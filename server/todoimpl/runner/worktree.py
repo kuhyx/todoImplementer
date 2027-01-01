@@ -251,16 +251,25 @@ def free_branch(repo: Path, branch: str, path: Path) -> bool:
     return not kept
 
 
-def add(repo: Path, root: Path, run_id: str, prev_base: str | None = None, *, sync: bool = True) -> Worktree:
+def add(
+    repo: Path,
+    root: Path,
+    run_id: str,
+    prev_base: str | None = None,
+    *,
+    sync: bool = True,
+    path: Path | None = None,
+) -> Worktree:
     """Create the run's worktree on branch `todo/<item id>` from origin's default branch, or reuse it rebased.
 
     A reused worktree is rebased onto origin's default branch (T1864): a card whose worktree predates work
     that already landed must not start from the old tree. `prev_base` is the base the run recorded; with
-    `sync` off the reused tree is left as it is.
+    `sync` off the reused tree is left as it is. `path` is where a card with many trees wants this one
+    (`manytrees.py`).
     """
     git(repo, "fetch", "--quiet", "origin", check=False)
     ref, remote_branch = base_ref(repo)
-    path = worktree_path(root, run_id)
+    path = path or worktree_path(root, run_id)
     branch = f"todo/{run_id}"
     reused = (path / ".git").exists()
     if not reused:

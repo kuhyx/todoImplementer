@@ -171,3 +171,10 @@ def test_t2532_a_pending_batch_is_asked_again_after_a_minute(rig: Rig, triage: M
     run.now += 1
     assert run.service.tick() == 1
     assert label.label_of(run_dir(rig.root, card)) == "research"
+
+
+def test_90e6bbdc_a_note_over_picked_repos_is_never_triaged(rig, triage) -> None:
+    rig.note("Blue icons", "Repos: kuhyx/a, kuhyx/b\n\nblue", repo=None)
+    run = triage({"label": "manual", "reason": "x"})
+    assert run.service.tick() == 0
+    assert run.prompts == []

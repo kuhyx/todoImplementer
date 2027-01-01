@@ -199,3 +199,59 @@ def test_t2347_a_failing_todo_cli_is_upstream_unavailable(
     with pytest.raises(BackendError) as err:
         service(rig).create(NewTask("", "Habit app", "", ()))
     assert err.value.code == "upstream_unavailable"
+
+
+def _cli(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The todo CLI's add, into the rig's own notes."""
+    texts: list[str] = []
+
+    def create(text: str, by: str = "claude") -> str:
+        texts.append(text)
+        title, _, body = text.removeprefix("# ").partition("\n\n")
+        return rig.note(title, body, repo=None).partition("-")[0]
+
+    monkeypatch.setattr(newtask_service, "create_umbrella", create)
+    return texts
+
+
+def test_90e6bbdc_several_repos_are_one_card_claude_can_start(
+    rig: Rig, images: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = _cli(rig, monkeypatch)
+    rig.backend.cache.refresh()
+    before = {c["id"] for c in rig.backend.board()["tasks"]}
+    task = NewTask("", "Blue icons", "all blue\nDone: blue", (), repos=("kuhyx/a", "kuhyx/b"))
+    note, card = service(rig).create(task)
+    assert texts == ["# Blue icons\n\nRepos: kuhyx/a, kuhyx/b\n\nall blue\nDone: blue"]
+    assert card == f"{note}-0"
+    assert {c["id"] for c in rig.backend.board()["tasks"]} - before == {card}
+    shown = rig.card(card)
+    assert (shown["repo"], shown["repos"]) == (None, ["kuhyx/a", "kuhyx/b"])
+    assert (shown["column"], shown["assignee"]) == ("backlog", "claude")  # not Yours
+    rig.backend.start(card)
+    assert [c[1] for c in rig.scheduler.calls if c[0] == "start"] == [card]  # no triage in between
+
+
+def test_90e6bbdc_a_deleted_repo_is_left_out_and_one_left_is_a_plain_task(
+    rig: Rig, images: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = _cli(rig, monkeypatch)
+    monkeypatch.setattr(newtask_service, "gone", lambda repo, *_a: "gone" if "dead" in repo else None)
+    make = service(rig)
+    make.create(NewTask("", "One", "", (), repos=("kuhyx/a", "kuhyx/dead", "kuhyx/b")))
+    assert texts == ["# One\n\nRepos: kuhyx/a, kuhyx/b"]
+    assert make.create(NewTask("", "Two", "", (), repos=("kuhyx/a", "kuhyx/dead")))[1] == repo_card_id("kuhyx/a")
+    with pytest.raises(BackendError, match="gone"):
+        make.create(NewTask("", "Three", "", (), repos=("kuhyx/dead", "kuhyx/dead2")))
+    assert len(texts) == 1
+
+
+def test_90e6bbdc_the_same_words_for_other_repos_are_no_repeat(
+    rig: Rig, images: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = _cli(rig, monkeypatch)
+    make, text = service(rig), "a long enough text that a repeat of it is a twin"
+    first = make.create(NewTask("", "Blue icons", text, (), repos=("kuhyx/a", "kuhyx/b")))
+    assert make.create(NewTask("", "Blue icons", text, (), repos=("kuhyx/a", "kuhyx/b"))) == first
+    assert make.create(NewTask("", "Blue icons", text, (), repos=("kuhyx/a", "kuhyx/c"))) != first
+    assert len(texts) == 2

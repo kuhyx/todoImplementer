@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from todoimpl import runoverride
+from todoimpl import manyrepo, runoverride
 from todoimpl.apikey.store import read_key
 from todoimpl.atomic import write_text
 from todoimpl.board import state as store
@@ -20,12 +20,14 @@ from todoimpl.board.status import TERM
 from todoimpl.credits import route, sdk
 from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
-from todoimpl.runner import worktree
+from todoimpl.runner import manytrees, worktree
 
 from . import appstore, capped, creditrepl, cutover, held, host, runon
 from . import parts as term_parts
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from todoimpl.board.state import RunState
     from todoimpl.runner.pipeline import Ctx
     from todoimpl.todo_mcp.items import Item
@@ -52,24 +54,29 @@ def prompt(item: Item) -> str:
 
     kuhy (2026-12-20, 6b0ad1a0): "todo implementer seems to add this shit on every task, I did NOT add it". The
     run dir's whole attachment list (every older part's files) and the app store paragraph went after his text.
-    Now his image links point at the local file (dufs needs a login), and the board's own lines go to `system`.
+    Now his image links point at the local file (dufs needs a login), and the board's own lines go to `system`,
+    so the line that names the repos of a task over several stays out (`manytrees.told` lists them there).
     """
-    body, _ = images.localize(item.body.strip(), images.root())
+    body, _ = images.localize(manyrepo.without(item.body), images.root())
     return "\n\n".join(p for p in (item.title.strip(), body) if p)
 
 
-def system(item: Item, run_dir: Path, cwd: Path | None = None) -> str:
+def system(
+    item: Item, run_dir: Path, cwd: Path | None = None, trees: Sequence[manytrees.Tree] = ()
+) -> str:
     """Return what the board tells the session besides the note, appended to its system prompt (not shown).
 
     A card that holds tickets gets the command that closes them (`errors/close.py`): the board no longer closes
     a finished ticket or marks its error shipped. A session whose `cwd` holds one of kuhy's Android apps is told
-    how to put its build on his app store (`term/appstore.py`).
+    how to put its build on his app store (`term/appstore.py`). A task over several repos gets the list of its
+    `trees` (90e6bbdc-0).
     """
-    parts = []
+    parts = [manytrees.told(trees, run_dir.name)] if trees else []
     if errors_close.has_tickets([item.body, *(p.body for p in item.parts)]):
         parts.append(errors_close.hint(run_dir.name, run_dir.parent))
     if cwd is not None:
         parts.append(appstore.hint(cwd) or "")
+    parts += [appstore.hint(tree.path) or "" for tree in trees if not tree.error]
     return "\n\n".join(p for p in parts if p)
 
 
@@ -79,8 +86,8 @@ def system_file(run_dir: Path) -> Path | None:
     return path if path.is_file() else None
 
 
-def _write_system(item: Item, run_dir: Path, cwd: Path) -> None:
-    text, path = system(item, run_dir, cwd), run_dir / SYSTEM
+def _write_system(item: Item, run_dir: Path, cwd: Path, trees: Sequence[manytrees.Tree] = ()) -> None:
+    text, path = system(item, run_dir, cwd, trees), run_dir / SYSTEM
     if text:
         write_text(path, text)
     else:
@@ -98,6 +105,16 @@ class TermDriver:
     def __init__(self, ctx: Ctx, state: RunState, item: Item) -> None:  # noqa: D107
         self.ctx, self.state, self.item = ctx, state, item
 
+    def _trees(self) -> list[manytrees.Tree]:
+        """Make the worktrees of a task over several repos, and note the repos on the run; [] for any other."""
+        repos = () if self.item.repo else manyrepo.repos_of(self.item.body)
+        if not repos:
+            self.state.extra.pop(manytrees.KEY, None)
+            return []
+        trees = manytrees.make(repos, self.ctx.root, self.state.task_id, body=self.item.body)
+        self.state.extra[manytrees.KEY] = list(repos)
+        return trees
+
     def run(self) -> None:
         """Start `ti-<card>` in the card's worktree with the note (and notes sent before) as its prompt."""
         st, run_dir = self.state, self.ctx.run_dir
@@ -108,7 +125,7 @@ class TermDriver:
             if self.item.repo and not st.worktree:
                 worktree.attach(st, self.item.repo, self.ctx.root, body=self.item.body)
             if not host.alive(card):
-                _write_system(self.item, run_dir, cwd_of(st, run_dir))
+                _write_system(self.item, run_dir, cwd_of(st, run_dir), self._trees())
             if not host.alive(card) and cutover.moves(st, STAGE):
                 moving = "Moving to a terminal session: its headless turn ends first"
                 self.ctx.publish({"type": "activity", "at": self.ctx.now(), "kind": "system", "text": moving,

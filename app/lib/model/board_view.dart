@@ -84,7 +84,8 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
   (:final card?, session: _) => [
     card.title,
     card.short,
-    card.repo ?? 'yours',
+    if (card.repos.isEmpty) card.repo ?? 'yours',
+    ...card.repos,
     card.id,
     card.current,
     card.needs?.text,
@@ -102,9 +103,9 @@ List<String?> searchTexts(BoardTile t) => switch (t) {
 
 bool _inRepo(TaskCard c, ViewState s) => switch (s.repo) {
   '' => true,
-  yours => c.repo == null,
+  yours => c.repo == null && c.repos.isEmpty,
   suggested => c.suggested,
-  final r => c.repo == r,
+  final r => c.repo == r || c.repos.contains(r),
 };
 
 /// One tile of a column: a task card or one of his own sessions.
@@ -228,7 +229,8 @@ class ColumnView {
 /// The line under a card's title: its repo, or the task it is on when the
 /// title is the repo's name already (kuhy, 2026-12-28); else its last words.
 /// Nothing when the title starts with the repo: a request many repos got.
-/// With more tasks still open, their number comes first.
+/// With more tasks still open, their number comes first. One task over
+/// several repos names them all.
 /// In Done the status is a glyph, never words here, and a finished note of
 /// many repos (it has none itself) says its day.
 String cardLine(TaskCard c) {
@@ -236,6 +238,9 @@ String cardLine(TaskCard c) {
   final done = c.column == 'done';
   if (repo.isEmpty && done && c.umbrella != null) {
     return dayOf(c.updated, DateTime.now());
+  }
+  if (c.repos.isNotEmpty) {
+    return c.repos.map((r) => r.split('/').last).join(', ');
   }
   final name = c.name.toLowerCase();
   if (name.startsWith('${repo.toLowerCase()}:')) return '';
@@ -323,8 +328,9 @@ String activeColumn(List<ColumnView> view, ViewState s) {
 /// Repo filter options: (value, card count), all first, then Suggested and
 /// Yours when they have some.
 List<(String, int)> repoOptions(Board board) {
-  int count(String? r) => board.tasks.where((c) => c.repo == r).length;
-  final mine = count(null);
+  int count(String r) =>
+      board.tasks.where((c) => _inRepo(c, ViewState(repo: r))).length;
+  final mine = count(yours);
   final ideas = board.tasks.where((c) => c.suggested).length;
   return [
     ('', board.tasks.length),

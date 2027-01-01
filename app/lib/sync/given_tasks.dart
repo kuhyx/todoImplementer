@@ -27,7 +27,7 @@ HandedTask _task(String title, TaskCard card, String? steps) => HandedTask(
   title: title.startsWith(kManualTitle)
       ? title.substring(kManualTitle.length).trim()
       : title,
-  notes: [?card.repo, ?steps].join('\n'),
+  notes: [?card.repo, ...card.repos, ?steps].join('\n'),
 );
 
 /// Gives the Tasks app each new list, and fires when he taps one of its tasks.

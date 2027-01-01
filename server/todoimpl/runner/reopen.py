@@ -17,8 +17,8 @@ from todoimpl.board.reopened import can
 from todoimpl.board.status import REOPENED, TERM_STAGE
 from todoimpl.term import doneword
 
-from . import reap, worktree
-from .files import read_json, write_json
+from . import manytrees, reap, worktree
+from .files import NeedsYouError, read_json, write_json
 
 if TYPE_CHECKING:
     from .scheduler import Scheduler
@@ -48,6 +48,12 @@ def back(sched: Scheduler, card: str) -> bool:
                 worktree.attach(st, st.repo, sched.root, body=st.note_body or "")
             except worktree.GitError as exc:
                 msg = f"The card's worktree could not be made again: {exc}"
+                raise RunnerError(msg, "conflict") from exc
+        if many := st.extra.get(manytrees.KEY):  # a task over several repos: the cleanup freed its trees too
+            try:
+                manytrees.make(many, sched.root, card)
+            except NeedsYouError as exc:
+                msg = f"The card's worktrees could not be made again: {exc}"
                 raise RunnerError(msg, "conflict") from exc
         seen = read_json(directory / "term.json")
         if isinstance(seen, dict) and seen.pop(doneword.KEY, None) is not None:

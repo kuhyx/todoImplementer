@@ -80,7 +80,9 @@ class SiteRelay implements BoardRelay {
           'count': notes.where((n) => columnOf(n.stage) == id).length,
         },
     ],
-    'repos': {for (final n in notes) ?n.repo}.toList()..sort(),
+    'repos': {
+      for (final n in notes) ...[?n.repo, ...n.repos],
+    }.toList()..sort(),
     'tasks': notes.map(cardJson).toList(),
   });
 
@@ -153,6 +155,7 @@ class SiteRelay implements BoardRelay {
         title: title,
         body: str(args, 'body'),
         repo: strOr(args, 'repo'),
+        repos: strs(args, 'repos'),
         updated: _seconds,
       ),
     );
@@ -170,7 +173,7 @@ String columnOf(String stage) => switch (stage) {
 };
 
 String _status(SiteNote n) => switch (n.stage) {
-  'backlog' => n.repo == null ? 'yours' : 'backlog',
+  'backlog' => n.repo == null && n.repos.isEmpty ? 'yours' : 'backlog',
   'spec_wait' || 'failed' => 'needs_you',
   'shipped' => 'done',
   'cancelled' || 'done_manually' => n.stage,
@@ -214,6 +217,7 @@ Json cardJson(SiteNote n) => {
   'id': n.id,
   'title': n.title,
   'repo': n.repo,
+  if (n.repos.isNotEmpty) 'repos': n.repos,
   'priority': n.priority,
   'status': _status(n),
   'column': columnOf(n.stage),

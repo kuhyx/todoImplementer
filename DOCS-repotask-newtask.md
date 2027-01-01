@@ -4,21 +4,25 @@ Split out of `DOCS-repotask.md` (the card, parts, cycles and ticks, the per-repo
 
 ## kuhy's own task from the board: `POST /api/new-task`
 
-The toolbar's + opens a dialog. Step one is where the task goes (`new-task-chooser.ts`): chips for none, all and each
-board repo, several at once; a typed `owner/name` filters the chips and Enter adds one not on the board. Once picked
-it folds to one row of the picks; a click opens it again. Step two is one description box (18 rows) whose first line
-is the title (`splitNote`; a first line over 200 characters keeps the whole text as the body). Then one row: attach,
-camera, the attachments, close and OK. OK sends one task per picked repo; none and all send one repo-less note that
-triage routes (`DOCS-triage.md`). A sent repo leaves the picks, so a retry after a refusal sends nothing twice. Each
-file uploads once: the server hard-links (else copies) it into each task and the 24 h sweep drops it (T2399). Files: any (picker with no
-type filter, multi-select; a camera picker on touch devices; Ctrl+V; drag and drop). Images show as thumbnails, other files as a file icon and their name; each has a remove button. Caps: 100 MB
-per file, 500 MB per task, refused by name before upload (and again by the server). On Create the page sends each
-file unchanged to `POST /api/upload` (raw body, name percent-encoded in `X-Todoimpl-Name`; Origin and token checked
-before a byte is read; streamed to `$TODOIMPL_HOME/uploads/<id>/`, swept after 24 h; `http/upload.py`,
-`newtask/uploads.py`), then posts `{repo?, title, body, files: [id]}` (`contracts/requests.schema.json` `new_task`).
-The relay's JSON `images: [{data_b64}]` (JPEG, 8 x 6 MB, 40 MB per request) still works. At 640 px or less the dialog
-fills the visible viewport (`visualViewport`), the description grows with its text and the button row stays pinned.
-Code: `http/newtask.py`, `newtask/service.py`, `newtask/images.py`.
+The `+` on the board shows a form.
+
+- First he picks where the task goes: none, all, or some repos.
+- He can type an `owner/name` that the board does not list.
+- The picks then fold to one row, and a click shows them again.
+- Then he writes the task in one box.
+- The first line names the task (`splitNote`).
+- The text keeps a first line of more than 200 signs.
+- The form sends one task, and it names all the repos he picked.
+- With none or all, the task has no repo.
+- `DOCS-triage.md` tells what the board then does.
+- He can pick, drop or paste files of each kind.
+- A file can have `100 MB`, and a task can have `500 MB`.
+- The app and the server both check the size.
+- The page sends each file once to `POST /api/upload` (`http/upload.py`, `newtask/uploads.py`).
+- The server keeps the file in `$TODOIMPL_HOME/uploads/<id>/` for 24 hours.
+- The page then sends the task (`new_task` in `contracts/requests.schema.json`).
+- The phone sends its shots in that same call (`images`), up to `40 MB`.
+- `http/newtask.py`, `newtask/service.py` and `newtask/images.py` hold the code.
 
 1. The title is the first line of real text, `[Image #N]` refs taken out (T2481, `newtask/titles.py`, the same
    rule in the page and the app); the body then keeps the whole text so every ref keeps its link. A note with no
@@ -42,6 +46,31 @@ Sessions cannot log in to dufs, so every stage prompt rewrites those links to th
 asking the session to open each with Read (`prompts/texts.py`, `newtask/images.localize`); this covers files
 attached in the todo app too. Each file found on this PC is first copied to `<run dir>/attachments/<folder>/<file>`
 and the line names the copy (`images.copy_into`). Every turn gets the images root as an extra `--add-dir` when it exists.
+
+### One task can name more than one repo
+
+kuhy sent this task on 2027-01-01 (`90e6bbdc-0`).
+He picked some repos and got one task for each.
+He wants one task that knows all of them.
+
+- The app sends the list in `repos`.
+- The note has no `repo` of its own.
+- Its first line lists them: `Repos: kuhyx/a, kuhyx/b` (`manyrepo.py`).
+- The server turns his `## ` lines to `### `.
+- So the note makes one card.
+- The server drops a repo that GitHub does not have.
+- The app then names the repos that the server dropped.
+- Claude owns the card, and a click on Start runs it at once.
+- The card lists its `repos`, and the board finds it by each of them.
+- The board starts one session in the run folder.
+- Each repo gets its own worktree there: `<run dir>/wt-<name>` (`runner/manytrees.py`).
+- Each worktree has the branch `todo/<card>`.
+- The board tells the session where each worktree is.
+- The session must check each repo and land each one.
+- At the end the session tells what it did in each.
+- If a repo has no worktree, the session gets the cause.
+- If no repo has a worktree, the card shows the cause.
+- A new prompt to a done card brings the worktrees back (`runner/reopen.py`).
 
 The board lists only live repos:
 

@@ -24,6 +24,7 @@ class SiteNote {
     required this.updated,
     this.body = '',
     this.repo,
+    this.repos = const [],
     this.priority = 'medium',
     this.stage = 'backlog',
   });
@@ -35,6 +36,7 @@ class SiteNote {
           title: str(j, 'title'),
           body: str(j, 'body'),
           repo: strOr(j, 'repo'),
+          repos: strs(j, 'repos'),
           priority: str(j, 'priority', 'medium'),
           stage: str(j, 'stage', 'backlog'),
           updated: intOr(j, 'updated') ?? 0,
@@ -59,6 +61,9 @@ class SiteNote {
 
   /// The repo, null for a note with none.
   String? repo;
+
+  /// The repos of one task over several, else none.
+  List<String> repos;
 
   /// `high`, `medium` or `low`.
   String priority;
@@ -96,6 +101,7 @@ class SiteNote {
     'title': title,
     'body': body,
     'repo': repo,
+    'repos': repos,
     'priority': priority,
     'stage': stage,
     'updated': updated,
@@ -140,7 +146,7 @@ const _selfCheck =
     'evidence.';
 
 String _item(SiteNote n) => [
-  'Item: ${n.title} (repo: ${n.repo ?? 'this one'})',
+  'Item: ${n.title} (repo: ${n.repos.isEmpty ? n.repo ?? 'this one' : n.repos.join(', ')})',
   if (n.body.isNotEmpty) n.body,
   'done_check: ${n.doneCheck ?? 'none'}',
   if (n.questions.any((q) => str(q, 'answer').isNotEmpty)) ...[

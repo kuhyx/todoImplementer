@@ -24,6 +24,7 @@ Since 2026-12-14 the live root has an empty `term.on`: every card runs this way 
   - The first prompt is the note: its name, its text and its files.
   - The board keeps that prompt in `<run>/term-prompt.md`.
   - The session works in the card's worktree.
+  - If a task names more repos, its session has a worktree of each (`DOCS-repotask-newtask.md`).
   - A note with no repo works in its run folder.
   - A model pin adds `--model`. With no pin, his own model runs.
   - The session gets the env of a board turn (`host.card_env`, `buildlock.turn_env`).

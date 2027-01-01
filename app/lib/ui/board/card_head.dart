@@ -100,9 +100,13 @@ class CardHead extends StatelessWidget {
           color: context.shade(statusColor(card.status)),
         ),
         const SizedBox(width: AppSpacing.sm),
-        if (card.repo case final repo?)
+        if ([?card.repo, ...card.repos] case final repos when repos.isNotEmpty)
           Flexible(
-            child: Text(repo, style: muted, overflow: TextOverflow.ellipsis),
+            child: Text(
+              repos.join(', '),
+              style: muted,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
     );

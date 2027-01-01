@@ -8,13 +8,14 @@ import uuid
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from todoimpl import manyrepo
 from todoimpl.board.offered import gone
 from todoimpl.board.repos import canonical
 from todoimpl.http.backend import BackendError
 from todoimpl.merge.apply import MergeError
 from todoimpl.merge.umbrella import create_umbrella
 from todoimpl.service.cards import card_tasks
-from todoimpl.todo_mcp.model import TodoError, upstream_text
+from todoimpl.todo_mcp.model import TodoError, UnreachableError, upstream_text
 
 from . import images, noteimages, uploads
 
@@ -85,6 +86,8 @@ def twin(cards: Iterable[CardTask], title: str, body: str) -> str | None:
             other = _flat(other_body)
             short = min(text, other, key=len)
             related = other.startswith(text) or text.startswith(other)
+            if manyrepo.repos_of(other_body) != manyrepo.repos_of(body):  # same words, other repos: no repeat
+                continue
             if _flat(other_title) == want and related and len(want) + len(short) >= TWIN_MIN:
                 return note[:8]
     return None
@@ -116,17 +119,42 @@ class NewTaskService:
 
     def create(self, task: NewTask) -> tuple[str, str | None]:
         """Add the section and return (note id8, the card that holds it now; None for a repo-less note)."""
-        if not task.repo:
+        if task.repos:
+            task = self._live(task)
+        if task.repos:
+            note8 = self._loose(task)
+        elif not task.repo:
             return self._loose(task), None
-        note8 = self.add(task)
+        else:
+            note8 = self.add(task)
         card = self.card_of(note8, task)
         if card is None:
             msg = f"note {note8} got the task, but its card is not on the board yet"
             raise BackendError(NOT_FOUND, msg)
         return note8, card
 
+    def _live(self, task: NewTask) -> NewTask:
+        """Return the task without its deleted repos (90e6bbdc-0); one left is a plain task of that repo."""
+        known = self._known()
+        worked = [card.repo for card in self._cache.snapshot().tasks if card.status == "done"]
+        names = list(dict.fromkeys(canonical(repo) for repo in task.repos))
+        why = {repo: reason for repo in names if (reason := gone(repo, known, worked)) is not None}
+        live = [repo for repo in names if repo not in why]
+        if why:
+            log.warning("new task %r leaves out %s", task.title[:80], "; ".join(why.values()))
+        if not live:
+            raise BackendError(BAD, next(iter(why.values())))
+        if len(live) == 1:
+            return replace(task, repo=live[0], repos=())
+        return replace(task, repos=tuple(live))
+
     def _loose(self, task: NewTask) -> str:
-        """Add a repo-less note through the todo CLI (MCP add_task needs a repo); triage files it (T2347)."""
+        """Add a repo-less note through the todo CLI (MCP add_task needs a repo); triage files it (T2347).
+
+        A task for several repos is such a note too, and its header names them (`manyrepo.py`).
+        """
+        if task.repos:
+            task = replace(task, body=manyrepo.with_repos(task.body, task.repos))
         if not task.images and not task.files and (same := twin(self._cache.snapshot().tasks, task.title, task.body)):
             log.info("new task %r repeats open note %s: not added again", task.title[:80], same)
             return same
@@ -167,19 +195,30 @@ class NewTaskService:
     def card_of(self, note8: str, task: NewTask) -> str | None:
         """Return the card holding the section: the snapshot, else fresh reads of its repo; None if never.
 
-        Never the in-flight board fetch, which may predate the add (T2046): a read of the repo alone.
+        Never the in-flight board fetch, which may predate the add (T2046): a read of the repo alone, or
+        of the one note of a task over several repos.
         """
-        task = _real(task)
+        task = _real(task) if task.repo else task
         for attempt in range(_LOOKUPS + 1):
             if attempt > 1:
                 time.sleep(_PAUSE_S)
             if attempt:
                 try:
-                    self._cache.refresh_repo(task.repo)
+                    if task.repo:
+                        self._cache.refresh_repo(task.repo)
+                    else:
+                        self._cache.lay(note8, card_tasks(self._client.get_task(note8)))
+                except UnreachableError as exc:
+                    raise BackendError(UPSTREAM, upstream_text(str(exc))) from exc
                 except TodoError as exc:
+                    if task.repos:  # the CLI's note is not listed yet: look again
+                        continue
                     raise BackendError(UPSTREAM, upstream_text(str(exc))) from exc
             snap = self._cache.snapshot().tasks
-            card = next((c.id for c in snap if _holds(c, note8, task.title)), None)
+            if task.repos:  # by the note alone: a repeat's title may differ in case
+                card = next((c.id for c in snap if c.item.note_id[:8] == note8 and c.status != "done"), None)
+            else:
+                card = next((c.id for c in snap if _holds(c, note8, task.title)), None)
             if card is not None:
                 return card
         return None

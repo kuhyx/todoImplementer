@@ -15,10 +15,10 @@ enum RepoScope {
   /// No repo: one repo-less note.
   none,
 
-  /// Every repo on the board: one task each.
+  /// Every repo on the board: one note that triage splits.
   all,
 
-  /// The picked repos: one task each.
+  /// The picked repos: one task over them all.
   some,
 }
 

@@ -136,7 +136,9 @@ void main() {
     expect(_key('nt-repos'), findsOneWidget);
   });
 
-  testWidgets('[T2351] some repos: one new_task each, a refusal stops', (
+  // kuhy, 2027-01-01 (90e6bbdc-0): "i dont want the todo implementer to
+  // create n separate tasks i want it to create one task".
+  testWidgets('some repos: one task over them, sent again after a refusal', (
     tester,
   ) async {
     final relay = await _open(tester);
@@ -152,41 +154,21 @@ void main() {
     await tester.tap(_key('nt-send'));
     await _settle(tester);
     expect(_key('nt-failure'), findsOneWidget);
-    expect(_args(relay).length, 1);
     relay.outcomes.remove('new_task');
     await tester.tap(_key('nt-send'));
     await _settle(tester);
-    expect(
-      [for (final a in _args(relay)) a['repo']],
-      ['kuhyx/demo', 'kuhyx/demo', 'kuhyx/other'],
-    );
+    const one = {
+      'repos': ['kuhyx/demo', 'kuhyx/other'],
+      'title': 'Same fix',
+    };
+    expect(_args(relay), [one, one]);
+    expect(find.byType(NewTaskSheet), findsNothing);
   });
 
-  // kuhy, 2026-12-29: "i selected more than one repo so it should fallback
-  // to the one that works".
   const gone = RelayFailed(
     code: 'bad_request',
     error: 'kuhyx/demo was retired into kuhyx/archive: pick another repo',
   );
-
-  testWidgets('a deleted repo is skipped, the other picked one gets the task', (
-    tester,
-  ) async {
-    final relay = await _open(tester);
-    await tester.tap(_key('nt-repo-kuhyx/demo'));
-    await tester.tap(_key('nt-repo-kuhyx/other'));
-    await tester.tap(_key('nt-repos-done'));
-    await tester.enterText(_key('nt-body'), 'Same fix');
-    await _settle(tester);
-    relay.scripts['new_task'] = [gone];
-    await tester.tap(_key('nt-send'));
-    await _settle(tester);
-    expect(
-      [for (final a in _args(relay)) a['repo']],
-      ['kuhyx/demo', 'kuhyx/other'],
-    );
-    expect(find.byType(NewTaskSheet), findsNothing);
-  });
 
   testWidgets('only a deleted repo picked: the form stays and says why', (
     tester,

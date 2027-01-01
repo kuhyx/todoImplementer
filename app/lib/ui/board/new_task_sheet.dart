@@ -2,7 +2,7 @@
 /// none, all or some repos, folded once picked, T2351), one text box whose
 /// first line is the title (no title field, T2350), and one row with the
 /// image buttons, the attached images and the send button (T2352). Sent as
-/// `new_task`: one per picked repo, or one with no repo for none or all.
+/// one `new_task`: for the picked repos together, or with none for none or all.
 /// The box takes images (T2334): `[Image #N]` tags in the text, the bytes
 /// in `images`.
 library;
@@ -11,7 +11,6 @@ import 'dart:async';
 
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:todo_implementer/model/json.dart';
 import 'package:todo_implementer/model/sent_tasks.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
@@ -70,9 +69,6 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   late bool _open = widget.repo == null;
   LoadSteps? _load;
   RelayFailed? _failure;
-
-  /// What the PC said to each task sent from this page.
-  final List<Json> _answers = [];
   late final _draft = DraftKeeper(
     _body,
     _images,
@@ -165,18 +161,20 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     super.dispose();
   }
 
-  // The repos still to send to; [null] means one repo-less note.
-  List<String?> _targets() => switch (_scope) {
-    // All is one cross-repo change: one note that triage routes as
-    // all_repos (an umbrella), not N unrelated cards (kuhy, 2026-11-20).
-    RepoScope.none || RepoScope.all => const [null],
-    RepoScope.some => [..._picked],
-    null => const [],
+  /// Whether he chose where it goes.
+  bool get _chosen => switch (_scope) {
+    RepoScope.none || RepoScope.all => true,
+    RepoScope.some => _picked.isNotEmpty,
+    null => false,
   };
 
+  // The repos it is for. All is one cross-repo change: one note that triage
+  // routes as all_repos (an umbrella), not N cards (kuhy, 2026-11-20).
+  List<String> get _repos => _scope == RepoScope.some ? [..._picked] : const [];
+
   Future<void> _submit() async {
-    // Each image, then the task in each repo.
-    final load = LoadSteps(requests: _images.unsent + _targets().length);
+    // Each image, then the task.
+    final load = LoadSteps(requests: _images.unsent + 1);
     setState(() {
       _load = load;
       _failure = null;
@@ -190,54 +188,38 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     final (images, failed) = await _images.upload(
       (kind, b) => widget.relay.send(kind, b),
     );
-    // Repos the PC takes no task for (deleted ones): the others still get it.
-    final refused = <String, RelayFailed>{};
-    for (final repo in failed == null ? _targets() : const <String?>[]) {
-      final out = await widget.relay.send('new_task', {
-        'args': {
-          'repo': ?repo,
-          'title': title,
-          if (body.isNotEmpty) 'body': body,
-          if (images.isNotEmpty) 'images': images,
-        },
-      });
-      if (!mounted) return;
-      if (out is RelayFailed && out.code == 'bad_request' && repo != null) {
-        refused[repo] = out;
-        continue;
-      }
-      if (out is RelayFailed) {
-        widget.onError(out);
-        setState(() {
-          _load = null;
-          _failure = out;
+    if (!mounted) return;
+    // One task whatever he picked; over several repos its session works in
+    // and checks each of them (kuhy, 2027-01-01, 90e6bbdc-0).
+    final repos = _repos;
+    final out =
+        failed ??
+        await widget.relay.send('new_task', {
+          'args': {
+            if (repos.length == 1) 'repo': repos.single,
+            if (repos.length > 1) 'repos': repos,
+            'title': title,
+            if (body.isNotEmpty) 'body': body,
+            if (images.isNotEmpty) 'images': images,
+          },
         });
-        return;
-      }
-      if (out case RelayOk(:final data)) _answers.add(data);
-      // Sent: a retry after a later refusal must not send it twice.
-      if (repo != null) {
-        _pick(() => _picked.remove(repo));
-        unawaited(keepLastRepo(repo));
-      }
-    }
-    // Refused everywhere: nothing went out, so the text and picks stay.
-    if (failed ?? (_answers.isEmpty ? refused.values.firstOrNull : null)
-        case final failure?) {
-      if (!mounted) return;
-      widget.onError(failure);
+    if (!mounted) return;
+    if (out is RelayFailed) {
+      // Nothing went out, so the text and picks stay.
+      widget.onError(out);
       return setState(() {
         _load = null;
-        _failure = failure;
+        _failure = out;
       });
     }
+    if (repos.lastOrNull case final last?) unawaited(keepLastRepo(last));
     await _draft.finish();
     if (!mounted) return;
     await Navigator.of(context).maybePop(
       SentTasks(
-        _answers,
+        [if (out case RelayOk(:final data)) data],
         manual: title.startsWith(kManualTitle),
-        skipped: [...refused.keys],
+        picked: repos,
       ),
     );
   }
@@ -261,8 +243,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final ok =
-        newTaskValid(_body.text) && _targets().isNotEmpty && _load == null;
+    final ok = newTaskValid(_body.text) && _chosen && _load == null;
     return AppPage(
       name: 'new task',
       // The send row stays above the navigation bar.
@@ -305,7 +286,7 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                   contentInsertionConfiguration: _images.paste,
                   onChanged: (_) => setState(() {}),
                   onTap: () {
-                    if (_open && _targets().isNotEmpty) {
+                    if (_open && _chosen) {
                       _pick(() => _open = false);
                     }
                   },

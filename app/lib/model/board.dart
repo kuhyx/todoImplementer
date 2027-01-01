@@ -48,6 +48,7 @@ class TaskCard {
     this.suggested = false,
     this.yourSteps,
     this.short,
+    this.repos = const [],
   });
 
   /// Parses a card.
@@ -59,6 +60,7 @@ class TaskCard {
       title: str(j, 'title'),
       short: strOr(j, 'short'),
       repo: strOr(j, 'repo'),
+      repos: strs(j, 'repos'),
       priority: str(j, 'priority'),
       status: str(j, 'status'),
       column: str(j, 'column'),
@@ -103,6 +105,9 @@ class TaskCard {
 
   /// The note's title (kuhy's own content), in full: the open card has it.
   final String title;
+
+  /// The repos of one task over several ([repo] is null then, 90e6bbdc-0).
+  final List<String> repos;
 
   /// Its short title, at most 8 words (1de3f57c-0); null when [title] is one.
   final String? short;

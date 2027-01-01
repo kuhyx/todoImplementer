@@ -171,6 +171,8 @@ def _line(card: Mapping[str, Any]) -> str:
     done = card.get("column") == "done"
     if not repo and done and card.get("umbrella") and card.get("updated"):
         return _day(int(card["updated"]))
+    if many := card.get("repos"):  # one task over several (90e6bbdc-0)
+        return ", ".join(str(r).split("/")[-1] for r in many)[:160]
     name = _name(card).lower()
     if name.startswith(f"{repo.lower()}:"):  # the title says it
         return ""

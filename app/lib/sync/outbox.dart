@@ -54,6 +54,7 @@ class Outbox {
             'id': 'queued-$i',
             'title': str(args, 'title'),
             'repo': strOr(args, 'repo'),
+            'repos': strs(args, 'repos'),
             'column': 'backlog',
             'status': 'unsent',
             'priority': 'normal',

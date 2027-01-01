@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl import modelpick, runoverride
 from todoimpl.errors.marks import TOKENOPT, is_tokenopt_run, signatures
+from todoimpl.manyrepo import repos_of
 from todoimpl.newtask import imagelinks
 from todoimpl.repotask import lane, ticketmodel
 
@@ -244,6 +245,8 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         card["current"] = manual_ask(task)  # what kuhy must do, never "no repo" on a card that has one
     if (label := getattr(task, "triage", None)) is not None:
         card["triage"] = label  # an icon on the card (DOCS-triage.md)
+    if task.repo is None and (many := repos_of(task.body)):  # one task over several repos (90e6bbdc-0)
+        card["repos"] = list(many)
     if is_suggested(task):
         card["suggested"] = True
     if not getattr(task, "parts", ()):

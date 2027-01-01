@@ -101,7 +101,7 @@ void main() {
         [
           {'started': true, 'task': task},
         ],
-        skipped: const ['kuhyx/focus-guard'],
+        picked: const ['kuhyx/demo', 'kuhyx/focus-guard'],
       ).words,
       "Sent to Claude, on demo's card. "
       'Skipped focus-guard: no longer on GitHub.',
@@ -118,6 +118,29 @@ void main() {
       ], manual: true).words,
       "On demo's card, for you to do.",
     );
+  });
+
+  test('one task over several repos says so and is found under each', () {
+    final many = {
+      ...task,
+      'title': 'Blue icons',
+      'repo': null,
+      'repos': ['kuhyx/demo', 'kuhyx/other'],
+    };
+    expect(
+      SentTasks(
+        [
+          {'started': true, 'task': many},
+        ],
+        picked: const ['kuhyx/demo', 'kuhyx/other', 'kuhyx/dead'],
+      ).words,
+      'Sent to Claude: one task over 2 repos. '
+      'Skipped dead: no longer on GitHub.',
+    );
+    final card = TaskCard.fromJson(many);
+    expect(cardLine(card), 'demo, other');
+    expect(searchTexts((card: card, session: null)), contains('kuhyx/other'));
+    expect(searchTexts((card: card, session: null)), isNot(contains('yours')));
   });
 
   test('the search finds a card by a task on it, and its line counts them', () {

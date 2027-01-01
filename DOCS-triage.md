@@ -6,6 +6,9 @@ app, a change across all repos, or a reading list. Code: `server/todoimpl/triage
 A repo-less note also comes from the phone's add task with no repo picked: `new_task` without `repo` adds it through
 the todo CLI (`--by kuhy`) and starts nothing; this triage then labels it (T2347).
 
+The board skips a note that lists its repos.
+`DOCS-repotask-newtask.md` shows such a note.
+
 ## The label
 
 `TriageService` (`triage/service.py`, a 5 s loop, never on the board fetch) classifies each open, single-note, repo-less

@@ -17,6 +17,7 @@ from todoimpl.board.clone import wants_public
 from todoimpl.board.repos import repo_path
 from todoimpl.board.state import RunState, load, run_dir, save
 from todoimpl.board.types import is_manual
+from todoimpl.manyrepo import repos_of
 from todoimpl.repotask.ids import repo_card_id
 from todoimpl.runner import batchshot, prepin
 from todoimpl.todo_mcp.model import TodoError
@@ -83,6 +84,7 @@ class TriageService:
             if card.repo is None
             and card.status not in CLOSED
             and not is_umbrella(card.body)
+            and not repos_of(card.body)  # kuhy picked its repos himself (90e6bbdc-0)
             and not is_manual(card.title)
             and f"{card.item.note_id[:8]}-1" not in ids  # a note with sections is several cards: not triaged
             and load(run_dir(self.root, card.id)) is None
@@ -183,7 +185,8 @@ class TriageService:
 
         card = next((c for c in self.cache.snapshot().tasks if c.id == id8), None)
         stored = label.label_of(run_dir(self.root, id8))
-        if card is None or card.repo is not None or is_umbrella(card.body) or stored == label.RESEARCH:
+        own = card is None or card.repo is not None or is_umbrella(card.body) or bool(repos_of(card.body))
+        if own or stored == label.RESEARCH:
             self.scheduler.start(id8, auto_ship=auto_ship)
             return
         if id8 in self._busy:

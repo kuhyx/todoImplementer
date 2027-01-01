@@ -102,6 +102,17 @@ class TaskCache:
             self._snap = replace(self._snap, tasks=_overlay(self._snap.tasks, key, cards))
             return self._snap
 
+    def lay(self, key: str, cards: list[CardTask]) -> Snapshot:
+        """Show the cards of a note read on its own, without a repo (90e6bbdc-0): a whole fetch takes ~30 s.
+
+        `key` is the note's id. As in `refresh_repo`, a fetch that began before keeps them when it lands.
+        """
+        with self._lock:
+            self._seq += 1
+            self._patches[key] = (self._seq, tuple(cards))
+            self._snap = replace(self._snap, tasks=_overlay(self._snap.tasks, key, tuple(cards)))
+            return self._snap
+
     def _laid_over(self, tasks: tuple[CardTask, ...], began: int) -> tuple[CardTask, ...]:
         """Drop the patches the fetch saw; lay the newer ones over its cards (call with the lock held)."""
         self._patches = {k: v for k, v in self._patches.items() if v[0] > began}

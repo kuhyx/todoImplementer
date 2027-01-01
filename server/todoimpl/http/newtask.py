@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from todoimpl import notesize
+from todoimpl import manyrepo, notesize
 from todoimpl.board.types import is_manual
 from todoimpl.newtask import noteimages, titles
 
@@ -33,8 +33,9 @@ BIG_KINDS = frozenset({"new_task", "task_send", "image_upload", "session_send", 
 SEND_PATH = re.compile(r"/api/task/[^/]+/send")
 SESSION_TURN_PATHS = frozenset({"/api/sessions/send", "/api/sessions/new"})  # contracts/sessions.schema.json
 MAX_TITLE = 200
+MAX_REPOS = 100  # of one task (90e6bbdc-0)
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-KEYS = frozenset({"repo", "title", "body", "images", "files"})
+KEYS = frozenset({"repo", "repos", "title", "body", "images", "files"})
 FILE_ID = re.compile(r"[0-9a-f]{32}")
 MAX_FILES = 1000  # ids only; the real cap is uploads.MAX_TASK bytes
 
@@ -49,6 +50,7 @@ class NewTask:
     images: tuple[noteimages.Ref, ...]
     files: tuple[str, ...] = ()
     priority: str = "medium"  # the board's own notes may file higher (the token optimization: high)
+    repos: tuple[str, ...] = ()  # two or more: one task over them all, and `repo` is "" (90e6bbdc-0)
 
 
 @runtime_checkable
@@ -76,6 +78,19 @@ def _attachments(body: dict[str, Any]) -> tuple[tuple[noteimages.Ref, ...], tupl
     return files if isinstance(files, str) else (images, files)
 
 
+def _repos(body: dict[str, Any]) -> tuple[str, tuple[str, ...]] | str:
+    """Return the request's one repo ("" for none) and its many; a list of one is that one repo."""
+    repo, many = body.get("repo", ""), body.get("repos", [])
+    if not isinstance(repo, str) or (repo and not REPO.fullmatch(repo)):
+        return "repo must look like owner/name"
+    good = isinstance(many, list) and all(isinstance(r, str) and REPO.fullmatch(r) for r in many)
+    if not good or len(many) > MAX_REPOS or len({r.lower() for r in many}) != len(many):
+        return f"repos must be at most {MAX_REPOS} distinct owner/name"
+    if repo and many:
+        return "give repo or repos, not both"
+    return (many[0], ()) if len(many) == 1 else (repo, tuple(many))
+
+
 def big(path: str) -> bool:
     """Tell whether a POST to `path` may carry inline images, so it gets the 40 MB cap (T2322)."""
     return path == PATH or SEND_PATH.fullmatch(path) is not None or path in SESSION_TURN_PATHS
@@ -94,19 +109,19 @@ def check(raw: bytes) -> NewTask | str:
     if isinstance(body, str):
         return body
     if not {"title"} <= set(body) <= KEYS:
-        return "body must be {repo?, title, body?, images?, files?}"
-    repo, text = body.get("repo", ""), body.get("body", "")
-    if not isinstance(repo, str) or (repo and not REPO.fullmatch(repo)):
-        return "repo must look like owner/name"
+        return "body must be {repos? or repo?, title, body?, images?, files?}"
+    if isinstance(where := _repos(body), str):
+        return where
+    text = body.get("body", "")
     if (title := _title(body["title"])) is None:
         return f"title must be 1..{MAX_TITLE} characters on one line"
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         return f"body must be text of at most {MAX_TEXT} characters"
-    if not notesize.fits(body["title"], text):  # kuhy's 15 KB note cap (T2647)
+    if not notesize.fits(body["title"], manyrepo.with_repos(text, where[1]) if where[1] else text):  # kuhy's 15 KB note cap (T2647)
         return notesize.TOO_BIG
     attached = _attachments(body)
     title, text = titles.retitle(title, text.strip(), MAX_TITLE)  # never an `[Image #1]` title (T2481)
-    return attached if isinstance(attached, str) else NewTask(repo, title, text, *attached)
+    return attached if isinstance(attached, str) else NewTask(where[0], title, text, *attached, repos=where[1])
 
 
 def handle(backend: Backend, raw: bytes, start: Callable[[str, str], Reply]) -> Reply:
@@ -115,7 +130,8 @@ def handle(backend: Backend, raw: bytes, start: Callable[[str, str], Reply]) -> 
     `started` says whether Claude has it. If not (the session shows a dialog, holds a draft) it follows.
 
     A MANUAL WORK REQUIRED task presses nothing: it joins the repo card beside Claude's parts (T2114). A task
-    with no repo is a repo-less note that triage routes; the answer then has no `task` (T2347).
+    with no repo is a repo-less note that triage routes; the answer then has no `task` (T2347). A task for
+    several repos is one card, started like any other (90e6bbdc-0).
     """
     api = getattr(backend, "new_task_service", None)
     if not isinstance(api, NewTaskApi):
