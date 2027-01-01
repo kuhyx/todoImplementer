@@ -13,3 +13,4 @@ htmlcov/
 .astro/
 *.egg-info/
 .coverage.*
+coverage.xml

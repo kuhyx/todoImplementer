@@ -37,8 +37,8 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - nightly: `make -k test web` (every pytest, the app's tests and the page build; the night run calls it: `DOCS-nolimit.md`, "The night run tests the code of each repo")
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27, token spend); `make lint` still runs ruff on demand
-- coverage: n/a: dropped (kuhy, 2026-11-27, token spend)
-- coverage-gaps: n/a: dropped with coverage (kuhy, 2026-11-27)
+- coverage: `.venv/bin/python -m pytest -n 4 --dist worksteal -q --cov=todoimpl --cov-branch --cov-report=xml`
+- coverage-gaps: `coverage-gaps coverage.xml`
 - apk: `make apk` (release APK, one ABI: arm64 for the Pixel, x64 with `ADB_SERIAL=emulator-5554`; the app store builds the published one)
 - gate: `make fast` (private scan, markdown names, web build, existing tests)
 - gate-steps: `scripts/gate_steps.sh` (the same gate as one command per line, each under 60 s: the no-limit runner runs them as separate steps, T2676); `scripts/gate_steps.sh --run` runs them, three side by side
