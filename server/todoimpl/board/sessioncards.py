@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from todoimpl.sessions import api, devices, termsession
 from todoimpl.sessions.started import started
-from todoimpl.term import asking, capped, host, madefiles, needs
+from todoimpl.term import asking, capped, host, madefiles, needs, step
 
 if TYPE_CHECKING:
     from todoimpl.sessions.chain import Chains
@@ -78,6 +78,7 @@ def card(session: Session, found: Live | None, chains: Chains, *, done: bool = F
     place = found.place if found is not None else None
     hosted = place is not None and place.card is not None and termsession.own(place.card)
     continued = chains.continued_by(session.id)
+    at = step.of(session.path) if what == "working" else None
     return {
         "id": session.id,
         "title": chains.title(session.id) or session.title or session.id,
@@ -98,7 +99,7 @@ def card(session: Session, found: Live | None, chains: Chains, *, done: bool = F
         "open_reason": termsession.open_reason(found, session.path),
         "device": (away := devices.of(session.path)),
         "file": madefiles.newest(session.path) if away is None else None,
-    }
+    } | ({"step": at} if at is not None else {})
 
 
 def cards() -> list[dict[str, Any]]:

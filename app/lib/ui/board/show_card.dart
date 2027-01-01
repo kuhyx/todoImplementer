@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/ui/board/card_sheet.dart';
+import 'package:todo_implementer/ui/board/card_top.dart';
 import 'package:todo_implementer/ui/click_place.dart';
 
 /// Shows [sheet]; [still] is without the slide, a quarter of the second a
@@ -21,6 +22,7 @@ Future<void> showCard(
   // the session (kuhy, 2026-12-16)
   useSafeArea: true,
   constraints: const BoxConstraints(),
-  showDragHandle: true,
-  builder: (_) => ClickPlace.open(sheet.card.name, child: sheet),
+  showDragHandle: false, // the theme draws one, CardTop draws its own
+  builder: (_) =>
+      ClickPlace.open(sheet.card.name, child: CardTop(child: sheet)),
 );

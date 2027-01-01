@@ -18,20 +18,20 @@ from todoimpl.board.card import Context
 from todoimpl.board.diff import worktree_diff
 from todoimpl.board.outrank import backlog, mark
 from todoimpl.board.state import load, load_runs, run_dir
-from todoimpl.board.types import Credits, Limit
-from todoimpl.credits import marks, route
+from todoimpl.board.status import TERM
+from todoimpl.credits import marks
 from todoimpl.http.backend import ERROR_CODES, BackendError
 from todoimpl.lessons import LessonError, approve, draft_lesson, latest_lesson, run_skills
 from todoimpl.repotask.files import overlay as ticks_overlay
 from todoimpl.runner import modelswitch, prepin
 from todoimpl.runner.scheduler import RunnerError
 from todoimpl.stall.scan import card_activity
+from todoimpl.term import step
 from todoimpl.todo_mcp.model import TodoError, upstream_text
 from todoimpl.umbrella.view import overlay_for
-from todoimpl.usage import hold, limit_state
 from todoimpl.usage.interventions import record
 
-from . import dropping, livefeed, notes, opens, permission, priorities, shots, tracking
+from . import dropping, limitview, livefeed, notes, opens, permission, priorities, shots, tracking
 from .settings import credits_fallback as _credits_fallback
 from .settings import run_override as _run_override
 from .shorttitles import ShortTitles
@@ -105,20 +105,12 @@ class ServiceBackend:
 
     def _context(self) -> Context:
         now = self._clock()
-        state = limit_state(self.root)  # read first: a fast probe must not change this response mid-build
-        active = state.active(now)
+        limit = limitview.read(self.root, now)  # first: a fast probe must not change this response mid-build
         if self.limit_probe is not None:
             self.limit_probe.refresh_if_due()  # a page load re-checks a held limit in the background
         return Context(
             live=frozenset(self.scheduler.running()),
-            limit=Limit(
-                active,
-                state.until if active else None,
-                Credits(**route.view(self.root, now)),
-                hold.level(self.root, now),
-                hold.used(self.root, now),
-                hold.allowance(self.root, now),
-            ),
+            limit=limit,
             now=now,
             repo_missing=self._repo_missing,
             activity=partial(card_activity, self.root),
@@ -126,6 +118,7 @@ class ServiceBackend:
             effort=partial(effortpick.read_card, self.root),
             usual=runoverride.read(now),
             short=self.short_titles.of,
+            step=lambda run: step.of((run.extra.get(TERM) or {}).get("transcript")),
             creating=self.triage_service.busy() if self.triage_service is not None else frozenset(),
         )
 

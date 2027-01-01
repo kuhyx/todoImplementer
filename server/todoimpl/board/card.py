@@ -62,6 +62,7 @@ class Context:
     effort: Callable[[str], str | None] = lambda _id: None  # the effort picked before Start (b5c887e4-0)
     short: Short | None = None  # a text's short title (service/shorttitles.py, 1de3f57c-0)
     usual: runoverride.Override = runoverride.OFF  # kuhy's temporary default for every card (4789e9db-0)
+    step: Callable[[RunState], dict[str, Any] | None] = lambda _run: None  # its session's step (d169c86d-0)
     creating: frozenset[str] = frozenset()  # cards the triage service is making a repo for (T2529)
 
 
@@ -98,6 +99,14 @@ def current_line(  # noqa: PLR0911 - one return per status
         Status.DONE: "done",
         Status.DONE_MANUALLY: "done manually",
     }[status]
+
+
+def step_of(status: Status, run: RunState | None, current: str, ctx: Context) -> dict[str, Any] | None:
+    """Return the line of a card in Running: its session's step, else what the card does (d169c86d-0)."""
+    if run is None or column(status) != Column.RUNNING:
+        return None
+    at_work = status == Status.WORKING and run.stage == TERM_STAGE and term_kind(run) == "working"
+    return (ctx.step(run) if at_work else None) or {"text": current}
 
 
 def _finished(run: RunState) -> str:
@@ -241,6 +250,8 @@ def build_card(task: TaskLike, run: RunState | None, ctx: Context) -> dict[str, 
         "actions": [a.to_dict() for a in buttons],
         "auto": TOKENOPT if run is not None and is_tokenopt_run(run) else None,
     }
+    if (step := step_of(status, run, card["current"], ctx)) is not None:
+        card["step"] = step
     if status == Status.YOURS and kuhys(task.title, getattr(task, "parts", ())):
         card["current"] = manual_ask(task)  # what kuhy must do, never "no repo" on a card that has one
     if (label := getattr(task, "triage", None)) is not None:

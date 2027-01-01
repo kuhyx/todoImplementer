@@ -80,10 +80,12 @@ void main() {
   test('no page draws a loader of its own', () {
     // usage_gauges.dart draws a gauge: how much of the plan is used.
     // chart_view.dart ranks shares of the largest value, not a load.
+    // step_line.dart shows how far a session's plan is, not a load.
     const allowed = {
       'load_progress.dart',
       'usage_gauges.dart',
       'chart_view.dart',
+      'step_line.dart',
     };
     final bare = [
       for (final f in Directory('lib').listSync(recursive: true))

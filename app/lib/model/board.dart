@@ -49,6 +49,7 @@ class TaskCard {
     this.yourSteps,
     this.short,
     this.repos = const [],
+    this.step,
   });
 
   /// Parses a card.
@@ -72,6 +73,7 @@ class TaskCard {
       route: strOr(j, 'route'),
       updated: intOr(j, 'updated'),
       started: startedOf(j),
+      step: stepOf(j),
       cheap: flag(tier, 'cheap'),
       free: flag(tier, 'free'),
       escalated: flag(tier, 'escalated'),
@@ -156,6 +158,9 @@ class TaskCard {
   /// before a run. Its place in Running.
   final double? started;
 
+  /// The step it is on; null outside Running.
+  final CardStep? step;
+
   /// Sonnet manager.
   final bool cheap;
 
@@ -223,6 +228,7 @@ class BoardSession {
     this.resumeCommand = '',
     this.model,
     this.sendReason,
+    this.step,
   });
 
   /// Parses one `sessions` entry.
@@ -243,6 +249,7 @@ class BoardSession {
     resumeCommand: str(j, 'resume_command'),
     model: strOr(j, 'model'),
     sendReason: strOr(j, 'send_reason'),
+    step: stepOf(j),
   );
 
   /// The session id (its transcript's uuid).
@@ -293,6 +300,9 @@ class BoardSession {
 
   /// The model of its last reply.
   final String? model;
+
+  /// The step it is on; null outside Running.
+  final CardStep? step;
 
   /// Why Send cannot act now; null when it can.
   final String? sendReason;

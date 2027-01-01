@@ -148,6 +148,12 @@
       "properties": {"cheap": {"type": "boolean"}, "free": {"type": "boolean"}, "escalated": {"type": "boolean"}},
       "required": ["cheap", "free", "escalated"], "additionalProperties": false
     },
+    "step": {
+      "type": "object",
+      "description": "What a card in Running does: step `n` of `of` in its session's plan, else its last action.",
+      "properties": {"n": {"type": "integer", "minimum": 1}, "of": {"type": "integer", "minimum": 1}, "text": {"type": "string", "minLength": 1}},
+      "required": ["text"], "dependentRequired": {"n": ["of"], "of": ["n"]}, "additionalProperties": false
+    },
     "task_card": {
       "type": "object",
       "description": "One board card; also the head of the task detail.",
@@ -164,6 +170,7 @@
         "status": {"$ref": "#/$defs/status"},
         "column": {"$ref": "#/$defs/column"},
         "current": {"type": "string", "description": "One line on what it does or waits on, e.g. 'review round 2/5'."},
+        "step": {"$ref": "#/$defs/step", "description": "Only in Running."},
         "needs": {"$ref": "#/$defs/needs"},
         "partial": {"$ref": "#/$defs/partial"},
         "cost_usd": {"$ref": "#/$defs/usd"},

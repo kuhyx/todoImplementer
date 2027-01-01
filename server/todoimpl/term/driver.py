@@ -22,7 +22,7 @@ from todoimpl.errors import close as errors_close
 from todoimpl.newtask import images
 from todoimpl.runner import manytrees, worktree
 
-from . import appstore, capped, creditrepl, cutover, held, host, runon
+from . import appstore, capped, creditrepl, cutover, held, host, runon, step
 from . import parts as term_parts
 
 if TYPE_CHECKING:
@@ -69,7 +69,7 @@ def system(
     A card that holds tickets gets the command that closes them (`errors/close.py`): the board no longer closes
     a finished ticket or marks its error shipped. A session whose `cwd` holds one of kuhy's Android apps is told
     how to put its build on his app store (`term/appstore.py`). A task over several repos gets the list of its
-    `trees` (90e6bbdc-0).
+    `trees` (90e6bbdc-0). Each is told to name the step it is on, for its card (`term/step.py`, d169c86d-0).
     """
     parts = [manytrees.told(trees, run_dir.name)] if trees else []
     if errors_close.has_tickets([item.body, *(p.body for p in item.parts)]):
@@ -77,6 +77,7 @@ def system(
     if cwd is not None:
         parts.append(appstore.hint(cwd) or "")
     parts += [appstore.hint(tree.path) or "" for tree in trees if not tree.error]
+    parts.append(step.TOLD)
     return "\n\n".join(p for p in parts if p)
 
 

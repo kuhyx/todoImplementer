@@ -69,7 +69,8 @@ def test_a_working_card_resumes_its_own_session_with_continue(tmp_path: Path, st
     ctx, seen = _ctx(tmp_path, run_dir)
     term_driver.TermDriver(ctx, st, _item()).run()
     assert len(started) == 1
-    assert started[0][1].startswith(f"claude --resume {SID} ")
+    assert started[0][1].startswith("claude --append-system-prompt ")
+    assert f" --resume {SID} " in started[0][1]
     assert started[0][1].endswith("continue'")
     saved = store.load(run_dir)
     assert saved is not None

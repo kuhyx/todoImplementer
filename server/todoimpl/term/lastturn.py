@@ -76,15 +76,20 @@ def _text(content: object) -> str:
 
 def _prompt(rec: dict[str, Any]) -> bool:
     """Say whether a record is a typed prompt: user text, not meta, a tool result or a command."""
+    return bool(typed(rec))
+
+
+def typed(rec: dict[str, Any]) -> str:
+    """Return the text of a typed prompt, "" for any other record."""
     if rec.get("type") != "user" or rec.get("isMeta") or rec.get("isSidechain"):
-        return False
+        return ""
     content = (rec.get("message") or {}).get("content")
     if isinstance(content, list) and any(
         isinstance(b, dict) and b.get("type") == "tool_result" for b in content
     ):
-        return False
+        return ""
     text = _text(content).lstrip()
-    return bool(text) and not text.startswith(("<command-", "<local-command", NOTICE))
+    return "" if text.startswith(("<command-", "<local-command", NOTICE)) else text
 
 
 def _woken(rec: dict[str, Any]) -> bool:

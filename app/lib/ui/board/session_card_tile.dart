@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:todo_implementer/model/board.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/file_buttons.dart';
+import 'package:todo_implementer/ui/board/step_line.dart';
 import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/sessions/device_glyph.dart';
 import 'package:todo_implementer/ui/shade.dart';
@@ -89,6 +90,7 @@ class SessionCardTile extends StatelessWidget {
         sessionKindName(session.kind),
         session.name,
         session.current,
+        if (session.step case final step?) stepWords(step),
         session.device ?? session.terminal ?? 'not running',
       ].where((t) => t.isNotEmpty).join('. '),
       excludeSemantics: true,
@@ -104,7 +106,7 @@ class SessionCardTile extends StatelessWidget {
                 session.name.isEmpty
                     ? session.id.substring(0, 8)
                     : session.name,
-                maxLines: asks ? 2 : 4,
+                maxLines: asks || session.step != null ? 2 : 4,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: context.shade(AppPalette.textOnDark),
@@ -128,7 +130,7 @@ class SessionCardTile extends StatelessWidget {
                   ),
                 ),
               ),
-            if (session.project.isNotEmpty)
+            if (session.step == null && session.project.isNotEmpty)
               Text(
                 session.project,
                 maxLines: 2,
@@ -138,6 +140,7 @@ class SessionCardTile extends StatelessWidget {
                   fontSize: AppTextSize.caption,
                 ),
               ),
+            if (session.step case final step?) StepLine(step),
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
@@ -162,7 +165,7 @@ class SessionCardTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                const Spacer(),
+                TileRepo(session.step == null ? '' : session.project),
                 if (fileButtons != null)
                   if (done == null)
                     fileButtons

@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+SYSTEM = '--append-system-prompt "$(<{})"'  # the board's lines, out of his transcript
+
+
 class Tmux:
     """A fake tmux: who started, typed into or killed which card."""
 
@@ -79,7 +82,7 @@ def test_start_opens_a_session_with_the_note_and_send_types_into_it(world: Env, 
         assert card == CARD
         assert st.worktree is not None
         assert cwd == world.root / CARD / "wt" or str(cwd) == st.worktree
-        assert line == f'claude "$(<{world.root / CARD / host.PROMPT})"'
+        assert line == f'claude --append-system-prompt "$(<{world.root / CARD / driver.SYSTEM})" "$(<{world.root / CARD / host.PROMPT})"'
         prompt = (world.root / CARD / host.PROMPT).read_text(encoding="utf-8")
         assert prompt.startswith("Add hello file\n\nMake it say hi")
         assert compute(task(), st, live=False, limit_until=None) == Status.WORKING  # not read yet
@@ -119,7 +122,7 @@ def test_the_watch_reads_finished_and_needs_and_send_resumes_an_ended_session(wo
         watch.refresh(world.root, CARD, time.time(), lambda _c, _e: None)
         assert compute(task(), state(world), live=False, limit_until=None) == Status.FINISHED
         sched.send(CARD, "go on")
-        assert tmux.started[-1][2] == "claude --resume s1 'go on'"
+        assert tmux.started[-1][2] == f"claude {SYSTEM.format(world.root / CARD / driver.SYSTEM)} --resume s1 'go on'"
     finally:
         sched.close()
 
@@ -170,7 +173,7 @@ def test_b5c887e4_an_effort_pick_types_slash_effort_and_a_restart_runs_at_it(
         assert effortpick.read(world.root / CARD) == "max"
         sched.start(CARD)
         wait(lambda: state(world).stage == driver.STAGE)
-        assert tmux.started[0][2] == f'claude --effort max "$(<{world.root / CARD / host.PROMPT})"'
+        assert tmux.started[0][2] == f'claude --effort max --append-system-prompt "$(<{world.root / CARD / driver.SYSTEM})" "$(<{world.root / CARD / host.PROMPT})"'
         assert state(world).extra[effortpick.PIN] == "max"
         _session(world.root / CARD, _settled("Hi"))  # its SessionStart hook ran
         sched.set_effort(CARD, "low")
@@ -215,7 +218,7 @@ def test_a_model_pick_before_the_first_hook_starts_the_session_again_on_it(world
         assert tmux.typed == []
         assert tmux.killed == [CARD]
         assert len(tmux.started) == 2
-        assert tmux.started[-1][2] == f'claude --model claude-opus-5-6 "$(<{world.root / CARD / host.PROMPT})"'
+        assert tmux.started[-1][2] == f'claude --model claude-opus-5-6 --append-system-prompt "$(<{world.root / CARD / driver.SYSTEM})" "$(<{world.root / CARD / host.PROMPT})"'
         assert state(world).extra["model_pin"] == "claude-opus-5-6"
     finally:
         sched.close()

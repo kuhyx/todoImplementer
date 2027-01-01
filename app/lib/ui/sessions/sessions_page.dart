@@ -19,6 +19,7 @@ import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/sync/load_steps.dart';
 import 'package:todo_implementer/sync/page_address.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
+import 'package:todo_implementer/ui/board/card_top.dart';
 import 'package:todo_implementer/ui/board/first_picture.dart';
 import 'package:todo_implementer/ui/click_place.dart';
 import 'package:todo_implementer/ui/load_progress.dart';
@@ -206,29 +207,31 @@ class _SessionsPageState extends State<SessionsPage> {
 
   void _open(Session s) => showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // the theme draws one, CardTop draws its own
     routeSettings: RouteSettings(name: sessionAddress(s.id)),
     isScrollControlled: true,
     // full screen, not Material 3's 640 dp wide sheet: all the room goes to
     // the session (kuhy, 2026-12-16)
     useSafeArea: true,
     constraints: const BoxConstraints(),
-    showDragHandle: true,
     builder: (sheet) => ClickPlace.open(
       s.shownTitle,
-      child: SessionSheet(
-        key: ValueKey('sheet-${s.id}'),
-        session: s,
-        lists: _list,
-        perform: _perform,
-        call: _call,
-        read: widget.relay.send,
-        queued: widget.queued,
-        onOpen: (id) {
-          final next = _list.value?.sessions.where((x) => x.id == id);
-          if (next == null || next.isEmpty) return;
-          Navigator.of(sheet).pop();
-          _open(next.first);
-        },
+      child: CardTop(
+        child: SessionSheet(
+          key: ValueKey('sheet-${s.id}'),
+          session: s,
+          lists: _list,
+          perform: _perform,
+          call: _call,
+          read: widget.relay.send,
+          queued: widget.queued,
+          onOpen: (id) {
+            final next = _list.value?.sessions.where((x) => x.id == id);
+            if (next == null || next.isEmpty) return;
+            Navigator.of(sheet).pop();
+            _open(next.first);
+          },
+        ),
       ),
     ),
   );

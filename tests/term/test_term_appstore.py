@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from todoimpl.term import appstore, driver
+from todoimpl.term import appstore, driver, step
 
 
 def _app(root: Path, package: str = "com.kuhy.demo", gradle: str = "build.gradle.kts") -> Path:
@@ -69,4 +69,4 @@ def test_the_paragraph_goes_to_the_system_prompt_not_his_prompt(tmp_path: Path, 
     worktree = _app(tmp_path / "wt")
     assert driver.prompt(Item()) == "Fix the app\n\nThe button is wrong"  # type: ignore[arg-type]
     assert driver.system(Item(), run_dir, worktree).startswith("kuhy's app store:")  # type: ignore[arg-type]
-    assert driver.system(Item(), run_dir, run_dir) == ""  # type: ignore[arg-type]
+    assert driver.system(Item(), run_dir, run_dir) == step.TOLD  # type: ignore[arg-type]

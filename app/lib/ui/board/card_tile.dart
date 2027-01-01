@@ -10,6 +10,7 @@ import 'package:todo_implementer/model/board_view.dart';
 import 'package:todo_implementer/sync/board_relay.dart';
 import 'package:todo_implementer/ui/board/file_buttons.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart';
+import 'package:todo_implementer/ui/board/step_line.dart';
 import 'package:todo_implementer/ui/board/tile_age.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -32,6 +33,8 @@ class CardTile extends StatelessWidget {
     final color = context.shade(statusColor(card.status));
     final needs = card.needs;
     final line = cardLine(card);
+    // a card named as its repo may have these words in its line already
+    final step = line.endsWith(card.step?.text ?? '') ? null : card.step;
     final file = MadeFile.ofCard(relay, card);
     return Semantics(
       button: true,
@@ -39,6 +42,7 @@ class CardTile extends StatelessWidget {
         card.name,
         if (line.isNotEmpty && line != card.current) line,
         card.current,
+        if (step != null && step.text != card.current) stepWords(step),
         if (card.openNotes > 1) '${card.openNotes} notes',
         ?needs?.text,
         if (card.suggested) SuggestedMark.word,
@@ -58,7 +62,7 @@ class CardTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       card.name,
-                      maxLines: 4,
+                      maxLines: step == null ? 4 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: context.shade(AppPalette.textOnDark),
@@ -80,7 +84,7 @@ class CardTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (line.isNotEmpty)
+            if (step == null && line.isNotEmpty)
               Text(
                 line,
                 key: const Key('card-line'),
@@ -91,8 +95,14 @@ class CardTile extends StatelessWidget {
                   fontSize: AppTextSize.caption,
                 ),
               ),
+            if (step != null) StepLine(step),
             const SizedBox(height: AppSpacing.xs),
-            _Badges(card: card, color: context.shade(color), file: file),
+            _Badges(
+              card: card,
+              color: context.shade(color),
+              file: file,
+              line: step == null ? '' : line,
+            ),
           ],
         ),
       ),
@@ -120,10 +130,18 @@ IconData cardStatusIcon(String status) => switch (status) {
 
 /// The session tile's bottom row: the status glyph, then the terminal glyph.
 class _Badges extends StatelessWidget {
-  const new({required this.card, required this.color, this.file});
+  const new({
+    required this.card,
+    required this.color,
+    required this.line,
+    this.file,
+  });
 
   final TaskCard card;
   final Color color;
+
+  /// The repo of a card with a step: the step has its line.
+  final String line;
   final MadeFile? file;
 
   @override
@@ -174,7 +192,7 @@ class _Badges extends StatelessWidget {
             ),
           ),
         ],
-        const Spacer(),
+        TileRepo(line),
         if (file case final file?) FileButtons(file: file, small: true),
         TileAge(card.updated),
         Icon(

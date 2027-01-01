@@ -8,6 +8,20 @@ import 'package:todo_implementer/model/json.dart';
 /// The Backlog card a Start would jump (`priority.schema.json#/$defs/waits`).
 typedef Waits = ({String id, String title, String priority});
 
+/// What a card in Running does now (`common.schema.json#/$defs/step`): step
+/// `n` of the `of` steps of its plan, or its last action alone.
+typedef CardStep = ({int? n, int? of, String text});
+
+/// The `step` of a card or session; null when it does not run.
+CardStep? stepOf(Json j) => switch (objOr(j, 'step')) {
+  final s? => (n: intOr(s, 'n'), of: intOr(s, 'of'), text: str(s, 'text')),
+  null => null,
+};
+
+/// The words of a step: `3/7 running tests`.
+String stepWords(CardStep s) =>
+    s.of == null ? s.text : '${s.n}/${s.of} ${s.text}';
+
 /// A button the card offers (`common.schema.json#/$defs/action`).
 @immutable
 class CardAction {
