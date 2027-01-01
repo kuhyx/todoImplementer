@@ -90,9 +90,11 @@ def script_steps(monkeypatch: pytest.MonkeyPatch, outcomes: dict[str, int | None
         env: Mapping[str, str] | None = None,
         limit: float = steps.LIMIT,
         keep: int = steps.TAIL_LINES,
+        *,
+        lists: bool = False,
     ) -> steps.Step:
         if name in outcomes:
             return steps.Step(name, command, outcomes[name], "scripted", 0.0)
-        return real(name, command, cwd, env, limit, keep)
+        return real(name, command, cwd, env, limit, keep, lists=lists)
 
     monkeypatch.setattr(steps, "run", fake)

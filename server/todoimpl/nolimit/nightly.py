@@ -78,6 +78,10 @@ def _missed(repo: repos.Repo, done: steps.Step, now: float) -> str:
         log.warning("night run %s: %s stopped at the session's time cap after %g s, not tested: %s",
                     repo.name, done.name, done.seconds, done.command)  # fmt: skip
         return CUT
+    if done.stopped:
+        log.warning("night run %s: %s was stopped from outside (exit %s), not tested: %s",
+                    repo.name, done.name, done.exit_code, done.command)  # fmt: skip
+        return CUT
     tickets.red(repo, done, now)
     return RED
 

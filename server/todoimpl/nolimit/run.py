@@ -73,7 +73,10 @@ class Visit:
         """Run one step unless a route opened, filing nothing."""
         if not self.still():
             raise EndedError(status.STOPPED)
-        return steps.run(name, command, tree.path, keep=keep)
+        done = steps.run(name, command, tree.path, keep=keep, lists=name == GATE_STEPS)
+        if done.stopped:  # a deploy's SIGTERM, or no build slot: not the repo's fault, the next visit tries again
+            raise EndedError(status.STOPPED)
+        return done
 
     def _lister(self, tree: Tree) -> tuple[str, Callable[[list[str]], list[str]]] | None:
         """Return the command that lists the gate's steps and how its lines become commands, or None.

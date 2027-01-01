@@ -90,3 +90,18 @@ def test_1a1eba56_a_step_finds_local_bin_tools_without_them_on_the_callers_path(
     assert steps.step_env({"PATH": "/x"})["PATH"] == "/x"  # a caller's PATH still wins
     done = steps.run("path", "echo $PATH", world.tmp)
     assert f"{home}/.local/bin" in done.tail.split(":")
+
+
+def test_d52a30df_a_listers_queue_note_is_never_one_of_its_commands(world: Env) -> None:
+    # live 2027-01-01: "waiting for build lock held by x (flutter test)" ran as dufs-cloud's gate step, exit 2
+    lister = "echo 'waiting for build lock held by x (flutter test)' >&2; echo 'true --one'; echo \"echo 'two  2'\""
+    assert steps.run("gate-steps", lister, world.tmp, lists=True).tail == "true --one\necho 'two  2'"
+    red = steps.run("gate-steps", "echo why >&2; exit 3", world.tmp, lists=True)
+    assert (red.exit_code, "why" in red.tail) == (3, True)
+
+
+def test_d52a30df_a_step_ended_from_outside_or_without_a_build_slot_says_nothing_about_the_repo(world: Env) -> None:
+    assert steps.run("gate", "exit 75", world.tmp).stopped
+    assert steps.Step("gate", "x", -15, "", 1.0).stopped
+    assert not steps.run("gate", "exit 1", world.tmp).stopped
+    assert not steps.Step("gate", "x", None, "", 60.0).stopped

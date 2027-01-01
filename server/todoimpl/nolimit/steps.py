@@ -40,6 +40,9 @@ TIMEOUT_EXITS = (124, 137)  # `timeout`'s own exit when it cut the command (TERM
 TAIL_LINES = 40
 CAP_SAID = "TIME CAP: this capped.sh job was killed at "  # capped.sh's last words (time_cap_ladder), 6 lines
 CAP_LINES = 10
+NO_SLOT = 75  # the build queue's "no slot now, try again" (EX_TEMPFAIL)
+STOPPED = (-15, NO_SLOT)  # SIGTERM from outside (a deploy, a stopped unit): no test said anything
+LISTED = "== the lister's own lines =="  # between its stderr (the queue's "waiting for build lock") and its stdout
 # pytest's summary, vitest's file line, make's own word on the target that failed
 NAMES = re.compile(r"FAILED \S|ERROR \S+\.py\b|\s*FAIL\s+\S|make(\[\d+\])?: \*\*\* ")
 NAMED_LINES = 40
@@ -72,6 +75,11 @@ class Step:
         return self.exit_code == 0
 
     @property
+    def stopped(self) -> bool:
+        """Say whether something outside the repo ended the step: it says nothing about the repo."""
+        return self.exit_code in STOPPED
+
+    @property
     def slow(self) -> bool:
         """Say whether the step was cut."""
         return self.exit_code is None
@@ -87,6 +95,11 @@ def wrapped(command: str, limit: float) -> str:
     return f"timeout -k {KILL_AFTER} {limit:g} bash -c {shlex.quote(command)}"
 
 
+def listing(command: str) -> str:
+    """Return the lister with its stdout last, under `LISTED`: a step's log holds stdout and stderr as one."""
+    return f"listed=$({command}\n); code=$?; echo {shlex.quote(LISTED)}; printf '%s\\n' \"$listed\"; exit $code"
+
+
 def run(  # noqa: PLR0913 - one step's knobs
     name: str,
     command: str,
@@ -94,17 +107,25 @@ def run(  # noqa: PLR0913 - one step's knobs
     env: Mapping[str, str] | None = None,
     limit: float = LIMIT,
     keep: int = TAIL_LINES,
+    *,
+    lists: bool = False,
 ) -> Step:
-    """Run `command` in `cwd` and return its step (the last `keep` lines); a cut or outlived run is slow."""
+    """Run `command` in `cwd` and return its step (the last `keep` lines); a cut or outlived run is slow.
+
+    `lists`: the command prints commands. A green one's tail is its stdout alone, so a note of the build queue
+    is never run as a command (dufs-cloud d52a30df, 2027-01-01).
+    """
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
         began = time.monotonic()
-        code = run_capped(wrapped(command, limit), cwd, limit + BACKSTOP, out, step_env(env))
+        code = run_capped(wrapped(listing(command) if lists else command, limit), cwd, limit + BACKSTOP, out, step_env(env))
         seconds = time.monotonic() - began
         out.seek(0)
         lines = out.read().splitlines()
     capped = cap_cut(code, lines)
     if capped or (code in TIMEOUT_EXITS and seconds >= limit - 1):
         code = None
+    if lists and code == 0 and LISTED in lines:
+        lines = lines[lines.index(LISTED) + 1 :]
     named = "\n".join([line for line in lines[:-keep] if NAMES.match(line)][-NAMED_LINES:])
     return Step(name, command, code, "\n".join(lines[-keep:]).strip(), round(seconds, 1), capped, named)
 
