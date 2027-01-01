@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from todoimpl.tokens.audit.model import Turn
 
-__all__ = ["NO_TOOL", "PROMPT_CHARS", "FileFacts", "walk_file"]
+__all__ = ["NO_TOOL", "PROMPT_CHARS", "FileFacts", "walk_file", "walk_or_gone"]
 
 NO_TOOL = "(no tool)"
 AGENT_TOOLS = frozenset({"Agent", "Task"})
@@ -221,3 +221,11 @@ def walk_file(path: Path, root: Path) -> FileFacts:
             if rec is not None:
                 walker.record(rec)
     return walker.finish()
+
+
+def walk_or_gone(path: Path, root: Path) -> FileFacts | None:
+    """:func:`walk_file`, or None for a file that was deleted after it was listed."""
+    try:
+        return walk_file(path, root)
+    except FileNotFoundError:
+        return None

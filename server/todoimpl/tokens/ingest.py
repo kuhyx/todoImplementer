@@ -14,7 +14,10 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
+from itertools import batched, repeat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,11 +37,23 @@ from todoimpl.tokens.audit import discover, history
 
 if TYPE_CHECKING:
     import sqlite3
+    from collections.abc import Generator
+
+    from todoimpl.tokens.walk import FileFacts
+
+    Changed = tuple[Path, tuple[int, float]]
 
 ROOT = Path.home() / ".claude" / "projects"
 DEFAULT_BUDGET = 40.0
+# A longer pass holds a build slot past the board's 60 s (b756a362). The disk gives the many small pieces of cold
+# transcripts at 100 MB/s, so no code re-reads all of them in one minute: a big backlog takes a few passes.
+MAX_BUDGET = 45.0
 # Files per commit: a pass that is killed (systemd's start timeout) loses at most this many.
 BATCH_FILES = 200
+# From this many changed files on, a pool reads them; fewer are not worth its start.
+POOL_MIN_FILES = 100
+POOL_WORKERS = 6
+POOL_CHUNK = 8
 EXIT_PENDING = 75  # EX_TEMPFAIL: run again to continue
 
 
@@ -51,7 +66,7 @@ class Outcome:
     complete: bool
 
 
-def _changed(conn: sqlite3.Connection, root: Path) -> list[tuple[Path, tuple[int, float]]]:
+def _changed(conn: sqlite3.Connection, root: Path) -> list[Changed]:
     """Transcripts whose size or mtime differ from what the store last saw."""
     seen = {path: (size, mtime) for path, size, mtime in conn.execute("SELECT path, size, mtime FROM files")}
     out = []
@@ -67,6 +82,24 @@ def _changed(conn: sqlite3.Connection, root: Path) -> list[tuple[Path, tuple[int
     # Oldest first: a backfill lands history in order, and a live session
     # (newest mtime) is re-read last, closest to the pass's end.
     return sorted(out, key=lambda item: item[1][1])
+
+
+def _read(todo: list[Changed], root: Path) -> Generator[tuple[Changed, FileFacts | None]]:
+    """Each changed file with what it holds, in order (None: it is gone); a backlog is read by a few processes.
+
+    One process needed 140 s for a re-read of 8719 files and held a build slot all that time (b756a362). The pool
+    gets one batch at a time, so a pass that is out of time drops little work and the results never pile up.
+    """
+    if len(todo) < POOL_MIN_FILES:
+        for item in todo:
+            yield item, walk.walk_or_gone(item[0], root)
+        return
+    with ProcessPoolExecutor(max_workers=POOL_WORKERS) as pool:
+        for batch in batched(todo, BATCH_FILES, strict=False):
+            paths = [path for path, _ in batch]
+            yield from zip(
+                batch, pool.map(walk.walk_or_gone, paths, repeat(root), chunksize=POOL_CHUNK), strict=True
+            )
 
 
 def _settle(conn: sqlite3.Connection, mains: set[str]) -> None:
@@ -93,21 +126,20 @@ def run(
         mains: set[str] = set()
         pending: set[str] = set()
         parsed = gone = 0
-        for path, stat in todo:
-            if parsed and time.monotonic() > deadline:
-                break
-            try:
-                facts = walk.walk_file(path, root)
-            except FileNotFoundError:  # deleted between the listing and the read
-                gone += 1
-                continue
-            store.write(conn, facts, str(path), stat)
-            pending.add(facts.parent_session or facts.key)
-            parsed += 1
-            if parsed % BATCH_FILES == 0:
-                _settle(conn, pending)
-                mains |= pending
-                pending.clear()
+        with closing(_read(todo, root)) as files:
+            for (path, stat), facts in files:
+                if facts is None:
+                    gone += 1
+                    continue
+                store.write(conn, facts, str(path), stat)
+                pending.add(facts.parent_session or facts.key)
+                parsed += 1
+                if parsed % BATCH_FILES == 0:
+                    _settle(conn, pending)
+                    mains |= pending
+                    pending.clear()
+                if time.monotonic() > deadline:
+                    break
         _settle(conn, pending)
         mains |= pending
         complete = parsed + gone == len(todo)
@@ -136,10 +168,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--db", type=Path, default=None)
     parser.add_argument("--report-dir", type=Path, default=history.REPORT_DIR)
-    parser.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
+    parser.add_argument(
+        "--budget",
+        type=float,
+        default=DEFAULT_BUDGET,
+        help=f"seconds to read for, {MAX_BUDGET:.0f} at most: run it again while it exits {EXIT_PENDING}",
+    )
     args = parser.parse_args(argv)
     started = time.monotonic()
-    outcome = run(args.root, args.db, args.report_dir, args.budget)
+    outcome = run(args.root, args.db, args.report_dir, min(args.budget, MAX_BUDGET))
     sys.stderr.write(
         f"todoimpl.tokens: parsed {outcome.parsed} files, refreshed "
         f"{outcome.finalized} sessions in {time.monotonic() - started:.1f}s"

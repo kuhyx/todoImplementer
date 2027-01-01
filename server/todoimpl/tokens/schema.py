@@ -19,6 +19,8 @@ from pathlib import Path
 DEFAULT_DB = Path.home() / "data" / "token-dashboard" / "tokens.sqlite"
 ENV_DB = "TODOIMPL_TOKENS_DB"
 VERSION = "3"
+# The store is over 1 GB; with SQLite's own 2 MB of cache each replaced row read its pages from the disk again.
+WRITE_CACHE_KB = 256 * 1024
 
 _RAW = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS sessions(
     agent_type TEXT, description TEXT, spawn_tool_use_id TEXT,
     parent_agent_id TEXT, agent_model TEXT, first_ts REAL, last_ts REAL,
     final_tag TEXT);
+CREATE INDEX IF NOT EXISTS sessions_main ON sessions(main_key);
 CREATE TABLE IF NOT EXISTS turns(
     key TEXT, main_key TEXT, is_sub INT, cwd TEXT, ts REAL, day TEXT,
     model TEXT, usd REAL, context INT, prompt_idx INT, input INT,
@@ -194,6 +197,7 @@ def connect(path: Path, *, readonly: bool = False) -> sqlite3.Connection:
         conn.close()
         raise
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute(f"PRAGMA cache_size=-{WRITE_CACHE_KB}")
     conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema', ?)", (VERSION,))
     conn.commit()
     return conn

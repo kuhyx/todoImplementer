@@ -164,6 +164,65 @@ def test_finalize_finds_a_sessions_turns_by_index(
     assert "turns_main" in plan[0][3]
 
 
+def test_finalize_finds_a_sessions_files_by_index(
+    tmp_path: Path, db: Callable[[], sqlite3.Connection]
+) -> None:
+    """b756a362: a re-read of 4951 sessions looked through all 21000 rows for each one."""
+    _tree(tmp_path / "projects")
+    _run(tmp_path)
+    plan = db().execute("EXPLAIN QUERY PLAN SELECT cwd FROM sessions WHERE main_key = 's1'").fetchall()
+    assert "sessions_main" in plan[0][3]
+
+
+def test_a_backlog_read_by_the_pool_gives_the_same_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _tree(tmp_path / "projects")
+    listed = ingest._changed
+
+    def one_is_gone(conn: sqlite3.Connection, root: Path) -> list[object]:
+        return [*listed(conn, root), (root / "proj" / "gone.jsonl", (1, 1.0))]
+
+    monkeypatch.setattr(ingest, "_changed", one_is_gone)
+    stores = []
+    for name, least in (("serial", 100), ("pool", 1)):
+        monkeypatch.setattr(ingest, "POOL_MIN_FILES", least)
+        monkeypatch.setattr(ingest, "BATCH_FILES", 2)
+        out = ingest.run(tmp_path / "projects", tmp_path / f"{name}.sqlite", tmp_path / "report", 30.0)
+        assert (out.parsed, out.complete) == (3, True)
+        conn = sqlite3.connect(tmp_path / f"{name}.sqlite")
+        stores.append([
+            conn.execute(f"SELECT * FROM {table} ORDER BY 1, 2, 3").fetchall()
+            for table in ("turns", "calls", "session_summary", "subagent_link", "files")
+        ])
+        conn.close()
+    assert stores[0] == stores[1]
+
+
+def test_a_pool_pass_out_of_time_stops_and_the_next_one_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _tree(tmp_path / "projects")
+    monkeypatch.setattr(ingest, "POOL_MIN_FILES", 1)
+    first = _run(tmp_path, budget=0.0)
+    assert (first.parsed, first.complete) == (1, False)
+    assert _run(tmp_path).complete
+
+
+def test_one_pass_stays_under_the_boards_60_s(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """b756a362: `--budget 150` held a build slot for 140 s."""
+    asked = []
+
+    def run(_root: Path, _db: Path, _report: Path, budget: float) -> ingest.Outcome:
+        asked.append(budget)
+        return ingest.Outcome(1, 1, complete=False)
+
+    monkeypatch.setattr(ingest, "run", run)
+    assert ingest.main(["--budget", "150"]) == ingest.EXIT_PENDING
+    assert ingest.main(["--budget", "20"]) == ingest.EXIT_PENDING
+    assert asked == [45.0, 20.0]
+
+
 def test_daily_rollup_matches_turns(tmp_path: Path, db: Callable[[], sqlite3.Connection]) -> None:
     _tree(tmp_path / "projects")
     _run(tmp_path)
