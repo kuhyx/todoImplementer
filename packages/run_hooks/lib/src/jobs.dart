@@ -34,8 +34,21 @@ class Processes {
 
   // The state and the parent come after the name, which may hold brackets.
   int _parent(int id) {
-    final fields = _read('$id/stat').split(')').last.trim().split(' ');
+    final stat = _read('$id/stat');
+    final fields = stat.substring(stat.lastIndexOf(')') + 1).trim().split(' ');
     return fields.length < 2 ? 0 : int.parse(fields[1]);
+  }
+
+  /// The ones above this process, the nearest first.
+  List<({int id, String name})> get above {
+    final found = <({int id, String name})>[];
+    for (var at = _parent(_self); at > 1; at = _parent(at)) {
+      final stat = _read('$at/stat');
+      final end = stat.lastIndexOf(')');
+      if (end < 0) break;
+      found.add((id: at, name: stat.substring(stat.indexOf('(') + 1, end)));
+    }
+    return found;
   }
 
   List<String> _tasks(int id) {

@@ -153,7 +153,8 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 ## What the card shows
 
-- The hook `term/hooks/ti_status.py` sits in `~/.claude/settings.json`.
+- `~/.claude/settings.json` starts the hook `scripts/term_status.sh`.
+- The script starts a Dart program: `packages/run_hooks/lib/src/status.dart`.
 - It runs on five hook events: `SessionStart`, `UserPromptSubmit`, `Stop`, `Notification`, `SessionEnd`.
 - It writes `<run>/term.json`: the session id, the transcript path, the last stop and the last ask.
 - Only a `SessionStart` (a start, a resume, `/clear`, a handoff) changes the session it names.
