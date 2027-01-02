@@ -87,18 +87,18 @@ def test_a_card_build_waits_for_memory_beside_another_build_then_goes(base: Path
 
 
 @pytest.fixture
-def in_parts(tmp_path: Path) -> Iterator[int]:
-    """Return the pid of a test in three parts whose processes hold 300 MB."""
+def in_parts(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[int]:
+    """Return the pid of a test in three parts whose processes hold 300 MB; `dart`: the Dart program runs it."""
     part = "x = bytearray(100 << 20); print(flush=True); input()"
-    code = f"""import subprocess, sys
-for run in [subprocess.Popen([sys.executable, "-c", {part!r}], stdin=0) for _ in range(3)]:
+    code = f"""import subprocess
+for run in [subprocess.Popen([{sys.executable!r}, "-c", {part!r}], stdin=0) for _ in range(3)]:
     run.wait()
 """
-    script = tmp_path / flutter_parts.__name__.rpartition(".")[2]
-    script = script.with_suffix(".py")
-    script.write_text(code)
-    argv = [sys.executable, "-IS", str(script)]
-    with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as build:
+    dart = getattr(request, "param", "") == "dart"
+    (tmp_path / ("parts" if dart else "flutter_parts.py")).write_text(code)
+    argv = [str(tmp_path / "flutter_run"), "parts"] if dart else [sys.executable, "-IS", f"{tmp_path}/flutter_parts.py"]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE}
+    with subprocess.Popen(argv, executable=sys.executable, cwd=tmp_path, text=True, **pipes) as build:
         assert build.stdout is not None
         for _ in range(3):
             build.stdout.readline()
@@ -106,6 +106,7 @@ for run in [subprocess.Popen([sys.executable, "-c", {part!r}], stdin=0) for _ in
         build.kill()  # its parts end with their stdin
 
 
+@pytest.mark.parametrize("in_parts", ["python", "dart"], indirect=True)
 def test_a_test_in_parts_counts_with_its_most_for_as_long_as_it_runs(
     base: Path, env: dict[str, str], in_parts: int
 ) -> None:

@@ -28,6 +28,15 @@
 - `app/test/support/scratch.dart` gives each test a folder in RAM.
 - So a slow disk does not stop a test.
 
+## A Dart program does the same work
+
+- `packages/session_tools` holds `flutter_run`.
+- It does the work of all the `flutter_*.py` files below.
+- `scripts/build_packages.sh` builds it.
+- The lock runs it when it is there.
+- The lock runs the Python files when it is not.
+- This file turns the Python side on: `~/.config/todoimplementer/python_side`.
+
 ## `flutter_parts.py` cuts a big set in parts
 
 - One run gives all the tests one thread.

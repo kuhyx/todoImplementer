@@ -80,7 +80,7 @@ took() {
 		((below)) || continue
 		words=()
 		{ mapfile -d '' -t words <"/proc/$pid/cmdline"; } 2>/dev/null || true
-		[[ " ${words[*]:0:4} " == *"/flutter_parts.py "* ]] && RUNS="$below"
+		[[ " ${words[*]:0:4} " == *"/flutter_parts.py "* || "${words[*]:0:2}" == *"/flutter_run parts" ]] && RUNS="$below"
 	done
 	TOOK=$((pages * 4 / 1024))
 }

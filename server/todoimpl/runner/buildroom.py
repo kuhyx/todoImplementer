@@ -26,7 +26,7 @@ GROWS = 25.0  # s after its start until a build's processes say what it takes at
 BOARD_GROWS = 120.0  # s a board check counts as growing: its ticket names the server, whose tree is not the build's
 TESTS = re.compile(r"(^|[ /])flutter (.* )?test( |$)")
 PAGES = (1 << 20) // os.sysconf("SC_PAGE_SIZE")  # in one MB
-PARTS = "/flutter_parts.py"
+PARTS = re.compile(r"[^\0]*/flutter_run\0parts\0|(?:[^\0]*\0){0,3}[^\0]*/flutter_parts\.py\0")  # of a command line
 MOST = "build.most"  # under the run root: how many builds may run at once with each ticket (company.py)
 SLOTS_ONLY = 99  # nobody says so: the slots and the memory alone count
 WHOLE = re.compile(r"(^|[ /])(ninja( |$)|cmake .*(--build|vcpkg|VCPKG))")
@@ -48,7 +48,7 @@ def took(pid: int) -> tuple[int, int]:
         if len(sizes := _read(at / "statm").split()) > 2:
             pages += int(sizes[1]) - int(sizes[2])
         kids = [int(kid) for task in (at / "task").glob("*") for kid in _read(task / "children").split()]
-        if kids and any(word.endswith(PARTS) for word in _read(at / "cmdline").split("\0")[:4]):
+        if kids and PARTS.match(_read(at / "cmdline")):
             runs = len(kids)
         todo += kids
     return pages // PAGES, runs

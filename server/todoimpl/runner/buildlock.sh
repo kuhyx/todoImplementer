@@ -193,8 +193,8 @@ tune() {
 		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
 	done
 	((wide)) || extra+=("--concurrency=$TEST_JOBS")
-	local -a parts=()
-	[[ -x /usr/bin/python3 && -e "$HERE/flutter_parts.py" ]] && parts=(/usr/bin/python3 -IS "$HERE/flutter_parts.py")
+	local -a parts=(@PARTS@) # filled in by buildlock.py: the Dart program, or flutter_parts.py
+	[[ -x "${parts[0]}" && -e "$HERE/flutter_parts.py" ]] || parts=()
 	if one_compile "${words[@]:at+1}"; then
 		extra+=(--experimental-faster-testing)
 		PARTS=("${parts[@]}")

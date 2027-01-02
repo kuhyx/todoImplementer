@@ -70,6 +70,7 @@ LINTERS = frozenset(
     )
 )
 LINTERS_MARK = "@LINTERS@"
+PARTS_MARK = "@PARTS@"
 GRADLE_MARK = "@GRADLE@"
 # Guard shims: `flock` on the build lock, its holder or its queue is refused (it would jump the queue, T2167).
 GUARDS = ("flock",)
@@ -124,6 +125,13 @@ def _search(base: Path) -> str:
     return shlex.join(map(str, words))
 
 
+def _parts(base: Path) -> str:
+    """Return the command that runs a `flutter test` in parts, up to the words of that test."""
+    program = dartside.program("session_tools", "flutter_run")
+    words = ["/usr/bin/python3", "-IS", base / "flutter_parts.py"] if program is None else [program, "parts", base]
+    return shlex.join(map(str, words))
+
+
 def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
@@ -134,6 +142,7 @@ def ensure(base: Path) -> Path:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)
     source = Path(__file__).with_name(WRAPPER).read_text(encoding="utf-8")
     source = source.replace(LINTERS_MARK, " ".join(sorted(LINTERS))).replace(SLOTS_MARK, str(SLOTS))
+    source = source.replace(PARTS_MARK, _parts(base))
     _put(wrapper, source, 0o755)
     shims = base / SHIM_DIR
     keep = {*TOOLS, *GUARDS, *WAITS, cardslice.SHIM, SEARCH_SHIM}

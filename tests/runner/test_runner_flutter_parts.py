@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from flutterfakes import package, put_files, run  # noqa: F401 - package is a fixture
-from todoimpl.runner import buildlock, buildroom, flutter_checked, flutter_parts, flutter_report
+from todoimpl.runner import buildlock, buildroom, dartside, flutter_checked, flutter_parts, flutter_report
 
 
 @pytest.mark.parametrize("reporter", ["--reporter=compact", "--reporter=failures-only"])
@@ -27,6 +27,19 @@ def test_a_big_suite_runs_in_parts_each_file_once_with_a_build_dir_each(package:
     assert f"+{2 * flutter_parts.FILES_PER_PART} ~2: All tests passed!" in done.stdout
     assert done.stdout.count("All tests passed!") == 1
     assert "All other tests passed!" not in done.stdout
+
+
+def test_the_dart_program_runs_the_parts_when_it_is_built(tmp_path: Path) -> None:
+    root, program = tmp_path / "root", Path.home() / dartside.BUILT / "session_tools/bundle/bin/flutter_run"
+    assert f"parts=(/usr/bin/python3 -IS {root}/flutter_parts.py)" in _wrapper(root)
+    program.parent.mkdir(parents=True)
+    program.touch()
+    assert f"parts=({program} parts {root})" in _wrapper(root)
+
+
+def _wrapper(root: Path) -> str:
+    buildlock.ensure(root)
+    return (root / buildlock.WRAPPER).read_text()
 
 
 def test_a_package_with_slow_files_asks_for_a_part_from_fewer_of_them(package: Path) -> None:
