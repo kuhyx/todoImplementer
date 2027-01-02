@@ -11,6 +11,7 @@ import 'package:token_store/src/api/captions.dart';
 import 'package:token_store/src/api/filters.dart';
 import 'package:token_store/src/api/overview.dart';
 import 'package:token_store/src/api/query.dart';
+import 'package:token_store/src/api/rows.dart';
 import 'package:token_store/src/numbers.dart';
 import 'package:token_store/src/record.dart';
 
@@ -72,11 +73,8 @@ List<Json> spikesOf(Map<String, double> daily, String start, String last) {
       'ratio': usd / middle,
     });
   }
-  return _falling(rows, 'ratio');
+  return falling(rows, const ['ratio']);
 }
-
-List<Json> _falling(List<Json> rows, String name) =>
-    sortedBy(rows, (a, b) => (b[name]! as num).compareTo(a[name]! as num));
 
 List<Json> _spikes(Database db, Filters filters) {
   final daily = <String, double>{
@@ -170,10 +168,13 @@ List<Json> _totals(List<Json> rows) {
       usd + (row['cost_usd']! as num),
     );
   }
-  return _falling([
-    for (final MapEntry(:key, value: (calls, usd)) in kinds.entries)
-      {'category': key, 'calls': calls, 'cost_usd': usd},
-  ], 'cost_usd');
+  return falling(
+    [
+      for (final MapEntry(:key, value: (calls, usd)) in kinds.entries)
+        {'category': key, 'calls': calls, 'cost_usd': usd},
+    ],
+    const ['cost_usd'],
+  );
 }
 
 /// The panel.
