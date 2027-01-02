@@ -27,18 +27,6 @@ ROLE_MODELS = {
 DENY_ALWAYS = ("Bash(git push:*)", "Bash(git push *)")
 DENY_READONLY = ("Edit", "Write", "NotebookEdit")
 KEY_VAR = "ANTHROPIC_API_KEY"
-# defers all but Bash/Read/Edit/Write/ToolSearch, so a turn's first request is the same ~2,540 tokens
-# as theirs. MCP ones: --mcp-config.
-# First-call context a board turn never uses: auto memory lives per cwd, so a worktree's dies with it,
-# and the git status snapshot is one `git status` away. CLAUDE.md is not loaded (~1,660 tokens a turn;
-# kuhy's trial, 2026-11-28: the session reads the file when it needs it, the server still reads its
-# deploy line), and the billing line at the top of the system prompt is dropped.
-LEAN_ENV = {
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
-    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
-    "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
-}
 # Prompt cache writes live 5 minutes, not the plan's default hour (1h writes bill 2x input, 5m ones 1.25x).
 # Token round 2026-12-11: kuhy's own sessions have had it since 2026-12-04 (~/.claude settings.json env),
 # but a board turn reads no user settings and still wrote 1h caches (32M tokens, 12-06..12-12). Replay of
@@ -59,7 +47,6 @@ class Invocation:
     cwd: Path
     notes: tuple[str, ...] = ()
     route: str = "plan"
-    peer: bool = False  # the host feeds the prompt and peer messages on stdin (runner/peerpipe.py)
 
 
 def claude_bin() -> str:
@@ -85,7 +72,6 @@ def turn_env(worktree: Path) -> dict[str, str]:
     return env | {
         "PATH": f"{symindex.BIN}{os.pathsep}{env.get('PATH', '')}",  # `sym` (scripts/bin)
         "CLAUDE_AUTO_CONTINUE": "0",
-        **LEAN_ENV,
         **CACHE_ENV,
         BG_WAIT_VAR: "0",
         "PHONE_LEASE_OWNER": f"todoimpl:{worktree.parent.name}",

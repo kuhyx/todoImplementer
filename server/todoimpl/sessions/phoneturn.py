@@ -3,7 +3,7 @@
 A turn is `claude -p <text> --resume <id>` (new: `--session-id <fresh uuid>`, so the id is known before
 Claude writes anything) in the session's own cwd (new: the repo's own checkout `~/src/<name>`, never a board
 worktree). It runs with kuhy's normal claude setup, as a hand session does: none of the board's lean flags
-(`--system-prompt ""`, strict MCP, `--setting-sources`, the lean env, the trim proxy). The board's rules that
+(`--system-prompt ""`, strict MCP, `--setting-sources`). The board's rules that
 still hold: the session's last model (new: the body's), `claude.turn_env` (build-queue shims, the card slice
 and user base), the board's permission mode (`runner/policy.py`), and a transient unit in the capped board
 slice through the board's own launcher (`runner/launch.start`, the turn host). Its files go to
@@ -44,9 +44,6 @@ if TYPE_CHECKING:
 
 LOCK = threading.Lock()
 ROLE = "session"
-# Kept out of a phone turn's env: the board's lean switches (CLAUDE.md, memory, git notes) and its trim proxy.
-DROPPED_ENV = frozenset(claude.LEAN_ENV)
-TRIM_OFF = {"TODOIMPL_TRIM": "0"}
 now = time.time  # the clock, a seam for tests
 
 
@@ -75,9 +72,8 @@ def argv(prompt: str, session_id: str, model: str | None, *, new: bool) -> list[
 
 
 def _env(run_dir: Path) -> dict[str, str]:
-    """Return the turn's env: `claude.turn_env` for the run dir, without the board's lean switches."""
-    env = claude.turn_env(run_dir / "wt")  # turn_env names the card after the worktree's parent: sess-<id8>
-    return {k: v for k, v in env.items() if k not in DROPPED_ENV} | TRIM_OFF
+    """Return the turn's env: `claude.turn_env` for the run dir, named after its folder."""
+    return claude.turn_env(run_dir / "wt")  # turn_env names the card after the worktree's parent: sess-<id8>
 
 
 def _launch(session_id: str, cwd: str, command: list[str]) -> tuple[orphans.Record, Path, str]:
@@ -85,7 +81,7 @@ def _launch(session_id: str, cwd: str, command: list[str]) -> tuple[orphans.Reco
     folder = run_dir_of(session_id)
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"{ROLE}-{now():.3f}"
-    inv = claude.Invocation(tuple(command), _env(folder), Path(cwd), route="plan", peer=False)
+    inv = claude.Invocation(tuple(command), _env(folder), Path(cwd), route="plan")
     return launch.start(folder, stem, ROLE, inv), folder, stem
 
 

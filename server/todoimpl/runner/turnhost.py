@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import orphans, peerpipe, trimproxy, turnclock
+from . import orphans, turnclock
 from .files import EXIT_SUFFIX, STREAM_SUFFIX, sibling, write_json
 
 if TYPE_CHECKING:
@@ -74,13 +74,12 @@ def _finish(  # noqa: PLR0913 - the exit record's fields
     return 0
 
 
-def _wait(  # noqa: PLR0913, PLR0917 - the turn's process, limits and per-tick hooks
+def _wait(  # noqa: PLR0913, PLR0917 - the turn's process, limits and clock
     proc: subprocess.Popen[bytes],
     stop: Stop,
     limit: float | None,
     err: Path,
     waiting: Callable[[], bool],
-    each: Callable[[], None] = lambda: None,
 ) -> tuple[int, bool]:
     """Wait for claude; past `limit` seconds stop it (reason to the stderr log). Return (code, timed out).
 
@@ -92,7 +91,6 @@ def _wait(  # noqa: PLR0913, PLR0917 - the turn's process, limits and per-tick h
         try:
             return proc.wait(timeout=TICK), timed_out
         except subprocess.TimeoutExpired:
-            each()
             if not timed_out and deadline.passed(time.monotonic()):
                 timed_out = True
                 with err.open("ab") as log:
@@ -100,17 +98,6 @@ def _wait(  # noqa: PLR0913, PLR0917 - the turn's process, limits and per-tick h
                     log.write(f"turn exceeded its {limit:g} s limit, {free}: stopped by the host\n".encode())
                 stop(signal.SIGTERM, None)
             stop.escalate()
-
-
-def _peer_pipe(run_dir: Path, argv: list[str]) -> tuple[peerpipe.HostPipe | None, list[str]]:
-    """Return the turn's peer FIFO and its stdin argv (DOCS-peer.md); none without `-p <prompt>`."""
-    moved = peerpipe.stdin_argv(argv)
-    if moved is None:
-        return None, argv
-    try:
-        return peerpipe.HostPipe.create(run_dir, moved[1]), moved[0]
-    except OSError:  # no FIFO here: the turn runs as a plain `-p` turn, only without peer messages
-        return None, argv
 
 
 def run(run_dir: Path, stem: str, stop: Stop) -> int:
@@ -129,28 +116,22 @@ def run(run_dir: Path, stem: str, stop: Stop) -> int:
         rec is None or rec.stem != stem
     ):  # declared lost while this host was starting: do not run beside its successor
         return _finish(run_dir, stem, SUPERSEDED, None, "the server no longer waits for this turn")
-    pipe, argv = _peer_pipe(run_dir, argv) if inv.get("peer") else (None, argv)  # absent: an older server
-    env = trimproxy.serve(env)  # a thread of this host: it lives exactly as long as the turn
     try:
         with (
             sibling(run_dir, stem, STREAM_SUFFIX).open("ab") as out,
             sibling(run_dir, stem, ERR_SUFFIX).open("ab") as err,
         ):
-            proc = subprocess.Popen(  # noqa: S603 - the argv claude.build made, no shell
+            proc = subprocess.Popen(  # noqa: S603 - the argv of the launcher, no shell
                 argv,
                 cwd=cwd,
                 env=env,
-                stdin=subprocess.DEVNULL if pipe is None else pipe.stdin,
+                stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=err,
                 start_new_session=True,
             )
     except OSError as exc:
-        if pipe is not None:
-            pipe.close()
         return _finish(run_dir, stem, SPAWN_FAILED, None, str(exc))
-    if pipe is not None:
-        pipe.started()
     stop.proc = proc
     me = os.getpid()
     orphans.write(
@@ -158,10 +139,7 @@ def run(run_dir: Path, stem: str, stop: Stop) -> int:
     )
     stream = sibling(run_dir, stem, STREAM_SUFFIX)
     waiting = turnclock.LockWait(proc.pid, run_dir, lock, stream)
-    each = (lambda: pipe.watch(stream)) if pipe is not None else (lambda: None)
-    code, timed_out = _wait(proc, stop, limit, sibling(run_dir, stem, ERR_SUFFIX), waiting, each)
-    if pipe is not None:
-        pipe.close()
+    code, timed_out = _wait(proc, stop, limit, sibling(run_dir, stem, ERR_SUFFIX), waiting)
     return _finish(run_dir, stem, code, proc.pid, timed_out=timed_out)
 
 

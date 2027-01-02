@@ -22,7 +22,7 @@ def rig(world: Env, tmp_path: Path) -> tuple[Path, claude.Invocation]:
     wt = tmp_path / "abcd1234-demo"
     wt.mkdir()
     argv = (claude.claude_bin(), "-p", "go", "--output-format", "stream-json", "--verbose")
-    return run_dir, claude.Invocation(argv, claude.turn_env(wt), wt, peer=True)
+    return run_dir, claude.Invocation(argv, claude.turn_env(wt), wt)
 
 
 def invoke(run_dir: Path, inv: claude.Invocation) -> None:

@@ -109,29 +109,12 @@ def run(step: dict, sid: str, cwd: Path) -> int | None:
         sys.stderr.flush()
     elif kind == "exit":
         return int(step["code"])
-    elif kind == "stdin":  # wait for a peer line on stdin and replay it, as --replay-user-messages does
-        line = sys.stdin.readline()
-        if line:
-            emit({**json.loads(line), "isReplay": True, "session_id": sid})
     return None
-
-
-STDIN_FLAGS = ("--input-format", "stream-json", "--replay-user-messages")
-
-
-def stdin_prompt(argv: list[str]) -> list[str]:
-    """A peer-mode turn (runner/peerpipe.py) reads its prompt as the first stdin line: put it back after -p."""
-    if "--input-format" not in argv:
-        return argv
-    first = json.loads(sys.stdin.readline() or "{}")
-    rest = [a for a in argv if a not in STDIN_FLAGS]
-    at = rest.index("-p") + 1
-    return [*rest[:at], str(first.get("message", {}).get("content", "")), *rest[at:]]
 
 
 def main() -> int:
     base = Path(os.environ["FAKE_CLAUDE_DIR"])
-    argv = stdin_prompt(sys.argv[1:])
+    argv = sys.argv[1:]
     opts = parse(argv)
     cwd = Path.cwd()
     call = {"argv": argv, "cwd": str(cwd), **opts, "via_stdin": argv != sys.argv[1:], "auto_continue": os.environ.get("CLAUDE_AUTO_CONTINUE"),

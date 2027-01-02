@@ -1,6 +1,6 @@
 """The server's side of peer delivery: write a line into a live turn's FIFO, then find its replay echo.
 
-The turn host (`runner/peerpipe.py`) owns `<run>/peer.fifo`. A write opens it non-blocking first, so a
+No turn host makes `<run>/peer.fifo` now, so no message reaches a card. A write opens it non-blocking first, so a
 FIFO with no reader (or none at all) means no session to deliver to; the line itself then goes in blocking
 (claude drains its stdin while it works). The mark is the newest stream file and its size before the write:
 the echo with the message's uuid lands after it.

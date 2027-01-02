@@ -40,21 +40,9 @@ board carries the messages itself.
 - A session label (`<label>#<id4>`, its id, or a bare label that is unique): only from a board session, and
   only once that label has polled its inbox. A label that never polled is unknown and the send fails.
 
-## Delivery: at the next tool-call boundary, never an abort
+## A card gets no message now
 
-- Plan-route turns run `claude -p --input-format stream-json --replay-user-messages`. The turn host
-  (`runner/peerpipe.py`) writes the prompt as the first stdin message through `<run>/peer.fifo`; claude reads
-  each later line at its next tool-call boundary, inside the same turn (probed on claude 2.1.330).
-- The server's pump (`peer/service.py`, every 0.5 s) writes each queued message into the FIFO
-  (`peer/pipe.py`) and marks it `delivered` only when the stream replays its uuid.
-- At the turn's `result` the host unlinks the FIFO and closes its end; claude sees EOF and exits as a plain
-  `-p` turn. A message written but not read before that is written again into the next turn.
-- Landing: while the card ships (stage `shipping`) messages wait and go in once it is done. A session's own
-  `git push` inside a turn is a tool call like any other: the message arrives after it, never during it.
-- Credit-route (Agent SDK) turns have no FIFO: their messages wait for the card's next plan-route turn or
-  expire.
-- `TODOIMPL_PEER_STDIN=0` in the server's environment turns the FIFO off (the prompt stays in argv).
-- A message to a label waits in that sender's inbox; `inbox` hands it over and marks it `delivered`.
+No program brings a message to a card now. The board drops the message after 30 minutes.
 
 ## The envelope
 
@@ -145,7 +133,4 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
 
 ## Code
 
-`server/todoimpl/peer/` (`hub.py` the rules, `book.py`, `senders.py`, `envelope.py`, `limits.py`,
-`token.py`, `pipe.py`, `service.py`), `server/todoimpl/http/peer.py`, `server/todoimpl/runner/peerpipe.py`,
-`server/todoimpl/runner/job{s,host,wait}.py`, `mcp/todoimpl_mcp/peer_*.py`. Tests: `tests/peer/`,
-`tests/runner/test_runner_peer_turn.py`, `tests/mcp_server/test_peer_mcp.py`.
+`server/todoimpl/peer/` has the code. `tests/peer/` has the tests.
