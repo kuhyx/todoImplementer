@@ -5,6 +5,23 @@ credits are not `ready`, the free gateway is down or no public card waits), the 
 work that costs no tokens. Code: `server/todoimpl/nolimit/`. Regressions: `tests/regressions/DOCS-nolimit.md`
 (T2540 to T2550, T2584 to T2590, T2600 to T2602).
 
+A Dart program does this work now (`packages/board`, `bin/nolimit_tick.dart`).
+
+- The Python server asks `trigger.py` and starts the program (`program.py`).
+- The server asks `trigger.py` again after `5 s`.
+- The server ends `stdin` when Claude can work again.
+- Then the program starts no new step.
+- This line brings the old Python code back: `touch ~/.config/todoimplementer/python_side`.
+
+The Dart code and the Python code do the same work.
+The Dart code changed these parts:
+
+- The program reads `CLAUDE.md` in its own copy of the repo.
+- The PC can stop a step. Then the program makes no `ticket`.
+- The program does one more job after the tests: `rebase`.
+- The night run drops old folders, so it took the place of `prune`.
+- The program has no `context` and no `visibility`. No code reads their files.
+
 ## What the board can do with no tokens, ranked
 
 Ranked by what it saves the next Claude turn, then by risk. "Built" means this runner does it today.
@@ -230,3 +247,9 @@ The run then shows `cut` for the repo.
 - CLI: `PYTHONPATH=server .venv/bin/python -m todoimpl.nolimit.tick --repo <name> --once [--no-push]`.
   `--repo` visits that checkout now, whatever the trigger says. Without `--repo`, `--once` runs one tick as
   the server would; with neither flag it loops like the server.
+
+This line tests one repo with the Dart program:
+
+```sh
+~/.local/lib/todoimplementer/board/bundle/bin/nolimit_tick --repo <name> --no-push
+```

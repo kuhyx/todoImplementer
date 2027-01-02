@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:board/src/files.dart';
 import 'package:board/src/nolimit/nightly.dart';
+import 'package:board/src/places.dart';
 import 'package:test/test.dart';
 
 /// A small computer in a temp folder: repos of kuhy whose remotes are folders,
@@ -93,6 +94,9 @@ class World {
   /// Puts [files] into the remote of the repo [name].
   void change(String name, Map<String, String> files) {
     final clone = '$source/$name';
+    if (isFile('$clone/.git/refs/remotes/origin/main')) {
+      git(clone, ['pull', '-q', 'origin', 'main']);
+    }
     for (final MapEntry(:key, :value) in files.entries) {
       write('$clone/$key', value);
     }

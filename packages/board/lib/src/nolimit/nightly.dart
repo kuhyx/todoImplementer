@@ -132,7 +132,7 @@ class Night {
       if (!done.isPassed) missed.add(await _missed(repo, done, now));
     }
     if (missed.isNotEmpty) return missed.contains(Result.red) ? .red : .cut;
-    await _tickets.resolve(repo);
+    await _tickets.resolve(repo, now);
     return .green;
   }
 

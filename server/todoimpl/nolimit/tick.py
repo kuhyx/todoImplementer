@@ -22,7 +22,7 @@ from todoimpl.board.clone import src_root
 from todoimpl.board.state import run_root
 from todoimpl.runner import freeok
 
-from . import chores, repos, run, status, trigger
+from . import chores, program, repos, run, status, trigger
 from .worktree import exclusive, home
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ def tick(
     root: Path, clock: Callable[[], float] = time.time, gateway_up: Callable[[], bool] = freeok.gateway_up,
     *, push: bool = True,
 ) -> str | None:  # fmt: skip
-    """Visit the next repo, then run the next board chore, while the trigger holds.
+    """Visit the next repo, then run a board chore, while the trigger holds (in Dart when it is built).
 
     Return the visit's result, None when the runner rests (or no repo is left to visit).
     """
@@ -49,6 +49,10 @@ def tick(
     def still() -> bool:
         return trigger.holds(root, clock(), gateway_up)
 
+    built = program.find()
+    if built is not None:
+        ended = program.run(built, still, push=push)
+        return status.view(root)["result"] if ended == 0 else None
     repo = status.pick(root, repos.discover(src_root()))
     result = None if repo is None else visit(root, repo, clock, still, push=push)
     if still():

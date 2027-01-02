@@ -28,7 +28,7 @@ const List<(String lock, String name, String command)> _installs = [
 ///
 /// A lock that git ignores does not count: an old build wrote it, and it no
 /// longer fits once the repo moved on.
-Future<List<String>> _locked(
+Future<List<String>> lockedFolders(
   Map<String, String> env,
   String tree,
   String lock,
@@ -51,24 +51,29 @@ Future<List<String>> _locked(
   return found;
 }
 
-/// The installs that the locks in [tree] ask for, as names and commands.
+/// [command] for a shell in [tree] that runs it in [folder].
 ///
 /// A folder with an `.fvmrc` names its own Flutter: the lock fits no other.
+String commandIn(String tree, String folder, String command) {
+  final hasOwn = isFile('$tree/$folder/.fvmrc') || isFile('$tree/.fvmrc');
+  final full = hasOwn && command.startsWith('flutter ')
+      ? 'fvm $command'
+      : command;
+  return folder == '.' ? full : 'cd ${shellQuote(folder)} && $full';
+}
+
+/// The installs that the locks in [tree] ask for, as names and commands.
 Future<List<(String, String)>> setupOf(
   Map<String, String> env,
   String tree,
 ) async {
   final found = <(String, String)>[];
   for (final (lock, name, command) in _installs) {
-    for (final folder in await _locked(env, tree, lock)) {
-      final hasOwn = isFile('$tree/$folder/.fvmrc') || isFile('$tree/.fvmrc');
-      final isFlutter = command.startsWith('flutter ');
-      final full = hasOwn && isFlutter ? 'fvm $command' : command;
-      found.add(
-        folder == '.'
-            ? (name, full)
-            : ('$name-$folder', 'cd ${shellQuote(folder)} && $full'),
-      );
+    for (final folder in await lockedFolders(env, tree, lock)) {
+      found.add((
+        folder == '.' ? name : '$name-$folder',
+        commandIn(tree, folder, command),
+      ));
     }
   }
   return found;

@@ -130,9 +130,24 @@ class Worktrees {
   Future<String> commitOf(Tree tree) async =>
       pythonStrip((await _git(tree.path, ['rev-parse', 'HEAD'])).out);
 
-  /// Drops each change in [tree].
-  Future<void> discard(Tree tree) async {
-    await _git(tree.path, ['reset', '-q', '--hard', 'origin/${tree.base}']);
+  /// What a commit would take in [tree]; empty when nothing changed.
+  Future<String> changesIn(Tree tree) async =>
+      pythonStrip((await _git(tree.path, ['status', '--porcelain'])).out);
+
+  /// Whether [tree] has a commit that the remote has not.
+  Future<bool> isAhead(Tree tree) async {
+    final range = 'origin/${tree.base}..HEAD';
+    final said = await _git(tree.path, ['rev-list', '--count', range]);
+    return !const {'', '0'}.contains(pythonStrip(said.out));
+  }
+
+  /// Goes back to the commit [to], here the newest of [tree], and drops each
+  /// change after it.
+  Future<void> reset(Tree tree, {String to = 'HEAD'}) async {
+    await _git(tree.path, ['reset', '-q', '--hard', to]);
     await _git(tree.path, ['clean', '-fdq']);
   }
+
+  /// Drops each commit and change in [tree].
+  Future<void> discard(Tree tree) => reset(tree, to: 'origin/${tree.base}');
 }
