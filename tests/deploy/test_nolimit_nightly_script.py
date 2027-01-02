@@ -20,7 +20,10 @@ def _run(tmp_path: Path) -> tuple[str, int]:
     env = {"HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"}
     done = subprocess.run(
         [str(REPO / "scripts" / "nolimit_nightly.sh"), "demo"],
-        env=env, capture_output=True, text=True, check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return done.stdout, done.returncode
 

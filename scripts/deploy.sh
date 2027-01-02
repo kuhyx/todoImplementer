@@ -29,6 +29,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../deploy/lib.sh"
 # shellcheck source=scripts/deploy_page.sh
 source "$(dirname "${BASH_SOURCE[0]}")/deploy_page.sh"
+# shellcheck source=scripts/deploy_packages.sh
+source "$(dirname "${BASH_SOURCE[0]}")/deploy_packages.sh"
 
 readonly UNIT=todoimplementer.service
 readonly PREVIEW_UNIT=todoimplementer-preview.service
@@ -154,23 +156,6 @@ restart_server() {
 	systemctl --user enable --now "$TMUX_UNIT"
 	# restart: an already-active unit must pick up the fresh build.
 	systemctl --user restart "$UNIT"
-}
-
-# queue_packages: token-ingest.service and nolimit-nightly.service start Dart programs (scripts/token_ingest.sh,
-# scripts/nolimit_nightly.sh). They are built beside the deploy and behind the other builds: until they are
-# there, the services run the Python versions.
-queue_packages() {
-	[[ -e "${UNIT_DIR}/token-ingest.service" ]] || return 0 # deploy/install.sh --with-token-ingest puts it there
-	install_unit token-ingest.service
-	install_unit nolimit-nightly.service
-	systemctl --user daemon-reload
-	systemctl --user is-active --quiet todoimpl-packages.service && return 0
-	systemctl --user reset-failed todoimpl-packages.service 2>/dev/null || true
-	step "todoimpl-packages.service builds the Dart programs"
-	systemd-run --user --quiet --unit=todoimpl-packages --slice=todoimpl-side.slice \
-		--description="todoImplementer: the Dart programs" --setenv=PATH \
-		--property=RestartForceExitStatus="$QUEUED" --property=RestartSec=5 --property=StartLimitIntervalSec=0 \
-		"${REPO_DIR}/scripts/build_packages.sh" || step "not started: run scripts/build_packages.sh"
 }
 
 # served_build: the build /version reports, empty while nothing answers.
