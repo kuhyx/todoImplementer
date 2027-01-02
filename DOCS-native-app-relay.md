@@ -8,10 +8,12 @@ tutor's rules apply.
 
 ## Running it (code: `server/todoimpl/relay/`)
 
-The HTTP server runs `worker.py` in a thread.
-`serve()` starts it only when it finds `TODOIMPL_RELAY=1`.
+The HTTP server starts the Dart program `relay_worker`.
+`DOCS-relay-worker.md` shows how it does this.
+Without this program it runs `worker.py` in a thread.
+It starts one of them only when it finds `TODOIMPL_RELAY=1`.
 No test sets this value. `todoimplementer.service` sets it.
-`worker.py` needs three files:
+The program needs three files:
 
 - `~/.config/crdt-sync/firebase.json`
 - `~/.config/todoImplementer/firebase_auth.json`
@@ -21,7 +23,7 @@ This command of `crdt-sync` makes the second file:
 `python3 -m tool.seed_session --client-id ... --client-secret ... --app todoImplementer`
 
 If one file is not there, the board shows the cause (`alert` kind `relay`).
-`worker.py` waits 5 seconds and tries again.
+The program waits 5 seconds and tries again.
 Then it waits 15 seconds. After that it waits one minute each time.
 
 `publisher.py` reads each node again and again:

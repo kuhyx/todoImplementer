@@ -1,15 +1,14 @@
-"""The relay worker: one thread with its own event loop beside the HTTP server (DOCS-native-app-relay.md).
+"""The Python relay worker (DOCS-native-app-relay.md): `program.py` runs it while there is no Dart one.
 
-Off unless TODOIMPL_RELAY=1 (the systemd unit sets it; tests never do). Fail closed (guard 8): until the
-Firebase session and the crdt-sync passphrase both work, the worker writes nothing and serves nothing, the
-HTTP board keeps working and its banner names the cause; it retries on its own (5 s, 15 s, then every 60 s).
+Fail closed (guard 8): until the Firebase session and the crdt-sync passphrase both work, the worker writes
+nothing and serves nothing, the HTTP board keeps working and its banner names the cause; it retries on its own
+(5 s, 15 s, then every 60 s).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,12 +26,12 @@ from .layout import E2E, LAYOUT
 from .pinger import Pinger
 from .presence import Heart
 from .publisher import Publisher
-from .server import CURRENT, RelayServer
+from .server import RelayServer
 from .status import NOTIFY, STATUS
 from .sweep import Sweeper, sweep
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable
 
     from rtdb_relay.rtdb import Rtdb
     from rtdb_relay.server import Handler
@@ -168,14 +167,3 @@ async def run_forever(wiring: Wiring) -> None:
             log.warning("relay: not serving: %s", cause_of(exc))
         attempt = 0 if ready.is_set() else attempt + 1
         await wiring.sleep(RETRY_S[min(max(attempt - 1, 0), len(RETRY_S) - 1)])
-
-
-def start(router: Router, *, build: str, root: Path, env: Mapping[str, str]) -> threading.Thread | None:
-    """Start the worker thread when TODOIMPL_RELAY=1; None (and nothing touched) otherwise."""
-    if env.get("TODOIMPL_RELAY") != "1":
-        log.info("relay: off (TODOIMPL_RELAY is not 1)")
-        return None
-    wiring = Wiring(router, build, root)
-    thread = threading.Thread(target=lambda: asyncio.run(run_forever(wiring)), name="relay", daemon=True)
-    thread.start()
-    return thread

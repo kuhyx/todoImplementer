@@ -1,7 +1,6 @@
 """Guard 8 (fail closed, visible, retried), serving end to end on the fake RTDB, the heartbeat."""
 
 import asyncio
-import threading
 from pathlib import Path
 from typing import Any, cast
 
@@ -186,20 +185,6 @@ def test_a_notify_test_the_database_refuses_may_be_retried(fake: FakeRtdb, route
     [result] = answer(fake, board_handlers(router), [req("notify_test", {})])
     assert (result["ok"], result["code"]) == (False, "upstream_unavailable")
     assert NOTIFY.cause == "PUT test: HTTP 503"
-
-
-def test_start_only_with_the_switch(router: Router, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert worker.start(router, build="b", root=tmp_path, env={}) is None
-    ran = threading.Event()
-
-    async def fake_forever(*args: Any, **kw: Any) -> None:
-        ran.set()
-
-    monkeypatch.setattr(worker, "run_forever", fake_forever)
-    thread = worker.start(router, build="b", root=tmp_path, env={"TODOIMPL_RELAY": "1"})
-    assert thread is not None
-    thread.join(5)
-    assert ran.is_set()
 
 
 def test_overage_alert_wins_over_the_relay(tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the Dart programs of packages/ into ~/.local/lib/todoimplementer/<package>/bundle. A package that did
-# not change since its build is left alone. The old build stays in use until the new one is whole.
+# not change since its build, as the packages beside it that it uses, is left alone. The old build stays in use
+# until the new one is whole.
 # Exit 75: the build queue is full; run the same command again.
 set -euo pipefail
 
@@ -15,7 +16,9 @@ build() {
 	sources="$(cd "$REPO/packages/$package" && {
 		dart --version
 		echo "$@"
-		find bin lib pubspec.yaml pubspec.lock -type f -print0 | sort -z | xargs -0 sha256sum
+		# shellcheck disable=SC2046 # names of our own packages: no spaces
+		find bin lib pubspec.yaml pubspec.lock $(sed -nE 's|^ +path: (\.\./[a-z_]+)$|\1/lib|p' pubspec.yaml) \
+			-type f -print0 | sort -z | xargs -0 sha256sum
 	} 2>&1 | sha256sum)"
 	if [[ -f "$out/sources" && "$(<"$out/sources")" == "$sources" ]]; then
 		echo "build_packages: $package did not change"
@@ -46,4 +49,5 @@ build run_hooks run_hook
 build run_hosts run_host turn_host
 build board close_tickets errors_tick nolimit_nightly nolimit_tick \
   watch_builds
+build phone_relay relay_worker
 build session_tools wide_search flutter_run

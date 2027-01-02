@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
+from todoimpl.sessions.phonestore import VIA
+
 from . import device_push, pack, peer, upload
 from .auth import DEFAULT_ORIGINS, kept_token, new_token
 from .device_gate import Admission, Gate
@@ -88,9 +90,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         router, asked = self.server.router, self.headers.get("If-None-Match")
         prefer = self.headers.get("Prefer") or ""
-        reply = router.held(self.path, asked, _wait(prefer)) or router.get(
-            self.path, self.headers.get("Last-Event-ID"), local=access.local
-        )
+        if "built" in prefer and self.path in router.kept:  # the relay compares two boards of this server
+            reply: Reply | SseReply = router.kept[self.path].built()
+        else:
+            reply = router.held(self.path, asked, _wait(prefer)) or router.get(
+                self.path, self.headers.get("Last-Event-ID"), local=access.local
+            )
         if isinstance(reply, SseReply):
             self._sse(reply)
             return
@@ -132,13 +137,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == upload.PATH:  # streamed to disk, never read into memory
             self._send(upload.handle(router.token, router.origins, self.headers, self.rfile.read))
             return
-        reply = router.post(
-            self.path,
-            self.headers.get("Origin"),
-            self.headers.get("X-Todoimpl-Token"),
-            self.headers.get("Content-Length"),
-            self.rfile.read,
-        )
+        by_phone = access.local and self.headers.get("X-Todoimpl-Via") == "phone"  # the relay, for the phone
+        via = VIA.set("phone" if by_phone else "web")
+        try:
+            reply = router.post(
+                self.path,
+                self.headers.get("Origin"),
+                self.headers.get("X-Todoimpl-Token"),
+                self.headers.get("Content-Length"),
+                self.rfile.read,
+            )
+        finally:
+            VIA.reset(via)
         self._send(reply)
 
     def _send(self, reply: Reply) -> None:

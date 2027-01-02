@@ -3,6 +3,7 @@
 The program `watch_builds` does this job from 2027-01-02 on.
 The folder `packages/board/lib/src/watch/` holds its code.
 `server/todoimpl/runner/watchprogram.py` starts it with the server.
+`keeper.py` starts the program again when it ends.
 
 ## The program does this each 2 seconds
 

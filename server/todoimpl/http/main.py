@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl import callseen, memory, modelfeed
 from todoimpl.board.state import run_root
-from todoimpl.relay import worker as relay
+from todoimpl.relay import program as relay
 from todoimpl.runner import buildlock, disktmp
 from todoimpl.sessions import api as sessions_api
 
@@ -92,7 +92,7 @@ def serve(
     if isinstance(backend, Late):
         backend.start_loading(server.shutdown)
     threading.Thread(target=server.router.tokens.warm, name="tokens-warm", daemon=True).start()
-    relay.start(server.router, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
+    relay.start(server, build=build, root=run_root(), env=os.environ)  # off unless TODOIMPL_RELAY=1
     try:
         server.serve_forever()
     finally:

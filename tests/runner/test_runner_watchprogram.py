@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from runnerfakes import executable
-from todoimpl.runner import dartside, watchprogram
+from todoimpl.runner import dartside, keeper, watchprogram
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -92,7 +92,7 @@ def test_one_that_does_not_stay_up_gives_way_to_python_until_its_next_build(boar
     board.build("exit 1")
     board.watch.start()
     _until(lambda: board.python == ["start"])
-    assert board.count() == watchprogram.TRIES
+    assert board.count() == keeper.TRIES
     board.build("cat")
-    _until(lambda: board.count() == watchprogram.TRIES + 1)
+    _until(lambda: board.count() == keeper.TRIES + 1)
     assert board.python == ["start", "stop"]
