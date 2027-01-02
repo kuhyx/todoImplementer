@@ -7,6 +7,14 @@ import 'package:test/test.dart';
 import 'world.dart';
 
 void main() {
+  test('one call of the sweep ends within 45 s (bb677886)', () {
+    expect(callBudget('20'), const Duration(seconds: 20));
+    expect(callBudget('0.5'), const Duration(milliseconds: 500));
+    expect(callBudget('45'), kLongestCall);
+    expect(() => callBudget('200'), throwsFormatException);
+    expect(() => callBudget('soon'), throwsFormatException);
+  });
+
   late World world;
   late String clone;
   late List<String> said;
@@ -35,13 +43,14 @@ void main() {
     return folder;
   }
 
-  Future<int> sweep({bool apply = true, int seconds = 60}) {
+  Future<int> sweep({bool apply = true, int seconds = 60, String? after}) {
     said = [];
     return sweepRuns(
       world.env,
       root: world.root,
       apply: apply,
       budget: Duration(seconds: seconds),
+      after: after,
       say: (line) => said.add('$line'),
     );
   }
@@ -55,6 +64,19 @@ void main() {
     clone = world.repo(commands: {}, files: {'.gitignore': 'build/\n'});
   });
   tearDown(() => world.delete());
+
+  test('a call goes on after the run that the last one named', () async {
+    for (final name in ['card0001', 'card0002', 'card0003']) {
+      tree('${run(name)}/wt', name);
+    }
+    bool isNamed(String name) => said.any((line) => line.contains(name));
+    expect(await sweep(apply: false, after: 'card0001'), 0);
+    expect([isNamed('card0001'), isNamed('card0003')], [false, true]);
+    expect(await sweep(apply: false, seconds: 0, after: 'card0002'), kAgain);
+    expect(said.single, endsWith('run it again with --after card0002'));
+    expect(await sweep(apply: false, after: 'gone'), 0);
+    expect(isNamed('card0001'), isTrue);
+  });
 
   test('a resting run loses what landed, its work stays', () async {
     final done = run('card0001');
