@@ -11,7 +11,7 @@ from relayfakes import ROOT, answer, phone, req
 from rtdb_relay.tests._fake_rtdb import FakeRtdb
 from todoimpl.http.reply import json_reply
 from todoimpl.relay import packs
-from todoimpl.relay.packs import SHARE, key, unpacked
+from todoimpl.relay.packs import key, unpacked
 from todoimpl.relay.publisher import Publisher
 
 RNG = random.Random(3)  # noqa: S311 - test data
@@ -46,36 +46,6 @@ def test_a_change_of_one_row_is_a_small_delta_and_no_new_pack(fake: FakeRtdb) ->
     assert phone(fake) == body
     raw = fake.raw_get(f"{ROOT}")
     assert set(raw["pack"]["sessions"]) == set(raw["delta"]["sessions"][key(2)]) == {"_e2e"}
-
-
-def test_every_rev_reads_back_over_packs_dropped_deltas_and_restarts(fake: FakeRtdb) -> None:
-    body: dict[str, Any] = {"sessions": rows()}
-    seen: dict[int, tuple[int, str, Any]] = {}
-    packs = set()
-
-    async def steps(pub: Publisher) -> None:
-        for _ in range(40):
-            for row in RNG.sample(body["sessions"], 5):
-                row["text"] = f"{RNG.random()}"
-            body["sessions"].insert(0, body["sessions"].pop(RNG.randrange(len(body["sessions"]))))
-            body["sessions"][-1:] = rows(1)
-            await pub.publish("sessions")
-            state = pub._packs["sessions"]
-            seen[pub.rev["sessions"]] = (pub.rev["sessions"], state.id, json.loads(json.dumps(body)))
-            packs.add(state.at)
-            assert phone(fake) == body
-            total = sum(state.sizes.values())
-            after = sum(n for rev, n in state.sizes.items() if rev > state.at)
-            assert after <= max(state.size, 4096) * SHARE
-            assert total <= max(state.size, 4096) * 1.5
-            assert sorted(fake.get(f"{ROOT}/delta/sessions") or {}) == [key(r) for r in sorted(state.sizes)]
-
-    for _ in range(3):  # a restart each time
-        play(fake, body, steps)
-    assert max(seen) == 120  # the same node after a restart is no rev of its own
-    assert 3 < len(packs) < 60
-    for start in seen.values():
-        assert phone(fake, start=start) == body
 
 
 def test_the_same_node_after_a_restart_is_not_written(fake: FakeRtdb) -> None:

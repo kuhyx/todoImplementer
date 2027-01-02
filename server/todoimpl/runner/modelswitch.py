@@ -45,12 +45,6 @@ CUT = "(runner) kuhy moved this card to {model} mid-turn: go on with this stage 
 REDO = "(runner) kuhy asked for this stage again on {model}: do its work again on it and report as usual."
 
 
-def pinned(st: RunState) -> str | None:
-    """Return the model the card is pinned to, None when the role and tier rules pick."""
-    pin = st.extra.get(modelpick.PIN)
-    return modelpick.resolve(pin) if isinstance(pin, str) and pin else None  # an old pin runs the newest
-
-
 def _pin(st: RunState, model: str) -> None:
     if model == modelpick.DEFAULT:
         st.extra.pop(modelpick.PIN, None)

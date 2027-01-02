@@ -33,12 +33,7 @@ role since T1896) runs on
 `sonnet` at `--effort high` (the default model, kuhy 2026-11-27, T2615; high since 2026-11-21, T2476; `runner/tier.py` `MANAGER_*`). The
 credit route (`credit.py`) runs the `credits_model` setting (default `claude-sonnet-5-5`) for every role and passes the effort to the SDK.
 
-1. **Free models, only when allowed.** Before each implement or fix turn the server asks `freegate.check`: the
-   free harness (pi through `runner/piturn.py`: `freegate.harness`, `DOCS-umbrella-free.md`; `claude-free` is gone) and
-   `free-llm-check-dir` exist, `free-llm-check-dir <worktree>` approves (public repo only:
-   free providers log prompts; the check reads the GitHub origin's visibility, so a worktree under `~/.cache`
-   passes for a public repo), `~/.config/omniroute/api_key` exists and the gateway (`http://127.0.0.1:20128`,
-   `$TODOIMPL_FREE_GATEWAY`) answers `GET /v1/models` within 2 s. The verdict is `state.extra.free_models`.
+1. The board gives only public repos to a free model.
 2. **Allowed:** the prompt gets the manager addendum. The manager writes each bounded sub-task to a file and runs it
    through the server's worker command (`python -m todoimpl.runner.freeworker <worktree> <file> <log> --issues
    <run dir> --child <repo>`, never a raw free-model CLI: the old `claude-free` loaded kuhy's `~/.claude` and answered with a grilling

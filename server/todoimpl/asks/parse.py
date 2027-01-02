@@ -94,8 +94,3 @@ def _scan(text: str) -> tuple[list[Ask], str | None]:
 def parse_asks(text: str) -> list[Ask]:
     """Return the asks of the last `ask` fence in text; [] when there is none or any line is malformed."""
     return _scan(text)[0]
-
-
-def diagnose(text: str) -> str | None:
-    """Return `<line>: <why>` for the line that makes the last `ask` fence unusable, else None."""
-    return _scan(text)[1]

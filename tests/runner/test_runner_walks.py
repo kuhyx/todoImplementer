@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from todoimpl.runner import deadwait, search, walks
+from todoimpl.runner import search, walks
 
 CARD, WALK = "a.scope", 7
 ENOUGH = int(walks.FAST * walks.WINDOW)
@@ -120,8 +120,3 @@ def test_a_group_that_went_away_meanwhile_is_no_error(pc: Slice) -> None:
     pc.now += walks.WINDOW
     pc.walks.look([])
     assert walks.group_of(WALK) == CARD
-
-
-def test_the_group_is_no_unit_of_a_card() -> None:
-    assert not Path(walks.GROUP).match("*.s*")  # `deadwait._units` takes those for a card's jobs
-    assert deadwait.CGROUP

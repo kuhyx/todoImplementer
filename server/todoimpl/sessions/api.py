@@ -39,7 +39,6 @@ __all__ = [
     "listing",
     "live_state",
     "marks_path",
-    "open_sessions",
     "project_of",
     "projects_dir",
     "scan_all",
@@ -335,9 +334,3 @@ def board_sessions() -> tuple[list[Session], list[Session], Chains]:
             done.append(s)
     done.sort(key=lambda s: -s.mtime_ns)
     return shown, done[:DONE_MAX], chains
-
-
-def open_sessions() -> tuple[list[Session], Chains]:
-    """Return the sessions the board shows as cards (the ones the list shows open) and their chains."""
-    shown, _, chains = board_sessions()
-    return shown, chains

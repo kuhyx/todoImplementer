@@ -7,9 +7,7 @@ credentials for model nvidia/nemotron-3-ultra-550b-a55b are cooling down (reset 
 from __future__ import annotations
 
 import pytest
-from todoimpl.board.state import RunState
 from todoimpl.runner import retry
-from todoimpl.runner.files import NeedsYouError
 
 COOLING = "free model error: All credentials for model nvidia/x are cooling down (reset after 3s)"
 
@@ -36,17 +34,3 @@ def test_t2628_a_busy_free_provider_reads_as_transient(text: str) -> None:
 )
 def test_t2628_other_failures_stay_crashes(text: str) -> None:
     assert not retry.is_transient(text)
-
-
-def test_t2628_a_cooling_provider_never_spends_the_crash_budget() -> None:
-    st = RunState(task_id="aaaa1111-0", stage="implement")
-    st.extra["crash_retries"] = retry.MAX_CRASH_RETRIES
-    got = retry.failure(st, now=0.0, stage="implement", reason=COOLING, tail="")
-    assert isinstance(got, retry.RetryLaterError)
-    assert st.extra["crash_retries"] == retry.MAX_CRASH_RETRIES
-
-
-def test_t2628_a_provider_that_keeps_cooling_still_gives_up() -> None:
-    st = RunState(task_id="aaaa1111-0", stage="implement")
-    st.extra["retries"] = retry.MAX_API_RETRIES
-    assert isinstance(retry.failure(st, now=0.0, stage="implement", reason=COOLING, tail=""), NeedsYouError)

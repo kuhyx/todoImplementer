@@ -20,7 +20,7 @@ import math
 import time
 from typing import TYPE_CHECKING, Any
 
-from todoimpl import atomic, modelfeed
+from todoimpl import atomic
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -33,7 +33,6 @@ DAYS = 7
 # Tuesday, Wednesday, Thursday (tm_wday) add half a day to the daily allowance (kuhy 2026-12-07)
 WORK_DAYS = frozenset({1, 2, 3})
 HALF = 0.5
-HIGH = "high"
 # kuhy (2026-12-24): "yes enforce it after january 4". Since cards became terminal sessions nothing asked the hold;
 # 2027-01-04 01:00 CET is the end of the holiday push (`runpush`), which must reach 50 % of its week first.
 AUTO_FROM = 1799020800.0
@@ -122,18 +121,6 @@ def used(root: Path, now: float) -> float | None:
     return _num(_read(root), "used") if level(root, now) != NONE else None
 
 
-def held(root: Path, now: float, priority: str, *, own: bool = False) -> bool:
-    """Say whether a card of `priority` may start no plan turn now.
-
-    `own`: kuhy made the card. Like his terminal sessions it meets no board hold, only the plan limit itself
-    (kuhy 2026-12-14: "I would like them to start immediately").
-    """
-    if own:
-        return False
-    found = level(root, now)
-    return found in {ALL, ALLOWANCE} or (found == LOW_MEDIUM and priority != HIGH)
-
-
 def auto_waits(root: Path, now: float) -> bool:
     """Say whether automatic work stays off the plan: the day's allowance or the reserve is used up.
 
@@ -142,16 +129,6 @@ def auto_waits(root: Path, now: float) -> bool:
     A turn at work ends by itself; what kuhy starts or sends never asks.
     """
     return now >= AUTO_FROM and level(root, now) in {ALL, ALLOWANCE}
-
-
-def soft(root: Path, now: float, priority: str, *, own: bool = False) -> bool:
-    """Say whether only a soft hold (the daily allowance or 90 %) keeps `priority` off the plan: usage is left."""
-    return held(root, now, priority, own=own) and level(root, now) != ALL
-
-
-def capped(model: str) -> str:
-    """Return the model a soft-held plan turn runs: Sonnet in place of anything bigger, Haiku stays Haiku."""
-    return model if "haiku" in model.lower() else modelfeed.newest("sonnet")
 
 
 def from_event(obj: dict[str, Any]) -> tuple[float, float] | None:

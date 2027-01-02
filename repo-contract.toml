@@ -21,7 +21,6 @@ content = [
   "server/todoimpl/errors/ticket.py",
   "server/todoimpl/prompts/titles.py",
   "server/todoimpl/tokens_api/captions.py",
-  "server/todoimpl/runner/pistream.py",
   "server/todoimpl/runner/trimproxy.py",
   "server/todoimpl/todo_mcp/transport.py",
   "packages/token_store/lib/src/summary.dart",

@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import subprocess
 
-from todoimpl.board import retired
-
 GH = "gh"
 TIMEOUT = 15.0
 
@@ -28,8 +26,3 @@ def answer(repo: str) -> bool | None:
         return None
     said = done.stdout.strip()
     return said == "true" if done.returncode == 0 and said in {"true", "false"} else None
-
-
-def archived(repo: str) -> bool:
-    """Return True when `gh api repos/<repo>` says `.archived` is true, or kuhy retired it (`retired`)."""
-    return retired.reason(repo) is not None or answer(repo) is True

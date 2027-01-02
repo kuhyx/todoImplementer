@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 from todoimpl.board.state import RunState, run_dir, save
-from todoimpl.errors import marks, onenote
+from todoimpl.errors import onenote
 from todoimpl.repotask.model import Part
 from todoimpl.runner import freeok
 from todoimpl.todo_mcp.client import TodoClient
@@ -87,16 +87,6 @@ def as_card(card: Card) -> CardTask:
 
 def the_one(fake: FakeTodoMcp) -> list[str]:
     return [n.text for n in fake.store.notes.values() if onenote.AUTO.title in n.text]
-
-
-def test_t2623_marks_tell_a_no_limit_red_from_an_app_error() -> None:
-    assert marks.nolimit_key(RED)
-    assert not marks.nolimit_key(APP)
-    assert marks.nolimit_only(ticket(RED))
-    assert not marks.nolimit_only("no ticket at all")
-    assert not marks.nolimit_only(ticket(RED) + f"\nError-Signature: {APP}")
-    assert marks.free_ok("kuhy's own note") and not marks.free_ok(ticket(RED))  # T2687: Sonnet, never free
-    assert not marks.free_ok(f"Error-Signature: {APP}")
 
 
 def test_t2623_the_note_text_is_a_free_umbrella_and_grows_without_repeats() -> None:

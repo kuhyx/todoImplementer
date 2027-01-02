@@ -1,7 +1,7 @@
 import json
 from typing import Any
 
-from todoimpl.runner.stream import Activity, StreamParser, parse_tag, short_input, state_tag
+from todoimpl.runner.stream import Activity, StreamParser, parse_tag, short_input
 
 
 def _line(obj: dict[str, Any]) -> str:
@@ -21,12 +21,6 @@ def test_parse_tag_takes_last_tag_line_and_long_forms() -> None:
     assert parse_tag("- **R**: still building") == "R"
     assert parse_tag("N: a note only") is None
     assert parse_tag("A : not a tag\nno tag here") is None
-
-
-def test_state_tag_maps_continuing_to_running() -> None:
-    assert state_tag("C") == "R"
-    assert state_tag("D") == "D"
-    assert state_tag(None) is None
 
 
 def test_short_input_picks_the_telling_field_and_clips() -> None:

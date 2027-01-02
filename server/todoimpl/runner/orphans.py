@@ -85,13 +85,6 @@ def begin(run_dir: Path, stem: str, role: str, unit: str | None) -> Record:
     return rec
 
 
-def record(run_dir: Path, pid: int) -> None:
-    """Note a pipe-spawned turn the old way (pid and start only): such a record can only be reaped."""
-    start = start_of(pid)
-    if start is not None:
-        write_json(run_dir / RECORD, asdict(Record(pid=pid, start=start)))
-
-
 def clear(run_dir: Path) -> None:
     """Forget the record once the turn was consumed."""
     (run_dir / RECORD).unlink(missing_ok=True)

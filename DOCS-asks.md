@@ -38,9 +38,6 @@ A malformed block (no single `*`, bad id, duplicate id, unknown risk) yields not
 
 Endpoints (`http/asks.py`, Origin + CSRF like every POST): `POST /api/task/<id>/ask/<answer|take-recommended|run|undo|approve|reject>`.
 
-Sweep (`python -m todoimpl.asks.sweep report|add|drop-note`): classifies the "MANUAL WORK REQUIRED" sections, appends an
-ask block to a card's section through the todo app (card text only), logs each edit on the card.
-
 Bare `A:` (`runner/askform.py`, T2048): a turn that ends on `A:` with no valid `ask` block is not parked as prose. The
 runner resumes the session once per stage and twice per run (`extra["ask_forms"]`, `ask_form_total`) with a fixed note:
 run any phone, device or E2E check yourself, and write a `choice` per decision or a `command` / `screenshot` for the

@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 from todoimpl.board import clone as clones
 from todoimpl.board import retired
 from todoimpl.board.repos import OWNER, is_clone_of, repo_path
-from todoimpl.prompts.standing import REBASE_NOTE
 
 from . import orphans, symindex
 from .checks import clean_env
@@ -190,16 +189,6 @@ def _on(wt: Path, ancestor: str, descendant: str) -> bool:
     return git(wt, "merge-base", "--is-ancestor", ancestor, descendant, check=False).returncode == 0
 
 
-def on_origin(wt: Path, ref: str) -> bool:
-    """Return True when HEAD is already on `ref`."""
-    return git(wt, "merge-base", "--is-ancestor", "HEAD", ref, check=False).returncode == 0
-
-
-def settled(wt: Path, ref: str) -> bool:
-    """Return True when nothing is uncommitted and HEAD is on `ref`: what the run did is on origin (T2361)."""
-    return not git(wt, "status", "--porcelain").stdout.strip() and on_origin(wt, ref)
-
-
 def unresolved(wt: Path, ref: str) -> bool:
     """Return True while a rebase onto `ref` has not gone through: conflicts open, or `ref` not in HEAD."""
     return has_conflicts(wt) or not _on(wt, ref, "HEAD")
@@ -311,14 +300,6 @@ def attach(st: RunState, repo_name: str | None, root: Path, *, body: str = "") -
         st.extra["rebase_conflict"] = wt.base_ref
     elif not quiet:
         st.extra.pop("rebase_conflict", None)
-
-
-def conflict_notes(st: RunState) -> tuple[str, ...]:
-    """Return the prompt note for a rebase conflict, for as long as the session has not resolved it."""
-    ref = st.extra.get("rebase_conflict")
-    if ref and st.worktree and unresolved(Path(st.worktree), str(ref)):
-        return (REBASE_NOTE.format(ref=ref),)
-    return ()
 
 
 def remove(repo: Path, wt: Path, branch: str) -> None:  # noqa: D103

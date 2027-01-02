@@ -9,20 +9,7 @@ the full a0aa663f. Each drive asked gh itself and dropped every child; each card
 
 from __future__ import annotations
 
-import pytest
-from runnerfakes import Env, executable
 from todoimpl.errors import archive
-from todoimpl.umbrella import archived
-
-
-def test_t2664_gh_without_an_answer_is_none_not_false(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
-    executable(world.bin / "gh", "#!/bin/sh\necho 'error connecting to api.github.com' >&2\nexit 1\n")
-    assert archived.answer("kuhyx/a") is None
-    assert archived.archived("kuhyx/a") is False
-    executable(world.bin / "gh", "#!/bin/sh\necho false\n")
-    assert archived.answer("kuhyx/a") is False
-    monkeypatch.setattr(archived, "GH", str(world.bin / "missing-gh"))
-    assert archived.answer("kuhyx/a") is None
 
 
 def test_t2664_an_unanswered_ask_is_asked_again_after_retry_not_ttl() -> None:

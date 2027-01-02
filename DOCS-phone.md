@@ -120,5 +120,4 @@ kuhy sleeps from 22:55 to 05:55 local time (kuhy, 2026-11-21). In that window (`
 - The relay refuses every kind with `disabled` / `night`. A board change at night pings once, at 05:55.
 - The phone app shows a moon instead of the board (`app/lib/shell/night_lock.dart`) and lifts it by itself.
   The PC page is the same app without that lock (`nightLock`).
-- No prompt carries the night rule any more (`prompts/standing.py` NIGHT, dropped 2026-11-28); it told sessions to work
-  on their own, take the recommended answer and leave a question for the morning. The spec stage's night line stays.
+- No prompt has the night rule now.

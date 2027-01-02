@@ -32,7 +32,7 @@ def _real_site(world: Env, tag: str | None = None) -> Path:
 def _worker(world: Env, card: str = "c1-0") -> tuple[dict[str, str], Path]:
     wt = world.root / card / "wt"
     wt.mkdir(parents=True, exist_ok=True)
-    return claude.build("implement", "p", wt).env, wt.parent
+    return claude.turn_env(wt), wt.parent
 
 
 def _py(env: dict[str, str], code: str) -> str:

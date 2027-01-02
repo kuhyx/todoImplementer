@@ -14,7 +14,7 @@ from errfakes import kartka_entry
 from test_t2623_loop_files_reds import _loop
 from test_t2623_one_nolimit_note import RED, Card, Creator, ItemRef, Retire, as_card, the_one, ticket
 from todoimpl.board.state import RunState, run_dir, save
-from todoimpl.errors import marks, onenote
+from todoimpl.errors import onenote
 from todoimpl.runner import freeok
 from todoimpl.todo_mcp.client import TodoClient
 
@@ -31,14 +31,6 @@ CUT = "leetcode-guard:slow-nolimit-coverage"
 def _public(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every repo here is public: a private repo's red never goes on the one note (T2633)."""
     monkeypatch.setattr(freeok, "public", lambda _repo: True)
-
-
-def test_t2630_a_cut_no_limit_step_is_a_no_limit_finding() -> None:
-    assert marks.nolimit_key(CUT)
-    assert marks.nolimit_only(ticket(CUT))
-    assert not marks.free_ok(ticket(CUT))  # T2687: on Claude Sonnet, never free
-    assert not marks.nolimit_key("todoimplementer:slow-gate")  # a stalled card's slow gate step stays a stall
-    assert not marks.nolimit_key("kartka:slow-nolimit")  # only the prefix with its step
 
 
 def test_t2630_an_old_umbrella_left_with_a_cut_step_folds_and_closes(

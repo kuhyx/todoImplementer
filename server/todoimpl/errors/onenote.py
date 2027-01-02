@@ -39,12 +39,11 @@ from typing import TYPE_CHECKING
 
 from todoimpl import atomic, notesize
 from todoimpl.board.status import CLOSED
+from todoimpl.prompts.titles import NOLIMIT_RED
 from todoimpl.runner.files import read_json, write_json
 from todoimpl.todo_mcp.compact import CLOSED_KEEP, keep_line, trim_ticket
 from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
-
-from todoimpl.prompts.titles import NOLIMIT_RED
 
 from . import route
 from .marks import signatures
@@ -186,11 +185,6 @@ def mark_full(body: str) -> str:
 def kind_of(body: str) -> Kind | None:
     """Return the one-note kind of a live one-note, None for any other note (a LEGACY one is folded away)."""
     return next((kind for kind in KINDS if is_one(body, kind)), None)
-
-
-def any_one(body: str) -> bool:
-    """Say whether a note is a one-note of any kind, the automatic note or a LEGACY one."""
-    return any(is_one(body, kind) for kind in (*KINDS, *LEGACY))
 
 
 def held(body: str) -> set[str]:

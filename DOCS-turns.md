@@ -23,18 +23,7 @@ device happen on its own Pixel slot or the emulator, never as an ask for kuhy, e
 send-backs is no rest either (T2523): implement goes on to a fresh live check, a live check settles its report into
 a fix turn, and that turn carries the phone note.
 
-A turn has a wall-clock limit: `$TODOIMPL_TURN_TIMEOUT` seconds (default 4 h, above a manager round with coaching).
-The limit travels in `<stem>.invoke.json`, so the turn host enforces it across a server restart: SIGTERM, then
-SIGKILL, `timeout: true` in the exit record, the reason in the stderr log; the run then retries like a crash.
-A turn idle after its result is ended (T1991, `runner/idle.py`) once its stream was silent for 10 min and no shell
-was seen below claude (looked for every 1 s) for the last 60 s. The 60 s let claude take a finished job's notice
-(it takes 0.1 s, at most 5.5 s over 237 notices); without them a job that ran past 10 min had claude stopped the
-instant its shell left, and the notice was lost (T2194). The next turn starts within 1 s of the stop.
-A server-side API error (5xx, overloaded) is retried at most `retry.MAX_API_RETRIES` (12) times on the ladder of
-`DOCS-resilience.md` (about 4 h); after that the run rests in `failed` with "Gave up after N automatic retries:
-<reason>". Waits that kuhy's rules keep unbounded stay so: a lost connection (an outage), the todo app and the live
-follow-up note (`retry.later` is uncapped; DOCS-resilience, DOCS-spec Q4). A bare `API Error` or `timed out` is no
-longer transient: it takes the crash path (3 tries, then Needs you).
+The host stops a turn after 4 hours. You can change this with `$TODOIMPL_TURN_TIMEOUT`.
 
 Not changed on purpose: every role on credits runs the `credits_model` setting (the newest Sonnet since 2026-11-27, T2615; Opus 2026-11-15 to 11-27; Sonnet before, kuhy 2026-11-08).
 
@@ -92,34 +81,6 @@ A **temporary default** for ALL cards can replace his settings' one for some hou
 
 Three builds at a time (the machine-wide build lock, shims, build tuning): `DOCS-turns-builds.md`. Lean MCP (T1986),
 a python user site of its own (T2495) and a lean first call (2026-11-28): `DOCS-turns-lean.md`.
-
-## Silent turns: the watchdog (T2195-T2199)
-
-kuhy's rule (2026-11-19): a running card whose last real action (a tool call or result, model output) is over
-1 min old is suspicious; over 5 min it is fixed at once. A `tool_progress` heartbeat (every 30 s while a tool
-runs) and a rate-limit notice are no action; nothing makes a session look alive, and no bare timeout kills a
-healthy wait. Code: `runner/watchdog.py` (the follower's side), `runner/deadwait.py` and `runner/deadrules.py`.
-
-- The follower keeps the time of the last real line in `<stem>.real` (a deploy or restart keeps the count).
-  Past 1 min it judges the turn's jobs every 5 s: each shell below claude with its processes, and each of the
-  card's transient units beside its turn unit in `todoimpl.slice` (`bgwait.mine`: cwd in the run dir or
-  `TODOIMPL_BUILD_CARD`). A handful of /proc and cgroup reads; no fork.
-- Healthy: a place in the build lock's queue, a process (no shell, sleep or poll tool) whose CPU rose since
-  the last look, or an event wait (`gh run watch`, `systemd-run --wait`, `inotifywait`, a blocking `flock`).
-- Dead: (a) `pgrep -f <pattern>` whose pattern matches no command line but the loop's own and its
-  ancestors' (kartka, 22 min on a card already shipped); (b) no CPU for 2 min with every process asleep in a
-  pipe read, a futex or a wait for a child (b11.sh, a background job inside `$(...)`, 21 min holding the
-  build lock); (c) it names another card that is done, or whose turn is gone and that is not shipping.
-  Anything else is unknown.
-- The card's line (`state.extra.silent`, server-computed) gains the age in minutes past 1 min, and the job's
-  command when no T2124 wait names it: `⏳ <job> 3m`. Past 5 min, `🚨` marks a card with no healthy job and
-  `💀` a dead one.
-- Past 5 min a dead job is stopped once: its unit (`systemctl --user stop`), else its processes (SIGTERM, only
-  those whose start time is still the judged one). The reason goes to the job's stderr (the tool's output,
-  read when it returns), the card's feed (an error line) and the inbox (the next turn, as Send to Claude).
-- The standing prompt carries the wait rules (`standing.WAITS`): event waits, no self-matching `pgrep -f`, no
-  background job inside `$(...)`, no `flock -n` polling or when_free.sh, no wait on another card, no periodic
-  "still waiting" output. The self-resume note (T2104) asks for one event wait, no sleep loop.
 
 ## Context cap (T2363-T2369)
 

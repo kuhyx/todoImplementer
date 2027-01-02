@@ -36,35 +36,6 @@ def test_parse_criteria_reads_the_acceptance_section() -> None:
     assert parsing.parse_criteria("## Steps\n- x") == []
 
 
-def test_parse_self_check_and_live_rows() -> None:
-    text = "- C1: done - ran `ls`, saw hello.txt\n`C2: not done (prints ho)`\n"
-    text += "hello.txt exists: done\nStatus fine\nD: done"
-    assert parsing.parse_self_check(text) == [
-        {"criterion": "C1", "done": True, "note": "ran `ls`, saw hello.txt"},
-        {"criterion": "C2", "done": False, "note": "prints ho"},
-        {"criterion": "hello.txt exists", "done": True, "note": ""},
-    ]
-    live = "# Live\n- [x] C1: ran `cat hello.txt` -> saw hi\n"
-    live += "- [ ] C2: could not start the app\n* [X] no id here\nx"
-    assert parsing.parse_live(live) == [
-        {
-            "criterion": "C1",
-            "done": True,
-            "note": "ran `cat hello.txt` -> saw hi",
-            "part": None,
-            "deferred": False,
-        },
-        {
-            "criterion": "C2",
-            "done": False,
-            "note": "could not start the app",
-            "part": None,
-            "deferred": False,
-        },
-        {"criterion": "no id here", "done": True, "note": "no id here", "part": None, "deferred": False},
-    ]
-
-
 def test_parse_criteria_reads_c_numbered_bullets() -> None:
     plan = "## Approach\n- touch x\n## Acceptance criteria\nC1. I run `cat hello.txt`, I see hi\nC2: second\n"
     assert parsing.parse_criteria(plan) == ["I run `cat hello.txt`, I see hi", "second"]

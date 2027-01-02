@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from runnerfakes import gated
-from todoimpl.prompts.standing import GRANT
 from todoimpl.runner import bgwait, buildlock, buildqueue
 
 if TYPE_CHECKING:
@@ -56,12 +55,6 @@ def _bash(script: str, env: dict[str, str], cwd: Path) -> subprocess.CompletedPr
 def _queued(proc: subprocess.Popen[bytes]) -> bool:
     """Say whether `proc` holds its `wait` ticket: one pid per waiter, never its flock child too (T2499)."""
     return proc.pid in bgwait.queued(buildlock.root())
-
-
-def test_t2167_the_standing_prompt_forbids_touching_the_lock_by_hand() -> None:
-    assert "never touch build.lock, its holder file or build.queue by hand" in GRANT
-    assert "never poll it with `flock -n`" in GRANT
-    assert "never lock a whole script" in GRANT
 
 
 def test_t2167_a_lock_held_by_hand_waits_its_turn_in_the_queue(env: dict[str, str], tmp_path: Path) -> None:

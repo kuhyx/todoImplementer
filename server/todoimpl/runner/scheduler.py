@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import effortpick
@@ -33,7 +32,6 @@ if TYPE_CHECKING:
 
     from todoimpl.todo_mcp.items import Item
 
-log = logging.getLogger("todoimpl.runner")
 RESTARTABLE = ("failed", "cancelled")
 FINAL = ("shipped", "cancelled", MANUAL_STAGE)
 COUNTERS = (

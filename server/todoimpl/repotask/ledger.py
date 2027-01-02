@@ -14,19 +14,14 @@ the role sessions the state names. Parts shipped together share them; readers sp
 
 from __future__ import annotations
 
-import argparse
 import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
-from todoimpl.board.state import run_root
 from todoimpl.runner.files import STREAM_SUFFIX, read_json
 from todoimpl.tokens.items import stream_sessions
-
-from . import files
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -101,45 +96,7 @@ def read(root: Path) -> list[dict[str, Any]]:
     return [r for r in rows if isinstance(r, dict) and isinstance(r.get("sessions"), list)]
 
 
-def backfill(root: Path) -> int:
-    """Add the last shipped cycle of each run with no ledger line for that cycle; return the lines added.
-
-    Older cycles are gone: `new_cycle` cleared their ticks and sessions. Only a state that still holds `ship`
-    (the cycle that closed) is read; its parts are the ticked keys, or the card itself for a section card.
-    """
-    have = {(r.get("card"), r.get("cycle")) for r in read(root)}
-    added = 0
-    for state_file in sorted(root.glob(f"*/{STATE}")):
-        state, run_dir = read_json(state_file), state_file.parent
-        ship = state.get("ship") if isinstance(state, dict) else None
-        closed = ship.get("closed_at") if isinstance(ship, dict) else None
-        if not isinstance(closed, int | float):
-            continue
-        cycle = int(state.get("cycle") or 1)
-        if (run_dir.name, cycle) in have:
-            continue
-        keys = list(files.read(run_dir).done) if state.get("repotask") else [run_dir.name]
-        title = str(state.get("repotask_title") or "")
-        lines = _lines(run_dir.name, state, "ship", closed, cycle_sessions(run_dir, state))
-        added += len(_append(root, lines([(k, title) for k in keys])))
-    return added
-
-
 def _append(root: Path, lines: list[str]) -> list[str]:
     for line in lines:
         atomic.append_line(root / FILE, line)
     return lines
-
-
-def main(argv: list[str] | None = None) -> int:
-    """`backfill [--root DIR]`: print how many lines were added."""
-    cli = argparse.ArgumentParser(prog="ledger", description="Ship ledger tools.")
-    cli.add_argument("action", choices=["backfill"])
-    cli.add_argument("--root", type=Path, default=None)
-    args = cli.parse_args(argv)
-    print(f"added {backfill(args.root or run_root())} lines")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

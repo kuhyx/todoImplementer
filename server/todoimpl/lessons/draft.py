@@ -17,7 +17,6 @@ from todoimpl.runner.files import root_of
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-Drafter = "Callable[[str], str]"
 CLAUDE_TIMEOUT_S = 50.0  # under the 60 s per-action cap
 FIELDS = ("skill", "mistake", "rule", "evidence")
 PROMPT = """override

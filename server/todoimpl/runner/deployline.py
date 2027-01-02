@@ -11,8 +11,6 @@ import posixpath
 import re
 from typing import TYPE_CHECKING
 
-from .checks import CheckResult
-from .files import NeedsYouError
 from .worktree import git
 
 if TYPE_CHECKING:
@@ -27,13 +25,6 @@ LINK_HOPS = 5  # CLAUDE.md -> AGENTS.md is one hop; a few more cover a chain, a 
 SYMLINK_MODE = "120000"  # git tree mode of a symlink
 LS_FIELDS = 4  # `git ls-tree` prints <mode> <type> <sha>\t<path>
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
-
-
-class NoDeployLineError(NeedsYouError):
-    """CLAUDE.md at HEAD declares no deploy: the session adds the line (T2342)."""
-
-    def __init__(self, text: str) -> None:  # noqa: D107
-        super().__init__(text, "run_failed")
 
 
 def declared(text: str) -> str | None:
@@ -52,11 +43,6 @@ def declared(text: str) -> str | None:
 def is_none(command: str) -> bool:
     """Say whether a declaration is `none (<why>)`: nothing to deploy."""
     return NONE.match(command) is not None
-
-
-def nothing(command: str) -> CheckResult:
-    """Return the passing deploy result of a `none (<why>)` declaration; no unit runs."""
-    return CheckResult("deploy", command, 0, f"nothing to deploy: {command}", "")
 
 
 def claude_md(wt: Path) -> str:
@@ -78,11 +64,3 @@ def claude_md(wt: Path) -> str:
             return ""
         path = target
     return ""
-
-
-def command_of(wt: Path, repo: str | None) -> str:
-    """Return the deploy CLAUDE.md declares at HEAD, or raise `NoDeployLineError` ("pushed, not deployed")."""
-    if (command := declared(claude_md(wt))) is None:
-        msg = f"{PREFIX}: {repo or 'the repo'} declares no deploy: command in CLAUDE.md"
-        raise NoDeployLineError(msg)
-    return command

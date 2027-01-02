@@ -11,99 +11,10 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from todoimpl.board.clone import src_root
-
-from . import dartside
-from .hooks import shrink_read
-
 KEYS = frozenset({"permission_mode", "add_dirs", "disable_hooks", "deny"})
-# One Bash call ends at 40 s (claude moves it to the background), so the model gets a result and 20 s to
-# answer it before the board's 60 s stall line (T2444, T2453). kuhy's settings.json sets an hour, and settings
-# env beats the process env.
-BASH_CAP_MS = "40000"
-BASH_CAP = {"BASH_DEFAULT_TIMEOUT_MS": BASH_CAP_MS, "BASH_MAX_TIMEOUT_MS": BASH_CAP_MS}
-
-
-SHRINK_HOOK = Path(__file__).parent / "hooks" / "shrink_read.py"
-BASH_BG_HOOK = Path(__file__).parent / "hooks" / "bash_bg.py"
-CACHE_HOOK = Path(__file__).parent / "hooks" / "cache_guard.py"
-STOP_BG_HOOK = Path(__file__).parent / "hooks" / "stop_bg.py"
-
-
-def shrink_dir() -> Path:
-    """Return the cache directory, made if missing; a turn gets it as an add-dir so it may read the copies."""
-    found = shrink_read.cache_dir()
-    found.mkdir(parents=True, exist_ok=True)
-    return found
-
-
-def shrink_hook() -> dict[str, object]:
-    """Return the hooks of every board session.
-
-    A `Read` of an image over 1000 px gets a shrunk copy; a Bash call that deletes a cache every repo shares
-    is denied (T2673).
-    """
-    return {
-        "PreToolUse": [
-            {"matcher": "Read", "hooks": _command(SHRINK_HOOK)},
-            {"matcher": "Bash", "hooks": _command(CACHE_HOOK)},
-        ]
-    }
-
-
-def _command(script: Path) -> list[dict[str, str]]:
-    program = dartside.program("run_hooks", "run_hook")
-    argv = [sys.executable, str(script)] if program is None else [str(program), script.stem]
-    return [{"type": "command", "command": shlex.join(argv)}]
-
-
-def job_hooks() -> dict[str, object]:
-    """Return the hooks of a `run_job` session: no background Bash call, no turn end over a live job."""
-    return {
-        "PreToolUse": [
-            *shrink_hook()["PreToolUse"],  # type: ignore[misc]
-            {"matcher": "Bash", "hooks": _command(BASH_BG_HOOK)},
-        ],
-        "Stop": [{"hooks": _command(STOP_BG_HOOK)}],
-    }
-
-
-def turn_settings(*, hooks_off: bool, jobs: bool = False) -> str:
-    """Return a board session's `--settings` JSON: the Bash cap and the image-shrink hook.
-
-    `jobs` (the turn has the peer `run_job` tool) adds the two hooks that send a long job there (T2646).
-
-    `hooks_off` (the policy's `disable_hooks`) used to add `disableAllHooks`, which would kill the shrink hook
-    too. Hooks of kuhy's user settings never load (`--setting-sources project`), so the shrink hook stays
-    the only one the board adds either way.
-    """
-    del hooks_off  # the policy key stays valid; the shrink hook is on in both modes
-    hooks = job_hooks() if jobs else shrink_hook()
-    return json.dumps({"hooks": hooks, "env": BASH_CAP}, separators=(",", ":"))
-
-
-HOOKS_OFF = turn_settings(hooks_off=True)
-WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-
-
-def src_deny(src: Path | None = None) -> tuple[str, ...]:
-    """Return the writer-tool deny rules for kuhy's checkouts under the src root (`//` = absolute, T2464)."""
-    root = src or src_root()
-    return tuple(f"{tool}(/{root}/**)" for tool in WRITERS)
-
-
-def src_deny_for(cwd: Path) -> tuple[str, ...]:
-    """Return `src_deny()` for every turn, whatever kuhy's policy says (T2515), unless its cwd is there.
-
-    A turn whose cwd is under the src root is kuhy's own checkout: the rule would deny its own tree.
-    """
-    root = src_root()
-    return () if cwd.is_relative_to(root) else src_deny(root)
 
 
 @dataclass(frozen=True)

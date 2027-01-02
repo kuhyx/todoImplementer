@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from launchfakes import STEM
@@ -52,10 +53,9 @@ def test_message_sent_mid_turn_is_read_by_that_turn_and_marked_delivered(world: 
     assert not (run_dir / "peer.fifo").exists()
 
 
-def test_peer_off_keeps_the_prompt_in_argv(world: Env, tmp_path: Path, monkeypatch: object) -> None:
-    monkeypatch.setenv("TODOIMPL_PEER_STDIN", "0")  # type: ignore[attr-defined]
+def test_peer_off_keeps_the_prompt_in_argv(world: Env, tmp_path: Path) -> None:
     run_dir, inv = _rig(world, tmp_path)
-    assert not inv.peer
+    inv = replace(inv, peer=False)
     orphans.begin(run_dir, STEM, "implement", None)
     _invoke(run_dir, inv)
     turnhost.run(run_dir, STEM, turnhost.Stop())

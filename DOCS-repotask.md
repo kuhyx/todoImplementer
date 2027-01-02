@@ -68,13 +68,8 @@ state, a number for steps, names in `aria-label` and `title`).
 - One run state `<root>/<card id>/state.json` (`extra.repotask`), one worktree, one session at a time. Start builds
   `plan.md` for all work parts together; Spec runs only when no part has a `done_check` or `done:`/`verify:` line.
   The stage machine of DOCS-spec.md is unchanged.
-- The server writes `parts.json` at every drive (the parts in work order). Claude ticks with
-  `python -m todoimpl.repotask.tick <run dir> done <key>` (the exact command is in every prompt, `repotask/prompt.py`),
-  writes steps with `split <key> "step" ...` and ticks them with `step <key> <n>`; the file it writes is
-  `parts-done.json`, so server and Claude never write one file. A part with open steps cannot be ticked; a key that is
-  not an actionable part of the drive is refused (exit 1).
-- A turn that ends the implement stage with `D:` while parts are unticked gets a runner nudge naming them, twice
-  (`extra.part_nudges`); after that the run goes on and those parts stay open.
+- The server writes `parts.json` at the start of each drive. It has the parts.
+- `parts-done.json` has the done parts. No program writes it now.
 - Ship entered with no ticked part runs another implement turn instead of resting (T2678: a turn ended on
   `ScheduleWakeup` and Ship found nothing ticked). `partproof.owed` is the one place every route into Ship passes (a
   normal `D:`, a killed turn's retry, a reship), so none reaches Ship with zero ticked parts while turns remain. The

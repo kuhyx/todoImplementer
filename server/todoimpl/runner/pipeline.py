@@ -28,18 +28,6 @@ class Closer(Protocol):
     def add_task(self, repo: str, title: str, body: str = "") -> Task: ...  # noqa: D102
 
 
-class CancelledError(Exception):
-    """kuhy cancelled the run."""
-
-
-class LimitHitError(Exception):
-    """The plan limit is active until `until`."""
-
-    def __init__(self, until: float) -> None:  # noqa: D107
-        super().__init__(until)
-        self.until = until
-
-
 @dataclass(frozen=True)
 class Ctx:
     """What a drive needs from the scheduler."""

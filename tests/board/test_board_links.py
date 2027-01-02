@@ -5,7 +5,6 @@ from board_helpers import run
 from contract_lib import validate
 from todoimpl.board.links import scan
 from todoimpl.board.needs import needs
-from todoimpl.prompts.standing import GRANT
 
 LIVE = "Deployed and live at https://kuhy.duckdns.org, build 50beea1."
 LOCAL = "http://127.0.0.1:4321"
@@ -77,12 +76,6 @@ def test_t2135_file_paths_and_plain_prose_are_not_routes(ask: str) -> None:
     found = scan(ask)
     assert found.urls == ()
     assert found.bare == ()
-
-
-def test_t2135_the_standing_prompt_names_no_route() -> None:
-    found = scan(GRANT.format(base="main", run_dir="/run/ab12cd34"))
-    assert found.bare == ()
-    assert found.urls == ()
 
 
 def test_t2135_needs_carries_the_links_of_its_ask() -> None:

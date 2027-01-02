@@ -12,7 +12,6 @@ WINDOW = 60.0
 EXPIRE = 30 * 60.0  # an undelivered message expires
 MAX_HOPS = 6  # a thread's sends; the next one is a dead end
 KEEP = 50  # messages kept per card
-AWAIT_DEFAULT = 600.0  # await_reply's default wait
 AWAIT_SLICE = 25.0  # one long-poll request waits at most this long (the client loops)
 PENDING_RETRY = 5.0  # a full queue frees up when the session reads: try again soon
 

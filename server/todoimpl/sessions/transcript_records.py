@@ -56,7 +56,6 @@ _POINTER: Final = "This agent's report was delivered to you as a message from"
 HANDED: Final = "agent:"  # a hand-back's result key: HANDED + agentId
 
 type Entry = dict[str, Any]
-type Result = tuple[str, str | None, str | None, bool]  # tool_use id, ts, output, is_error
 
 
 def _absorbed(line: bytes) -> dict[str, Any] | None:

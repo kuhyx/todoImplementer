@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from todoimpl.usage.events import iter_events, per_file, stream_files
+from todoimpl.usage.events import iter_events, per_file
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -39,8 +39,3 @@ def _results(stream: Path) -> tuple[tuple[str, int, float], ...]:
             sid = event.get("session_id")
             found.append((sid if isinstance(sid, str) else "", number, float(cost)))
     return tuple(found)
-
-
-def task_cost(run_dir: Path) -> float:
-    """USD spent by every session recorded in `<run_dir>/*.stream.jsonl`."""
-    return sum(cost for cost, _ in session_costs(stream_files(run_dir)))

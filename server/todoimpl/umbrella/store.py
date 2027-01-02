@@ -7,24 +7,15 @@ write their own `children/<id>/state.json`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from todoimpl.runner.files import CHILDREN_DIR
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from todoimpl.board.state import RunState
 
 RECORD = "umbrella"
-
-
-def record(st: RunState) -> dict[str, Any]:
-    """Return the run record, created empty on first use."""
-    found: dict[str, Any] = st.extra.setdefault(
-        RECORD, {"width": 1, "tier": None, "kids": [], "rounds": [], "current": None}
-    )
-    return found
 
 
 def children_root(run_dir: Path) -> Path:
@@ -35,10 +26,3 @@ def children_root(run_dir: Path) -> Path:
 def child_dir(run_dir: Path, cid: str) -> Path:
     """Return one child's run dir (its worktree is `wt` inside)."""
     return children_root(run_dir) / cid
-
-
-def taken(rec: dict[str, Any]) -> set[str]:
-    """Return the ids of children a round already took (finished rounds and the one in progress)."""
-    ids = {row["id"] for rnd in rec["rounds"] for row in rnd["children"]}
-    current = rec.get("current")
-    return ids | set(current["ids"] if current else ())

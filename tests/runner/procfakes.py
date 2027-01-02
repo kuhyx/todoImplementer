@@ -5,12 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from todoimpl.runner import bgwait, deadwait
-
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import pytest
 
 BTIME = 1_800_000_000
 CLAUDE, SHELL, SLEEP = 100, 101, 102
@@ -82,23 +79,9 @@ class Clock:
         return self.now
 
 
-def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Proc:
-    """Boot a fake /proc with claude in it and point bgwait and deadwait at it."""
-    found = Proc(tmp_path / "proc").boot()
-    found.add(CLAUDE, "claude", kids=(SHELL,), cmd="claude\0-p\0override\0")
-    monkeypatch.setattr(bgwait, "PROC", found.root)
-    monkeypatch.setattr(deadwait, "CGROUP", tmp_path / "cgroup")
-    return found
-
-
 def card_dir(tmp_path: Path) -> Path:
     """Return the card's run dir in a run root holding the build lock."""
     found = tmp_path / "root" / "bcf6a474-0"
     (found / "wt").mkdir(parents=True)
     (tmp_path / "root" / "build.lock").touch()
     return found
-
-
-def judge_of(run_dir: Path, clock: Clock | None = None) -> deadwait.Judge:
-    """Return a judge of the card in `run_dir` on a hand-moved clock."""
-    return deadwait.Judge(run_dir, run_dir.parent / "build.lock", clock or Clock())

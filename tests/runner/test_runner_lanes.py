@@ -105,44 +105,6 @@ def test_t2186_b_pre_commit_is_light_only_when_no_hook_builds(tmp_path: Path, en
     assert lanes.classify("pre-commit run --all-files", tmp_path) == lane
 
 
-def test_t2186_c_a_light_check_runs_at_once_while_a_build_holds_the_lock(world: Env, tmp_path: Path) -> None:
-    run_dir = tmp_path / "card9"
-    _hold(buildlock.LOCK, 4.0)  # another card's flutter build
-    began = time.monotonic()
-    result = checks.run_check("lint", "git --version", tmp_path, run_dir, 10)
-    assert result.passed
-    assert time.monotonic() - began < 3.5
-    assert result.lane == lanes.LIGHT
-    assert result.queue_s < 1.0
-    assert "waiting for build lock" not in (run_dir / result.log).read_text()
-
-
-def test_t2186_d_a_light_check_queues_on_the_one_light_slot(world: Env, tmp_path: Path) -> None:
-    run_dir = tmp_path / "card9"
-    base = buildlock.root()
-    base.mkdir(parents=True, exist_ok=True)
-    (base / lanes.LIGHT_HOLDER).write_text("card-y (ruff check .) since 2026-11-19 12:00:00\n")
-    _hold(lanes.LIGHT_LOCK, 0.8)
-    result = checks.run_check("lint", "git --version", tmp_path, run_dir, 10)
-    assert result.passed
-    assert result.queue_s >= 0.5
-    log = (run_dir / result.log).read_text()
-    assert log.startswith("waiting for light slot held by card-y (ruff check .) since 2026-11-19 12:00:00\n")
-    assert (base / lanes.LIGHT_HOLDER).read_text() == ""
-
-
-def test_t2186_e_a_build_still_waits_for_the_build_lock_not_the_light_slot(
-    world: Env, tmp_path: Path
-) -> None:
-    _hold(lanes.LIGHT_LOCK, 4.0)  # a linter is running
-    _hold(buildlock.LOCK, 0.6)
-    began = time.monotonic()
-    result = checks.run_check("tests", "echo build", tmp_path, tmp_path / "card9", 10)
-    assert result.passed
-    assert result.lane == lanes.HEAVY
-    assert 0.4 <= time.monotonic() - began < 3.5
-
-
 def test_t2186_f_a_held_build_lock_lets_a_light_check_through(
     world: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

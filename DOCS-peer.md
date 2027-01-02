@@ -17,9 +17,7 @@ board carries the messages itself.
   over `mcp/todoimpl_mcp/peer_client.py`. Shapes: `contracts/peer.schema.json`.
 - `scripts/deploy.sh` builds the venv `~/.venvs/todoimpl-mcp` (editable `mcp/`) and registers `peer` once in
   `~/.claude.json` with `claude mcp add --scope user`, so every interactive session has the tools.
-- Board turns get the same server from `runner/mcpconf.py` under `--strict-mcp-config`, allowed as
-  `mcp__peer`. Only paths go in argv (it is world-readable): the token file and the card's key file
-  `<run>/peer.key` (0600, HMAC of the token and the card id).
+- The session of a card gets the same tools.
 
 ## Who may send
 
@@ -138,21 +136,6 @@ tool, so the `--tools` allowlist does not filter it and `--allowedTools mcp__pee
   board-side stop, not a prompt request). `jobwait.hold` then waits for the unit (card line `waits_for`
   `job <name>`, Cancel works) and the same session resumes (`--resume`) with `job <id> (<command>) exited
   <code>` plus the last 40 lines. A session idle over an hour starts fresh: that text follows its handoff.
-- `ScheduleWakeup` is denied in every board turn, with or without the peer server (`waitdeny.wakeup_rules()`;
-  T2678): a board turn ends with its reply, so a timer never resumes it and a turn that ended on one went to Ship
-  unfinished. The standing prompt and the `run_job` tool text say it does not exist and that `run_job` resumes the
-  session when its command ends. The deny is also the cover of the Stop hook below: the call never runs, so a
-  turn cannot end on a pending wakeup and `stop_bg` needs no transcript parsing.
-- Launch denies (`waitdeny.rules()`, only when the peer server is present, kept under a loose policy):
-  `Bash(sleep:*)`, `Bash(tail --pid*)`, `Bash(inotifywait*)`, `Monitor`,
-  `Read(//tmp/claude-*/**/tasks/**)` and the same under the server's temp dir (`/var/disktmp`): the harness's
-  background-task output (`runner/waitdeny.py`). A terminal denial of one is ignored by the permission gate
-  (no rerun, no Needs you). `cat` of such a file stays possible. Both routes share the rules.
-
-- Hooks of the same turns (`policy.job_hooks`, T2646): `Bash` with `run_in_background` is denied pointing to `run_job`
-  (`hooks/bash_bg.py`), and the first end of a turn over a live background shell job is blocked once
-  (`hooks/stop_bg.py`), so no live turn idles on a job (the stall `stall-job-python3`).
-
 ## Storage
 
 - `<run>/peer.json`: the card's thread, the last 50 (durable writes).

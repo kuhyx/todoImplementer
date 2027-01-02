@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from todoimpl.board import retired
-from todoimpl.errors import archive
-from todoimpl.umbrella import archived
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -93,14 +91,6 @@ def test_a_hit_on_an_old_listing_asks_again(monkeypatch: pytest.MonkeyPatch) -> 
     assert asked == ["archive", "archive", "archive-private"]
     assert retired.reason("kuhyx/todo-app", now=retired.RECHECK + 2.0) is None
     assert asked == ["archive", "archive", "archive-private"]  # a miss keeps the listing for TTL
-
-
-def test_retired_repos_read_as_archived(listfile: Path, folders: list[str]) -> None:
-    assert archived.archived("kuhyx/hosts-blocker")
-    assert archived.archived("kuhyx/untools")
-    assert archive.archived("kuhyx/daily-limits") is False  # not on this test's list
-    assert archive.archived("kuhyx/hosts-blocker")
-    assert archive.archived("kuhyx/untools")
 
 
 def test_ask_reads_gh_and_fails_soft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4,25 +4,11 @@ One row per bug, ids global and never reused. The row's test is named `test_t<N>
 
 | Id | What went wrong | Test |
 | --- | --- | --- |
-| T1500 | Claude waited for the Pixel or finished without staging it, so phone-only criteria idled for days | tests/runner/test_runner_phone.py |
-| T1501 | An `A: phone:` turn parked the run in a generic needs-action state with no staged deploy | tests/runner/test_runner_phone.py |
-| T1502 | A turn that staged phone_ready.json but said `D:` ran on to ship before the phone check | tests/runner/test_runner_phone.py |
-| T1503 | A phone wait hid a real question from Claude | tests/runner/test_runner_phone.py |
-| T1504 | A stale wait stayed after kuhy answered the run | tests/runner/test_runner_phone.py |
-| T1505 | A finished phone check re-armed the wait from the stale staged file | tests/runner/test_runner_phone.py |
-| T1506 | A phone check that lost the phone did not wait again | tests/runner/test_runner_phone.py |
 | T1507 | adb states unauthorized and offline counted as an attached phone | tests/runner/test_runner_phone.py |
 | T1508 | A hung or missing adb stalled the watcher or crashed it | tests/runner/test_runner_phone.py |
-| T1520 | The live-check prompt never told Claude to test on the emulator and stage the phone install | tests/prompts/test_phone.py |
-| T1521 | After plug-in the live check re-ran everything instead of deploying and checking the staged criteria | tests/prompts/test_phone.py |
 | T1540 | The board could not tell a phone wait from any other action Claude asked for | tests/board/test_board_phone.py |
 | T1541 | A requeued phone run still showed as needing kuhy | tests/board/test_board_phone.py |
-| T1821 | The attached phone check deployed over kuhy's own app and used the real screen instead of a private slot | tests/prompts/test_phone.py |
-| T1822 | A live-check session could ask kuhy to tap, plug, pause music or confirm data use | tests/prompts/test_phone.py |
-| T1823 | A feel/audio criterion blocked the card instead of being skipped with a `[~]` row | tests/prompts/test_phone.py |
-| T1824 | The staged deploy command lacked `--slot`, so a replug would install over the prod app | tests/prompts/test_phone.py |
 | T1825 | The Flutter driver hint pointed at deploying straight onto kuhy's phone | tests/prompts/test_kind.py |
-| T1833 | Each board turn is a new claude process, so a card lost its phone test slot between turns | tests/runner/test_runner_claude.py |
 | T1834 | A board session could install over, stop or launch kuhy's running workout app: the phone prompts never forbade a non-slot package | tests/prompts/test_phone.py |
 | T2042 | app: the lock button threw "No MaterialLocalizations" (material_ui dialog under a flutter/material MaterialApp), so the phone could never enter the passphrase | app/test/ui/gate_test.dart `[T2042]` |
 | T2081 | A spec card carrying an old `waiting_phone` showed "Plug in the Pixel" in Needs you although the Pixel was attached; a restart now drops it | tests/runner/test_runner_phone_attached.py |

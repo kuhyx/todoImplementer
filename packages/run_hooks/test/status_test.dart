@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:run_hooks/src/jobs.dart';
+import 'package:run_hooks/src/processes.dart';
 import 'package:run_hooks/src/status.dart';
 import 'package:test/test.dart';
 

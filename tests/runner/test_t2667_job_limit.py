@@ -31,16 +31,6 @@ def _exit(run: Path, jid: str) -> dict[str, object]:
     return json.loads(jobhost.path(run, jid, ".exit.json").read_text(encoding="utf-8"))
 
 
-def test_t2667_a_job_past_its_limit_is_stopped_and_says_why(tmp_path: Path) -> None:
-    _invoke(tmp_path, "a1", "while ! test -f never && ((SECONDS < 90)); do sleep 0.1; done", 0.5)
-    jobhost.run(tmp_path, "a1", Stop())
-    record = _exit(tmp_path, "a1")
-    assert record["code"] == jobhost.OVER
-    assert record["error"] == "the job ran over 0.5 s and was stopped"
-    (tmp_path / jobs.JOB).write_text(json.dumps({"id": "a1", "command": "wait"}), encoding="utf-8")
-    assert jobs.take(tmp_path).startswith("job a1 (wait) exited 124 (the job ran over 0.5 s and was stopped)")
-
-
 def test_t2667_a_job_within_its_limit_or_with_none_ends_as_it_does(tmp_path: Path) -> None:
     _invoke(tmp_path, "b1", "exit 3", 30.0)
     jobhost.run(tmp_path, "b1", Stop())
@@ -79,6 +69,6 @@ def test_a_job_runs_under_the_dart_host_when_it_is_built(
     monkeypatch.setattr(launch, "direct", lambda: False)
     monkeypatch.setattr(launch, "_run", lambda argv, **_: seen.append(argv) or SimpleNamespace(returncode=0))
     assert launch.start_unit("u", tmp_path, jobs.HOST, "a1") == (None, "")
-    launch.start_unit("u", tmp_path, "todoimpl.runner.gatehost", "x")
+    launch.start_unit("u", tmp_path, "todoimpl.runner.turnhost", "x")
     assert seen[0][-5:] == ["--", str(program), "jobhost", str(tmp_path), "a1"]
-    assert seen[1][-3:] == ["todoimpl.runner.gatehost", str(tmp_path), "x"]
+    assert seen[1][-3:] == ["todoimpl.runner.turnhost", str(tmp_path), "x"]

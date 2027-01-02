@@ -22,9 +22,6 @@ HEAD = re.compile(
     rf"^\s*(?:(?:[-*]|\d+[.)])\s+)?(?:\*{{0,2}}\b{ID}[.:)]?\*{{0,2}}[.:)]?\s+)?(?P<mark>\(kuhy\)\s*)?",
     re.IGNORECASE,
 )
-SELF_CHECK = re.compile(
-    r"^\s*(?:[-*]\s*)?`?(C\d+|.{2,}?)`?:\s*`?(done|not done)\b`?[\s:,.;()-]*(.*?)\)?`?\s*$", re.IGNORECASE
-)
 LIVE = re.compile(
     r"^\s*(?:[-*]\s*)?\[([ xX~])\]\s*(?:\*{0,2}(C\d+)\*{0,2}(?:\s*\[([\w-]+)\])?\*{0,2}\s*[:.)\u2013\u2014-]?"
     r"\s*\*{0,2}\s*)?(.*?)\s*$"
@@ -74,16 +71,6 @@ def is_kuhy(criterion: str) -> bool:
 def words(criterion: str) -> str:
     """Return the criterion's text after its head (bullet, id, part key, mark), on single spaces."""
     return " ".join(criterion[_head(criterion).end() :].split())
-
-
-def parse_self_check(text: str) -> list[dict[str, object]]:
-    """`Cn: done` / `Cn: not done` lines plus their evidence (state.json `self_check`)."""
-    rows: list[dict[str, object]] = []
-    for line in text.splitlines():
-        if found := SELF_CHECK.match(line):
-            criterion, verdict, note = found.groups()
-            rows.append({"criterion": criterion.strip("` "), "done": verdict.lower() == "done", "note": note})
-    return rows
 
 
 def parse_live(text: str) -> list[dict[str, object]]:

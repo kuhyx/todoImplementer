@@ -4,8 +4,8 @@ A repo with `scripts/check_gate_stamp.sh` refuses a push whose tree its tool has
 `gate`/`test` command (which never stamps) left the final push red ("no stamp", "stamped tree is X", "the
 change needs the FULL suite", signature `nolimit-push`). In such a repo the gate is the tool's own steps:
 `full --list` names the hook ids, `step <id>` runs one and records it; the last one writes the stamp for
-`HEAD^{tree}`. Run after both commits, they gate and stamp the tree that is pushed, so the gate runs once
-(the way `runner/gatehost.py` runs them). No ids means the tool wants the stamp written directly.
+`HEAD^{tree}`. Run after both commits, they gate and stamp the tree that is pushed, so the gate runs once.
+No ids means the tool wants the stamp written directly.
 """
 
 from __future__ import annotations

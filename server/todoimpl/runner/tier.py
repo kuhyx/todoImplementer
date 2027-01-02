@@ -13,12 +13,6 @@ if TYPE_CHECKING:
 CHEAP_LINE = re.compile(r"^[ \t]*tier:[ \t]*cheap[ \t]*$", re.IGNORECASE | re.MULTILINE)
 CHEAP_TITLE = re.compile(r"text-free\s*\(textgate-rework\)", re.IGNORECASE)
 TICKET_LINE = re.compile(r"^[ \t]*Error-Signature:", re.MULTILINE)  # an app error ticket (errors/ticket.py)
-ESCALATE_LINE = re.compile(r"^[ \t]*ESCALATE:[ \t]*(.*?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
-REASON_MAX = 300
-NO_REASON = "no reason given"
-MANAGER_MODEL = "sonnet"  # the free-worker manager runs the default model (kuhy, 2026-11-27, T2615)
-MANAGER_EFFORT = "high"  # every card turn runs at high effort (kuhy, 2026-11-21, T2476)
-ESCALATED_EFFORT = "xhigh"  # escalation = more thought on the same model
 
 
 def is_cheap(title: str, body: str, parts: Iterable[Part] = ()) -> bool:
@@ -39,9 +33,3 @@ def is_cheap(title: str, body: str, parts: Iterable[Part] = ()) -> bool:
 def _body_tier(body: str) -> tuple[bool, bool]:
     """Return (the body holds an app error ticket, the body has a `Tier: cheap` line)."""
     return TICKET_LINE.search(body) is not None, CHEAP_LINE.search(body) is not None
-
-
-def escalation(text: str) -> str | None:
-    """Return the reason of the `ESCALATE: <reason>` line a turn ends with, None when it has none."""
-    found = ESCALATE_LINE.search(text)
-    return None if found is None else (found.group(1) or NO_REASON)[:REASON_MAX]

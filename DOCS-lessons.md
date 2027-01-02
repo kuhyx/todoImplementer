@@ -17,7 +17,6 @@ and the final `result` event is parsed afterwards (session id, text, cost, turn 
 after claude exited, so the newest stream without one was a turn killed with its parent (shutdown, crash), unless the
 stream already ended on a result event. Starting a new session for it paid for the same work twice (a logged
 regression). A resumed killed turn is told what the kill took: child processes are gone, files may be partial.
--> `runner/session.py` implements the same marker and sends a fixed "your previous turn was killed" note on resume.
 Turns with an outward effect that is not idempotent are never resumed blind (Ship re-checks the remote first).
 
 **1.3 After an hour idle, start a fresh session.** Prompt-cache entries live about an hour; resuming later rewrites

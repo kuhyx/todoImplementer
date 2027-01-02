@@ -54,11 +54,3 @@ def test_serve_names_the_build_from_git(monkeypatch: pytest.MonkeyPatch, tmp_pat
     with pytest.raises(SystemExit):
         http_main.serve(FakeBackend(), port=0, dist=tmp_path, build="b1")
     assert seen["build_name"] == "Lublin"
-
-
-def test_no_git_means_unknown(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    def no_git(*_args: object, **_kwargs: object) -> None:
-        raise OSError
-
-    monkeypatch.setattr("todoimpl.http.main.subprocess.run", no_git)
-    assert http_main.git_build_name(tmp_path) == "unknown"

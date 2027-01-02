@@ -28,7 +28,7 @@ from todoimpl.board import state as store
 from todoimpl.board.parse import StateError
 from todoimpl.board.status import CLOSED
 from todoimpl.repotask import lane
-from todoimpl.runner.files import read_json, write_json
+from todoimpl.runner.files import write_json
 from todoimpl.umbrella import note
 
 from .idle import BUSY
@@ -41,7 +41,6 @@ if TYPE_CHECKING:
     from todoimpl.service.cards import CardTask
 
 FILE: Final = "user-first.json"
-STALE: Final = 600.0  # seconds: a file older than this (the loop stopped) holds nothing back
 
 
 def _working(run: RunState | None) -> bool:
@@ -100,16 +99,3 @@ def state(root: Path, cards: Sequence[CardTask]) -> dict[str, object]:
 def write(root: Path, cards: Sequence[CardTask]) -> None:
     """Write `user-first.json` for the automatic note's drive."""
     write_json(root / FILE, state(root, cards))
-
-
-def blocked(root: Path, repo: str, now: float | None = None) -> str | None:
-    """Return why an automatic child of `repo` may not start now, None when it may."""
-    data = read_json(root / FILE)
-    now = time.time() if now is None else now
-    if not isinstance(data, dict) or now - float(data.get("at") or 0) > STALE:
-        return None
-    if repo in (data.get("repos") or []):
-        return f"kuhy's own task on {repo} goes first: it ships before any automatic one"
-    if data.get("busy"):
-        return "kuhy's own tasks run first: automatic ones wait until none works"
-    return None

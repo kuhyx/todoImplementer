@@ -107,11 +107,6 @@ def last_tag_line(text: str) -> tuple[str, str] | None:
     return tag_letter(found), rest.strip(" \t*_`")
 
 
-def state_tag(tag: str | None) -> str | None:
-    """state.json allows Q/A/R/D only; a `C:` handoff is still running work."""
-    return "R" if tag == "C" else tag
-
-
 def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 

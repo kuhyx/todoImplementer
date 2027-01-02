@@ -7,9 +7,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .context import PromptContext
 
-IMPLEMENT = (
-    "If a criterion needs the Pixel, still build its release APK: live_check tests it on the emulator."
-)
 # One ABI per build (T2685): the emulator runs x64 only, the Pixel arm64 only, and the Pixel's slot deploy
 # is a build of its own anyway, so the old fat arm64+x64 APK only doubled the slowest step (gen_snapshot).
 BUILD = (
@@ -26,10 +23,6 @@ WORK = (  # T2522: card c96b7ce5-0 asked kuhy to rate reviews on his phone for a
     "when the note calls it manual or kuhy's:"
 )
 PLAN_WORK = f"{WORK} never mark it `(kuhy)`; the live check runs it on its own phone slot."
-LIVE_WORK = (
-    f"{WORK} a `(kuhy)` mark on it is wrong. Run it yourself on your own slot (`phone_slot.sh`, "
-    "`phone_vd.sh`, adb) and tick it; never ask kuhy to rate, tap or start a watcher for it."
-)
 NO_HANDS = (
     "Never ask kuhy to tap, open screens, look at the real screen, plug anything, pause his music or confirm "
     "data use: drive the virtual display yourself (slot data is sandboxed, so real-data concerns do not "

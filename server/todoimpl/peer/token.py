@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 FILE = "peer.token"
-KEY_FILE = "peer.key"  # in a card's run dir: that card's key, for its board session's MCP server
 
 
 def ensure(root: Path) -> str:

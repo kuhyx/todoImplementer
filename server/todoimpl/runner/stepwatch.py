@@ -9,16 +9,12 @@ both times. Umbrella round checks run in pool threads: they take a copy of the c
 
 from __future__ import annotations
 
-import contextlib
 import contextvars
 import threading
 from typing import TYPE_CHECKING, Any
 
-from .files import read_json, write_json
-
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
-    from pathlib import Path
+    from collections.abc import Callable
 
 
 class Watch:
@@ -54,39 +50,3 @@ _WATCH: contextvars.ContextVar[Watch | None] = contextvars.ContextVar("todoimpl_
 def current() -> Watch | None:
     """Return the watch of the drive this code runs in, None outside a drive."""
     return _WATCH.get()
-
-
-@contextlib.contextmanager
-def watching(watch: Watch) -> Iterator[None]:
-    """Install `watch` for the code inside (one drive)."""
-    token = _WATCH.set(watch)
-    try:
-        yield
-    finally:
-        _WATCH.reset(token)
-
-
-WAIT_FILE = "wait.json"  # in a host's record dir: the wait of the check it runs, for the server's poll loop
-
-
-def host_watch(path: Path) -> Watch:
-    """Return the watch of a gate or deploy host: it has no card, so a wait goes to `path` for the server."""
-
-    def show(found: dict[str, Any] | None) -> None:
-        if found is None:
-            path.unlink(missing_ok=True)
-        else:
-            write_json(path, found, durable=False)
-
-    return Watch(lambda _text: None, show)
-
-
-def relay(path: Path) -> None:
-    """Show a host's wait file on the card (the poll loop calls this); no file: take the wait off."""
-    if (watch := current()) is None:
-        return
-    found = read_json(path)
-    if isinstance(found, dict):
-        watch.queued(hash(path), found)
-    else:
-        watch.started(hash(path))

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from todoimpl import notesize
 from todoimpl.board import precheck
-from todoimpl.runner.live import DONE_NOTE, OPEN_NOTE, Verdict, followup_body, keep_signatures
 from todoimpl.todo_mcp.compact import compact, trim_ticket
 from todoimpl.todo_mcp.items import sections
 from todoimpl.umbrella import note
@@ -54,19 +53,4 @@ def test_t2647_a_ticket_is_trimmed_but_keeps_its_identity() -> None:
     out = trim_ticket(text)
     assert (
         len(out.encode()) <= 1200 and out.startswith("Fix x") and out.endswith("Error-Signature: x:nolimit-1")
-    )
-
-
-def test_t2647_a_follow_up_keeps_the_ticket_signature() -> None:
-    assert keep_signatures("x\nError-Signature: a:nolimit-b") == "\n\nError-Signature: a:nolimit-b"
-    assert keep_signatures("kuhy's own note") == ""
-
-
-def test_t2647_a_follow_up_caps_its_live_check_notes() -> None:
-    found = Verdict(done=["C1"], open=[("C2", "o" * 5000)], deferred=[], seen={"C1": "d" * 5000})
-    body = followup_body(found, ["one", "two"], "abcd1234-0", "Demo")
-    assert (
-        "d" * DONE_NOTE not in body
-        and "o" * OPEN_NOTE not in body
-        and len(body) < DONE_NOTE + OPEN_NOTE + 300
     )

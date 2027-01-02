@@ -28,18 +28,6 @@ def _part(body: str) -> Part:
     return Part("aaaa1111-0", "aaaa1111", 0, "p", body, "medium", None, human=False, held=False)
 
 
-def test_t2554_a_tokenopt_run_answers_to_no_one_and_ships_its_own_part_itself() -> None:
-    st = RunState(task_id="x-0", stage="checks", extra=dict(MARK))
-    assert marks.is_tokenopt_run(st)
-    assert marks.unattended(st)
-    assert marks.ships_itself(st, [_part(LINE)], "")
-    assert marks.ships_itself(st, [], LINE)
-    assert not marks.ships_itself(st, [_part(LINE), _part("kuhy's own")], "")
-    plain = RunState(task_id="x-0", stage="checks")
-    assert not marks.unattended(plain)
-    assert not marks.ships_itself(plain, [_part(LINE)], LINE)
-
-
 def test_t2554_its_start_goes_to_the_front_of_the_queue(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     sched = Scheduler(FakeClient({"abcd1234": task(done_check="true")}), world.root)
     seen: list[tuple[str, bool]] = []

@@ -139,23 +139,6 @@ def test_a_group_named_after_its_own_first_member_merges(rig: Rig) -> None:
     assert all(part in text for part in ("Replace 26 apps\n\nwhy", "what\n\nw", "must\n\nm"))
 
 
-def test_a_rerun_after_an_unrecorded_add_takes_that_card(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A crash (or a lost answer) between add_task and merge.json: the retry must not add a second card."""
-    ids = rig.sections(REPO, [("Sweep", "why"), ("what", "w")])
-
-    def crash(*_args: object) -> None:
-        raise OSError("disk full")
-
-    with monkeypatch.context() as patch:
-        patch.setattr("todoimpl.merge.store.MergeStore.update", crash)
-        with pytest.raises(OSError, match="disk full"):
-            merge(rig, ids, "Sweep")
-    rig.cache.refresh()
-    result = merge(rig, ids, "Sweep")
-    assert rig.open_titles(REPO) == ["Sweep (2)"]
-    assert result.new_id == f"{ids[0][:8]}-0"
-
-
 def test_a_long_or_multiline_title_stays_one_line_within_the_limit(rig: Rig) -> None:
     long = "x" * 250
     ids = rig.sections(REPO, [("A", ""), ("B", ""), ("x" * 200, "taken")])

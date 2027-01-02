@@ -36,23 +36,6 @@ def test_blocking_needs_rejected_and_no_overage() -> None:
     assert not limits.blocking(None)
 
 
-def test_pause_until_from_event_text_or_fallback() -> None:
-    now = 1000.0
-    assert (
-        limits.pause_until(limits.LimitInfo("rejected", 5000.0, None, None), "", is_error=True, now=now)
-        == 5000.0
-    )
-    assert (
-        limits.pause_until(limits.LimitInfo("rejected", None, None, None), "", is_error=True, now=now)
-        == 2800.0
-    )
-    text = "Claude AI usage limit reached|1793955600"
-    assert limits.pause_until(None, text, is_error=True, now=now) == 1793955600.0
-    assert limits.pause_until(None, "You've hit your limit · resets 3pm", is_error=True, now=now) == 2800.0
-    assert limits.pause_until(None, text, is_error=False, now=now) is None
-    assert limits.pause_until(None, "boom", is_error=True, now=now) is None
-
-
 def test_limit_files_round_trip_with_the_usage_reader(tmp_path: Path) -> None:
     root = tmp_path / "root"
     assert limits.active_until(root, 0.0) is None

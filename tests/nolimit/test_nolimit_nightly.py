@@ -12,8 +12,8 @@ from nolimitfakes import kuhy_repo, remote_log
 from runnerfakes import sh
 from todoimpl.errors.sources import state_base
 from todoimpl.nolimit import nightly, steps, worktree
+from todoimpl.nolimit.steps import STEP_ENV
 from todoimpl.runner import disktmp
-from todoimpl.runner.gatehost import STEP_ENV
 
 if TYPE_CHECKING:
     from pathlib import Path

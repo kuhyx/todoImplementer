@@ -11,9 +11,6 @@ the start time keeps a reused pid from being killed.
 from __future__ import annotations
 
 import contextlib
-import os
-import signal
-import time
 from pathlib import Path
 
 RECORD = "checks.pgid"
@@ -42,36 +39,3 @@ def forget(run_dir: Path, pid: int) -> None:
     with contextlib.suppress(OSError):
         if record.read_text(encoding="utf-8").split()[:1] == [str(pid)]:
             record.unlink()
-
-
-def stop_stale(run_dir: Path, grace: float = 3.0) -> None:
-    """Stop the recorded check group if its leader still is the process that was recorded."""
-    record = run_dir / RECORD
-    try:
-        pgid_text, started = record.read_text(encoding="utf-8").split()
-        pgid = int(pgid_text)
-    except OSError, ValueError:
-        record.unlink(missing_ok=True)
-        return
-    if (stat := proc_stat(pgid)) is not None and stat[1] == started:
-        _stop_group(pgid, grace)
-    record.unlink(missing_ok=True)
-
-
-def _stop_group(pgid: int, grace: float) -> None:
-    """SIGTERM the group, wait up to `grace` seconds for its leader to exit, then SIGKILL what is left."""
-    _signal(pgid, signal.SIGTERM)
-    deadline = time.monotonic() + grace
-    while _running(pgid) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    _signal(pgid, signal.SIGKILL)
-
-
-def _running(pid: int) -> bool:
-    stat = proc_stat(pid)
-    return stat is not None and stat[0] != "Z"
-
-
-def _signal(pgid: int, sig: signal.Signals) -> None:
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(pgid, sig)

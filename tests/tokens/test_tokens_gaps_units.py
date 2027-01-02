@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
-from todoimpl.tokens import blocks, efficiency, gitcmd, levers, schema
+from todoimpl.tokens import blocks, efficiency, levers, schema
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,15 +49,6 @@ def test_lever_table_needs_the_heading_and_at_least_one_row() -> None:
     assert blocks.lever_table("nothing here") is None
     assert blocks.lever_table(heading + "just prose") is None
     assert blocks.lever_table(heading + "| a | b |\n| c | d |") == "| a | b |\n| c | d |"
-
-
-@pytest.mark.parametrize("error", [OSError("no git"), subprocess.TimeoutExpired("git", 1)])
-def test_git_run_never_raises(error: Exception, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    def boom(*_args: object, **_kwargs: object) -> None:
-        raise error
-
-    monkeypatch.setattr("todoimpl.tokens.gitcmd.subprocess.run", boom)
-    assert gitcmd.run(tmp_path, "status") is None
 
 
 def test_unreadable_or_non_object_snapshots_are_skipped(tmp_path: Path) -> None:

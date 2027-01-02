@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.errors import userfirst
-from todoimpl.runner.files import write_json
 from todoimpl.service.cards import CardTask, card_tasks
 from todoimpl.todo_mcp.model import Task
 
@@ -82,18 +81,3 @@ def test_t2687_a_kuhy_umbrella_holds_its_open_childrens_repos(tmp_path: Path) ->
     assert userfirst.state(tmp_path, [umbrella])["busy"] is False  # no child of it works
     save(kid, RunState(task_id="dddd4444-1", stage="implement"))
     assert userfirst.state(tmp_path, [umbrella])["busy"] is True
-
-
-def test_t2687_blocked_reads_the_file_the_loop_writes(tmp_path: Path) -> None:
-    assert userfirst.blocked(tmp_path, "kuhyx/alpha", NOW) is None  # nobody wrote it yet: nothing waits
-    write_json(tmp_path / userfirst.FILE, {"busy": False, "repos": ["kuhyx/alpha"], "at": NOW})
-    assert "kuhyx/alpha goes first" in (userfirst.blocked(tmp_path, "kuhyx/alpha", NOW) or "")
-    assert userfirst.blocked(tmp_path, "kuhyx/beta", NOW) is None
-    write_json(tmp_path / userfirst.FILE, {"busy": True, "repos": [], "at": NOW})
-    assert "run first" in (userfirst.blocked(tmp_path, "kuhyx/beta", NOW) or "")
-    assert userfirst.blocked(tmp_path, "kuhyx/beta", NOW + userfirst.STALE + 1) is None  # the loop stopped
-
-
-def test_t2687_write_puts_the_state_in_the_run_root(tmp_path: Path) -> None:
-    userfirst.write(tmp_path, [_card("aaaa0001", "Add a dark mode.")])
-    assert userfirst.blocked(tmp_path, "kuhyx/alpha") is not None

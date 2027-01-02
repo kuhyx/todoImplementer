@@ -7,7 +7,7 @@ import 'dart:math';
 
 import 'package:python_compat/python_compat.dart';
 import 'package:run_hooks/src/hook.dart';
-import 'package:run_hooks/src/jobs.dart';
+import 'package:run_hooks/src/processes.dart';
 
 const String _file = 'term.json';
 const String _environmentFile = 'term-env.sh';

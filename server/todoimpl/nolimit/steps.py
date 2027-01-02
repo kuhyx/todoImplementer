@@ -5,7 +5,7 @@ group, the build lock or light slot first): `timeout` cuts it at 60 s even if th
 `run_capped`'s own wait (10 s later) kills the tree as a backstop. A cut step is `slow`, never red.
 Started from a Claude session, capped.sh itself stops the step at that session's 60 s, whatever `limit` says:
 exit 143 and its `TIME CAP` message last. That is a cut too, and `capped` tells it from one at `limit`.
-Steps run at a board gate step's cap (`gatehost.STEP_ENV`: 4 GiB, 20 % CPU, T2618): at capped.sh's 10 % a
+Steps run at a cap of their own (`STEP_ENV`: 4 GiB, 20 % CPU, T2618): at capped.sh's 10 % a
 kcd2 visit with a bump ran past 60 s.
 Each worktree's steps have a memory pool of their own (`checks.pool_env`): in the pool shared by every job
 without a session, other jobs' memory counted too, and the kernel killed osm-transit-planner's tests (exit -15, bba2f94b).
@@ -31,7 +31,8 @@ from typing import TYPE_CHECKING
 from todoimpl.nolimit import deskless, lentlibs
 from todoimpl.runner import venvless
 from todoimpl.runner.checks import pool_env, run_capped
-from todoimpl.runner.gatehost import STEP_ENV
+
+STEP_ENV = {"CAP_MEM": "4G", "CAP_CPU_PCT": "20"}  # a step may need more than capped.sh gives by default
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

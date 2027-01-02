@@ -2,14 +2,6 @@
 
 Split out of `DOCS-turns.md` (model, effort, session, time limit, retries, kuhy's model pick, the watchdog, the context cap).
 
-## Lean MCP (T1986)
-
-Every turn, plan route and credit route, passes `--strict-mcp-config --mcp-config <json>`, so none of kuhy's user,
-project or plugin MCP servers start (about 500 MB per session; 25 sessions froze the PC). The json holds nothing,
-except the driver of the repo kind: Flutter adds flutter-web-drive, Godot godot-mcp-runtime (`runner/mcpconf.py`).
-The definition comes from `~/.claude.json` (a restored server), else `~/.claude/mcp-parked.json`; a server kuhy
-does not have is skipped silently. The board's own tasks need no MCP: sessions tick through the repotask CLI.
-
 ## A python user site of its own (T2495)
 
 Every turn gets `PYTHONUSERBASE=<run dir>/userbase` (`runner/userbase.py`, set in `claude.options`, so the plan
@@ -36,9 +28,3 @@ environment block (working dir, platform, shell, OS, model, date, two security l
 moves a dropped block's cache marker to the block before it, and streams the answer back unchanged. The identity
 line stays: without it the plan login answers 429. Turns routed elsewhere (a set base URL: the free gateway) are
 left alone; `TODOIMPL_TRIM=0` turns the proxy off. Kuhy judges quality and total spend on real runs.
-
-The board's own work-stage prompts (implement, fix, live check, live proof, resume, fresh) carry no standing rules
-block and no inlined plan (kuhy, 2026-11-28: "drop them completely"): no grant, landing, 60 s steps, build lock,
-phone, night, deploy-line or Claude Code block rules. What the board parses stays: the `Cn: done` self-check, the
-`(kuhy)` approve ask, the `ask` block syntax and the end tag. A new implement turn's prompt fell from 12,320 to
-1,041 characters (captured 2026-11-28). The plan stage dropped NIGHT too; the texts still live in `prompts/standing.py`.

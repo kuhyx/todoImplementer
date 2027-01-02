@@ -42,20 +42,8 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
   `$(...)` and wrappers (`timeout`, `nice`, `capped.sh`, `systemd-run ... --wait`, `bash -c`) are skipped. A card's
   `scratch/` or `children/` script is `script`; only setup left is `shell`. There is no `stall-job-unknown`.
 - A running card quiet over 1 min is reported and filed by this watch on its own: a 10 s tick, one ticket per cause.
-- A session's own long command cannot cause one: every turn's `--settings` caps a Bash call at 40 s
-  (`policy.turn_settings`, T2453); claude then backgrounds it and hands the model a result with 20 s to answer.
-  The prompts' wait slices are 40 s too. Every turn runs with `--include-partial-messages` (T2452), so a long
-  answer writes `stream_event` lines; a trailing one counts as activity, and they make no event, cost or context.
-  So does a trailing `system thinking_tokens` line: claude interleaves them with the thinking deltas (T2469).
-  A call that starts in the background is no cap's business, so two hooks close the rest (T2646): a `PreToolUse`
-  hook on `Bash` (`runner/hooks/bash_bg.py`) denies `run_in_background` with a text pointing to `run_job`, and a
-  `Stop` hook (`hooks/stop_bg.py`) blocks a turn's first end while a background shell job of its claude runs
-  (the call claude moved at 40 s), telling the model to stop it and use `run_job`; the second end passes. Both
-  are in `--settings` only when the peer server (`run_job`) is, fail open, and the prompt (`standing.WAITS`)
-  says the same.
-  Not fixed by either: `stall-buildlock` (a queued build); a closed ticket of it reopens when seen.
-- A session runs its hooks with `packages/run_hooks`, a Dart program.
-  - It takes the Python hooks when you make `~/.config/todoimplementer/python_side`.
+- A session runs its hook with `packages/run_hooks`, a Dart program.
+  - It takes the Python hook when you make `~/.config/todoimplementer/python_side`.
 - `stall/slowstep.py` finds a `stall-job` on a test step of a repo.
   - It knows `check_gate_stamp.sh step <id>`, `test_shard.sh <shard>` and `test.sh --shard N/M`.
   - The board writes it to `app-errors/slow-steps.json`.

@@ -1,7 +1,7 @@
 name: run_hooks
 description: >-
-  The hooks that Claude Code runs at the tool calls of a board session. The
-  Python twins are in ../../server/todoimpl/runner/hooks.
+  The status hook that Claude Code runs in the session of a card. The
+  Python twin is server/todoimpl/term/hooks/ti_status.py.
 publish_to: 'none'
 version: 0.1.0
 
@@ -9,7 +9,6 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  crypto: 3.0.8
   python_compat:
     git:
       url: https://github.com/kuhyx/utils.git

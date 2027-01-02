@@ -53,31 +53,6 @@ def reset() -> None:
         _ROOTS.clear()
 
 
-def begin(root: Path, card: str) -> None:
-    """Note that `card` has a credit turn starting or running (idempotent)."""
-    with LOCK:
-        _entries(root).setdefault(card, Entry())
-
-
-def attach(root: Path, card: str, hit: Callable[[], None], stop: Callable[[], None]) -> None:
-    """Give a running turn its stop hooks."""
-    with LOCK:
-        entry = _entries(root).setdefault(card, Entry())
-        entry.hit, entry.stop = hit, stop
-
-
-def end(root: Path, card: str) -> None:
-    """Note that `card`'s credit turn is over (idempotent)."""
-    with LOCK:
-        _entries(root).pop(card, None)
-
-
-def set_cost(root: Path, card: str, usd: float) -> None:
-    """Record what the running turn of `card` has cost so far (list price)."""
-    with LOCK:
-        _entries(root).setdefault(card, Entry()).usd = usd
-
-
 def _alive(pid: object) -> bool:
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
@@ -120,14 +95,3 @@ def costs(root: Path) -> list[float]:
     with LOCK:
         own = _entries(root)
         return [e.usd for e in own.values()] + _sessions(root, frozenset(own))
-
-
-def running(root: Path) -> int:
-    """Return how many credit turns are running."""
-    return len(costs(root))
-
-
-def stoppers(root: Path) -> list[tuple[Callable[[], None], Callable[[], None]]]:
-    """Return (hit, stop) of every running turn that can be stopped."""
-    with LOCK:
-        return [(e.hit, e.stop) for e in _entries(root).values() if e.hit is not None and e.stop is not None]

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from todoimpl.apikey import cache
 from todoimpl.usage.limits import limit_state
 
-from . import batchstore, live, marks, pacing, sdk, setting
+from . import batchstore, marks, pacing, sdk, setting
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,30 +98,3 @@ def choose(root: Path, now: float) -> Choice:
         return Choice(CREDITS)
     state = limit_state(root)
     return Choice(None, state.until) if state.active(now) else Choice(PLAN)
-
-
-def claim(root: Path, now: float, card: str) -> Choice:
-    """`choose`, and when it picks the credits, count `card` as running one in the same locked step.
-
-    Two cards deciding at once would otherwise both see room under the cap. `runner.turn.run_turn` ends it.
-    """
-    with live.LOCK:
-        choice = choose(root, now)
-        if choice.route == CREDITS:
-            live.begin(root, card)
-        return choice
-
-
-def watch(root: Path, card: str, usd: float, now: float) -> bool:
-    """Record what `card`'s credit turn has cost so far; at the cap stop every running credit turn at once.
-
-    Return True when the cap was reached. The stopped turns go on at the plan (`runner.pipeline`). This is the
-    hard stop behind the start gate: the gate keeps new turns out, this one cuts the running ones.
-    """
-    with live.LOCK:
-        live.set_cost(root, card, usd)
-        victims = live.stoppers(root) if pacing.pace(root, now).hard_stop else []
-    for hit, stop in victims:
-        hit()
-        stop()
-    return bool(victims)

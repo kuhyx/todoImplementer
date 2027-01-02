@@ -115,8 +115,8 @@ ensure_sdk_venv() {
 	pip_install_changed "$venv" "${DEPLOY_DIR}/requirements-sdk.txt" -r "${DEPLOY_DIR}/requirements-sdk.txt"
 }
 
-# ensure_peer_mcp: the `peer` MCP server's venv (mcp/, editable, so a pull updates it) for board turns
-# (runner/mcpconf.py) and, registered once in ~/.claude.json, for interactive sessions (DOCS-peer.md).
+# ensure_peer_mcp: the `peer` MCP server's venv (mcp/, editable, so a pull updates it) for
+# the sessions; it is registered once in ~/.claude.json (DOCS-peer.md).
 ensure_peer_mcp() {
 	local venv="${HOME}/.venvs/todoimpl-mcp"
 	step "peer mcp venv ${venv}"

@@ -17,7 +17,7 @@ import shlex
 import shutil
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from todoimpl import atomic
 from todoimpl.board.parse import StateError
@@ -28,18 +28,9 @@ from . import buildlock, claude, launch, orphans, worktree
 from .files import CHILDREN_DIR, read_json, write_json
 from .jobhost import BASH, DIR, path
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from .session import Situation
-    from .stream import StreamParser
-
 JOB = "job.json"  # the card's one job: id, name, command, unit, host pid, started
 HOST = "todoimpl.runner.jobhost"
-TAIL = 40  # output lines the resume prompt carries
-LINE_CAP = 400  # characters of one output line (a progress bar must not fill the prompt)
 MAX_COMMAND = 8000
-LOST = 255  # the exit code reported for a job whose unit vanished (reboot, kill) with no exit record
 # A session's job is stopped after this long; the board's gate job has its own timeout (shipgate). Before, a
 # job that waited for a file nothing would write held its card for ever (ab42e0a7-0, 2026-12-05, T2667).
 SESSION_LIMIT = 3600.0
@@ -192,70 +183,7 @@ def start(  # noqa: PLR0913 - the job's command, its name, where it runs and how
     return {"id": jid, "name": clean, "message": STARTED.format(id=jid)}
 
 
-def exit_code(run: Path, job: dict[str, Any]) -> int | None:
-    """Return the job's exit code; None while it runs; LOST when its unit is gone without an exit record."""
-    found = read_json(path(run, job["id"], ".exit.json"))
-    if isinstance(found, dict) and isinstance(found.get("code"), int):
-        return int(found["code"])
-    if job.get("unit"):
-        gone = not launch.unit_active(job["unit"])
-    else:
-        gone = not orphans.alive(job.get("host_pid"), job.get("host_start"))
-    if gone and read_json(path(run, job["id"], ".exit.json")) is None:  # it may have just written it
-        return LOST
-    return None
-
-
-def tail(run: Path, jid: str) -> str:
-    """Return the last `TAIL` lines of the job's combined output, long lines clipped."""
-    try:
-        lines = path(run, jid, ".out").read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return ""
-    return "\n".join(line[:LINE_CAP] for line in lines[-TAIL:])
-
-
-def take(run: Path) -> str:
-    """Return the resume text of the finished job and drop its record; empty without a job."""
-    job = active(run)
-    if job is None or (code := exit_code(run, job)) is None:
-        return ""
-    gone = " (its unit vanished before it recorded an exit: rerun it)" if code == LOST else ""
-    record = read_json(path(run, job["id"], ".exit.json"))
-    if isinstance(record, dict) and record.get("error"):  # the limit (T2667), a bad invocation
-        gone = f" ({record['error']})"
-    out = tail(run, job["id"])
-    (run / JOB).unlink(missing_ok=True)
-    return f"job {job['id']} ({job['command']}) exited {code}{gone}" + (f"\n{out}" if out else "")
-
-
 def drop(run: Path) -> None:
     """Forget the card's job and its files (a cancelled run's unit was stopped with the card's slice)."""
     (run / JOB).unlink(missing_ok=True)
     shutil.rmtree(run / DIR, ignore_errors=True)
-
-
-def arm(run: Path, parser: StreamParser, stop: Callable[[], None]) -> None:
-    """End the turn once a `run_job` result is in and no tool call is in flight (the way ctxcap stops one)."""
-    before, stopped = parser.on_idle, False
-
-    def idle() -> None:
-        nonlocal stopped
-        if before is not None:
-            before()
-        if not stopped and (run / JOB).exists() and not parser.meter.pending:
-            stopped = True
-            stop()
-
-    parser.on_idle = idle
-
-
-def wrap(run: Path, build: Callable[[Situation], str]) -> Callable[[Situation], str]:
-    """Wrap a prompt builder: a finished job's text is the resumed session's prompt, else added to it."""
-
-    def text_for(situation: Situation) -> str:
-        if not (text := take(run)):
-            return build(situation)
-        return text if situation == "resume" else f"{build(situation)}\n\n{text}"
-
-    return text_for

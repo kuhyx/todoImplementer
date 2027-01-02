@@ -23,18 +23,3 @@ def test_signatures_are_the_signature_lines_of_a_text() -> None:
         "x\n  Error-Signature: a:1  \nError-Signature: b:2\nnot Error-Signature: c:3"
     ) == ["a:1", "b:2"]
     assert marks.signatures("") == []
-
-
-def test_an_error_run_is_the_one_the_loop_started() -> None:
-    assert marks.is_error_run(run(**MARK)) is True
-    assert marks.is_error_run(run()) is False
-
-
-def test_t2025_it_ships_itself_only_when_every_ticked_part_is_an_error_part() -> None:
-    mine = part("aaaa1111-0", "Error-Signature: a:1")
-    other = part("bbbb2222-1", "kuhy's own part")
-    assert marks.ships_itself(run(**MARK), [mine], "") is True
-    assert marks.ships_itself(run(**MARK), [mine, other], "") is False  # kuhy's work waits at the gate
-    assert marks.ships_itself(run(**MARK), [], "x\nError-Signature: a:1") is True  # a plain note
-    assert marks.ships_itself(run(**MARK), [], "no signature") is False
-    assert marks.ships_itself(run(), [mine], "") is False  # not an error run

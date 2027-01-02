@@ -9,7 +9,6 @@ kuhy's own pick in the card's model picker (`model_pin`) still wins.
 
 from __future__ import annotations
 
-
 from todoimpl import modelfeed
 from todoimpl.board.repos import OWNER
 
@@ -25,8 +24,3 @@ def foreign(repo: str | None) -> bool:
         return False
     owner = repo.split("/", 1)[0].strip().lower()
     return bool(owner) and owner != OWNER
-
-
-def model(repo: str | None) -> str | None:
-    """Return the newest Opus for a foreign repo, None for kuhy's own (its turns keep their usual model)."""
-    return opus() if foreign(repo) else None

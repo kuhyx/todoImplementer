@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from todoimpl.repotask.model import Part
 
 DAY = 24 * 3600.0
-RESOLVED = ("answered", "auto", "done", "approved")
 CLOSED = (*DONE_STAGES, MANUAL_STAGE)  # stages whose note is closed (Ship, Done manually, the todo app)
 
 
@@ -125,10 +124,3 @@ def told(asks: Iterable[Ask], records: dict[str, Any]) -> list[str]:
         elif ask.type == "screenshot" and record.get("state") == "approved":
             out.append(f"approved: {ask.title}")
     return out
-
-
-def decided(body: str, directory: Path) -> list[str]:
-    """Return `<title>: <answer>` for every answered choice of the text, in block order."""
-    data = store.load(directory)
-    answers = ((a, data["items"].get(a.id) or {}) for a in parse_asks(body) if a.type == "choice")
-    return [f"{a.title}: {rec['answer']}" for a, rec in answers if not is_open(rec) and "answer" in rec]

@@ -20,7 +20,7 @@ from todoimpl.runner import claude
 def _turn_env(world: Env) -> dict[str, str]:
     wt = world.root / "c1-0" / "wt"
     wt.mkdir(parents=True, exist_ok=True)
-    return claude.build("implement", "p", wt).env
+    return claude.turn_env(wt)
 
 
 def test_t2500_a_turn_does_not_inherit_the_servers_venv(

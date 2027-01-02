@@ -1,6 +1,6 @@
 """MCP server ``peer``: Claude Code sessions and board task sessions message each other (DOCS-peer.md).
 
-Board turns get it from ``runner/mcpconf.py`` (as their card); interactive sessions from ``~/.claude.json``
+Sessions get it from ``~/.claude.json``
 (``mcp/setup_mcp.sh``), under ``$TODOIMPL_PEER_LABEL`` or their cwd's name. Every answer is compact JSON;
 a refusal is its reason as text.
 """

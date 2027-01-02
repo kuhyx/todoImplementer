@@ -1,4 +1,3 @@
-from pathlib import Path
 
 import pytest
 from todoimpl.runner import retry
@@ -24,11 +23,3 @@ def test_t1204_backoff_is_1_2_5_10_then_every_30_minutes(monkeypatch: pytest.Mon
 )
 def test_t1205_classification(text: str, *, transient: bool) -> None:
     assert retry.is_transient(text) is transient
-
-
-def test_t1206_stderr_tail_reads_the_newest_log(tmp_path: Path) -> None:
-    assert retry.stderr_tail(tmp_path, "implement") == ""
-    (tmp_path / "implement-1.stderr.log").write_text("old\n", encoding="utf-8")
-    (tmp_path / "implement-2.stderr.log").write_text("a" * 900 + "new\n", encoding="utf-8")
-    assert retry.stderr_tail(tmp_path, "implement").endswith("new")
-    assert len(retry.stderr_tail(tmp_path, "implement")) <= retry.TAIL_READ

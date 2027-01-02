@@ -4,10 +4,6 @@ One row per bug, ids global and never reused. The row's test is named `test_t<N>
 
 | Id | What went wrong | Test |
 | --- | --- | --- |
-| T1640 | Without a policy file the session argv changed | tests/runner/test_runner_policy.py |
-| T1641 | The policy file did not set mode, dirs, hooks and deny | tests/runner/test_runner_policy.py |
-| T1642 | A null deny dropped the built-in deny list or the read-only role lost its deny | tests/runner/test_runner_policy.py |
-| T1643 | An invalid policy file loosened or broke a run instead of warning | tests/runner/test_runner_policy.py |
 | T1644 | An unreadable policy file crashed the turn | tests/runner/test_runner_policy.py |
 | T1660 | The permission card hid its command or broke the contract | tests/service/test_service_permission.py |
 | T1661 | Go did not run the command and rerun through the scheduler | tests/service/test_service_permission.py |

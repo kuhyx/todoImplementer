@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -13,8 +12,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 FALLBACK_PAUSE = 1800.0
-LIMIT_TEXT = re.compile(r"usage limit|hit your (?:usage )?limit|limit reached", re.IGNORECASE)
-EPOCH_IN_TEXT = re.compile(r"\|(\d{10})\b")
 
 
 @dataclass(frozen=True)
@@ -49,16 +46,6 @@ def parse_event(obj: dict[str, Any]) -> LimitInfo | None:  # noqa: D103
 def blocking(info: LimitInfo | None) -> bool:
     """Only the top-level status counts: `allowed_warning` events also carry overageStatus=rejected."""
     return info is not None and info.status == "rejected" and not info.using_overage
-
-
-def pause_until(info: LimitInfo | None, text: str, *, is_error: bool, now: float) -> float | None:
-    """When to resume after this turn; None when it hit no limit. Unknown reset time: retry in 30 min."""
-    if info is not None and blocking(info):
-        return info.resets_at or now + FALLBACK_PAUSE
-    if not is_error or not LIMIT_TEXT.search(text):
-        return None
-    found = EPOCH_IN_TEXT.search(text)
-    return float(found.group(1)) if found else now + FALLBACK_PAUSE
 
 
 def _write(path: Path, text: str) -> None:
