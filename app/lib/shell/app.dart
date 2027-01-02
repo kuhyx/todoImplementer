@@ -50,7 +50,9 @@ class TodoImplementerApp extends StatelessWidget {
       darkTheme: buildDarkTheme(),
       navigatorObservers: [?address, place],
       builder: (context, child) {
-        final app = KeepPlace(child: child ?? const SizedBox());
+        final app = KeepPlace(
+          child: ClearFocus(child: child ?? const SizedBox()),
+        );
         return nightLock ? NightLock(child: app) : app;
       },
       // crdt_sync_flutter's dialogs (passphrase) are material_ui widgets: they

@@ -26,6 +26,7 @@ class SiteShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    builder: ClearFocus.builder,
     debugShowCheckedModeBanner: false,
     title: 'todoImplementer',
     theme: buildLightTheme(),
