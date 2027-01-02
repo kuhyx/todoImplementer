@@ -156,11 +156,13 @@ restart_server() {
 	systemctl --user restart "$UNIT"
 }
 
-# queue_packages: token-ingest.service starts a Dart program (scripts/token_ingest.sh). It is built
-# beside the deploy and behind the other builds: until it is there, the service runs the Python version.
+# queue_packages: token-ingest.service and nolimit-nightly.service start Dart programs (scripts/token_ingest.sh,
+# scripts/nolimit_nightly.sh). They are built beside the deploy and behind the other builds: until they are
+# there, the services run the Python versions.
 queue_packages() {
 	[[ -e "${UNIT_DIR}/token-ingest.service" ]] || return 0 # deploy/install.sh --with-token-ingest puts it there
 	install_unit token-ingest.service
+	install_unit nolimit-nightly.service
 	systemctl --user daemon-reload
 	systemctl --user is-active --quiet todoimpl-packages.service && return 0
 	systemctl --user reset-failed todoimpl-packages.service 2>/dev/null || true

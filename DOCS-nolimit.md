@@ -183,7 +183,7 @@ This stops each test with a browser.
 ## The night run tests the code of each repo
 
 kuhy wants no checks on GitHub (2026-12-24).
-So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
+So this PC runs the full tests of each repo at night (`packages/board`, `T2694`).
 `nolimit-nightly.timer` starts the run at 23:30.
 
 - The run puts 8 repos in line at once.
@@ -213,7 +213,7 @@ So this PC runs the full tests of each repo at night (`nightly.py`, `T2694`).
 This line tests one repo now:
 
 ```sh
-PYTHONPATH=server .venv/bin/python -m todoimpl.nolimit.nightly <repo>
+scripts/nolimit_nightly.sh <repo>
 ```
 
 A Claude session stops each step at `60 s`.
