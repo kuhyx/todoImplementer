@@ -161,6 +161,10 @@
 - That group gets the other half.
 - With no live build, the group gets the full PC.
 - The board does this for each group with `cpu.idle` on.
+- `CS2` takes one half of the PC.
+- All the other programs then share one half.
+- Then two of the six cores run the work that no build needs.
+- The build can use all six.
 
 ## `behind.py` lets a build go before the other work of the sessions
 

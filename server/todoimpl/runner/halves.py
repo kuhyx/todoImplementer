@@ -16,6 +16,11 @@ nothing else wants, but its threads still share cores with a build: beside a com
 weight) an APK build of 43 to 50 s took 60 to 62 s, and only 12 s of that were waits for a CPU. So while a build
 is held, that work keeps to the half with the least building on it, and one build alone to the other. With no
 build it gets every CPU back.
+
+CS2 takes one half for itself: while it runs, `cs2-shield` limits `user.slice` to the other one. Then there is no half
+to give away, and 24 simulations of the idle class filled the one that was left: three builds in seven minutes lost
+8 to 28 s each, and the tests of wsg-grabber took 67 s with 41 s of work (2027-01-02). So the work behind the builds
+keeps to the last third of the cores that are left while a build is held, and the builds may use all of them.
 """
 
 from __future__ import annotations
@@ -85,6 +90,21 @@ def groups() -> list[Cpus]:
     """Return the groups of CPUs that share an L3 cache, the one with the lowest CPU first."""
     shared = {cpu_list(_read(p)) for p in CPUS.glob("cpu[0-9]*/cache/index3/shared_cpu_list")}
     return sorted((s for s in shared if s), key=min)
+
+
+def allowed() -> Cpus:
+    """Return the CPUs that the groups above this user's programs leave them; empty when nothing limits them."""
+    for top in (MANAGER, *MANAGER.parents):  # only a group with the cpuset controller has the file
+        if text := _read(top / "cpuset.cpus.effective"):
+            return cpu_list(text)
+    return frozenset()
+
+
+def last_cores(cpus: Cpus) -> Cpus:
+    """Return both threads of the last third of the cores in `cpus`, one core at least."""
+    cores = {cpu_list(_read(CPUS / f"cpu{cpu}/topology/thread_siblings_list")) & cpus or {cpu} for cpu in cpus}
+    ordered = sorted(map(frozenset, cores), key=min)
+    return frozenset().union(*ordered[-max(1, len(ordered) // 3) :])
 
 
 def _load(pieces: list[Piece], count: int) -> list[float]:
@@ -163,6 +183,7 @@ class Halves:
         self._emulators: list[int] = []
         self._scan = 0.0
         self._behind: int | None = None  # the half of the work behind the builds; None: all threads
+        self._ours = {self.all, *self.groups, *map(last_cores, self.groups)}  # a thread on other CPUs chose them itself
 
     def look(self, builds: Mapping[Hashable, tuple[frozenset[int], float]], now: float | None = None) -> None:
         """Place every held build (its pids and CPU seconds) and every emulator, and pin their threads."""
@@ -173,7 +194,7 @@ class Halves:
             self._scan, self._emulators = now + SCAN, emulators()
         seen = {key: (pids, cpu, NEED) for key, (pids, cpu) in builds.items()}
         seen |= {f"emulator {p}": (frozenset({p}), _used(p), 0.0) for p in self._emulators if (PROC / str(p)).exists()}
-        ours = {self.all, *self.groups}
+        ours = self._ours
         for key in [key for key in self._pieces if key not in seen]:
             pin(self._pieces.pop(key).pids, self.all, ours)  # what lives on after the build is no part of it
         for key, (pids, cpu, least) in seen.items():
@@ -181,6 +202,15 @@ class Halves:
             piece.look(pids, cpu, now)
         behind, pieces = background(), list(self._pieces.values())
         company = bool(behind and builds)
+        free = allowed()
+        left = [half & free for half in self.groups if half & free]
+        if len(left) == 1:  # a game has the other half
+            small = last_cores(left[0])
+            self._ours |= {left[0], small}
+            for piece in pieces:
+                pin(piece.pids, self.all, ours)  # the kernel keeps it to what is left
+            pin(behind, small if company else self.all, ours)
+            return
         place(pieces, len(self.groups), company=company)
         self._behind = aside(pieces, len(self.groups), self._behind) if company else None
         for pids, half in [*((p.pids, p.half) for p in pieces), (behind, self._behind)]:

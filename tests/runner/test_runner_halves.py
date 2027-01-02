@@ -94,6 +94,7 @@ def split(monkeypatch: pytest.MonkeyPatch) -> Iterator[halves.Halves]:
     monkeypatch.setattr(halves, "groups", lambda: [frozenset(cpus[:half]), frozenset(cpus[half:])])
     monkeypatch.setattr(halves, "emulators", list)
     monkeypatch.setattr(halves, "background", frozenset)
+    monkeypatch.setattr(halves, "allowed", frozenset)
     yield halves.Halves()
     os.sched_setaffinity(0, before)
 
@@ -177,6 +178,44 @@ def test_a_compile_that_runs_behind_everything_leaves_a_half_to_the_build(
     assert [_cpus(build), _cpus(behind)] == [{split.groups[0]}, {split.groups[1]}]
     split.look({}, 4.0)
     assert [_cpus(build), _cpus(behind)] == [{split.all}, {split.all}]
+
+
+def test_a_compile_behind_a_build_keeps_to_the_last_cores_while_a_game_has_the_other_half(
+    split: halves.Halves, procs: list[subprocess.Popen[bytes]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if len(split.groups[1]) < 4:
+        pytest.skip("too few CPUs")
+    build, behind = _start(procs), _start(procs)
+    monkeypatch.setattr(halves, "background", lambda: behind)
+    monkeypatch.setattr(halves, "allowed", lambda: split.groups[1])
+    split.look({"build": (build, 0.0)}, 0.0)
+    assert _cpus(build) == {split.all}
+    assert _cpus(behind) == {halves.last_cores(split.groups[1])}
+    split.look({}, 2.0)
+    assert _cpus(behind) == {split.all}
+    split.look({"build": (build, 0.0)}, 4.0)
+    monkeypatch.setattr(halves, "allowed", frozenset)  # the game ends before the build
+    split.look({"build": (build, 0.0)}, 6.0)
+    assert [_cpus(build), _cpus(behind)] == [{split.groups[0]}, {split.groups[1]}]
+
+
+def test_the_last_cores_are_a_third_with_both_threads_of_each(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for cpu in range(24):
+        folder = tmp_path / f"cpu{cpu}" / "topology"
+        folder.mkdir(parents=True)
+        (folder / "thread_siblings_list").write_text(f"{cpu % 12},{cpu % 12 + 12}\n")
+    monkeypatch.setattr(halves, "CPUS", tmp_path)
+    assert halves.last_cores(halves.cpu_list("6-11,18-23")) == {10, 11, 22, 23}
+    assert halves.last_cores(frozenset({3})) == {3}
+
+
+def test_the_cpus_a_game_leaves_are_read_from_the_nearest_group_that_has_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(halves, "MANAGER", tmp_path / "user-1000.slice" / "user@1000.service")
+    assert halves.allowed() == frozenset()
+    (tmp_path / "cpuset.cpus.effective").write_text("6-7,18\n")
+    assert halves.allowed() == {6, 7, 18}
 
 
 def test_a_new_server_frees_the_compile_the_old_one_kept_to_a_half(
