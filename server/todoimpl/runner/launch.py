@@ -156,26 +156,6 @@ def start(run_dir: Path, stem: str, role: str, inv: Invocation) -> orphans.Recor
     return rec
 
 
-def start_unit(unit: str, run_dir: Path, module: str, *args: str) -> tuple[int | None, str]:
-    """Start `python -m <module> <run_dir> <args>` detached; return (pid when direct, error text or "").
-
-    A transient unit like a turn's host in production (same card slice, so Cancel stops it), a plain
-    detached child under `TODOIMPL_TURN_LAUNCH=direct` (tests). `jobs.start` starts its host this way.
-    """
-    program = dartside.program("run_hosts", "run_host") if module.endswith(".jobhost") else None
-    host_of = [sys.executable, "-m", module] if program is None else [str(program), "jobhost"]
-    argv = [*host_of, str(run_dir), *args]
-    if direct():
-        host = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-            argv, env={"PYTHONPATH": str(SERVER_DIR)}, start_new_session=True,
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )  # fmt: skip
-        threading.Thread(target=host.wait, daemon=True).start()
-        return host.pid, ""
-    done = _run([*unit_argv(unit, run_dir), "--", *argv], capture_output=True, text=True, check=False)
-    return None, "" if done.returncode == 0 else done.stderr.strip()[:300]
-
-
 def unit_active(unit: str) -> bool:
     """Say whether the user unit `unit` is active (a vanished transient unit is not)."""
     return _run(["systemctl", "--user", "is-active", "--quiet", unit], capture_output=True).returncode == 0

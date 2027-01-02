@@ -13,14 +13,13 @@ dependencies = [
     "crdt-sync @ git+https://github.com/kuhyx/utils@crdt-sync-v0.11.1#subdirectory=crdt-sync",
     "httpx==0.29.0",
     "msgspec==0.23.0",
-    "pillow==13.0.0",
+    "pillow==13.1.0",
     "rtdb-relay @ git+https://github.com/kuhyx/utils@rtdb-relay-v0.3.6#subdirectory=rtdb_relay",
 ]
 
 [dependency-groups]
 dev = [
     "jsonschema==4.26.0",
-    "mcp==2.4.1",
     "mypy==2.5.0",
     "pre-commit==4.7.0",
     "pytest==9.2.0",
@@ -43,7 +42,7 @@ tmp_path_retention_policy = "failed"
 [tool.mypy]
 strict = true
 python_version = "3.15"
-mypy_path = ["server", "scripts", "tests/shims", "deploy", "mcp"]
+mypy_path = ["server", "scripts", "tests/shims", "deploy"]
 
 # crdt-sync ships no py.typed; its names are Any here (rtdb_relay, which wraps it, is typed).
 [[tool.mypy.overrides]]

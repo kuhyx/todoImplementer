@@ -1,6 +1,6 @@
 """Anomalies: the spend that stands out -- spikes, big sessions, loops.
 
-Read by the token-dashboard MCP client (``GET /api/tokens/panel/anomalies``)
+Read with ``GET /api/tokens/panel/anomalies``
 as well as the page. ``over`` (query parameter, default $20) is the session
 cost above which a session is listed as expensive.
 """

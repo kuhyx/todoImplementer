@@ -1,5 +1,5 @@
 #!/bin/bash
-# mypy over server, scripts, mcp and every test dir, in parallel with a warm per-job cache.
+# mypy over server, scripts and every test dir, in parallel with a warm per-job cache.
 # Test dirs import helpers by bare name and several hold a conftest.py, so each dir is its own mypy run
 # (own MYPYPATH, own cache dir under .mypy_cache/ so same-named modules never clash). Any failure fails the gate.
 set -euo pipefail
@@ -7,7 +7,7 @@ set -euo pipefail
 readonly ROOT="${ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 readonly JOBS="${TYPES_JOBS:-4}"
 readonly MYPY="${MYPY:-mypy}"  # `uv run` puts the venv first on PATH
-readonly BASE_PATH="server:scripts:tests/shims:tests/runner:tests/umbrella:tests/service:tests/http:tests/peer:deploy:mcp"
+readonly BASE_PATH="server:scripts:tests/shims:tests/runner:tests/umbrella:tests/service:tests/http:deploy"
 out="$(mktemp -d "${TMPDIR:-/tmp}/types.XXXXXX")"
 readonly out
 trap 'rm -rf "$out"' EXIT
@@ -17,7 +17,6 @@ cd "$ROOT"
 jobs_file="$out/jobs"
 {
 	echo "main||server scripts tests/test_*.py"
-	echo "mcp|mcp:server|mcp/todoimpl_mcp"
 	for d in tests/*/; do
 		d="${d%/}"
 		if compgen -G "$d/*.py" >/dev/null; then echo "${d#tests/}|$d:$BASE_PATH|$d"; fi

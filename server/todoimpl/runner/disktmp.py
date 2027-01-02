@@ -4,7 +4,7 @@
 held 20 GB, mostly `flutter_tools.*` dirs of board `flutter test` runs and board turns' scratch. kuhy's own
 claude gets `TMPDIR=/var/disktmp` (a 63 GB disk, cleaned after 10 days by tmpfiles.d) from his user settings,
 but board turns run with `--setting-sources project` and the service sets no TMPDIR, so everything the board
-started wrote to RAM. The server now sets TMPDIR at start, before any child: turns, `run_job` units and
+started wrote to RAM. The server now sets TMPDIR at start, before any child: turns and
 checks inherit it (claude.turn_env copies the server env), gate and deploy units get it through UNIT_ENV.
 
 On disk the leftovers still pile up (20 GB in 8.5 h; tmpfiles.d keeps /var/disktmp 10 days): a killed

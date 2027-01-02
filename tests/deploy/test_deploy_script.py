@@ -80,7 +80,7 @@ def test_t1857_an_existing_sdk_venv_is_kept_and_only_the_pin_is_applied(box: tup
     python.chmod(0o755)
     done = env.run("bash", str(DEPLOY_SH), TODOIMPL_SDK_VENV=str(venv), **FAST_WAIT)
     assert done.returncode == 0, done.stderr
-    assert f"uv venv --quiet --python 3.15.2 {venv}" not in env.calls  # the peer mcp venv is another one
+    assert f"uv venv --quiet --python 3.15.2 {venv}" not in env.calls
     assert "uv pip install" in env.calls
 
 
@@ -90,7 +90,7 @@ def test_b4ea6b6c_a_deploy_with_the_same_pins_runs_no_pip_install(box: tuple[Env
     sdk = str(env.home / "sdk-venv")
     assert env.run("bash", str(DEPLOY_SH), TODOIMPL_SDK_VENV=sdk, **FAST_WAIT).returncode == 0
     first = env.calls.count("uv pip install")
-    assert first == 2  # the agent SDK's venv and the peer mcp's
+    assert first == 1  # the agent SDK's venv
     assert env.run("bash", str(DEPLOY_SH), TODOIMPL_SDK_VENV=sdk, **FAST_WAIT).returncode == 0
     assert env.calls.count("uv pip install") == first
 
@@ -121,28 +121,3 @@ def test_deploy_fails_when_lingering_cannot_be_turned_on(box: tuple[Env, Stubber
     done = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
     assert done.returncode == 1
     assert "lingering" in done.stderr
-
-
-def test_deploy_builds_the_peer_mcp_venv_and_registers_it_once(box: tuple[Env, Stubber]) -> None:
-    env, stub = box
-    _stubs(stub)
-    stub("claude")
-    done = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
-    assert done.returncode == 0, done.stderr
-    venv = env.home / ".venvs" / "todoimpl-mcp"
-    assert f"uv pip install --quiet --python {venv}/bin/python -e" in env.calls
-    add = f"claude mcp add --scope user peer -- {venv}/bin/python -m todoimpl_mcp.peer_server"
-    assert add in env.calls
-    (env.home / ".claude.json").write_text('{"mcpServers": {"peer": {"type": "stdio"}}}')
-    again = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
-    assert again.returncode == 0, again.stderr
-    assert env.calls.count("claude mcp add") == 1
-
-
-def test_a_failed_peer_registration_does_not_fail_the_deploy(box: tuple[Env, Stubber]) -> None:
-    env, stub = box
-    _stubs(stub)
-    stub("claude", "exit 3")
-    done = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
-    assert done.returncode == 0, done.stderr
-    assert "peer mcp not registered" in done.stdout

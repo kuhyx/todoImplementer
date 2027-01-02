@@ -49,7 +49,7 @@ STEPS = (
     "4. Implement those optimizations, improve the optimization skills with the insights",
 )
 WHERE = (
-    "Tools: the token-dashboard MCP tools. "
+    "Data: `curl -s http://127.0.0.1:8786/api/tokens/panel/<name>`; the names stand in `/api/tokens`. "
     f"Repos: this one ({REPO}) and ~/.claude, through `{WORKTREE}` in your run dir: a worktree of ~/.claude "
     "that is in your dirs. Commit ~/.claude changes there, rebase onto `origin/main`, push fast-forward only "
     "(`git push origin HEAD:main`, never forced) and run the deploy command: "

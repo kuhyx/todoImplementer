@@ -46,7 +46,7 @@ build() {
 
 build token_store token_ingest token_api token_check token_audit
 build run_hooks run_hook
-build run_hosts run_host turn_host
+build run_hosts turn_host
 build board close_tickets errors_tick nolimit_nightly nolimit_tick \
   watch_builds
 build phone_relay relay_worker

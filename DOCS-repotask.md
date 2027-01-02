@@ -91,15 +91,14 @@ state, a number for steps, names in `aria-label` and `title`).
   a `closed:` line, evidence = live-check summary and check tails); the note closes with its last section. The
   commit has one `Todo: <note id8>` trailer per note that has a ticked part (not per part: a note is the unit in
   the todo app); its subject is the first ticked part's title.
-- **Cycles.** A run that shipped while parts remain (unticked, new, or added by the live-check follow-up) is a
-  finished cycle: the card is Backlog again, Start begins cycle N+1 (`repotask/cycle.py` clears worktree, session,
-  plan, ticks, checks and kuhy's notes, T2432; cost and history stay on disk). The card shows only the current
-  cycle (T2479, `board/cyclefloor.py`): Start records the floor (`cycle_at`, `cycle_seq`, `cycle_cost`), the feed,
-  peer thread and stages start above it, the phone mirror drops the earlier lines and the cost is this cycle's
-  (T2480; the usage page keeps the total). Between cycles the card shows nothing of the shipped one: no plan, diff,
-  checks, stages, peer or activity. The card id stays the same. It never starts by itself.
-  When no open part is left the notes are closed and the card is Done (from the shipped run
-  dir, `ClosedNotes`). A note sent after the Ship waits in the inbox and reaches cycle N+1.
+- The card does its parts in rounds.
+  A ship ends the round.
+  The next Start makes a new round.
+  The file `repotask/cycle.py` clears the plan and the session.
+  The card shows only the new round.
+  The file `board/cyclefloor.py` has the start of the round.
+  The disk keeps the old cost.
+  The last ship ends the notes.
 - **A new part reaches a running session** (`term/parts.py`, DOCS-term.md "New parts"). A part that lands on a
   card whose terminal session exists (the board's +, a moved session, a ticket) is typed into that session at the
   next Start, which every one of those paths presses. One he writes in the todo app is sent by itself

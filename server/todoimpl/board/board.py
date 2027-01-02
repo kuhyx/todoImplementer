@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.asks.view import items as ask_items
-from todoimpl.peer.book import thread_of
 from todoimpl.runner.parsing import parse_questions
 from todoimpl.sessions import chain
 from todoimpl.sessions.api import projects_dir
@@ -151,14 +150,13 @@ def build_task(
 ) -> dict[str, Any]:
     """Return the /api/task/<item-id> object: card, plan, questions, live check, checks, diff, session.
 
-    A repo card between cycles shows nothing of the shipped one: no plan, stages, diff or peer rows (T2479).
+    A repo card between cycles shows nothing of the shipped one: no plan, stages or diff (T2479).
     """
     card = build_card(task, run, ctx)
     with_bodies(card, task)  # the parts' own text, for the editor (856c0f0a)
     umbrella = detail(task, run)
-    since = cyclefloor.since(run)
     if rests := cycle_end(task, run):
-        run, diff, since = None, None, float("inf")
+        run, diff = None, None
     return {
         "card": card,
         "body": task.body or (run.note_body if run is not None and run.note_body is not None else ""),
@@ -183,5 +181,4 @@ def build_task(
         "lesson": run.lesson if run is not None else None,
         "error": run.error if run is not None else None,
         **({"umbrella": umbrella} if umbrella is not None else {}),
-        **({"peer": peer} if (peer := thread_of(directory, since)) else {}),
     }

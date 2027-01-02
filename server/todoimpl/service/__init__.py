@@ -14,7 +14,6 @@ from todoimpl.errors.loop import ErrorLoop
 from todoimpl.errors.onenote import Ports, SchedulerRetire
 from todoimpl.http.main import REPO, git_build_id
 from todoimpl.nolimit.tick import Loop as NoLimitLoop
-from todoimpl.peer import service as peer
 from todoimpl.repotask import foldasks, legacy
 from todoimpl.runner.resetwatch import ResetWatch
 from todoimpl.todo_mcp.client import BODY_TTL, TodoClient
@@ -154,7 +153,6 @@ def build_backend(
     )
     backend.triage_service = TriageService(client, cache, root, scheduler=scheduler)
     if refresh:
-        backend.peer_hub = peer.start(root, scheduler)  # sessions message each other (DOCS-peer.md)
         cache.start()
         backend.ask_service.start()  # 24 h auto-adopt of reversible choices
         auto_merge.start()  # Haiku groups similar notes, the board merges them itself (DOCS-merge.md)

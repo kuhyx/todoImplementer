@@ -117,22 +117,6 @@ ensure_sdk_venv() {
 	pip_install_changed "$venv" "${DEPLOY_DIR}/requirements-sdk.txt" -r "${DEPLOY_DIR}/requirements-sdk.txt"
 }
 
-# ensure_peer_mcp: the `peer` MCP server's venv (mcp/, editable, so a pull updates it) for
-# the sessions; it is registered once in ~/.claude.json (DOCS-peer.md).
-ensure_peer_mcp() {
-	local venv="${HOME}/.venvs/todoimpl-mcp"
-	step "peer mcp venv ${venv}"
-	if [[ ! -x "${venv}/bin/python" ]]; then
-		uv venv --quiet --python "$(<"${REPO_DIR}/.python-version")" "$venv"
-	fi
-	pip_install_changed "$venv" "${REPO_DIR}/mcp/pyproject.toml" -e "${REPO_DIR}/mcp"
-	if jq -e '.mcpServers.peer' "${HOME}/.claude.json" >/dev/null 2>&1; then
-		return 0
-	fi
-	claude mcp add --scope user peer -- "${venv}/bin/python" -m todoimpl_mcp.peer_server >/dev/null 2>&1 ||
-		step "peer mcp not registered: run claude mcp add --scope user peer -- ${venv}/bin/python -m todoimpl_mcp.peer_server"
-}
-
 install_units() {
 	step "installing ${UNIT} and ${SLICE}"
 	install_unit "$UNIT"
@@ -223,7 +207,6 @@ main() {
 		step "no free build slot: ${PAGE_UNIT} builds the page when its turn comes"
 	fi
 	ensure_sdk_venv
-	ensure_peer_mcp
 	ensure_linger
 	queue_packages
 	if other_pc_runs_board; then

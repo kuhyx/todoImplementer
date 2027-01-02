@@ -60,7 +60,7 @@ def model_for(role: str) -> str:  # noqa: D103
 
 
 def turn_env(worktree: Path) -> dict[str, str]:
-    """Return the env of a turn in `worktree`; a `run_job` unit (runner/jobs.py) gets the same one.
+    """Return the env of a turn in `worktree`.
 
     Each turn is a new process: one owner per card keeps its phone test slot across turns. The plan route
     never carries the API key (it would take precedence over the plan's login); the credit route adds it.

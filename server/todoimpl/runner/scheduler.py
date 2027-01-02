@@ -21,7 +21,7 @@ from todoimpl.term import revive as term_revive
 from todoimpl.term import watch as term_watch
 from todoimpl.todo_mcp.model import TodoError
 
-from . import effortswitch, foldguard, jobs, modelswitch, partsend, phone, prepin, reopen, retry, stopping
+from . import effortswitch, foldguard, modelswitch, partsend, phone, prepin, reopen, retry, stopping
 from .engine import Client, Engine, default_clock
 from .files import read_json
 from .restart import restart_stage
@@ -179,7 +179,6 @@ class Scheduler(Engine):
             st = st or RunState(task_id=card, stage="spec", started_at=self.clock(), repo=item.repo)
             st.auto_ship = bool(auto_ship)
             st.session_id = None  # a new cycle is a new conversation, not the cancelled one resumed
-            jobs.drop(self.root / card)  # a cancelled run's job is no news to the new cycle
         if item.parts:
             prepare(st, item, self.root / card, self.clock())
         st.stage = restart_stage(st, item)

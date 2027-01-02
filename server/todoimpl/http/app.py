@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from todoimpl.sessions.phonestore import VIA
 
-from . import device_push, pack, peer, upload
+from . import device_push, pack, upload
 from .auth import DEFAULT_ORIGINS, kept_token, new_token
 from .device_gate import Admission, Gate
 from .reply import Reply, unchanged
@@ -130,11 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             self._send(reply)
             return
-        if peer.owns(path := urlsplit(self.path).path):  # sessions on this PC, with their own token
-            hub = getattr(router.backend, "peer_hub", None)
-            self._send(peer.handle(hub, path, local=access.local, headers=self.headers, read=self.rfile.read))
-            return
-        if path == upload.PATH:  # streamed to disk, never read into memory
+        if urlsplit(self.path).path == upload.PATH:  # streamed to disk, never read into memory
             self._send(upload.handle(router.token, router.origins, self.headers, self.rfile.read))
             return
         by_phone = access.local and self.headers.get("X-Todoimpl-Via") == "phone"  # the relay, for the phone

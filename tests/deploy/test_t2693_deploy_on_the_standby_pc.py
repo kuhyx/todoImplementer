@@ -84,7 +84,8 @@ def test_t2693_a_failed_sdk_install_says_so(gated: tuple[Env, Path], box: tuple[
 
 def test_t2693_uv_shows_its_progress_in_a_terminal(gated: tuple[Env, Path]) -> None:
     env, _ = gated
-    seen = env.run("bash", str(DEPLOY_SH), **FAST_WAIT)
+    wait = {**FAST_WAIT, "TODOIMPL_SDK_VENV": str(env.home / "sdk-venv")}
+    seen = env.run("bash", str(DEPLOY_SH), **wait)
     assert seen.returncode == 0, seen.stderr
     assert "uv pip install --quiet" in env.calls  # no terminal: a journal gets no progress bars
     env.log.write_text("")
@@ -96,7 +97,7 @@ def test_t2693_uv_shows_its_progress_in_a_terminal(gated: tuple[Env, Path]) -> N
             ["bash", str(DEPLOY_SH)],
             stdout=subprocess.DEVNULL,
             stderr=terminal,
-            env={**env.env, **FAST_WAIT},
+            env={**env.env, **wait},
             timeout=40,
             check=False,
         )

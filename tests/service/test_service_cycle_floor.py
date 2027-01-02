@@ -1,16 +1,15 @@
-"""A reopened repo card shows only its current cycle: activity, peer, stages, plan and cost (T2479, T2480)."""
+"""A reopened repo card shows only its current cycle: activity, stages, plan and cost (T2479, T2480)."""
 
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from contract_lib import validate
 from servicefakes import Rig
 from todoimpl.board.cyclefloor import AT, COST, SEQ
 from todoimpl.board.state import RunState, run_dir
 from todoimpl.repotask.cycle import new_cycle
-from todoimpl.runner.files import write_json
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -32,10 +31,6 @@ def _events(directory: Path, count: int) -> None:
     (directory / "events.jsonl").write_text(
         "\n".join([*lines, '{"torn'][: count + 1]) + "\n", encoding="utf-8"
     )
-
-
-def _peer(card: str, at: float, text: str) -> dict[str, Any]:
-    return {"id": f"{card}.{int(at):04x}", "card": card, "at": at, "text": text, "state": "delivered"}
 
 
 def _seqs(rig: Rig, card: str) -> list[int]:
@@ -60,14 +55,12 @@ def test_t2479_a_card_in_its_next_cycle_shows_only_this_cycles_rows(rig: Rig) ->
     rig.scheduler.events = [
         json.loads(line) for line in (directory / "events.jsonl").read_text().splitlines()[:10]
     ]
-    write_json(directory / "peer.json", [_peer(card, 5.0, "old"), _peer(card, 50.0, "new")])
     stages = [*STAGES, {"stage": "spec", "started": 40.0, "ended": None}]
     floor = {"repotask": True, "cycle": 2, AT: 40.0, SEQ: 7, COST: 1.5}
     rig.run(card, "spec", stages=stages, extra=floor, cost_usd=2.0)
     detail = rig.backend.task(card)
     assert detail is not None
     assert [s["started"] for s in detail["stages"]] == [40.0]
-    assert [m["text"] for m in detail["peer"]] == ["new"]
     assert detail["card"]["cost_usd"] == 0.5  # T2480: this cycle's spend; the usage page keeps the total
     assert (rig.backend.floor(card), _seqs(rig, card)) == (7, [8, 9, 10])
 
@@ -80,30 +73,23 @@ def test_t2479_a_card_resting_between_cycles_shows_nothing_of_the_shipped_one(ri
         json.loads(line) for line in (directory / "events.jsonl").read_text().splitlines()[:10]
     ]
     (directory / "plan.md").write_text("# Plan of the shipped cycle\n", encoding="utf-8")
-    write_json(directory / "peer.json", [_peer(card, 5.0, "old")])
     rig.run(
         card, "shipped", stages=STAGES, extra={"repotask": True}, cost_usd=2.0, worktree="/w", session_id="s"
     )
     detail = rig.backend.task(card)
     assert detail is not None
     assert (detail["card"]["status"], detail["card"]["cost_usd"]) == ("backlog", 0.0)
-    shown = (detail["plan_md"], detail["stages"], detail["diff"], detail["worktree"], "peer" in detail)
-    assert shown == (None, [], None, None, False)
+    shown = (detail["plan_md"], detail["stages"], detail["diff"], detail["worktree"])
+    assert shown == (None, [], None, None)
     assert (rig.backend.floor(card), _seqs(rig, card)) == (10, [])
 
 
 def test_t2479_a_card_that_never_cycled_shows_everything(rig: Rig) -> None:
     card = rig.note(body=PART)
-    directory = run_dir(rig.root, card)
-    write_json(directory / "peer.json", [_peer(card, 5.0, "old")])
     rig.run(card, "implement", stages=STAGES[:1], extra={"repotask": True})
     detail = rig.backend.task(card)
     assert detail is not None
-    assert ([m["text"] for m in detail["peer"]], len(detail["stages"]), rig.backend.floor(card)) == (
-        ["old"],
-        1,
-        0,
-    )
+    assert (len(detail["stages"]), rig.backend.floor(card)) == (1, 0)
     assert rig.backend.floor("ffff0000-0") == 0
 
 

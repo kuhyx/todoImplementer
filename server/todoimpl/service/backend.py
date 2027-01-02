@@ -99,7 +99,6 @@ class ServiceBackend:
         self.note_archive: NoteArchive | None = None  # GET /api/notes, POST /api/notes/set
         self.triage_service: TriageService | None = None  # labels repo-less notes (DOCS-triage.md)
         self.known_repos: Callable[[], list[str]] = list  # GitHub repos beside the cards' (T2413)
-        self.peer_hub: object = None  # todoimpl.peer.hub.Hub, set by build_backend (DOCS-peer.md)
         self.short_titles = ShortTitles(root, poke=lambda: self.cache.poke())  # `watch` starts in build_backend
         self.nolimit: NoLimitLoop | None = None  # tokenless repo upkeep (DOCS-nolimit.md)
 
