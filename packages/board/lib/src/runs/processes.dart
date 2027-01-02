@@ -113,9 +113,13 @@ bool _hasNoWindow(int id) {
 List<int> helpersOf(String home, String card) {
   final running = _sessions(home);
   final found = <int>[];
+  final wanted = 'TODOIMPL_CARD=$card';
   for (final id in _all()) {
-    final said = _words(id, 'environ') ?? const [];
-    if (!said.contains('TODOIMPL_CARD=$card')) continue;
+    // Nearly no process has it, and a sweep asks each one for each run.
+    final text = _read(id, 'environ') ?? '';
+    if (!text.contains(wanted)) continue;
+    final said = text.split('\x00');
+    if (!said.contains(wanted)) continue;
     const name = 'CLAUDE_CODE_SESSION_ID=';
     final session = said
         .where((word) => word.startsWith(name))
