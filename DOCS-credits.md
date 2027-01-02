@@ -155,13 +155,6 @@ Sandbox trigger: with a `seven_day` window in `$TODOIMPL_HOME/usage-probe.json` 
 `7*86400` to `seven_day.resets_at`. For the lift: write `seven_day.resets_at` to `limit-until`, save a run with
 stage `paused_limit`, wait a tick, delete `limit-until`.
 
-## Overage guard
-
-A plan turn whose stream carries `rate_limit_event` with `isUsingOverage: true` is killed at once (`runner/guard.py`,
-live in the stream follower), `limit-until` is set to the reset of the window at its limit (never the overage
-window's own), `overage-alert.json` raises a red board banner until then. No desktop notification: alerts show
-only inside todoImplementer. There is no per-task "Run on credits" and no way to spend overage.
-
 ## Manual work
 
 A note title starting `MANUAL WORK REQUIRED:` is human work: status yours, assignee human, `start` disabled with

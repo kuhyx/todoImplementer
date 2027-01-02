@@ -65,20 +65,6 @@ def test_session_items_join_item_repo_stage_and_cost(tmp_path: Path) -> None:
     assert not found["s-rev"].ingested
 
 
-def test_item_costs_sum_per_item_and_stage_most_expensive_first(tmp_path: Path) -> None:
-    root = tmp_path / "runs"
-    _runs(root)
-    _stream(root / "aaaa1111-1" / "implement-1730000300.000.stream.jsonl", _result("s-impl2"))
-    conn = _store(tmp_path, {"s-plan": (1.5, 10), "s-impl": (4.0, 40), "s-impl2": (1.0, 5)})
-    rows = items.item_costs(conn, root)
-    conn.close()
-    assert [(r.item_id, r.stage, r.usd, r.calls, r.sessions) for r in rows] == [
-        ("aaaa1111-1", "implement", 5.0, 45, 2),
-        ("aaaa1111-1", "plan", 1.5, 10, 1),
-        ("bbbb2222-1", "review-x", 0.0, 0, 1),
-    ]
-
-
 def test_state_json_that_is_not_an_object_or_unreadable_gives_no_repo(tmp_path: Path) -> None:
     root = tmp_path / "runs"
     (root / "c-1").mkdir(parents=True)

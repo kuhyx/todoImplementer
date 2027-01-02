@@ -25,7 +25,7 @@ from typing import IO, TYPE_CHECKING
 
 from todoimpl import atomic
 
-from . import bgwait, buildlock, stepwatch
+from . import bgwait, buildlock
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -238,7 +238,7 @@ class Timing:
 def admitted(
     command: str, cwd: Path, card: str, out: IO[str] | int, timing: Timing | None = None
 ) -> Iterator[None]:
-    """Wait for the command's lane, then yield; fill `timing` and show the wait on the card (T2185)."""
+    """Wait for the command's lane, then yield; fill `timing`."""
     timing = timing if timing is not None else Timing()
     timing.lane = classify(command, cwd)
     if timing.lane == FREE:
@@ -250,26 +250,16 @@ def admitted(
         return
     heavy = timing.lane == HEAVY
     lock = buildlock.root() / (buildlock.LOCK if heavy else LIGHT_LOCK)
-    watch, key = stepwatch.current(), id(timing)
 
     def waiting() -> None:  # the lock is taken: name its holder on the card, the idle-turn line (T2124)
-        who, since = bgwait.holder(lock) if heavy else light_holder()
-        timing.holder = who
-        if watch is not None:
-            watch.queued(key, {"lock": True, "who": who, "since": since or time.time()})
+        timing.holder = (bgwait.holder(lock) if heavy else light_holder())[0]
 
     gate = buildlock.held(card, command, out, waiting) if heavy else light_slot(card, command, out, waiting)
     began = time.monotonic()
-    try:
-        with gate:
-            took = time.monotonic()
-            timing.queue_s = took - began
-            if watch is not None:
-                watch.started(key)
-            try:
-                yield
-            finally:
-                timing.run_s = time.monotonic() - took
-    finally:
-        if watch is not None:
-            watch.started(key)
+    with gate:
+        took = time.monotonic()
+        timing.queue_s = took - began
+        try:
+            yield
+        finally:
+            timing.run_s = time.monotonic() - took

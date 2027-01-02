@@ -3,7 +3,7 @@
 At 90 % medium and low cards start no new plan turn (high ones go on); at 95 % every plan turn stops at once
 and pauses until the window resets, then resumes its own session. The hold has its own mark,
 `<root>/usage-hold.json`, because the limit probe clears `limit-until` whenever the window is below 100 %.
-Two sources feed it: the limit probe (`apply_probe`) and every plan turn's `rate_limit_event` (`guard.py`).
+The limit probe feeds it (`apply_probe`).
 A reading under 90 % clears it; so does the window's reset instant passing.
 
 The daily allowance (kuhy 2026-11-28; the board burned 91 % of a week in 12 h): by day N of the window
@@ -131,23 +131,6 @@ def auto_waits(root: Path, now: float) -> bool:
     return now >= AUTO_FROM and level(root, now) in {ALL, ALLOWANCE}
 
 
-def from_event(obj: dict[str, Any]) -> tuple[float, float] | None:
-    """Return (utilization, resetsAt) of a rate_limit_event's `seven_day` window, None when it has none."""
-    info = obj.get("rate_limit_info")
-    windows = info.get("unifiedWindows") if isinstance(info, dict) else None
-    week = windows.get("seven_day") if isinstance(windows, dict) else None
-    if not isinstance(week, dict):
-        return None
-    share, resets = week.get("utilization"), week.get("resetsAt")
-    ok = all(isinstance(v, int | float) and not isinstance(v, bool) for v in (share, resets))
-    return (float(share), float(resets)) if ok else None  # type: ignore[arg-type]
-
-
 def apply_probe(root: Path, share: float, resets_at: float, now: float) -> str:
-    """Record a probe reading; at 95 % stop every running plan turn (they pause until the reset)."""
-    found = observe(root, share, resets_at, now)
-    if found == ALL:
-        from todoimpl.runner import guard  # noqa: PLC0415 - the runner imports usage, not the other way
-
-        guard.stop_all(root, resets_at)
-    return found
+    """Record a probe reading and return the level it gives."""
+    return observe(root, share, resets_at, now)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -27,18 +26,6 @@ class SessionItem:
     usd: float = 0.0
     calls: int = 0
     ingested: bool = False
-
-
-@dataclass(frozen=True)
-class ItemCost:
-    """Cost of one item in one stage, summed over its sessions."""
-
-    item_id: str
-    repo: str
-    stage: str
-    usd: float
-    calls: int
-    sessions: int
 
 
 def _json_object(text: str) -> dict[str, Any] | None:
@@ -104,17 +91,3 @@ def session_items(
         SessionItem(sid, item, repo, stage, *priced.get(sid, (0.0, 0)), ingested=sid in priced)
         for sid, (item, repo, stage) in seen.items()
     ]
-
-
-def item_costs(db: sqlite3.Connection, run_root: Path) -> list[ItemCost]:
-    """Sum :func:`session_items` per item and stage, most expensive first."""
-    sums: dict[tuple[str, str, str], list[float]] = defaultdict(lambda: [0.0, 0, 0])
-    for row in session_items(db, run_root):
-        total = sums[row.item_id, row.repo, row.stage]
-        total[0] += row.usd
-        total[1] += row.calls
-        total[2] += 1
-    rows = [
-        ItemCost(item, repo, stage, t[0], int(t[1]), int(t[2])) for (item, repo, stage), t in sums.items()
-    ]
-    return sorted(rows, key=lambda r: (-r.usd, r.item_id, r.stage))

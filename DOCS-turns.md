@@ -81,32 +81,3 @@ A **temporary default** for ALL cards can replace his settings' one for some hou
 
 Three builds at a time (the machine-wide build lock, shims, build tuning): `DOCS-turns-builds.md`. Lean MCP (T1986),
 a python user site of its own (T2495) and a lean first call (2026-11-28): `DOCS-turns-lean.md`.
-
-## Context cap (T2363-T2369)
-
-kuhy's order (2026-11-20, after sessions reached 1.22 M tokens and $212 of spend sat above 300 k): a board session
-never grows past a token cap. kuhy's order of 2026-11-28 (cache reads were 3/4 of the cost of 740 k sessions) added a
-call cap and halved the default. Both are settings of `~/.config/todoImplementer/settings.json` (`$TODOIMPL_SETTINGS`):
-`ctx_cap_tokens` (default 150000) and `call_cap` (default 150; one call = one main-thread assistant message id, summed
-in `sessions[role].calls` over the turns of one session id). `0` = off; `$TODOIMPL_CTX_CAP` and `$TODOIMPL_CALL_CAP`
-beat the file. Code: `runner/ctxcap.py`; the hook is `StreamParser.on_context`, set in `turn._consume` for both routes
-(plan CLI and credit SDK print the same stream). Reaching either cap arms the stop; it fires once no tool call is in
-flight (`ctxcap.Meter`, `StreamParser.on_idle`), so after the current tool result, never mid-call. The cut then takes the
-reseed path below; a call-cap cut says "call cap" in the seed line.
-
-- Meter: each main-thread assistant event gives input + cache creation + cache read tokens; an event with a
-  `parent_tool_use_id` (a subagent) and output tokens are not counted. It reads each turn's own stream, so a session
-  that was already running at deploy is cut on its first event over the cap. A context at the cap counts.
-- At the cap the turn is stopped through the normal stop (`handle.stop`) and the same stage goes on at once with the
-  role's session dropped: the prompt is the handoff summary (`session.handoff_summary`, built from files) plus a
-  `(runner)` line: the previous session was stopped at the context cap, uncommitted work may sit in the worktree,
-  check `git status` and `git log`. The seed stays on the role until one of its turns finishes.
-- Not a failure: `ctxcap.mark` and `go_on` run before the failure path, so `retries`, `crash_retries` and
-  `kill_retries` stay as they were, no backoff is added and the card never rests on kuhy. The cut turn's empty
-  reply does not replace `last_reply`.
-- State: `sessions[role].context_tokens` (latest main-thread context of its last turn), top-level `ctx_reseeds`
-  (role -> cuts), and `context_tokens` in each turn's `result.json`. While a role's seed is pending,
-  `ctx_fresh[role]` = `{tokens, cap, streak}`; `ctx_hit` only lives between the stop and `mark`. No feed line, no
-  banner, no notification; the journal has one `context cap:` line per cut.
-- Loop guard: a role cut `MAX_STREAK` (8) times in a row without a finished turn is left alone until one finishes
-  (a cap below a fresh session's own start would otherwise respawn for ever).

@@ -17,12 +17,6 @@ class Verdict:
     deferred: list[str] = field(default_factory=list)
     seen: dict[str, str] = field(default_factory=dict)  # what the live check saw for each done criterion
 
-    @property
-    def open_ids(self) -> list[str]:
-        """Ids of the criteria not done."""
-        return [cid for cid, _ in self.open]
-
-
 def verdict(rows: list[dict[str, object]], criteria: list[str]) -> Verdict:
     """Judge report rows; a plan criterion missing from the report counts as not done."""
     seen = {

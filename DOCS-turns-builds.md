@@ -112,20 +112,6 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   A package install takes no lane.
   A build takes the build lock.
   The board sees a new check as a build.
-- Queue and run time are separate (T2185): `run_check` writes one event per check, `check <name>: lane=<heavy|light>
-  queue=<s> run=<s> exit=<n|timeout> [behind=<holder>]` (a restart resets the queue part). While a check queues
-  the card's `current` reads `⏳🔒 <holder> <HH:MM>` (the idle-turn line below, `bgwait.holder`; a ship step reads
-  `shipping: <step> ⏳🔒 ...`), through `stepwatch.Watch` that `Driver.run` installs per drive (umbrella round
-  checks copy the context into their pool threads). Of the 212 min the analysis of 2026-11-19 called scheduler
-  queueing, 139 min were kuhy's own spec answers and 73 min were checks queued here (T2187); `Engine._take` waits
-  only on the usage limit, a retry timer and the per-repo lock (`DOCS-repotask.md`).
-- An idle turn names its wait (T2124, `runner/bgwait.py`): once a turn's result is in and its stream has been
-  silent 1 s, the follower looks every 1 s at the live shell jobs below claude. If a waiter on `build.lock` (a
-  `->` line of `/proc/locks`) is the card's (below claude, cwd in the card's run dir, or `TODOIMPL_BUILD_CARD`
-  in its environ; a `systemd-run` job is no child of claude) the card's line reads `⏳🔒 <holder> <HH:MM>` (the
-  holder's card, or its command when the card is `?`, and since when it holds); else `⏳ <job command> <HH:MM>`.
-  It sits in `state.extra.waits_for`, is saved and announced as a stage event, and is cleared when the stream
-  speaks again and when the turn ends.
 - The turn's 4 h clock (`$TODOIMPL_TURN_TIMEOUT`) stands still while its only live work waits on the lock
   (T2270, `runner/turnclock.py`): every 1 s the host checks that the stream did not grow since its last look and
   that `bgwait.scan` finds a waiter on the lock that is the card's (same attribution as the card's line, also a
