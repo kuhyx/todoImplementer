@@ -1,39 +1,75 @@
 /// Git in the clone of a repo.
 library;
 
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
+
+import 'package:board/src/process.dart';
+import 'package:python_compat/python_compat.dart';
+
+/// How long a git command may take.
+const Duration kGitLimit = Duration(seconds: 50);
+const int _tail = 600;
+
+/// A git command that failed; the text ends with what git said.
+class GitError implements Exception {
+  /// It says [message].
+  const new(this.message);
+
+  /// What went wrong, and where.
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Runs git in [folder]. Throws a [GitError] when it took longer than [limit],
+/// and when it failed unless [check] is off.
+Future<Done> runGit(
+  String folder,
+  List<String> words, {
+  Map<String, String>? env,
+  bool check = true,
+  Duration limit = kGitLimit,
+}) async {
+  final done = await capture(
+    ['git', ...words],
+    folder: folder,
+    env: outsideVenv(env ?? Platform.environment)
+      ..['GIT_TERMINAL_PROMPT'] = '0',
+    limit: limit,
+  );
+  if (done == null) {
+    throw GitError(
+      'git ${words.join(' ')} timed out after ${limit.inSeconds} s '
+      'in $folder',
+    );
+  }
+  if (check && done.code != 0) {
+    final said = [
+      done.out,
+      done.err,
+    ].map(pythonStrip).where((part) => part.isNotEmpty).join('\n');
+    throw GitError('git ${words.first} failed in $folder: ${_endOf(said)}');
+  }
+  return done;
+}
+
+String _endOf(String text) => text.length <= _tail
+    ? text
+    : String.fromCharCodes(text.runes.skip(text.runes.length - _tail));
 
 /// Runs git in [folder] and returns its output; null when it failed or took
 /// longer than [limit].
 Future<String?> git(
   String folder,
   List<String> words, {
-  Duration limit = const Duration(seconds: 50),
+  Duration limit = kGitLimit,
 }) async {
-  final Process process;
   try {
-    process = await Process.start(
-      'git',
-      words,
-      workingDirectory: folder,
-      environment: outsideVenv(Platform.environment)
-        ..['GIT_TERMINAL_PROMPT'] = '0',
-      includeParentEnvironment: false,
-    );
-  } on ProcessException {
+    return (await runGit(folder, words, limit: limit)).out;
+  } on GitError {
     return null;
-  }
-  const codec = Utf8Codec(allowMalformed: true);
-  final output = codec.decodeStream(process.stdout);
-  unawaited(process.stderr.drain<void>());
-  unawaited(process.stdin.close());
-  try {
-    final code = await process.exitCode.timeout(limit);
-    return code == 0 ? await output : null;
-  } on TimeoutException {
-    process.kill(ProcessSignal.sigkill);
+  } on ProcessException {
     return null;
   }
 }
