@@ -1,0 +1,34 @@
+import 'dart:io';
+
+import 'package:python_compat/python_compat.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+import 'package:token_store/src/api/filters.dart';
+import 'package:token_store/src/api/model_group.dart';
+import 'package:token_store/src/api/overview.dart';
+import 'package:token_store/src/record.dart';
+
+/// Each panel over a copy of the real store, against the answers of the Python
+/// twin (tool/write_panel_answers.py) in the file that TOKEN_ANSWERS names.
+void main() {
+  final path = Platform.environment['TOKEN_ANSWERS'];
+  if (path == null) {
+    test('the real store', () {}, skip: 'TOKEN_ANSWERS names no answers');
+    return;
+  }
+  final home = Platform.environment['HOME']!;
+  final panels = <String, Json Function(Database db, Filters filters)>{
+    'overview': (db, filters) => overview(db, filters, home),
+  };
+  final all = pythonJsonDecode(File(path).readAsStringSync())! as Json;
+  final db = sqlite3.open(all['store']! as String, mode: OpenMode.readOnly);
+  addGroupFunctions(db);
+  tearDownAll(db.close);
+  for (final one in (all['found']! as List<Object?>).cast<Json>()) {
+    final (panel, query) = (one['panel']! as String, one['query']! as String);
+    test('$panel $query', () {
+      final filters = Filters.read(db, query, all['now']! as double);
+      expect(panels[panel]!(db, filters), one['out']);
+    });
+  }
+}
