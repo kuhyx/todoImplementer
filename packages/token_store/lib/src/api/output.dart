@@ -80,12 +80,14 @@ List<Json> _longest(Database db, Filters filters, PriceBook book) {
       [...filters.values, _most],
     ))
       {
-        ...row,
+        for (final name in const ['ts', 'key', 'model', 'output'])
+          name: row[name],
         'output_usd': _costs(
           book,
           row['model'] as String,
           row['output'] as int,
         ),
+        'usd': row['usd'],
         'think': parts[(row['key'], row['ts'])]?['out_think'],
         'text': parts[(row['key'], row['ts'])]?['out_text'],
         'tool': parts[(row['key'], row['ts'])]?['out_tool'],

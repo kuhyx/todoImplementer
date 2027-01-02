@@ -47,7 +47,7 @@ List<Json> _prompts(Database db, Filters filters) {
     if (!sessions.contains(row['key'])) continue;
     if (filters.scope == 'sub' && sub <= 0) continue;
     rows.add({
-      ...row,
+      for (final name in const ['ts', 'key', 'idx']) name: row[name],
       'text': row['text'] ?? '',
       'usd_own': own,
       'usd_sub': sub,
@@ -57,6 +57,8 @@ List<Json> _prompts(Database db, Filters filters) {
         _ => own + sub,
       },
       'total': own + sub,
+      'active_s': row['active_s'],
+      'calls': row['calls'],
     });
   }
   // Equal ones keep the order of their time.

@@ -14,7 +14,7 @@ from todoimpl.tokens_api import router as tokens_api
 from todoimpl.version import __version__
 
 from . import asks as asks_http
-from . import boardpost, bodies, getroutes, issues, newtask, partedit, still, still_sessions
+from . import boardpost, bodies, getroutes, issues, newtask, partedit, still, still_sessions, tokens_dart
 from . import merge as merge_http
 from . import sessions as sessions_http
 from .auth import check_post
@@ -126,7 +126,7 @@ class Router:
             "/": Still(self.kept["/api/board"].glance, still.draw),
             "/sessions": Still(self.kept[sessions_http.GET_PATH].glance, still_sessions.draw),
         }
-        self.tokens = TokensKept(lambda p, q: tokens_api.handle(p, q), store and store / "tokens")  # noqa: PLW0108 - read late
+        self.tokens = TokensKept(tokens_dart.handle, store and store / "tokens")
         self._simple: dict[str, Callable[[], Reply]] = {
             "/version": self._version,
             **{path: kept.get for path, kept in self.kept.items()},

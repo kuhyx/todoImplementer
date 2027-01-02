@@ -16,7 +16,7 @@ class Places {
   }) : root = root ?? '$home/.claude/projects',
        report = report ?? '$home/.claude/token-report',
        store = store ?? _store(home, environment['TODOIMPL_TOKENS_DB'] ?? ''),
-       models = '${_board(home, environment['TODOIMPL_HOME'])}/models.json';
+       board = _board(home, environment['TODOIMPL_HOME']);
 
   /// The ones of this user.
   factory here({String? root, String? store, String? report}) => Places(
@@ -48,8 +48,11 @@ class Places {
   /// The snapshots, the ledger and the prune proposals.
   final String report;
 
+  /// The folder of the board: one folder for each run, and its ledgers.
+  final String board;
+
   /// The last list of models that the board fetched.
-  final String models;
+  String get models => '$board/models.json';
 
   /// The folder of Claude Code.
   String get claude => '$home/.claude';

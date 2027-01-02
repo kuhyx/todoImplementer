@@ -9,7 +9,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from todoimpl.tokens_api import context, db, router, sessions
+from todoimpl.tokens_api import context, db, items, router, sessions
 
 QUERIES = (
     "",
@@ -26,9 +26,14 @@ with closing(db.connect()) as conn:
     found = [
         {"panel": name, "query": q, "out": router.PANELS[name].build(conn, db.parse_filters(conn, q, now))}
         for name in names
-        if name not in {"session", "context_file"}
+        if name not in {"session", "context_file", "items"}
         for q in QUERIES
     ]
+    if "items" in names:
+        windows = [(q, db.parse_filters(conn, q, now)) for q in QUERIES]
+        found += [
+            {"panel": "items", "query": q, "out": items.payload(conn, f, items.lookup)} for q, f in windows
+        ]
     if "session" in names:
         keys = [r[0] for r in conn.execute("SELECT key FROM session_summary ORDER BY usd DESC LIMIT 40")]
         found += [{"panel": "session", "query": key, "out": sessions.detail(conn, key)} for key in keys]
