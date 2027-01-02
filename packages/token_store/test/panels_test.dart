@@ -4,6 +4,7 @@ import 'package:python_compat/python_compat.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 import 'package:token_store/src/api/ab.dart';
+import 'package:token_store/src/api/anomalies.dart';
 import 'package:token_store/src/api/efficiency.dart';
 import 'package:token_store/src/api/filters.dart';
 import 'package:token_store/src/api/levers.dart';
@@ -26,6 +27,7 @@ void main() {
   final root = Platform.environment['TODOIMPL_ROOT'] ?? '';
   final panels = <String, Json Function(Database db, Filters filters)>{
     'ab': ab,
+    'anomalies': anomalies,
     'efficiency': (db, filters) => efficiency(db, filters, '$root$home'),
     'levers': (db, filters) => levers(db, filters, home),
     'session': (db, filters) => sessionDetail(db, filters.query)!,

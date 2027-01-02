@@ -11,7 +11,14 @@ from pathlib import Path
 
 from todoimpl.tokens_api import db, router, sessions
 
-QUERIES = ("", "scope=sub", "model=Opus&scope=main", "cwd=%2Fhome%2Fkuhy%2Fsrc%2Futils", "from=2026-12-01&to=2026-12-20")
+QUERIES = (
+    "",
+    "over=1.5",
+    "scope=sub",
+    "model=Opus&scope=main",
+    "cwd=%2Fhome%2Fkuhy%2Fsrc%2Futils",
+    "from=2026-12-01&to=2026-12-20",
+)
 
 out, *names = sys.argv[1:]
 with closing(db.connect()) as conn:
