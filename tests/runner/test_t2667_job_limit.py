@@ -72,3 +72,11 @@ def test_a_job_runs_under_the_dart_host_when_it_is_built(
     launch.start_unit("u", tmp_path, "todoimpl.runner.turnhost", "x")
     assert seen[0][-5:] == ["--", str(program), "jobhost", str(tmp_path), "a1"]
     assert seen[1][-3:] == ["todoimpl.runner.turnhost", str(tmp_path), "x"]
+
+
+def test_a_turn_runs_under_the_dart_host_when_it_is_built(tmp_path: Path) -> None:
+    assert launch.host_argv(tmp_path, "s")[-3:] == ["todoimpl.runner.turnhost", str(tmp_path), "s"]
+    program = Path.home() / dartside.BUILT / "run_hosts/bundle/bin/turn_host"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    assert launch.host_argv(tmp_path, "s") == [str(program), str(tmp_path), "s"]

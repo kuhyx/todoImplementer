@@ -53,7 +53,9 @@ def unit_name(card: str, stem: str) -> str:
 
 def host_argv(run_dir: Path, stem: str) -> list[str]:
     """Return the host's command line (no shell script: a live host never reads a file that may be edited)."""
-    return [sys.executable, "-m", "todoimpl.runner.turnhost", str(run_dir), stem]
+    program = dartside.program("run_hosts", "turn_host")
+    host_of = [sys.executable, "-m", "todoimpl.runner.turnhost"] if program is None else [str(program)]
+    return [*host_of, str(run_dir), stem]
 
 
 def unit_argv(unit: str, run_dir: Path) -> list[str]:

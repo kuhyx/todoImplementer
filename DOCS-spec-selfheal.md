@@ -38,6 +38,10 @@ stdout going straight into `<stem>.stream.jsonl` (a file, not a pipe: no reader 
 `{unit, pid, start, stem, role, host_pid}` in `turn.pid`, and writes `<stem>.exit.json` when claude exits. No shell
 wrapper: bash reads a script as it runs, so an edit would corrupt a live turn; the host imports everything up front.
 
+The Dart program `turn_host` in `packages/run_hosts` does this work now. The server runs the Python
+file when it finds `~/.config/todoimplementer/python_side`. It runs the Python file too when it finds no Dart
+build.
+
 The server only tails the stream (50 ms polls) and finishes when the exit record exists and the stream is read.
 After a restart `Engine.recover` queues every run with a recorded turn, and `run_turn` adopts it before anything
 else: a live turn is re-read (the feed is not replayed past `.fed`), a finished one is consumed from its files, a

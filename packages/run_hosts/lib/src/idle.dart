@@ -3,6 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'package:run_hosts/src/proc.dart';
+
 // The names of programs that only wait or look.
 const Set<String> _waiters = {
   ...{'bash', 'sh', 'dash', 'zsh', 'sleep', 'grep', 'egrep', 'fgrep', 'pgrep'},
@@ -11,52 +13,28 @@ const Set<String> _waiters = {
 };
 const String _unit = 'todoimpl-job-';
 
-String _read(String path) {
-  try {
-    return File(path).readAsStringSync();
-  } on FileSystemException {
-    return '';
-  }
-}
-
 /// The processes of the unit of this host; empty outside of one.
 List<int> _ofUnit() {
-  final group = _read('/proc/self/cgroup')
+  final group = readProc('/proc/self/cgroup')
       .split('\n')
       .where((line) => line.startsWith('0::'))
       .map((line) => line.substring(3).trim())
       .firstOrNull;
   if (group == null || !group.split('/').last.startsWith(_unit)) return [];
   return [
-    for (final line in _read('/sys/fs/cgroup$group/cgroup.procs').split('\n'))
+    for (final line in readProc(
+      '/sys/fs/cgroup$group/cgroup.procs',
+    ).split('\n'))
       ?int.tryParse(line),
   ];
-}
-
-/// [root] and all that runs below it.
-List<int> _below(int root) {
-  final children = <int, List<int>>{};
-  for (final entry in Directory('/proc').listSync(followLinks: false)) {
-    final id = int.tryParse(entry.path.split('/').last);
-    if (id == null) continue;
-    final stat = _read('/proc/$id/stat');
-    final fields = stat.substring(stat.lastIndexOf(')') + 1).trim().split(' ');
-    final parent = int.tryParse(fields.elementAtOrNull(1) ?? '');
-    if (parent != null) (children[parent] ??= []).add(id);
-  }
-  final found = [root];
-  for (var at = 0; at < found.length; at++) {
-    found.addAll(children[found[at]] ?? const []);
-  }
-  return found;
 }
 
 /// The names of what runs in the job [root], without this host.
 Set<String> jobNames(int root, {bool unit = true}) {
   final ofUnit = unit ? _ofUnit() : const <int>[];
   return {
-    for (final id in ofUnit.isEmpty ? _below(root) : ofUnit)
-      if (id != pid) _read('/proc/$id/comm').trim(),
+    for (final id in ofUnit.isEmpty ? [root, ...below(root)] : ofUnit)
+      if (id != pid) nameOf(id),
   }..remove('');
 }
 

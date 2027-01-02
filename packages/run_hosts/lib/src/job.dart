@@ -70,15 +70,7 @@ Future<void> hostJob(
     {'code': code, 'ended': secondsOf(DateTime.now()), 'error': ?error},
   );
 
-  Child? child;
-  var asked = false;
-  final signals = [
-    for (final signal in [ProcessSignal.sigterm, ProcessSignal.sigint])
-      signal.watch().listen((_) {
-        asked = true;
-        child?.stop();
-      }),
-  ];
+  final stops = Stops();
   final timers = <Timer>[];
   try {
     final job = _take(File('$run/jobs/$id.invoke.json'));
@@ -89,7 +81,7 @@ Future<void> hostJob(
     final output = '$run/jobs/$id.out';
     final Child started;
     try {
-      started = child = await Child.start(
+      started = await Child.start(
         ['/usr/bin/bash', '-lc', job.command],
         folder: job.folder,
         environment: job.environment,
@@ -98,10 +90,10 @@ Future<void> hostJob(
     } on ProcessException catch (error) {
       return finish(_notStarted, '$error');
     }
-    if (asked) started.stop();
+    stops.passTo(started);
     String? over;
     void end(String why) {
-      if (asked || over != null) return;
+      if (stops.asked || over != null) return;
       over = why;
       started.stop();
     }
@@ -130,13 +122,12 @@ Future<void> hostJob(
       );
     }
     final code = await started.code;
-    finish(over == null ? code : _over, over);
+    // A shell says 128 + N after the signal N.
+    finish(over == null ? (code < 0 ? 128 - code : code) : _over, over);
   } finally {
     for (final timer in timers) {
       timer.cancel();
     }
-    for (final signal in signals) {
-      await signal.cancel();
-    }
+    await stops.cancel();
   }
 }

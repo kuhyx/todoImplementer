@@ -43,4 +43,4 @@ build() {
 
 build token_store token_ingest token_api token_check token_audit
 build run_hooks run_hook
-build run_hosts run_host
+build run_hosts run_host turn_host
