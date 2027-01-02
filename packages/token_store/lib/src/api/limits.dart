@@ -2,6 +2,7 @@
 /// `tokens_api/limits.py`; the numbers are in its `context_limits.json`.
 library;
 
+import 'package:token_store/src/numbers.dart';
 import 'package:token_store/src/record.dart';
 
 /// What a file is, and how long.
@@ -22,10 +23,7 @@ const Map<String, String> _measures = {
 };
 
 /// [value] with a comma after each thousand.
-String withCommas(num value) => '$value'.replaceAllMapped(
-  RegExp(r'(?<!\.\d*)\d(?=(\d{3})+(?!\d))'),
-  (digit) => '${digit[0]},',
-);
+String withCommas(num value) => commasIn('$value');
 
 List<Json> _rulesFor(Json config, String name, FileSize file) => [
   for (final rule in (config[name]! as List<Object?>).cast<Json>())

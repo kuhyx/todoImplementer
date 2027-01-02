@@ -41,4 +41,4 @@ build() {
 	echo "build_packages: $package is new"
 }
 
-build token_store token_ingest token_api token_check
+build token_store token_ingest token_api token_check token_audit

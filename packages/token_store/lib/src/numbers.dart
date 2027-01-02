@@ -51,3 +51,35 @@ List<T> sortedBy<T>(Iterable<T> items, Comparator<T> compare) {
 /// The first of [items] with the smallest number.
 T minBy<T>(Iterable<T> items, double Function(T item) of) =>
     items.reduce((best, next) => of(next) < of(best) ? next : best);
+
+/// `round(value, places)`.
+double roundTo(double value, int places) =>
+    double.parse(pythonFixed(value, places));
+
+/// `f"{number:,}"` of the digits in [number].
+String commasIn(String number) => number.replaceAllMapped(
+  RegExp(r'(?<!\.\d*)\d(?=(\d{3})+(?!\d))'),
+  (digit) => '${digit[0]},',
+);
+
+/// `f"{value:,.Nf}"` with [places] digits after the point.
+String fixedWithCommas(double value, [int places = 0]) =>
+    commasIn(pythonFixed(value, places));
+
+/// `f"{part:.N%}"` of a [part] of one.
+String percentOf(double part, [int places = 0]) =>
+    '${pythonFixed(part * 100, places)}%';
+
+/// A count by name, as Python's `Counter`.
+extension Counting on Map<String, int> {
+  /// Adds [count] to what [key] has.
+  void count(String key, [int count = 1]) =>
+      this[key] = (this[key] ?? 0) + count;
+
+  /// The entries by their count, the largest first; equal ones in the order in
+  /// which they came. Only [top] of them when that is given.
+  List<MapEntry<String, int>> ranked([int? top]) {
+    final all = sortedBy(entries, (a, b) => b.value.compareTo(a.value));
+    return top == null ? all : all.take(top).toList();
+  }
+}

@@ -11,9 +11,9 @@ import 'dart:math';
 import 'package:args/args.dart';
 import 'package:python_compat/python_compat.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:token_store/src/api/limits.dart';
 import 'package:token_store/src/files.dart';
 import 'package:token_store/src/history.dart';
+import 'package:token_store/src/numbers.dart';
 import 'package:token_store/src/places.dart';
 import 'package:token_store/src/record.dart';
 
@@ -32,10 +32,7 @@ Map<String, double> _measure(Database db, double since, double until) {
   return {'usd_total': at(0), 'usd_per_day': at(0) / days, 'calls': at(1)};
 }
 
-String _money(double value) {
-  final [whole, cents] = pythonFixed(value, 2).split('.');
-  return '${withCommas(int.parse(whole))}.$cents';
-}
+String _money(double value) => fixedWithCommas(value, 2);
 
 /// Writes a line for each number; 0 when all are within 1%, else 1.
 int runCheck(List<String> arguments) {

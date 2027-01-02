@@ -1,0 +1,124 @@
+{
+ "window": [
+  1792022400.0,
+  1792627200.0
+ ],
+ "report": "# Claude Code token audit\n\nWindow: 2026-10-15 00:00 - 2026-10-22 00:00 UTC\nSessions: 4 | assistant turns: 8\n\n_No previous report on disk - next run will show a delta._\n\n## Totals\n\n**Cost-weighted total: 138,530**\n\n| raw token class | count |\n|---|---|\n| input_tokens | 80 |\n| cache_creation_input_tokens | 67,800 |\n| cache_read_input_tokens | 277,000 |\n| output_tokens | 5,200 |\n\n## Ranked drivers\n\n| driver | share of weighted cost |\n|---|---|\n| Images re-sent in context (1 reads) | 0.6% (770) |\n| Sessions over 400 turns (0) | 0.0% (0) |\n| Cold-start prefix (3 starts) | 59,000 raw tokens cached |\n| Subagent sidechains (2 turns) | 13.1% (18,190) |\n\n## Projects\n\n| working directory | weighted cost |\n|---|---|\n| {HOME}/src/demo | 96.3% (133,445) |\n| {HOME} | 3.7% (5,085) |\n\n## Tool result payloads (estimated tokens returned)\n\n| tool | result tokens |\n|---|---|\n| Read | 2,566 over 1 calls |\n| Bash | 2,026 over 2 calls |\n| Grep | 225 over 1 calls |\n\n## Tool-call batching\n\n**1 of 6 tool messages carried more than one call (16.7%)** — 7 calls, 1.17 per message.\n\nEvery unbatched call re-sends the whole context to earn one result.\n\n## MCP servers invoked\n\n| server | calls |\n|---|---|\n| (none invoked) | 0 |\n\n## Skills invoked\n\n| skill | invocations |\n|---|---|\n| (none invoked) | 0 |\n\n## Most expensive sessions\n\n| session | weighted cost |\n|---|---|\n| `s1` (4 turns, max ctx 190,900) | 64.8% (89,750) |\n| `s3` (1 turns, max ctx 20,000) | 18.4% (25,505) |\n| `agent-a1` (2 turns, max ctx 9,800) | 13.1% (18,190) |\n| `s2` (1 turns, max ctx 12,700) | 3.7% (5,085) |\n\n_Image cost is an estimate: 2,566 tokens were read once, then re-sent as cache-read on every later turn until compaction. It is excluded from the reconciled totals above, which come only from the API's reported usage._\n\n## Dollar view (list prices, deduplicated per API message)\n\n**$0.50** over 4.1 days of records (8 API calls; main $0.43, subagents $0.07).\nCalls with context over 300,000 tokens: 0 carrying 0.0% of spend.\n\n### By model\n\n| item | USD | share |\n|---|---|---|\n| claude-opus-5-5 | $0.50 | 100.0% |\n\n### Subagents by type\n\n| item | USD | share |\n|---|---|---|\n| unknown | $0.07 | 14.2% |\n\n### Costliest subagent tasks\n\n| item | USD | share |\n|---|---|---|\n| look at it | $0.07 | 14.2% |\n\n### Cost per call by position in session (main only)\n\n| calls | USD per call | calls |\n|---|---|---|\n| 1-100 | $0.0713 | 6 |\n\n## Since the previous analysis\n\n| metric | previous | now | change |\n|---|---|---|---|\n| usd_per_day | 0.4 | 0.12 | -70.0% |\n| standing_tokens_est | 100 | 234 | +134.0% |\n\n## What helped (ledger)\n\n| date-applied lever | metric | baseline | predicted | now | outcome | note |\n|---|---|---|---|---|---|---|\n| fewer files | usd_per_day | 90.0 | - | 0.12 | **helped** |  |\n\n## Candidate levers (rule-based)\n\n| category | lever | evidence | est $/day | action |\n|---|---|---|---|---|\n| agent mechanics | Large Bash results | 100% of Bash result tokens come from results over 2k (496 tokens/day) | - | read files with ranges (sed -n 'a,bp', grep -n), never cat a whole file; cap every pipeline stage, not just the last |\n| standing prefix | Always-loaded context grew | 100 -> 234 est tokens per call | - | compact the surfaces that grew (see checkup); archive finished memory entries |\n| standing prefix | Unused MCP servers / skills | MCP: mail; skills: draw | - | park them (mcp_park.sh / move skill dir to backups/skills-parked) |\n\n## Cost per todo note\n\n- usd_per_note: $0.57 (lower is better)\n- note_linked_usd_share: 100.0%\n- notes_done: 1 (1 with a linked session)\n- links by rule: a=1 b=0 c=1 d=1\n\n| note | status | done | sessions | USD | tokens |\n|---|---|---|---|---|---|\n| diet guard meal times picker | done | 2026-10-20 | 2 | $0.48 | 336,770 |\n| spellcode audio from first frame | abandoned | 2026-10-20 | 1 | $0.09 | 25,720 |\n",
+ "checkup": "# Standing-cost checkup\n\nEvery row below is billed on each of 44,311 turns. Shares are weighted (cache-read weight 0.1).\n\n## Surfaces\n| surface | est tokens | share | detail |\n|---|---|---|---|\n| rules/ | 60 | 0.02% | always-on, loaded recursively |\n| memories/ | A/B only | 0.00% | always-on |\n| CLAUDE.md | 170 | 0.06% | global instructions |\n| MEMORY.md | A/B only | 0.00% | auto-memory index |\n| skill descriptions | 4 | 0.00% | 1 personal skills |\n| plugins | A/B only | 0.00% | none |\n| global MCP | A/B only | 0.00% | 1 active, 0 parked |\n| project .mcp.json | A/B only | 0.00% | 0 repos (per-project only) |\n| autoMode.environment | A/B only | 0.00% | injected in auto mode |\n\n## MCP servers\n\n| name | 7d | 30d | verdict |\n|---|---|---|---|\n| mail | 0 | 0 | **park** |\n\n## Skills\n\n| name | 7d | 30d | verdict |\n|---|---|---|---|\n| draw | 0 | 0 | **park** |\n\n_A surface marked `A/B only` cannot be sized from disk; measure it\nwith `probe.measure()`, which runs non-strict so project `.mcp.json`\nfiles are included._\n",
+ "snapshot": {
+  "generated": "2027-01-02T10:49:28.121542+00:00",
+  "window": {
+   "since": 1792022400.0,
+   "until": 1792627200.0
+  },
+  "sessions": 4,
+  "turns": 8,
+  "weighted_total": 138530,
+  "raw": {
+   "input_tokens": 80,
+   "cache_creation_input_tokens": 67800,
+   "cache_read_input_tokens": 277000,
+   "output_tokens": 5200
+  },
+  "image_cost": 770,
+  "image_reads": 1,
+  "cold_start_tokens": 59000,
+  "cold_starts": 3,
+  "long_sessions": 0,
+  "long_session_cost": 0,
+  "sidechain_cost": 18190,
+  "projects": {
+   "{HOME}/src/demo": 133445,
+   "{HOME}": 5085
+  },
+  "mcp_calls": {},
+  "skills": {},
+  "tool_messages": 6,
+  "batched_messages": 1,
+  "batched_calls": 7,
+  "v": 2,
+  "effective_window": {
+   "since": 1792137600.0,
+   "until": 1792490460.0
+  },
+  "metrics": {
+   "usd_total": 0.5,
+   "usd_per_day": 0.12,
+   "usd_per_call": 0.06234,
+   "calls": 8,
+   "calls_per_day": 2.0,
+   "commits": 1,
+   "usd_per_commit": 0.5,
+   "subagent_usd_share": 0.1423,
+   "subagent_opus_usd_share": 1.0,
+   "opus_usd_share": 1.0,
+   "home_cwd_usd_share": 0.036,
+   "over_budget_call_share": 0.0,
+   "over_budget_usd_share": 0.0,
+   "subagent_sonnet_saving_usd": 0.04,
+   "batching_calls_per_msg": 1.167,
+   "bash_tokens_per_call": 1013.0,
+   "bash_tokens_per_day": 496.1,
+   "bash_big_result_share": 0.9995,
+   "image_usd_share": 0.0056,
+   "standing_tokens_est": 234,
+   "usd_per_note": 0.57,
+   "note_linked_usd_share": 1.0,
+   "notes_done": 1,
+   "notes_done_linked": 1
+  },
+  "levers": [
+   {
+    "category": "agent mechanics",
+    "title": "Large Bash results",
+    "evidence": "100% of Bash result tokens come from results over 2k (496 tokens/day)",
+    "action": "read files with ranges (sed -n 'a,bp', grep -n), never cat a whole file; cap every pipeline stage, not just the last",
+    "est_usd_per_day": null,
+    "metric": "bash_big_result_share"
+   },
+   {
+    "category": "standing prefix",
+    "title": "Always-loaded context grew",
+    "evidence": "100 -> 234 est tokens per call",
+    "action": "compact the surfaces that grew (see checkup); archive finished memory entries",
+    "est_usd_per_day": null,
+    "metric": "standing_tokens_est"
+   },
+   {
+    "category": "standing prefix",
+    "title": "Unused MCP servers / skills",
+    "evidence": "MCP: mail; skills: draw",
+    "action": "park them (mcp_park.sh / move skill dir to backups/skills-parked)",
+    "est_usd_per_day": null,
+    "metric": "standing_tokens_est"
+   }
+  ]
+ },
+ "notes": [
+  {
+   "id": "aaaaaaaa-1111-4111-8111-000000000001",
+   "title": "diet guard meal times picker",
+   "status": "done",
+   "priority": "high",
+   "done_at": 1792497600.0,
+   "sessions": [
+    "s1",
+    "s3"
+   ],
+   "usd": 0.4808,
+   "tokens": 336770
+  },
+  {
+   "id": "bbbbbbbb-2222-4222-8222-000000000002",
+   "title": "spellcode audio from first frame",
+   "status": "abandoned",
+   "priority": "high",
+   "done_at": 1792501200.0,
+   "sessions": [
+    "s2"
+   ],
+   "usd": 0.086,
+   "tokens": 25720
+  }
+ ]
+}
