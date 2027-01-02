@@ -168,7 +168,7 @@ def session_line(st: RunState, run_dir: Path, *, prompt_file: Path | None = None
     root, extra = run_dir.parent, system_file(run_dir)
     model, effort = runoverride.runs_on(st)
     python = sdk.python()
-    if python is not None and read_key() is not None and route.choose(root, time.time()).route == route.CREDITS:
+    if python is not None and read_key() is not None and route.choose(root, time.time()) == route.CREDITS:
         st.extra["route"] = route.CREDITS
         runon.started(run_dir, model, effort, repl=True)
         return creditrepl.line(python=python, root=root, card=st.task_id, run_dir=run_dir,

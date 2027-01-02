@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from todoimpl.board.types import Credits, Limit
 from todoimpl.credits import route
-from todoimpl.usage import hold, limit_state
+from todoimpl.usage import hold
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -14,11 +14,9 @@ if TYPE_CHECKING:
 
 def read(root: Path, now: float) -> Limit:
     """Return the limit, the credits and what the hold leaves, all at `now`."""
-    state = limit_state(root)
-    active = state.active(now)
     return Limit(
-        active,
-        state.until if active else None,
+        False,  # noqa: FBT003 - the contract's `active` and `until`: nothing sets a plan limit since cards are terminals
+        None,
         Credits(**route.view(root, now)),
         hold.level(root, now),
         hold.used(root, now),

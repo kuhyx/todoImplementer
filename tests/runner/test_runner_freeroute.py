@@ -1,44 +1,12 @@
 """The `free` route: a public card goes on through the free harness while the plan is out (T2531)."""
 
-import json
-import sys
-import time
-from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-from runnerfakes import SHIMS, Env, executable
-from schedfakes import CARD, PLAN, boot
+from schedfakes import CARD
 from todoimpl.board.badges import tier_badges
 from todoimpl.board.card import current_line
 from todoimpl.board.state import RunState
 from todoimpl.board.status import Status
-from todoimpl.runner import freeok, limits
-
-
-def free_world(world: Env, monkeypatch: pytest.MonkeyPatch, visibility: str = "PUBLIC") -> None:
-    """Plan limited, credits off, kuhyx/demo cached as `visibility`, the gateway up, a fake free harness."""
-    limits.write_until(world.root, time.time() + 3600)
-    cache = Path.home() / ".cache" / "omniroute_offload" / "visibility.json"
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(
-        json.dumps({"kuhyx/demo": {"visibility": visibility, "at": time.time()}}), encoding="utf-8"
-    )
-    shim = world.bin / "free-harness"
-    executable(shim, f'#!/bin/sh\nexec "{sys.executable}" "{SHIMS / "claude"}" "$@"\n')
-    monkeypatch.setenv("TODOIMPL_FREE_CLAUDE", str(shim))
-    monkeypatch.setattr(freeok, "gateway_up", lambda: True)
-
-
-def test_t2531_an_error_fix_never_goes_free(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
-    free_world(world, monkeypatch)
-    sched, _ = boot(world, PLAN, body="Error-Signature: abc\n")
-    try:
-        sched.start(CARD)
-        time.sleep(1.0)
-        assert world.calls() == []
-    finally:
-        sched.close()
 
 
 def test_t2531_the_card_shows_the_free_badge() -> None:

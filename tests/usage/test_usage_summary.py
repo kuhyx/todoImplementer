@@ -35,7 +35,6 @@ def test_costs_per_task_today_and_total(
     write_stream(tmp_path / "bbbbbbbb-0", "plan", [result(3.0, "s-c")], NOW)
     write_stream(tmp_path / "cccccccc-0", "plan", [{"type": "assistant"}], NOW)
     (tmp_path / "dddddddd-0").mkdir()
-    (tmp_path / "limit-until").write_text("0")
     out = usage_summary(tmp_path, now=NOW, titles={"aaaaaaaa-0": "Fix the thing"})
     usage_validator.validate(out)
     assert out["generated_at"] == NOW
@@ -114,15 +113,11 @@ def test_garbage_rate_info_is_ignored(tmp_path: Path, write_stream: Callable[...
     assert out["overage"] == {"status": "unknown", "using": False}
 
 
-def test_active_limit_carries_the_credits_view(tmp_path: Path, usage_validator: Any) -> None:
-    (tmp_path / "limit-until").write_text(str(NOW + 600))
+def test_the_limit_carries_the_credits_view(tmp_path: Path, usage_validator: Any) -> None:
     out = usage_summary(tmp_path, now=NOW)
     usage_validator.validate(out)
-    assert out["limit"]["active"] is True
-    assert out["limit"]["until"] == NOW + 600
+    assert (out["limit"]["active"], out["limit"]["until"]) == (False, None)
     assert out["limit"]["credits"]["state"] == "unavailable"
-    (tmp_path / "limit-until").write_text(str(NOW - 1))
-    assert usage_summary(tmp_path, now=NOW)["limit"]["until"] is None
 
 
 def test_default_now_is_the_wall_clock(tmp_path: Path) -> None:

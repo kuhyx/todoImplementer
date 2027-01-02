@@ -45,8 +45,7 @@ Ranked by what it saves the next Claude turn, then by risk. "Built" means this r
 All three must hold. The runner asks again before every step, so it stops the moment any route opens
 (result `stopped`).
 
-1. The plan is limited: a card rests `paused_limit`, the 95 % weekly hold is on (`usage-hold.json`), or
-   `limit-until` has not passed.
+1. The plan has no room: a card rests `paused_limit`, or `usage-hold.json` holds at 95 %.
 2. The free API credits take no turn: `credits.route.choose` picks no `credits` (not `ready`, or over the
    weekly cap).
 3. The free route is unusable: no card waiting on the limit may go free (a public repo, no `Error-Signature:`

@@ -2,8 +2,7 @@
 
 All three must hold (kuhy, 2026-11-27):
 
-1. the plan is limited: a card rests `paused_limit`, the 95 % weekly hold is on (`usage-hold.json`), or the
-   limit mark (`limit-until`) has not lifted;
+1. the plan is limited: a card rests `paused_limit`, or the 95 % weekly hold is on (`usage-hold.json`);
 2. the free API credits take no turn (`credits.route.choose` picks no `credits`: not `ready`, or over cap);
 3. the free route is unusable: the gateway is down, or no card waiting on the limit may go free (public repo).
 
@@ -20,7 +19,6 @@ from todoimpl.board.parse import StateError
 from todoimpl.credits import route
 from todoimpl.runner import freeok
 from todoimpl.usage import hold
-from todoimpl.usage.limits import limit_state
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -46,14 +44,14 @@ def _paused(root: Path) -> Iterator[RunState]:
 
 def plan_limited(root: Path, now: float) -> bool:
     """Say whether the plan takes no turn now."""
-    if hold.level(root, now) == hold.ALL or limit_state(root).active(now):
+    if hold.level(root, now) == hold.ALL:
         return True
     return any(True for _ in _paused(root))
 
 
 def credits_open(root: Path, now: float) -> bool:
     """Say whether a turn would run on the free API credits now."""
-    return route.choose(root, now).route == route.CREDITS
+    return route.choose(root, now) == route.CREDITS
 
 
 def free_open(root: Path, gateway_up: Callable[[], bool]) -> bool:

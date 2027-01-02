@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from errfakes import RunningScheduler
-from todoimpl.board.state import RunState, run_dir, save
 from todoimpl.repotask.ids import repo_card_id
-from todoimpl.runner import limits, resetwatch, tokenopt
+from todoimpl.runner import resetwatch, tokenopt
 from todoimpl.runner.resetwatch import ResetWatch
 from todoimpl.usage import oauth
 
@@ -56,7 +55,3 @@ class Watch:
 
     def state(self) -> dict[str, Any]:
         return resetwatch.load(self.rig.root)
-
-    def paused(self, until: float) -> None:
-        limits.write_until(self.rig.root, until)
-        save(run_dir(self.rig.root, "aaaa1111-0"), RunState(task_id="aaaa1111-0", stage="paused_limit"))

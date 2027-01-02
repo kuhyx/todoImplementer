@@ -100,7 +100,7 @@ A note's `## ` sections are its items (`todo_mcp/items.py`); a note without sect
   `.exit.json` (code, written by the turn host), `.stderr.log`, `.fed` (feed offset), and `turn.pid` (see `DOCS-spec-selfheal.md`, Turns)
 - `evidence/` check output logs and live-check screenshots (`live_check.shots` paths are relative to the run dir)
 - `logs/checks-<epoch>.log`, `live_check.md` (the report), `self_check.json`
-- `limit-until` (one epoch; shared in the root), `credits-exhausted`, `overage-alert.json`, `<stem>.route`
+- The shared root keeps `credits-exhausted`. Each turn keeps `<stem>.route`.
 - the worktree is `<root>/<item id>/wt` on branch `todo/<item id>`; Ship removes it.
 
 ## Sessions

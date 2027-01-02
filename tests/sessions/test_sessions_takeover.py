@@ -105,7 +105,6 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "board"
     root.mkdir()
     monkeypatch.setenv("TODOIMPL_HOME", str(root))
-    monkeypatch.setattr(sendguard, "gate", lambda *_a: None)
     return root
 
 

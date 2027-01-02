@@ -223,7 +223,7 @@ class Autopilot:
         if now < float(rec.get("at", 0.0)) + backoff(fruitless):
             return "waits"
         if hold.auto_waits(self.root, now) and not self._on_credits(card.id, kind, now):
-            if rec.get("asked") and not halted or not self._noted(rec, now):  # the card's line says when it lifts
+            if (rec.get("asked") and not halted) or not self._noted(rec, now):  # the card's line says when it lifts
                 self._mark(card.id, autorun.KEY, {**rec, "cap": hold.until(self.root, now), "asked": None})
             return "over the cap"
         return self._nudge(card, kind, transcript, rec, len(boxes), fruitless, now)
@@ -253,7 +253,7 @@ class Autopilot:
 
     def _on_credits(self, card: str, kind: str, now: float) -> bool:
         """Say whether the free API credits would pay the session's next turn: it runs on them, or resumes on them."""
-        if route.choose(self.root, now).route != route.CREDITS:
+        if route.choose(self.root, now) != route.CREDITS:
             return False
         return kind == "ended" or (store.run_dir(self.root, card) / runon.REPL).exists()
 

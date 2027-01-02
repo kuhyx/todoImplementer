@@ -116,7 +116,7 @@ def test_t2555_find_skips_closed_cards_and_reads_a_plain_card() -> None:
 
 def test_t2555_the_state_file_and_its_odd_inputs(tmp_path: Path) -> None:
     (tmp_path / resetwatch.FILE).write_text("[", encoding="utf-8")
-    assert resetwatch.load(tmp_path) == {"last_reset": None, "limit_seen": None}
+    assert resetwatch.load(tmp_path) == {"last_reset": None}
     data: dict[str, Any] = {"last_reset": "not a time"}
     assert resetwatch.accept(data, "2027-01-15T08:00:00+00:00")
     assert not resetwatch.accept(data, "2027-01-15T08:30:00+00:00")  # the same reset, half an hour on

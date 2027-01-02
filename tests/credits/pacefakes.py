@@ -1,4 +1,4 @@
-"""Helpers of the pacing tests: fixed moments, a ledger spend, a plan limit."""
+"""Helpers of the pacing tests: fixed moments, a ledger spend."""
 
 from __future__ import annotations
 
@@ -20,10 +20,3 @@ def spend(root: Path, usd: float, at: float, *, on: str = "credits") -> None:
         root, task="abcd1234-0", stem=f"implement-{at:.3f}", role="implement", route=on,
         session_id=None, cumulative=usd, ended_at=at,
     )  # fmt: skip
-
-
-def limit(root: Path) -> float:
-    """Start a plan limit that lasts ten minutes; return its end."""
-    until = WEEK2 + 600
-    (root / "limit-until").write_text(str(until))
-    return until

@@ -9,12 +9,9 @@ Each tmux card spends them through an SDK REPL in its pane (`DOCS-term-credits.m
 
 ## Routes
 
-A turn takes one route, chosen when it actually starts (`credits.route.choose`): credits while the fallback is `ready`
-and the weekly pace has room (below); otherwise the plan, or, when the plan is limited too (`limit-until`), a wait
-(`paused_limit`). Any role continues on either route turn by turn: the session id, the cost and the run state are
-shared, so a plan session resumes on credits and back. `state.extra.route`, `sessions[role].route`, the
-`<stem>.route` file and `<stem>.result.json` record the route; the card shows a "free credits" badge and the feed
-a line at each turn start.
+`credits.route.choose` picks one route at the start of each turn. It picks the credits
+when the state is `ready` and the week has room. Else it picks the plan. A session can use both routes. These keep the route: `state.extra.route`, `sessions[role].route`, `<stem>.route` and
+`<stem>.result.json`. The card shows a "free credits" mark. The feed shows a line at each start.
 
 Fallback is `ready` only when all hold: the global setting is on (default on; `~/.config/todoImplementer/
 settings.json`, `$TODOIMPL_SETTINGS`; toggled on the board through `POST /api/settings/credits-fallback`
@@ -122,25 +119,20 @@ A billing error marks the credits exhausted for an hour. Raw HTTPS through the s
 
 `DOCS-credits-revive.md` tells how the board turns the credits off and back on.
 
-## A stored limit is re-checked
+## The board asks the plan
 
-`limit-until` is a guess from the last rejected turn; plans reset early. `runner/limitprobe.py` asks the plan
-itself (`usage/oauth.py`: the OAuth usage endpoint Claude Code's /usage reads, free, no turn; the token in
-`~/.claude/.credentials.json` is only read, never refreshed, never logged) at start, every 5 min, and in the
-background on a board request while a limit holds (at most once a minute). A usable plan (no full window) clears
-`limit-until` and the exhausted mark, so the queue resumes within `IDLE_WAIT`; a full window moves the limit to
-its real reset. An expired token or a failed call is "unknown" and changes nothing. The newest probe is kept in
-`usage-probe.json`; the usage strip shows it while under 15 min old, and never shows a stream window past its
-reset.
+`runner/limitprobe.py` asks the plan at the start and each 5 min. The call is free and starts no turn. `usage/oauth.py`
+makes the call. It only reads the key in
+`~/.claude/.credentials.json`. It never writes or logs the key. A call that fails writes no file.
+`usage-probe.json` keeps the last state. The board shows that state for 15 min.
 
 ## Token optimization after a reset (T2550-T2557)
 
-kuhy's rule (2026-11-27): every usage reset buys one round of token optimization. `runner/resetwatch.py` ticks
-every 60 s and counts two events: the weekly window resetting (`seven_day.resets_at` in `usage-probe.json`
-jumps more than a day; a first start only learns it) and the first lift of the weekly limit (`limit-until` equal
-to `seven_day.resets_at`; a 5 h limit is no reset) after a run rested `paused_limit`. Both landing together are ONE reset, keyed by its instant (keys within an hour are one).
-`reset-watch.json` (`last_reset`, `limit_seen`, `week_resets_at`, `pending`) is written durably before the
-note, and the note's `Reset-Key:` line finds one a cut tick filed: a restart never files a second note.
+kuhy wants one round of work on cost after each new week (2026-11-27). `runner/resetwatch.py` reads
+`seven_day.resets_at` in `usage-probe.json` each minute. A jump of more than a day means a new week. The
+first start only learns the time. It counts two jumps in one hour once. The program
+writes `reset-watch.json` first and the note second. The note has a `Reset-Key:` line. So a new start
+never makes a second note.
 
 The note (`runner/tokenopt.py`) is a high-priority part on kuhyx/todoImplementer, titled `Token optimization
 after reset <date>`: kuhy's four steps as he wrote them, the skills `token-dashboard` and `token-optimization`,
@@ -151,9 +143,8 @@ a `done:` line (no Spec questions). Its card starts as soon as it rests (no run,
 main, a dirty one stays and is named in the feed line, as is a missing one); the session may push it
 fast-forward and run ~/.claude's deploy, and writes no other repo. The next cycle drops the mark (`appfix.forget`).
 
-Sandbox trigger: with a `seven_day` window in `$TODOIMPL_HOME/usage-probe.json` and one tick passed, add
-`7*86400` to `seven_day.resets_at`. For the lift: write `seven_day.resets_at` to `limit-until`, save a run with
-stage `paused_limit`, wait a tick, delete `limit-until`.
+You can try it on a test board. You put a `seven_day` window in `$TODOIMPL_HOME/usage-probe.json`. The
+program reads it each minute. You add `7*86400` to `seven_day.resets_at` after that.
 
 ## Manual work
 

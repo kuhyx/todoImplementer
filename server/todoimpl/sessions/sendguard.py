@@ -16,28 +16,24 @@ the route never disagree. In order:
 - it went on in a `cont-auto-<id>` session: "it went on in <that session's title>";
 - a phone or page turn already runs in it: "a turn is already running";
 - `MAX_RUNNING` phone or page turns run (outside the board's slots): "3 phone turns already running";
-- the plan limit (`credits/route.choose`): its own reason. No board hold (daily allowance, weekly reserve)
-  stops kuhy's own sessions, as none stops his terminal (kuhy 2026-12-14).
+
+No board hold (daily allowance, weekly reserve) stops kuhy's own sessions, as none stops his terminal (kuhy
+2026-12-14); Claude itself says when the plan limit does.
 
 The night refusal is not here: it is the relay worker's (`relay/worker.by_day`), so it holds for the phone only.
 """
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
-from todoimpl.board.state import run_root
-from todoimpl.credits import route
 from todoimpl.tokens_api import paths
-from todoimpl.usage.limits import limit_state
 
 from . import devices, live, phonestore, takeover, where
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from pathlib import Path
 
     from .parse import Session
 
@@ -48,14 +44,13 @@ CAPPED: Final = f"{MAX_RUNNING} phone turns already running"
 
 @dataclass(frozen=True)
 class Context:
-    """What the guard reads once per request: live claudes, the store's rows, the gate, where each claude runs.
+    """What the guard reads once per request: live claudes, the store's rows, where each claude runs.
 
     A live claude with no known place reads as one in a terminal of kuhy's.
     """
 
     live: dict[str, str]
     rows: dict[str, dict[str, Any]]
-    gate: str | None
     places: dict[str, where.Place] = field(default_factory=dict)
     pids: dict[str, int] = field(default_factory=dict)
 
@@ -68,25 +63,6 @@ class Context:
     def running(self) -> int:
         """Return how many phone or page turns run now."""
         return phonestore.running_count(self.rows)
-
-
-def _when(epoch: float | None) -> str:
-    return time.strftime("%a %H:%M", time.localtime(epoch)) if epoch else "it lifts"
-
-
-def gate(root: Path | None = None, now: float | None = None) -> str | None:
-    """Return why the plan limit holds a turn now, None when it lets one start.
-
-    These are kuhy's own sessions: like his terminal, no board hold (daily allowance, weekly reserve) stops
-    them, only the plan limit itself (kuhy 2026-12-14).
-    """
-    root = run_root() if root is None else root
-    now = time.time() if now is None else now
-    choice = route.choose(root, now)
-    limit = limit_state(root)
-    if choice.route is None or limit.active(now):  # a phone turn runs on the plan, never on the credits
-        return f"the plan limit holds turns until {_when(choice.until or limit.until)}"
-    return None
 
 
 def pids(ids: Iterable[str]) -> dict[str, int]:
@@ -105,9 +81,9 @@ def places(ids: Iterable[str] | dict[str, int]) -> dict[str, where.Place]:
 
 
 def context(running: dict[str, str], rows: dict[str, dict[str, Any]] | None = None) -> Context:
-    """Read the store (settling ended turns), the gate and where each live claude runs, once."""
+    """Read the store (settling ended turns) and where each live claude runs, once."""
     found = pids(running)
-    return Context(running, phonestore.settle() if rows is None else rows, gate(), places(found), found)
+    return Context(running, phonestore.settle() if rows is None else rows, places(found), found)
 
 
 def held(place: where.Place | None, pid: int | None = None) -> str | None:
@@ -154,9 +130,9 @@ def reason(session: Session, ctx: Context, gone_on: str | None) -> str | None:
 
 
 def start_reason(ctx: Context, row: dict[str, Any] | None = None) -> str | None:
-    """Return why no new phone or page turn may start (this session's own turn, the cap, the gate)."""
+    """Return why no new phone or page turn may start (this session's own turn, the cap)."""
     if row is not None and row.get("state") == phonestore.RUNNING:
         return RUNNING
     if ctx.running >= MAX_RUNNING:
         return CAPPED
-    return ctx.gate
+    return None

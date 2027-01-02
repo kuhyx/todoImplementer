@@ -3,7 +3,7 @@
 
     page_check.py <sandbox url> <output dir>
 
-Start the server with `sandbox.py up`, `sandbox.py limit on` and `sandbox.py serve`; build the page first
+Start the server with `sandbox.py up` and `sandbox.py serve`; build the page first
 (`make web-build`). It draws every page at a PC, a wide PC and a phone size, then adds a task the way kuhy does:
 types it, pastes a picture, presses Ctrl+Enter. Screenshots go to <output dir>; exit 1 names what failed.
 Needs the system Python (`websocket`) and Chromium. Never point it at kuhy's own server: it adds a task.

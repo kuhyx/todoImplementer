@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from todoimpl.apikey import cache
 from todoimpl.apikey.keystatus import KeyStatus
 from todoimpl.board.state import RunState
@@ -76,7 +75,7 @@ def test_keys_fold_a_paste_into_one_message_and_see_escape_alone() -> None:
 
 
 def test_a_marked_session_counts_in_the_pace_until_its_process_ends(ready: Path) -> None:
-    creditrepl_pid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])  # noqa: S603
+    creditrepl_pid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         live.mark(ready, "c1", 3.0, pid=creditrepl_pid.pid)
         assert live.costs(ready) == [3.0]
@@ -132,7 +131,7 @@ class Client:
     async def query(self, prompt: str) -> None:
         self.asked.append(prompt)
 
-    async def receive_response(self) -> Any:  # noqa: ANN401
+    async def receive_response(self) -> Any:
         for msg in self.replies:
             yield msg
 
@@ -179,7 +178,7 @@ def test_no_room_before_a_turn_sends_the_message_to_claude_on_the_plan(ready: Pa
     assert asyncio.run(repl.turn("next step")) is False
     assert client.asked == []
     assert repl.handoff is not None and "--resume sid-9" in repl.handoff[2] and "next step" in repl.handoff[2]
-    assert route.choose(ready, 1e9).route != route.CREDITS
+    assert route.choose(ready, 1e9) != route.CREDITS
 
 
 def test_slash_plan_hands_over_without_a_prompt(ready: Path) -> None:
@@ -190,8 +189,9 @@ def test_slash_plan_hands_over_without_a_prompt(ready: Path) -> None:
 
 
 def test_the_context_gates_handoff_is_continued_on_the_credits(ready: Path) -> None:
-    """kuhy (2026-12-20): at the 120k cap the gate opened `claude` on the plan in a tmux window; now the REPL
-    tells the gate where to write the handoff (headless) and goes on from it in a new credit session."""
+    """Kuhy (2026-12-20): at the 120k cap the gate opened `claude` on the plan in a tmux window; now the REPL
+    tells the gate where to write the handoff (headless) and goes on from it in a new credit session.
+    """
     client = Client([ResultMessage(0.1)])
     repl, _ = _repl(ready, client)
     assert asyncio.run(repl.turn("go")) is True

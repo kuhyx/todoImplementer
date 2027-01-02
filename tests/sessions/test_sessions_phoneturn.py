@@ -19,12 +19,11 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A sandbox run root, no live claude (none in a board pane) and an open allowance gate."""
+    """A sandbox run root, no live claude (none in a board pane)."""
     root = tmp_path / "board"
     root.mkdir()
     monkeypatch.setenv("TODOIMPL_HOME", str(root))
     monkeypatch.setattr(live, "running", lambda *_a: {})
-    monkeypatch.setattr(sendguard, "gate", lambda *_a: None)
     monkeypatch.setattr(sendguard, "places", lambda *_a: {})
     return root
 
@@ -41,10 +40,9 @@ def _row(state: str = phonestore.RUNNING, **extra: Any) -> dict[str, Any]:
 def _ctx(
     live_ids: dict[str, str] | None = None,
     rows: dict[str, Any] | None = None,
-    gate: str | None = None,
     places: dict[str, where.Place] | None = None,
 ):
-    return sendguard.Context(live_ids or {}, rows or {}, gate, places or {})
+    return sendguard.Context(live_ids or {}, rows or {}, places or {})
 
 
 TERMINATOR = "it runs in Terminator on the PC: type there"
@@ -64,17 +62,14 @@ def test_the_guard_names_each_refusal_in_order(sysroot: Path) -> None:
     assert sendguard.reason(session, _ctx(), "the next part") == "it went on in the next part"
     three = {f"x{i}": _row() for i in range(3)}
     assert sendguard.reason(session, _ctx(rows=three), None) == "3 phone turns already running"
-    assert sendguard.reason(session, _ctx(gate="over today's allowance until Mon 08:00"), None) == (
-        "over today's allowance until Mon 08:00"
-    )
     assert sendguard.reason(session, _ctx(rows={fx.SID: _row(phonestore.ENDED)}), None) is None
 
 
 def test_a_claude_in_a_board_pane_takes_a_send_whatever_holds_a_new_turn(sysroot: Path) -> None:
-    """Typing into a pane starts no turn: the cap, the plan limit and a continuation do not hold it."""
+    """Typing into a pane starts no turn: the cap and a continuation do not hold it."""
     session = _session(sysroot)
     three = {f"x{i}": _row() for i in range(3)}
-    busy = _ctx({fx.SID: "busy"}, three, "the plan limit holds turns until Mon 08:00", {fx.SID: PANE})
+    busy = _ctx({fx.SID: "busy"}, three, {fx.SID: PANE})
     assert sendguard.reason(session, busy, "the next part") is None
     assert busy.pane(fx.SID) == "1a0b134a-0"
     assert _ctx(places={fx.SID: PANE}).pane(fx.SID) is None  # its claude quit: a turn resumes it
@@ -233,7 +228,7 @@ def test_b6f1e5cb_a_send_says_no_to_the_prompt_it_would_wait_behind(
 def test_a_send_to_a_claude_in_a_board_pane_is_typed_into_it(
     sysroot: Path, launches: _Launches, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """kuhy (2026-12-14): "i would like those sessions to be runnable and interactable through the app"."""
+    """Kuhy (2026-12-14): "i would like those sessions to be runnable and interactable through the app"."""
     (sysroot / fx.CWD.lstrip("/")).mkdir(parents=True)
     fx.write(fx.projects_dir(sysroot), fx.session("DONE: ok"))
     typed: list[tuple[str, str]] = []

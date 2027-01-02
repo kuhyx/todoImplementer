@@ -46,7 +46,6 @@ if TYPE_CHECKING:
     from todoimpl.merge.service import MergeService
     from todoimpl.newtask.service import NewTaskService
     from todoimpl.nolimit.tick import Loop as NoLimitLoop
-    from todoimpl.runner.limitprobe import LimitProbe
     from todoimpl.service.archive import NoteArchive
     from todoimpl.triage.service import TriageService
 
@@ -77,7 +76,6 @@ class ServiceBackend:
         repo_missing: Callable[[str | None], str | None] | None = None,
         fix_runner: Callable[[str], tuple[int, str]] = permission.run_command,
         key_monitor: KeyMonitor | None = None,
-        limit_probe: LimitProbe | None = None,
         gateway: GatewayMonitor | None = None,
     ) -> None:
         """Wire the pieces; nothing is read until a request arrives."""
@@ -90,7 +88,6 @@ class ServiceBackend:
         self._repo_missing = repo_missing or repo_checker()
         self.fix_runner = fix_runner  # runs a permission block's one-liner; tests inject a fake
         self.key_monitor = key_monitor  # the API key's newest status rides on the board
-        self.limit_probe = limit_probe  # re-checks a stored plan limit against the plan's real usage
         self.gateway = gateway  # the free-model gateway's newest reading rides on /api/usage
         self.merge_service: MergeService | None = None  # set by build_backend; the http layer looks for it
         self.ask_service: AskService | None = None  # POST /api/task/<id>/ask/<verb>
@@ -104,9 +101,7 @@ class ServiceBackend:
 
     def _context(self) -> Context:
         now = self._clock()
-        limit = limitview.read(self.root, now)  # first: a fast probe must not change this response mid-build
-        if self.limit_probe is not None:
-            self.limit_probe.refresh_if_due()  # a page load re-checks a held limit in the background
+        limit = limitview.read(self.root, now)
         return Context(
             live=frozenset(self.scheduler.running()),
             limit=limit,
@@ -157,7 +152,7 @@ class ServiceBackend:
         board["sessions"] = self.short_titles.named(sessioncards.cards())
         if snap.error:  # stale cards plus a banner, never an empty board that looks healthy
             board["error"] = {"code": UPSTREAM, "message": upstream_text(snap.error)}
-        if (alert := marks.active_alert(self.root, self._clock())) is not None:
+        if (alert := marks.active_alert(self._clock())) is not None:
             board["alert"] = alert
         latest = self.key_monitor.latest() if self.key_monitor else None
         if latest is not None:  # before the first check there is nothing honest to say

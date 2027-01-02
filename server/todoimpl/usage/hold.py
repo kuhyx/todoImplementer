@@ -2,8 +2,7 @@
 
 At 90 % medium and low cards start no new plan turn (high ones go on); at 95 % every plan turn stops at once
 and pauses until the window resets, then resumes its own session. The hold has its own mark,
-`<root>/usage-hold.json`, because the limit probe clears `limit-until` whenever the window is below 100 %.
-The limit probe feeds it (`apply_probe`).
+`<root>/usage-hold.json`, fed by the limit probe (`apply_probe`).
 A reading under 90 % clears it; so does the window's reset instant passing.
 
 The daily allowance (kuhy 2026-11-28; the board burned 91 % of a week in 12 h): by day N of the window

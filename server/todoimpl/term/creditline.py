@@ -39,7 +39,7 @@ def may_start(root: Path, now: float) -> str | None:
     """Return why a new credit turn may not start now (None: it may): the route, the pace, the key."""
     if read_key() is None:
         return "no usable API key"
-    if route.choose(root, now).route != route.CREDITS:
+    if route.choose(root, now) != route.CREDITS:
         return route.state_of(root, now)[1] if route.state_of(root, now)[0] != "ready" else route.CAPPED_TEXT
     return None
 

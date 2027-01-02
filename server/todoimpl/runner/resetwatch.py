@@ -1,9 +1,8 @@
 """After a usage reset the board files one token optimization note and starts it first (DOCS-credits.md).
 
-Two events count (kuhy, 2026-11-27): the weekly window resetting (`seven_day.resets_at` in the stored probe,
-`usage-probe.json`, jumps forward) and the first lift of the weekly limit after a card rested `paused_limit`.
-Both landing together make ONE note, keyed by the reset instant: a key within `MERGE` of the last one is the
-same reset. `reset-watch.json` under the board home holds `last_reset`, `limit_seen`, the last weekly reset
+What counts (kuhy, 2026-11-27): the weekly window resetting (`seven_day.resets_at` in the stored probe,
+`usage-probe.json`, jumps forward). The note is keyed by the reset instant: a key within `MERGE` of the last
+one is the same reset. `reset-watch.json` under the board home holds `last_reset`, the last weekly reset
 time and the reset still to file or start (`pending`); it is written durably before any note, and the
 note's `Reset-Key:` line finds a note a cut tick already filed, so a restart never files a second one.
 """
@@ -28,7 +27,7 @@ from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
 from todoimpl.usage import hold, oauth
 
-from . import limits, tokenopt
+from . import tokenopt
 from .files import read_json, write_json
 
 if TYPE_CHECKING:
@@ -39,14 +38,14 @@ log = logging.getLogger("todoimpl.runner")
 FILE = "reset-watch.json"
 INTERVAL = 60.0
 JUMP = 86400.0  # a reset moves `resets_at` about a week on; less is the endpoint's jitter
-MERGE = 3600.0  # two reset instants this close are one reset (the limit lift and the weekly window)
+MERGE = 3600.0  # two reset instants this close are one reset
 MISSING_TICKS = 2  # ticks a filed note may be gone (a refresh, a merge) before it counts as closed by hand
 
 
 def load(root: Path) -> dict[str, Any]:
     """Return the watch's state; a missing or broken file is a first start."""
     data = read_json(root / FILE)
-    return {"last_reset": None, "limit_seen": None, **(data if isinstance(data, dict) else {})}
+    return {"last_reset": None, **(data if isinstance(data, dict) else {})}
 
 
 def save(root: Path, data: dict[str, Any]) -> None:
@@ -66,11 +65,6 @@ def _number(value: object) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
-def paused(root: Path) -> bool:
-    """Say whether some run rests `paused_limit` (the plan limit holds it)."""
-    return any((read_json(p) or {}).get("stage") == "paused_limit" for p in root.glob("*/state.json"))
-
-
 def weekly(data: dict[str, Any], probe: oauth.Probe | None, now: float) -> str | None:
     """Return the reset key when the weekly window reset since the last probe; record its new end."""
     week = probe.seven_day if probe is not None else None
@@ -81,23 +75,6 @@ def weekly(data: dict[str, Any], probe: oauth.Probe | None, now: float) -> str |
     if last is None or week.resets_at - last <= JUMP:
         return None  # a first start only learns the window; a small move is jitter
     return tokenopt.iso(min(last, now))
-
-
-def lifted(data: dict[str, Any], root: Path, probe: oauth.Probe | None, now: float) -> str | None:
-    """Return the reset key on the first lift of the weekly limit after a card rested `paused_limit`.
-
-    Only the weekly window's limit counts (its `limit-until` is the probe's `seven_day.resets_at`): a 5 h
-    limit lifting is no reset of the week, so it files nothing.
-    """
-    until = limits.active_until(root, now)
-    seen = _number(data.get("limit_seen"))
-    week = probe.seven_day if probe is not None else None
-    if until is not None:
-        if week is not None and abs(until - week.resets_at) < MERGE and paused(root):
-            data["limit_seen"] = until
-        return None
-    data["limit_seen"] = None
-    return None if seen is None else tokenopt.iso(min(seen, now))
 
 
 def accept(data: dict[str, Any], key: str) -> bool:
@@ -167,12 +144,10 @@ class ResetWatch:
             self._stop.wait(self.interval)
 
     def tick(self) -> None:
-        """Notice a reset (one key per tick, the weekly one first), then file and start its note."""
+        """Notice a reset (one key per tick), then file and start its note."""
         now, data = self.clock(), load(self.root)
         probe = oauth.load(self.root)
-        week = weekly(data, probe, now)
-        lift = lifted(data, self.root, probe, now)
-        if (key := week or lift) is not None and accept(data, key):
+        if (key := weekly(data, probe, now)) is not None and accept(data, key):
             log.info("usage reset %s: a token optimization note is due", key)
         save(self.root, data)
         if isinstance(pending := data.get("pending"), dict):
@@ -213,7 +188,7 @@ class ResetWatch:
             return
         if not resting(self.root, card):
             return
-        if hold.auto_waits(self.root, now) and route.choose(self.root, now).route != route.CREDITS:
+        if hold.auto_waits(self.root, now) and route.choose(self.root, now) != route.CREDITS:
             return  # over the day's cap: a later tick starts it
         why = tokenopt.ensure_worktree(self.root / card)
         # A refused start (a click won the race) raises: the tick is logged, the next one starts it.

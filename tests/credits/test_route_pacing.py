@@ -1,4 +1,4 @@
-"""Credits are paced: a turn takes them only below the weekly cap; past it the plan, or a wait if limited."""
+"""Credits are paced: a turn takes them only below the weekly cap; past it the plan."""
 
 from __future__ import annotations
 
@@ -6,18 +6,16 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 import pytest
-from pacefakes import PERIOD, WEEK2, limit, spend
+from pacefakes import PERIOD, WEEK2, spend
 from todoimpl.credits import marks, route, setting
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_under_the_cap_a_turn_takes_the_credits_with_or_without_a_plan_limit(root: Path) -> None:
+def test_under_the_cap_a_turn_takes_the_credits(root: Path) -> None:
     spend(root, 40.0, WEEK2 - 3600)
-    assert route.choose(root, WEEK2) == route.Choice(route.CREDITS)
-    limit(root)
-    assert route.choose(root, WEEK2) == route.Choice(route.CREDITS)
+    assert route.choose(root, WEEK2) == route.CREDITS
 
 
 def test_view_carries_the_pace_and_the_route_now_chosen(root: Path) -> None:
@@ -36,23 +34,16 @@ def test_view_carries_the_pace_and_the_route_now_chosen(root: Path) -> None:
 
 def test_at_the_cap_the_plan_takes_the_turn(root: Path) -> None:
     spend(root, 100.0, WEEK2 - 3600)
-    assert route.choose(root, WEEK2) == route.Choice(route.PLAN)
+    assert route.choose(root, WEEK2) == route.PLAN
     view = route.view(root, WEEK2)
     assert (view["over_cap"], view["route"], view["state"]) == (True, "plan", "ready")
 
 
-def test_at_the_cap_with_the_plan_limited_the_turn_waits_for_the_limit(root: Path) -> None:
-    spend(root, 100.0, WEEK2 - 3600)
-    until = limit(root)
-    assert route.choose(root, WEEK2) == route.Choice(None, until)  # the cap is hard, never a fallback
-    assert route.view(root, WEEK2)["route"] is None
-
-
 def test_the_cap_rises_with_the_week(root: Path) -> None:
     spend(root, 150.0, WEEK2 - 3600)
-    assert route.choose(root, WEEK2).route == route.PLAN
+    assert route.choose(root, WEEK2) == route.PLAN
     week4 = datetime(2026, 11, 25, 9).timestamp()  # noqa: DTZ001
-    assert route.choose(root, week4).route == route.CREDITS  # week 4 cap is the whole $200
+    assert route.choose(root, week4) == route.CREDITS  # week 4 cap is the whole $200
     assert route.view(root, week4)["remaining_usd"] == 50.0
 
 
@@ -61,17 +52,15 @@ def test_remaining_never_goes_below_zero(root: Path) -> None:
     assert route.view(root, WEEK2)["remaining_usd"] == 0.0
 
 
-def test_under_the_cap_but_not_ready_the_plan_takes_it_and_a_limit_makes_it_wait(
+def test_under_the_cap_but_not_ready_the_plan_takes_it(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     setting.set_enabled(value=False)
-    assert route.choose(root, WEEK2) == route.Choice(route.PLAN)
-    until = limit(root)
-    assert route.choose(root, WEEK2) == route.Choice(None, until)
+    assert route.choose(root, WEEK2) == route.PLAN
     setting.set_enabled(value=True)
     marks.mark_exhausted(root, WEEK2 + 900, "Credit balance is too low")  # a real billing error still counts
     assert route.view(root, WEEK2)["state"] == "exhausted"
-    assert route.choose(root, WEEK2) == route.Choice(None, until)
-    marks.clear_exhausted(root)
+    assert route.choose(root, WEEK2) == route.PLAN
+    (root / marks.EXHAUSTED_FILE).unlink()
     monkeypatch.delenv("TODOIMPL_SDK_PYTHON")
-    assert route.choose(root, WEEK2) == route.Choice(None, until)
+    assert route.choose(root, WEEK2) == route.PLAN

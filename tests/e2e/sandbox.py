@@ -7,7 +7,6 @@
     sandbox.py credits on [purchased usd]|off   scratch key for the free credits (only the fake API takes it)
     sandbox.py serve [relay sandbox/slotN]   start `python -m todoimpl.http.main` on a free port; prints the
                          board URL; `relay` also serves it to that phone slot build (sandbox_relay.py)
-    sandbox.py limit on|off    put the plan limit on (an hour) or lift it
     sandbox.py post <path> [json]   POST to the sandbox server (same-origin, CSRF token)
     sandbox.py cards     one line per card: id, status, route, current line, tier badges
     sandbox.py env       print the server env as `export` lines (for CLIs run against the sandbox)
@@ -149,16 +148,6 @@ def serve(relay: str = "") -> None:
     print(f"sandbox board http://127.0.0.1:{state.port}/")
 
 
-def limit(arg: str) -> None:
-    """Put the plan limit on for an hour, or lift it."""
-    marker = _load().path / "root" / "limit-until"
-    if arg == "on":
-        marker.write_text(f"{time.time() + 3600}\n", encoding="utf-8")
-    else:
-        marker.unlink(missing_ok=True)
-    print(f"plan limit {arg}")
-
-
 def post(path: str, body: str = "") -> None:
     """POST to the sandbox server and print the answer."""
     from e2e_http import Client  # noqa: PLC0415 - only these commands talk HTTP
@@ -200,8 +189,6 @@ def main(argv: list[str]) -> int:
         up("idea")
     elif argv[:2] == ["serve", "relay"] and len(argv) == 3:
         serve(argv[2])
-    elif argv[:1] == ["limit"] and len(argv) == 2:
-        limit(argv[1])
     elif argv[:1] == ["post"] and len(argv) in {2, 3}:
         post(*argv[1:])
     elif len(argv) == 1 and argv[0] in commands:

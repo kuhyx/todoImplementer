@@ -21,9 +21,9 @@ from todoimpl.triage.label import label_of
 from todoimpl.umbrella import registry
 
 from . import repoalias
+from .archive import NoteArchive, store_path
 from .backend import ServiceBackend
 from .cache import TaskCache
-from .archive import NoteArchive, store_path
 from .cards import CardTask
 from .closed import ClosedNotes
 from .known_repos import KnownRepos
@@ -135,7 +135,7 @@ def build_backend(
     probe = LimitProbe(root)
     gateway = GatewayMonitor(root)
     backend = ServiceBackend(
-        cache, scheduler, root, build or git_build_id(REPO), key_monitor=monitor, limit_probe=probe,
+        cache, scheduler, root, build or git_build_id(REPO), key_monitor=monitor,
         gateway=gateway,
     )  # fmt: skip
     backend.merge_service = MergeService(client, cache, root)

@@ -68,7 +68,7 @@ def _tag(result: Path) -> str | None:
 
 def turns(run_dir: Path) -> list[Turn]:
     """Every finished turn of a run, oldest first; files that do not look like a turn are skipped."""
-    from todoimpl.runner.stream import last_tag_line  # noqa: PLC0415 - runner.stream -> usage.limits cycle
+    from todoimpl.runner.stream import last_tag_line  # noqa: PLC0415 - the runner imports this package
 
     out: list[Turn] = []
     for result in sorted(run_dir.glob(f"*{RESULT_SUFFIX}")):

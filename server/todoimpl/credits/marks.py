@@ -1,4 +1,4 @@
-"""Two small files under the run root: "credits exhausted until the limit lifts" and the overage alert."""
+"""The mark "credits exhausted until ..." under the run root, and the alert of the board."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 EXHAUSTED_FILE = "credits-exhausted"
-ALERT_FILE = "overage-alert.json"
 
 
 def _write(path: Path, data: dict[str, Any]) -> None:
@@ -38,23 +37,10 @@ def exhausted(root: Path, now: float) -> bool:
     return isinstance(until, int | float) and until > now
 
 
-def clear_exhausted(root: Path) -> None:  # noqa: D103
-    (root / EXHAUSTED_FILE).unlink(missing_ok=True)
+def active_alert(now: float) -> dict[str, Any] | None:
+    """Return the board's `alert`, None when none holds.
 
-
-def raise_alert(root: Path, text: str, until: float) -> None:
-    """Record the overage alert; the board shows it until `until`."""
-    _write(root / ALERT_FILE, {"kind": "overage", "text": text, "until": until})
-
-
-def active_alert(root: Path, now: float) -> dict[str, Any] | None:
-    """Return the board's `alert`: the overage alert while its `until` lies ahead, else the relay's cause.
-
-    None when none holds. The overage alert wins: it is about money. A relay that fails closed shows its
-    cause, then a notification failure, then a list that is stuck (relay/status.py: STATUS, NOTIFY, STUCK).
+    A relay that fails closed shows its cause, then a notification failure, then a list that is stuck
+    (relay/status.py: STATUS, NOTIFY, STUCK).
     """
-    found = _read(root / ALERT_FILE)
-    until, text = found.get("until"), found.get("text")
-    if isinstance(until, int | float) and until > now and isinstance(text, str) and text:
-        return {"kind": "overage", "text": text, "until": float(until)}
     return STATUS.alert(now) or NOTIFY.alert(now) or STUCK.alert(now)

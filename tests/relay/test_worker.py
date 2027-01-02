@@ -71,7 +71,7 @@ def test_guard8_no_session_writes_nothing_and_says_why(
     assert STATUS.cause is not None
     assert "firebase_auth.json" in STATUS.cause
     assert fake.raw == {}
-    alert = marks.active_alert(tmp_path, 100.0)
+    alert = marks.active_alert(100.0)
     assert alert is not None
     assert alert["kind"] == "relay"
 
@@ -185,14 +185,6 @@ def test_a_notify_test_the_database_refuses_may_be_retried(fake: FakeRtdb, route
     [result] = answer(fake, board_handlers(router), [req("notify_test", {})])
     assert (result["ok"], result["code"]) == (False, "upstream_unavailable")
     assert NOTIFY.cause == "PUT test: HTTP 503"
-
-
-def test_overage_alert_wins_over_the_relay(tmp_path: Path) -> None:
-    STATUS.fail("x")
-    marks.raise_alert(tmp_path, "money", 200.0)
-    assert marks.active_alert(tmp_path, 100.0)["kind"] == "overage"  # type: ignore[index]
-    STATUS.ok()
-    assert marks.active_alert(tmp_path, 300.0) is None
 
 
 def test_heart_learns_the_skew(fake: FakeRtdb) -> None:

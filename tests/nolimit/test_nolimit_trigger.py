@@ -34,7 +34,7 @@ def test_t2541_trigger_needs_a_limit_no_credits_and_no_free_card(
     park(root, "bbbb2222-0", repo="kuhyx/open")
     assert not trigger.holds(root, NOW, up)  # a public card could go free
     assert trigger.holds(root, NOW, down)  # ... but the gateway is down
-    monkeypatch.setattr(route, "choose", lambda _root, _now: route.Choice(route.CREDITS))
+    monkeypatch.setattr(route, "choose", lambda _root, _now: route.CREDITS)
     assert not trigger.holds(root, NOW, down)  # the credits take the turn
 
 
@@ -44,14 +44,12 @@ def test_error_fix_cards_never_count_as_free(world: Env) -> None:
     assert trigger.holds(world.root, NOW, up)
 
 
-def test_the_weekly_hold_and_the_limit_mark_limit_the_plan(world: Env) -> None:
+def test_the_weekly_hold_limits_the_plan(world: Env) -> None:
     root = world.root
     root.mkdir(parents=True)
     hold.observe(root, 0.96, NOW + 60, NOW)
     assert trigger.plan_limited(root, NOW)
     assert not trigger.plan_limited(root, NOW + 120)  # the window reset
-    (root / "limit-until").write_text(str(NOW + 600), encoding="utf-8")
-    assert trigger.plan_limited(root, NOW + 120)
 
 
 def test_runs_that_are_not_paused_or_unreadable_do_not_count(world: Env, tmp_path: Path) -> None:

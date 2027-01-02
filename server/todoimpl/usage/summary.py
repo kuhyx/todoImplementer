@@ -13,7 +13,6 @@ from todoimpl.usage import forecast, history, hold, oauth
 from todoimpl.usage.autonomy import autonomy_summary
 from todoimpl.usage.cost import session_costs
 from todoimpl.usage.events import iter_events, keep, per_file, restore, stream_files
-from todoimpl.usage.limits import limit_state
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -136,8 +135,6 @@ def usage_summary(
     folded, overage = _fold_rate_limits(all_streams)
     keep(root)
     windows = _live_windows(root, folded, now)
-    limit = limit_state(root)
-    active = limit.active(now)
     return {
         "generated_at": now,
         **windows,
@@ -146,8 +143,8 @@ def usage_summary(
         "autonomy": autonomy_summary(root),
         "overage": overage,
         "limit": {
-            "active": active,
-            "until": limit.until if active else None,
+            "active": False,  # the app's contract; nothing sets a plan limit since cards are terminals
+            "until": None,
             "credits": route.view(root, now),
             "weekly_hold": hold.level(root, now),
             "weekly_used": hold.used(root, now),

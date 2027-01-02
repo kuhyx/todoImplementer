@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from todoimpl.board import autorun
 from todoimpl.board import card as card_view
 from todoimpl.board import state as store
@@ -79,7 +78,7 @@ class Rig:
             return self.close_ok
 
         self.pilot = autopilot.Autopilot(
-            root, cards=lambda: [], send=lambda c, t: self.sent.append((c, t)), close=close, mark=mark,
+            root, cards=list, send=lambda c, t: self.sent.append((c, t)), close=close, mark=mark,
             decide=decide, halt=self.halted.append, clock=lambda: self.now,
         )  # fmt: skip
         self.root = root
@@ -91,7 +90,7 @@ class Rig:
 
 
 def test_the_marker_is_the_automatic_notes() -> None:
-    assert autorun.MARKER == onenote.AUTO.marker
+    assert onenote.AUTO.marker == autorun.MARKER
     assert autorun.automatic(OPEN)
     assert not autorun.automatic(OPEN.replace("Automatic: all\n", ""))
     assert [kid.label for kid in autorun.open_boxes(OPEN)] == ["6bb3e5b5-0"]
@@ -218,7 +217,7 @@ def test_over_the_days_cap_a_session_on_the_free_credits_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rig = _over_the_cap(tmp_path)
-    monkeypatch.setattr(autopilot.route, "choose", lambda _root, _now: route.Choice(route.CREDITS))
+    monkeypatch.setattr(autopilot.route, "choose", lambda _root, _now: route.CREDITS)
     assert rig.pilot.look(_card()) == "over the cap"  # its claude runs on the plan
     (tmp_path / CARD / runon.REPL).touch()
     assert rig.pilot.look(_card()) == "sent"

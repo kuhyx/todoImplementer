@@ -21,7 +21,7 @@ def test_the_ledger_cost_is_scaled_to_the_billed_cost_by_the_factor(root: Path) 
     view = route.view(root, WEEK2)
     assert (view["spent_period_usd"], view["cost_factor"], view["over_cap"]) == (94.0, 0.47, False)
     spend(root, 20.0, WEEK2 - 1800)  # $103.4 billed
-    assert route.choose(root, WEEK2).route == route.PLAN
+    assert route.choose(root, WEEK2) == route.PLAN
     for bad in (
         '{"credits_cost_factor": 0}',
         '{"credits_cost_factor": "x"}',

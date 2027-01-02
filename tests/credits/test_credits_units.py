@@ -22,8 +22,7 @@ KEY = "sk-ant-api03-" + "x" * 30
 
 @pytest.fixture
 def ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Return a root with an active plan limit, a usable key and an SDK python."""
-    (tmp_path / "limit-until").write_text(str(NOW + 600))
+    """Return a root with a usable key and an SDK python."""
     key = tmp_path / "key"
     key.write_text(KEY)
     monkeypatch.setenv("TODOIMPL_APIKEY", str(key))
@@ -62,22 +61,13 @@ def test_setting_path_defaults_under_home(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert setting.settings_path() == tmp_path / ".config" / "todoImplementer" / "settings.json"
 
 
-def test_exhausted_marker_holds_until_its_time_and_clears(tmp_path: Path) -> None:
+def test_exhausted_marker_holds_until_its_time(tmp_path: Path) -> None:
     assert not marks.exhausted(tmp_path, NOW)
     marks.mark_exhausted(tmp_path, NOW + 10, "Credit balance is too low")
     assert marks.exhausted(tmp_path, NOW)
     assert not marks.exhausted(tmp_path, NOW + 11)
-    marks.clear_exhausted(tmp_path)
-    assert not marks.exhausted(tmp_path, NOW)
     (tmp_path / marks.EXHAUSTED_FILE).write_text("[1]")
     assert not marks.exhausted(tmp_path, NOW)
-
-
-def test_alert_is_active_until_its_end(tmp_path: Path) -> None:
-    assert marks.active_alert(tmp_path, NOW) is None
-    marks.raise_alert(tmp_path, "stopped", NOW + 5)
-    assert marks.active_alert(tmp_path, NOW) == {"kind": "overage", "text": "stopped", "until": NOW + 5}
-    assert marks.active_alert(tmp_path, NOW + 6) is None
 
 
 @pytest.mark.parametrize(
@@ -112,37 +102,33 @@ def test_sdk_python_is_found_by_env_or_venv(tmp_path: Path, monkeypatch: pytest.
     assert os.access(sys.executable, os.X_OK)
 
 
-def test_t1850_credits_only_when_limit_active_setting_on_and_key_usable(ready: Path) -> None:
-    assert route.choose(ready, NOW) == route.Choice(route.CREDITS)
-    assert route.choose(ready, NOW + 601) == route.Choice(
-        route.CREDITS
-    )  # no limit: paced credits all the same
+def test_t1850_credits_take_the_turn_with_the_setting_on_and_a_usable_key(ready: Path) -> None:
+    assert route.choose(ready, NOW) == route.CREDITS
     assert route.view(ready, NOW)["state"] == "ready"
 
 
-def test_each_missing_condition_holds_the_run(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    held = route.Choice(None, NOW + 600)
+def test_each_missing_condition_leaves_the_turn_to_the_plan(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     setting.set_enabled(value=False)
-    assert route.choose(ready, NOW) == held
+    assert route.choose(ready, NOW) == route.PLAN
     off = route.view(ready, NOW)
-    assert (off["enabled"], off["state"], off["text"], off["route"]) == (False, "off", route.OFF_TEXT, None)
+    assert (off["enabled"], off["state"], off["text"], off["route"]) == (False, "off", route.OFF_TEXT, "plan")
     setting.set_enabled(value=True)
     cache.put(KeyStatus("expired", date(2026, 11, 1), "expired on 2026-11-01"))
-    assert route.choose(ready, NOW) == held
+    assert route.choose(ready, NOW) == route.PLAN
     assert "expired" in route.view(ready, NOW)["text"]
     cache.put(KeyStatus("ok", None, "fine"))
     marks.mark_exhausted(ready, NOW + 600, "x")
-    assert route.choose(ready, NOW) == held
+    assert route.choose(ready, NOW) == route.PLAN
     assert route.view(ready, NOW)["state"] == "exhausted"
-    marks.clear_exhausted(ready)
+    (ready / marks.EXHAUSTED_FILE).unlink()
     monkeypatch.delenv("TODOIMPL_SDK_PYTHON")
-    assert route.choose(ready, NOW) == held
+    assert route.choose(ready, NOW) == route.PLAN
     assert route.view(ready, NOW)["text"] == sdk.MISSING
 
 
 def test_before_the_first_key_check_a_readable_key_counts(ready: Path) -> None:
     cache.put(None)
-    assert route.choose(ready, NOW).route == route.CREDITS
+    assert route.choose(ready, NOW) == route.CREDITS
     (ready / "key").write_text("")
-    assert route.choose(ready, NOW).route is None
+    assert route.choose(ready, NOW) == route.PLAN
     assert "no API key" in route.view(ready, NOW)["text"]

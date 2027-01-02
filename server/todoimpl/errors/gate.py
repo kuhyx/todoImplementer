@@ -24,7 +24,7 @@ WEEKLY_MAX = 0.80  # the weekly window must be below this fraction
 
 def _credits(root: Path, now: float) -> bool:
     """Say whether the free API credits take a turn right now (fallback ready, the week's pace has room)."""
-    return route.choose(root, now).route == route.CREDITS
+    return route.choose(root, now) == route.CREDITS
 
 
 @dataclass

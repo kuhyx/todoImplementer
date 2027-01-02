@@ -60,16 +60,6 @@ def test_running_set_and_run_state_decide_the_status(rig: Rig) -> None:
     assert rig.backend.board()["slots"]["used"] == 1
 
 
-def test_active_limit_shows_in_the_board(rig: Rig) -> None:
-    rig.note()
-    rig.root.mkdir(parents=True, exist_ok=True)
-    (rig.root / "limit-until").write_text(str(time.time() + 3600), encoding="utf-8")
-    limit = rig.backend.board()["limit"]
-    assert limit["active"] is True
-    assert limit["until"] > time.time()
-    assert limit["credits"]["state"] == "unavailable"
-
-
 def test_task_detail_validates_and_unknown_is_none(rig: Rig) -> None:
     tid = rig.note(body="## a\nx")
     detail = rig.backend.task(tid)

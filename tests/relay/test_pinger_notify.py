@@ -64,6 +64,6 @@ def test_no_presence_node_pings_nobody(fake: FakeRtdb) -> None:
 def test_relay_cause_wins_over_the_notification_cause(tmp_path: Path) -> None:
     NOTIFY.fail("no key")
     STATUS.fail("no session")
-    assert marks.active_alert(tmp_path, 0.0)["text"] == "Phone relay is off: no session"  # type: ignore[index]
+    assert marks.active_alert(0.0)["text"] == "Phone relay is off: no session"  # type: ignore[index]
     STATUS.ok()
-    assert marks.active_alert(tmp_path, 0.0)["text"] == "Phone notifications are off: no key"  # type: ignore[index]
+    assert marks.active_alert(0.0)["text"] == "Phone notifications are off: no key"  # type: ignore[index]

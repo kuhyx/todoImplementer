@@ -7,11 +7,9 @@ setting, the SDK venv, the key status the monitor cached and the exhausted marke
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from todoimpl.apikey import cache
-from todoimpl.usage.limits import limit_state
 
 from . import batchstore, marks, pacing, sdk, setting
 
@@ -25,14 +23,6 @@ CAPPED_TEXT = "Free API credits are at this week's cap."
 OFF_TEXT = "off"
 OFF_BOARD_TEXT = "credits off: {reason}, {when}"
 EXHAUSTED_TEXT = "Free API credits exhausted: runs wait until the plan limit resets."
-
-
-@dataclass(frozen=True)
-class Choice:
-    """`route` None: the plan limit holds the turn back until `until`."""
-
-    route: str | None
-    until: float | None = None
 
 
 def ready_text() -> str:
@@ -67,7 +57,7 @@ def view(root: Path, now: float) -> dict[str, Any]:
     """Return the contract's `credits` object: the fallback state, the pace and the route a new turn takes."""
     state, text = state_of(root, now)
     pace = pacing.pace(root, now)
-    chosen = choose(root, now).route
+    chosen = choose(root, now)
     return {
         "enabled": setting.enabled(),
         "state": state,
@@ -88,13 +78,10 @@ def view(root: Path, now: float) -> dict[str, Any]:
     }
 
 
-def choose(root: Path, now: float) -> Choice:
-    """Credits while the fallback is ready and the weekly pace has room; else the plan, or a wait if limited.
+def choose(root: Path, now: float) -> str:
+    """Return `CREDITS` while the fallback is ready and the weekly pace has room, else `PLAN`.
 
-    The cap is hard (`pacing.Pace.over_cap`): past it a turn never takes the credits, not even while the
-    plan is limited; it waits for the plan's limit instead.
+    The cap is hard (`pacing.Pace.over_cap`): past it a turn never takes the credits.
     """
-    if state_of(root, now)[0] == "ready" and not pacing.pace(root, now).over_cap:
-        return Choice(CREDITS)
-    state = limit_state(root)
-    return Choice(None, state.until) if state.active(now) else Choice(PLAN)
+    ready = state_of(root, now)[0] == "ready" and not pacing.pace(root, now).over_cap
+    return CREDITS if ready else PLAN

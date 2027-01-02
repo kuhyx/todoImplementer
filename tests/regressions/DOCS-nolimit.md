@@ -6,7 +6,7 @@ One row per bug or required behaviour, ids global and never reused. The row's te
 | Id | What went wrong | Test |
 | --- | --- | --- |
 | T2540 | Nothing worked on kuhy's repos while no Claude route ran (kuhy, 2026-11-27). The runner visits only real checkouts under the src root (a `.git` directory, not a linked worktree) whose origin is `kuhyx/*`: a fork or a local-only clone is never pushed or ticketed | tests/nolimit/test_nolimit_repos.py |
-| T2541 | The runner must work only while the plan is limited (a `paused_limit` card, the 95 % hold or `limit-until`), the credits take no turn, and the free route has no public waiting card or no gateway | tests/nolimit/test_nolimit_trigger.py |
+| T2541 | The program works only when no other route has room | tests/nolimit/test_nolimit_trigger.py |
 | T2542 | A step may never run past 60 s: it runs under capped.sh and `timeout`, is cut at the limit and counts as slow (one `slow-nolimit-<step>` ticket per repo and step), never as red | tests/nolimit/test_nolimit_steps.py, tests/nolimit/test_nolimit_run_edges.py |
 | T2543 | The runner must never touch kuhy's `~/src/<repo>` working tree: only `git fetch` and `git worktree add` run there; every fix is committed in `<run root>/nolimit/<repo>` on `nolimit/<date>`, and `--no-push` keeps it there | tests/nolimit/test_nolimit_run.py |
 | T2544 | A red gate must not leave its fix commit behind or file the same failure twice: the commit is discarded and each failing test is one record of `app-errors/nolimit.json` whose count goes up | tests/nolimit/test_nolimit_run.py |
