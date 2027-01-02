@@ -3,6 +3,9 @@
 # tests/runner/test_t2516_buildlock_servers.py. Bash only.
 
 readonly SERVES=" dev serve start preview watch mcp-server attach "
+# a package script named for what it serves (`php:serve`, `test:watch`). `dev` and `preview` also name a build's target
+# there (`build:dev`), so such a script takes a slot
+readonly SCRIPT_SERVES=':(serve|start|watch)$'
 # a Dart file that serves: it binds a socket, or waits for Ctrl+C (a `.listen` or `.then` there only cleans up)
 readonly DART_SERVES='\b(HttpServer|ServerSocket|SecureServerSocket)\.bind(Secure)?\(|\bProcessSignal\.sig[a-z]+\.watch\(\)\.first([^.]|$)'
 # a Dart file that waits by the clock, for seconds or minutes: other programs do the work it looks at (dart_waits)
@@ -55,7 +58,8 @@ dart_waits() {
 
 # needs_lock TOOL ARGS...: false for a version/help probe and for a long-running server, which would hold the
 # lock for as long as it serves (T2516): `dev`, `serve`, `start`, `preview`, `watch`, `mcp-server`, `attach` (also after
-# `run`), a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
+# `run`), a package script `<name>:serve|start|watch` (teatr-pw's `pnpm php:serve` held a slot for over 60 s, 770ecf48),
+# a package runner's `[exec|dlx|x] <bin> <one of those>`, `vite` but `vite build|optimize`, `firebase
 # emulators:start` and a Firebase emulator jar (`java -jar ~/.cache/firebase/emulators/...`), and `dart [run]
 # FILE.dart` when FILE itself binds a server socket, waits for a stop signal (393f9685) or waits by the clock
 # (dart_waits), and `uv run` of a Python server (uv_serves). `fvm flutter|dart` is read as the tool it runs.
@@ -96,6 +100,7 @@ needs_lock() {
 		[[ " add install i remove rm uninstall update up upgrade link why info view create init " == *" ${1:-} "* ]] &&
 			return 0
 		bin="${1:-}"
+		[[ "$bin" =~ $SCRIPT_SERVES ]] && return 1
 		shift || true
 		;;
 	esac

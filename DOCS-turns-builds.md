@@ -85,6 +85,8 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   unless `build` or `optimize`, `firebase emulators:start`, a Firebase emulator jar (`java -jar` a path under
   `firebase/emulators/` or a `*-emulator-*.jar`), and `dart [run] FILE.dart` when FILE binds a server socket
   (`HttpServer.bind`: google-calendar-client's demo server held a slot for as long as it was used, 29615ef4).
+- The queue reads a package script such as `pnpm php:serve` as a server. It holds no slot.
+  Its name has `:serve`, `:start` or `:watch` at the end. A script such as `build:dev` holds a slot.
 - The build queue reads `fvm dart` as `dart`. So a server that starts with `fvm` holds no slot.
 - The queue reads a Dart file that waits for you as a server. It holds no slot.
 - The queue reads a Dart script with a long sleep. Such a script checks a live app.

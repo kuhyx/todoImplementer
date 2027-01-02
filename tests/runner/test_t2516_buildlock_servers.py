@@ -68,6 +68,10 @@ def _wrap(argv: list[str], env: dict[str, str], timeout: float, cwd: Path | None
         ["java", "-Duser.language=en", "-jar", JAR, "--host", "127.0.0.1"],
         ["java", "-jar", "/x/firebase-database-emulator-v4.11.2.jar"],
         ["pnpm", "exec", "firebase", "emulators:start"],
+        ["pnpm", "php:serve"],  # teatr-pw's PHP server held a slot for over 60 s (770ecf48)
+        ["pnpm", "run", "php:serve"],
+        ["pnpm", "--silent", "php:serve"],
+        ["npm", "run", "test:watch"],
         ["fvm", "flutter", "attach", "-d", "emulator-5570"],  # it held a slot for 350 s (d2c43923)
     ],
 )
@@ -238,6 +242,8 @@ def test_43745dca_a_job_that_is_handed_a_server_file_still_waits(busy: dict[str,
         ["java", "-cp", "emulator.jar", "Main"],
         ["pnpm", "exec", "firebase", "emulators:exec", "pnpm test"],
         ["pnpm", "add", "serve"],
+        ["pnpm", "php:check"],
+        ["pnpm", "build:dev"],
         ["cargo", "build", "--profile", "dev"],
         ["pnpm", "run", "build"],
     ],
