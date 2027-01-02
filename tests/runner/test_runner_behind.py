@@ -64,6 +64,7 @@ def test_a_command_goes_behind_once_it_was_busy_in_two_windows_beside_a_build(pc
     assert pc.look(BUILD, after=1) == []
     assert pc.look(BUILD, after=behind.WINDOW - 1) == [SHELL, SCAN]  # with all it starts later
     assert (pc.manager / behind.GROUP / "cpu.idle").read_text() == "1"
+    assert (pc.manager / behind.GROUP / "io.weight").read_text() == "1"  # below the 20 of the builds' slice
 
 
 def test_many_short_processes_count_together(pc: Pc) -> None:

@@ -20,6 +20,9 @@ each of those loops had half a CPU. Of these only what computes goes: an `adb` s
 serves all. What a command of a session in a terminal left running counts the same way, known by `OF_CLAUDE`: on
 2027-01-02 a script started with `&` ran 48 game simulations beside the builds at full weight. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
 
+The idle class is for the CPU alone. Until 2027-01-02 `GROUP` had five times the disk weight of all builds together,
+and a test run in it that wrote 165 MB/s went before them, so both groups get `LAST` too.
+
 Chromium leaves the group it starts in: it asks systemd for a scope of its own in `app.slice`, with weight 100. On
 2026-12-30 a card rendered with 8 of them. Its command was behind, they were not: 5 CPUs went before the builds, and
 three builds took over 60 s. So such a browser (`_strays`) counts as a part of the command above it and goes where that
@@ -28,6 +31,7 @@ is. Only one without a window: any other may be kuhy's own, opened from a sessio
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from pathlib import Path
@@ -46,6 +50,7 @@ GROUP = "todoimplbehind.slice"  # `halves` finds it by its end and its `cpu.idle
 CARDS = f"{SLICE}/{BEHIND}"
 SCOPES = "tmux-spawn-*.scope"  # the terminals of the cards
 MOST = "800000 100000"  # `cpu.max` of `CARDS`: 8 CPUs, as `deploy/todoimpl-side.slice` has
+LAST = "1"  # `io.weight`, the kernel's lowest; a new group has 100, and the board's slice with every build in it 20
 PROCS = "cgroup.procs"
 TICK = os.sysconf("SC_CLK_TCK")
 FULL = 2.0  # CPUs
@@ -214,6 +219,9 @@ class Behind:
                 (group / "cpu.max").write_text(MOST, encoding="utf-8")
         except OSError:  # no such class here: then nothing goes there
             return
+        if group.name in {GROUP, BEHIND}:
+            with contextlib.suppress(OSError):  # the disk is not shared by weight here
+                (group / "io.weight").write_text(LAST, encoding="utf-8")
         for pid in pids:
             try:
                 self.write(group, pid)

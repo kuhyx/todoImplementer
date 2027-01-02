@@ -180,6 +180,7 @@
 - A command may take two threads for `3 s`.
 - Then the board puts it in the group `todoimplbehind.slice`.
 - That group gets only the time that no one else needs.
+- The disk serves that group last.
 - `halves.py` keeps it off the half of the build.
 - The command runs on, and no one stops it.
 - We timed a build of `17 s` next to `20` full threads.
