@@ -78,7 +78,7 @@ A build of `55 s` then broke the limit of `60 s`.
 - `company.py` checks this each `2 s`.
   It writes the counts to `build.most`.
 - The line reads that file in `read_most`.
-  The line skips a file of more than `12 s`.
+  The line skips a file of more than `60 s`.
 - The board never stops a live build for this.
 - A build starts at once when no other build runs.
 

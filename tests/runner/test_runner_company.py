@@ -66,13 +66,13 @@ def test_a_game_that_takes_half_the_cores_leaves_room_for_fewer_builds(
     assert use.look(110, {}) == 1
 
 
-def test_a_short_look_says_nothing_and_an_old_one_is_forgotten(pc: Path) -> None:
+def test_a_short_look_changes_nothing_and_an_old_one_is_forgotten(pc: Path) -> None:
     use = company.Use(None)
     use.look(100, {})
     _pc(pc, 24 * 5)
     assert use.look(105, {}) == 3  # 5 s are too few
     assert use.look(110, {}) == 1
-    assert use.look(130, {}) == 3  # the only look left is this one
+    assert use.look(130, {}) == 1  # the only look left is this one
     assert use.look(140, {}) == 3
 
 
@@ -167,13 +167,30 @@ def test_a_build_that_turns_out_long_gets_no_new_company(tmp_path: Path, monkeyp
         assert int(_said(tmp_path)[2][-1]) == most
 
 
-@pytest.mark.usefixtures("pc")
-def test_a_build_outside_a_repo_is_not_remembered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_build_outside_a_repo_is_known_by_its_folder(
+    pc: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test runs of design-gallery's copies of the apps got company each time: 172 s beside 59 s (2027-01-02)."""
     monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: None)
+    board, me = company.Company(tmp_path), pc / str(os.getpid())
+    board.look([_held()], {}, {})
+    board.ended(_held(), _ran(58))
+    assert not (tmp_path / company.TIMES).exists()  # it was gone before we saw its folder
+    me.mkdir()
+    (me / "cwd").symlink_to("/apps/diet")
     board = company.Company(tmp_path)
     board.look([_held()], {}, {})
     board.ended(_held(), _ran(58))
-    assert not (tmp_path / company.TIMES).exists()
+    assert list(json.loads((tmp_path / company.TIMES).read_text())) == [f"/apps/diet {company.kind(APK)}"]
+
+
+def test_a_restarted_board_goes_by_what_the_old_one_said(pc: Path, tmp_path: Path) -> None:
+    for text, most in (("1798882350 1 1:2=1\n", "1"), ("1798882350 9\n", "3"), ("", "3")):
+        (tmp_path / buildroom.MOST).write_text(text)
+        company.Company(tmp_path).look([], {}, {})
+        until, said = _said(tmp_path)
+        assert said == most
+        assert int(until) > time.time() + 30  # a restart took more than 12 s, and the queue let all in
 
 
 @pytest.mark.usefixtures("pc")
@@ -249,8 +266,9 @@ def test_a_build_starts_only_where_every_build_has_time_for_it(
     with _ticket(base, 1, "held", APK):
         _say(base, 1)
         build = _build(env, "flutter", "build", "apk")
-        time.sleep(0.6)
+        why = "a slot is free but the PC is full or a build has no time to share it: 1 at once now"
+        assert build.stderr is not None
+        assert any(why in line for line in build.stderr)  # it reads on until the wrapper says so, or ends
         assert build.poll() is None
-    said_text = build.communicate(timeout=15)[1]
+    build.communicate(timeout=15)
     assert build.returncode == 0
-    assert "a slot is free but the PC is full or a build has no time to share it: 1 at once now" in said_text

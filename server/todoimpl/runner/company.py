@@ -13,6 +13,10 @@ compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on
 many as its free cores can feed (threads of one core share it: 24 threads are 12 cores). A full disk holds
 one: the SSD slows itself down when it is hot, and each read then takes ten times as long.
 
+A deploy restarts the board. On 2027-01-02 that took longer than the 12 s its file was good for, and two builds went in
+beside a third: one of 59 s took 126. So the file is good for `FRESH`, longer than a restart takes, and a new server
+goes by what the old one said of the PC until it has looked for `LEAST` itself.
+
 `Company.look()` runs with each look of the hold ceiling and writes `buildroom.MOST` for the queue
 (`wait_turn` in the wrapper, `buildqueue._short`): `<good until> <most for the PC> <ticket>:<pid>=<most> ...`.
 No server, no fresh file: the queue goes by its slots and the memory alone. A build that runs is never
@@ -55,7 +59,7 @@ RUNS = 5  # runs kept of each build: the slowest counts, as a second run may fin
 SHORTEST = 10.0  # s: a run that ended sooner says nothing, it failed
 BLIND = 5.0  # s nobody measured: such a run says too little
 BUILDS = 500  # kept in `TIMES`
-FRESH = 12  # s the file is good for: some looks of the hold ceiling
+FRESH = 60  # s the file is good for: a restart of the board, and some looks of the hold ceiling
 WINDOW = 15.0  # s the use of the PC is averaged over
 LEAST = 6.0  # s of it at least, before it says anything
 BUSY, SLOW = 0.9, 1.0  # share of the time, ms per request: from here the disk is full (cool: 0.2 to 0.6 ms)
@@ -77,11 +81,18 @@ def kind(command: str) -> str:
 
 
 def build_of(ticket: Ticket) -> str | None:
-    """Return the name a build is remembered by: its repo, folder and kind; None outside a repo."""
+    """Return the name a build is remembered by: its repo, folder and kind; None when it is gone.
+
+    Outside a repo the folder alone names it: the apps of design-gallery are copies without git, and a test run of
+    172 s there got company each time, as nobody knew it (2027-01-02).
+    """
     here = PROC / str(ticket.pid) / "cwd"
     repo = heavybuild.repo_in(here)
     if repo is None:
-        return None
+        try:
+            return f"{here.readlink()} {kind(ticket.command)}"
+        except OSError:
+            return None
     return f"{repo}/{heavybuild.git(here, 'rev-parse', '--show-prefix') or ''} {kind(ticket.command)}"
 
 
@@ -92,11 +103,21 @@ def cores() -> int:
     return sum(1 for core in every if core & free or not free) or os.cpu_count() or 1
 
 
+def _said(root: Path) -> int:
+    """Return how many builds the PC held when the board last said so, `MANY` when it never did."""
+    try:
+        most = int((root / buildroom.MOST).read_text(encoding="utf-8").split()[1])
+    except OSError, ValueError, IndexError:
+        return MANY
+    return min(MANY, max(1, most))
+
+
 class Use:
     """What the work that is no build uses of the CPUs, and how full the disk is, over the last `WINDOW` s."""
 
-    def __init__(self, disk: str | None) -> None:
-        """`disk`: the `major:minor` of the disk the builds use."""
+    def __init__(self, disk: str | None, most: int = MANY) -> None:
+        """`disk`: the `major:minor` of the disk the builds use; `most`: what to say until we looked long enough."""
+        self._most = most
         self._stat = None if disk is None else BLOCK / disk / "stat"
         self._builds: dict[Hashable, float] = {}
         self._own = 0.0  # CPU s all builds used while we looked
@@ -113,11 +134,10 @@ class Use:
         while now - self._seen[0][0] > WINDOW:
             self._seen.popleft()
         span, used, asked, waited, busy = (b - a for a, b in zip(self._seen[0], self._seen[-1], strict=True))
-        if span < LEAST:
-            return MANY
-        if busy >= BUSY * span * 1000 and waited >= SLOW * asked:
-            return 1
-        return min(MANY, max(1, round((cores() - used / span) / NEED)))
+        if span >= LEAST:
+            full = busy >= BUSY * span * 1000 and waited >= SLOW * asked
+            self._most = 1 if full else min(MANY, max(1, round((cores() - used / span) / NEED)))
+        return self._most
 
     def _disk(self) -> tuple[int, int, int]:
         """Return the requests of the disk so far, the ms they took added up, and the ms it was busy."""
@@ -133,7 +153,7 @@ class Company:
     def __init__(self, root: Path) -> None:
         """`root`: the run root, on the disk the builds use."""
         self._root = root
-        self._use = Use(disk_of(root))
+        self._use = Use(disk_of(root), _said(root))
         self._names: dict[tuple[int, int], str | None] = {}
         found = read_json(root / TIMES)
         self._times: dict[str, list[float]] = found if isinstance(found, dict) else {}
