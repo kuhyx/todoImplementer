@@ -1,6 +1,7 @@
 /// A session's transcript in its sheet: newest at the bottom, older pages
 /// read as kuhy scrolls up. Prompts and replies show in full (kuhy's and
-/// Claude's own words); a tool call is one line that a tap opens to its
+/// Claude's own words), the replies with their markdown drawn
+/// (reply_text.dart); a tool call is one line that a tap opens to its
 /// input in full and its output (the "cut" glyph when the server cut it at
 /// 4,000 characters); a sub-agent call opens to its prompt and final
 /// result. Prompts still in the outbox show last, with the unsent glyph;
@@ -19,6 +20,7 @@ import 'package:todo_implementer/model/transcript.dart';
 import 'package:todo_implementer/sync/sessions_feed.dart';
 import 'package:todo_implementer/ui/board/glyphs.dart' show failureNote;
 import 'package:todo_implementer/ui/load_progress.dart';
+import 'package:todo_implementer/ui/sessions/reply_text.dart';
 import 'package:todo_implementer/ui/sessions/session_glyphs.dart';
 import 'package:todo_implementer/ui/shade.dart';
 
@@ -203,13 +205,15 @@ class _TranscriptViewState extends State<TranscriptView> {
         // His own words carry the picked card's line.
         selected: mine,
         padding: const EdgeInsets.all(AppSpacing.sm),
-        child: SelectableText(
-          text,
-          style: TextStyle(
-            fontSize: AppTextSize.caption,
-            color: muted ? context.tone(Tone.muted) : context.tone(Tone.text),
-          ),
-        ),
+        child: mine
+            ? SelectableText(
+                text,
+                style: TextStyle(
+                  fontSize: AppTextSize.caption,
+                  color: context.tone(muted ? Tone.muted : Tone.text),
+                ),
+              )
+            : ReplyText(text),
       );
 
   Widget _tool(TranscriptEntry e, String key) {

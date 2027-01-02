@@ -204,6 +204,10 @@ kuhy (2026-12-14): "I want ALL of the tasks to ALWAYS use the same format", the 
   - A task tile is a session tile: title, repo, the status glyph and the terminal glyph.
   - The task sheet is a session sheet: title, meta line, transcript (`TranscriptView`, relay kind `session_transcript`),
     message box with send, and the card's actions.
+  - The app draws the marks in Claude's text (`reply_text.dart`).
+    - It shows bold text, lists, code and links.
+    - It shows your text and the tool text as plain text.
+    - `Links.kt` starts the web browser of the phone for a link.
   - The sheet of a card that takes messages is slim: `DOCS-term-slim.md`.
   - A card with no session yet shows its note, and the model and priority pickers in place of the message box.
   - The full-screen detail page and its tabs, asks, part editor, spec answers and umbrella view are gone.

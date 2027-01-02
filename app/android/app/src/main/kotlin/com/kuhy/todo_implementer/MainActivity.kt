@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         share.connect(flutterEngine.dartExecutor.binaryMessenger)
         Still.connect(flutterEngine.dartExecutor.binaryMessenger)
+        Links.connect(this, flutterEngine.dartExecutor.binaryMessenger)
         widget = WidgetBoard.connect(applicationContext, flutterEngine.dartExecutor.binaryMessenger) {
             picked(intent, first = true)
         }
