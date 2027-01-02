@@ -243,14 +243,18 @@ class Ceiling:
         return pids, cpu
 
     def _ended(self, one: _Held) -> None:
-        """Log a build that held its slot for over the limit; one that would not have alone is an overload."""
+        """Log a build that held its slot for over the limit; one that other work slowed down is an overload."""
         meter = one.meter
         if self._company is not None:
             self._company.ended(one.ticket, meter)
         if meter.wall < heavybuild.LIMIT:
             return
         heavybuild.note(store.run_root(), one.ticket, one.repo, meter)
-        if one.repo is not None and not one.filed:
+        if one.repo is None or one.filed:
+            return
+        if heavybuild.own_fault(meter):
+            heavybuild.file(one.ticket, one.repo, meter.last, meter)
+        else:
             heavybuild.overload(one.ticket, one.repo, meter.last, meter)
 
     def _look(self, head: buildqueue.Ticket, base: Path) -> None:

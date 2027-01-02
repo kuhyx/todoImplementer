@@ -132,6 +132,7 @@ The board can miss more than `15 s` when the server starts.
 Then the code blames the build for that time.
 
 - The repo gets a bug if its build needs `60 s` with no other work.
+- It gets the bug too if other work cost less than `1 s`.
 - The `Detail` line shows the `CPU` time, the wait, and the `load`.
 - Else the board adds one count to its own `pc-overloaded` bug.
 - All repos share this bug, and it asks for less work on the PC.

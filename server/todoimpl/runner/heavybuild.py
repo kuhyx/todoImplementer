@@ -39,6 +39,7 @@ KIND = "perf.heavybuild"
 MESSAGE = "a build held a build slot for over 60 s ({what}); make it finish under 60 s"
 STEPS = frozenset({"run", "exec"})  # `uv run pytest`, `pnpm exec vitest`: the step is the next word
 CHILDREN = "children"
+OTHERS = 1.0  # s that other work must cost a build before the full PC is to blame
 LOG = "heavy-builds.jsonl"  # under the run root: one line per build that held a slot for over LIMIT s
 NOT_APP = re.compile(r"[^a-z0-9_-]+")
 
@@ -142,9 +143,18 @@ def overload(ticket: Ticket, repo: str, now: float, meter: Meter) -> None:
     _count(full.APP, full.BOARD, full.SIGNATURE, now, new)
 
 
+def own_fault(meter: Meter) -> bool:
+    """Say whether a build over LIMIT s is slow by itself, not through other work on the PC.
+
+    One of 60.1 s that needs 60.0 s with the PC to itself lost nothing to others: a PC with no other work would
+    not help it (kuhyx/tutor, 2027-01-02: 373 s of its own CPU time, load 5, and the PC got the blame).
+    """
+    return meter.alone >= LIMIT or meter.wall - meter.alone < OTHERS
+
+
 def note(root: Path, ticket: Ticket, repo: str | None, meter: Meter) -> None:
     """Write the line of a build that ended after more than LIMIT s to `<run root>/LOG`."""
-    verdict = "slow" if meter.alone >= LIMIT else "overload"
+    verdict = "slow" if own_fault(meter) else "overload"
     line = {
         "at": _iso(meter.last), "card": ticket.card, "repo": repo, "verdict": verdict,
         "wall_s": round(meter.wall, 1), "alone_s": round(meter.alone, 1), "cpu_s": round(meter.cpu, 1),

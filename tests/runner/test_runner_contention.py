@@ -61,6 +61,15 @@ def test_a_really_slow_build_is_filed_against_its_repo_with_its_numbers(pc: Pc, 
     assert (line["verdict"], line["alone_s"]) == ("slow", 90)
 
 
+def test_a_build_that_lost_nothing_to_other_work_is_never_an_overload(pc: Pc, tmp_path: Path) -> None:
+    pc.build(1, "dart test -r json", 60, 0.995)  # kuhyx/tutor, 2027-01-02: 60.0 of its 60.1 s were its own
+    (record,) = errors()
+    assert (record["app"], record["kind"], record["count"]) == ("demo", "perf.heavybuild", 1)
+    (line,) = lines(tmp_path)
+    assert line["verdict"] == "slow"
+    assert 59 < line["alone_s"] < 60
+
+
 def test_a_build_nobody_could_measure_is_filed_against_its_repo(pc: Pc, tmp_path: Path) -> None:
     pc.blind = True
     pc.build(1, "flutter build apk", 70, 0.2)
