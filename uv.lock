@@ -541,37 +541,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pillow"
-version = "13.1.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4a/ad/643c34dbd35d4a5e2b4959322b17e7d0f2764aeafc8d878a6b6fc8fc3dd2/pillow-13.1.0.tar.gz", hash = "sha256:ba101764ecbd9860f944a0ef1ae0641c253d657d2a6a7dec971a155dd745192f", size = 47361803, upload-time = "2027-01-02T09:49:29.43Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a1/de/6f8919ae3734d2ff516a7331cef3e27902cdc105bd3a575696ae20aa815f/pillow-13.1.0-cp315-cp315-android_24_arm64_v8a.whl", hash = "sha256:1cb667b8e1856e46e30880c3010ab56dedb7349341bd6e4915ccceb533f89273", size = 5434332, upload-time = "2027-01-02T09:48:45.673Z" },
-    { url = "https://files.pythonhosted.org/packages/16/c2/65b7f5751a30b9e05a4f8a7d6cc557c2be7190887212a175a307f6dd2255/pillow-13.1.0-cp315-cp315-android_24_x86_64.whl", hash = "sha256:db7637df1113435756e543aecd825aa2dfee752526b5234747ce5c552c8f115d", size = 4948358, upload-time = "2027-01-02T09:48:47.129Z" },
-    { url = "https://files.pythonhosted.org/packages/29/3b/3630ca2505171f910f9e34ecd31a298eabbdf23c20bbb756477e3e7d38fe/pillow-13.1.0-cp315-cp315-ios_13_0_arm64_iphoneos.whl", hash = "sha256:2f81d9b94520446d03297c69a4a9a93461d184dba99828c782678f7ba2d1c23f", size = 4230902, upload-time = "2027-01-02T09:48:48.69Z" },
-    { url = "https://files.pythonhosted.org/packages/69/9a/78fe0b69dd4ed3842c3a5b8962224f64c81f47ea1512234cb872a25ee3c3/pillow-13.1.0-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:706da8e09ddd89bde59214e6c4f5f6359dfe29ecf357cf64b122e78e2d028263", size = 4330812, upload-time = "2027-01-02T09:48:50.085Z" },
-    { url = "https://files.pythonhosted.org/packages/48/55/2d6cb8e3d53603bea95c036d8226a57cc54ecfd3275b2b91d1a83113f424/pillow-13.1.0-cp315-cp315-ios_13_0_x86_64_iphonesimulator.whl", hash = "sha256:83e38e4e044b32729fed9933982aae35f548584727514fb059e17e623e9b3c58", size = 3744030, upload-time = "2027-01-02T09:48:51.533Z" },
-    { url = "https://files.pythonhosted.org/packages/4e/b1/b7a21794db4588f1624e78f81d525bfb772cd6c28e3ed2cc56b9159c85d3/pillow-13.1.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:6ebee8b88a99544214c9b409a8824c06d539cd59417bb01d0f357b8c347c3f70", size = 5802052, upload-time = "2027-01-02T09:48:53.421Z" },
-    { url = "https://files.pythonhosted.org/packages/bb/c9/a688ecd30a605e89a874f7f4a93dd75f84d9db454b32ec105c0e88c93e75/pillow-13.1.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:598b1eacb7275bff89cce462341aec4639052acfc81879cc7fa5f57454448b1d", size = 5049840, upload-time = "2027-01-02T09:48:54.744Z" },
-    { url = "https://files.pythonhosted.org/packages/42/22/9d5694916b31eef3a616a61845c6f34e92f1be2c9a8286fb0cb10db7b675/pillow-13.1.0-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3eabcbcf844795b5d9fa4539595466f9e68dbf4830f348a13e602c427a1cef70", size = 6972458, upload-time = "2027-01-02T09:48:56.209Z" },
-    { url = "https://files.pythonhosted.org/packages/80/23/26399a980575d27d9cf37f6a8b70c62cdf50479cda531bc7e98071891b18/pillow-13.1.0-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a388090db0ab8661ab693a4b253c221195bf71817fcca6fad576e4bd367a8cfb", size = 7672351, upload-time = "2027-01-02T09:48:57.656Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/19/1fa81edd4232d17ed138dc211309670d86c6e1d99b08b3d306980677503e/pillow-13.1.0-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:4bd7980c3336e5f8e7cdbf7550cf63ab0d27f2cddb6438dd44822c5d8f068a81", size = 7076775, upload-time = "2027-01-02T09:48:59.215Z" },
-    { url = "https://files.pythonhosted.org/packages/33/03/57acbd83fe76145f11957c76ad9a47035ffd1b836a92056f8fe7f4e63a8f/pillow-13.1.0-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:4b614d45e1c59096e586df618450418e0071ba3ae659905f1e4a4f97f173480d", size = 7757483, upload-time = "2027-01-02T09:49:00.827Z" },
-    { url = "https://files.pythonhosted.org/packages/6f/8f/d088bd6766d9b81b56464e04312215bc81bf5ee8cab54b56f6204bf71046/pillow-13.1.0-cp315-cp315-win32.whl", hash = "sha256:3ac863e2a7b9e424856715000ea7823e780381ce7f2666710cc05d0e792175c0", size = 6687604, upload-time = "2027-01-02T09:49:02.333Z" },
-    { url = "https://files.pythonhosted.org/packages/3e/96/d82429122fafe2b1ccf55aefffe8e009ca544807c01e7c55b226247bdb6d/pillow-13.1.0-cp315-cp315-win_amd64.whl", hash = "sha256:11c977f3fd009bf90b83c90113bb68d4e9d280ded1154a702fa437c64bb417b7", size = 7515503, upload-time = "2027-01-02T09:49:03.834Z" },
-    { url = "https://files.pythonhosted.org/packages/4f/26/94dbfd9b980753dcc4322377ef6e132a7e210efa1e3485f057770b5eb64b/pillow-13.1.0-cp315-cp315-win_arm64.whl", hash = "sha256:c983a25ebcb89e1183425e9f58cfaaaeefd47a3dddfec63a0dd9eda4ab3cf274", size = 2782445, upload-time = "2027-01-02T09:49:05.363Z" },
-    { url = "https://files.pythonhosted.org/packages/fe/42/fcaad1a25d744af4d8ae7d2781fcb32daf6746973c413b0f6fb550a95400/pillow-13.1.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:ae36a27798a2339660bdd8d4be0737d998ab5093c9b97715f5784ab404336b6c", size = 5807578, upload-time = "2027-01-02T09:49:06.719Z" },
-    { url = "https://files.pythonhosted.org/packages/73/98/70e8d5a6064623c2b865c9155afea80bf5fec889a5a339d06756c5d3a9d2/pillow-13.1.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:2fbe453cb42b27fe3d51959f8dbfa50137df6449e5733b38ce0ba613fd63f74c", size = 5054712, upload-time = "2027-01-02T09:49:08.288Z" },
-    { url = "https://files.pythonhosted.org/packages/7c/49/aead18e565d8da9a05186e2ec112800e35e83d156f4cc1c1bb29601ec883/pillow-13.1.0-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:645f325deb2fd8f2de9be2b92da89f2df5132db251cee1a85bca1097bf866fb0", size = 7052460, upload-time = "2027-01-02T09:49:10.023Z" },
-    { url = "https://files.pythonhosted.org/packages/3f/ad/d489b70e0bfb7a7d14fa89af34a2f4c9b40360e474b8463f6ca35d2533c6/pillow-13.1.0-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:489ad19bfe90c95fc74899f8371e3dc1c780bcfaf7e7036588f4c638e81c7f59", size = 7746052, upload-time = "2027-01-02T09:49:11.572Z" },
-    { url = "https://files.pythonhosted.org/packages/41/58/6e240310cf03bdf38e43e5800e9fabbf887d0b77ecba8c3d2e315ae30158/pillow-13.1.0-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:4db1abdec630351c51a846f2cf7024926ffbcb83d11b2989279b9d31ccaad5c3", size = 7152627, upload-time = "2027-01-02T09:49:13.08Z" },
-    { url = "https://files.pythonhosted.org/packages/77/87/6021d93f97ea0e337b0df1df73763ce855309af4a6e5abe85e2748603dfb/pillow-13.1.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:c691a90dc751ef1abec03f5418b6289dd16ecaa56d6bd0a0ea70a10e93aa5101", size = 7830382, upload-time = "2027-01-02T09:49:14.637Z" },
-    { url = "https://files.pythonhosted.org/packages/1d/ae/8e9fa46d033c76d67711fab5967bfd6c814fe25db7d46c463d866a5c0be2/pillow-13.1.0-cp315-cp315t-win32.whl", hash = "sha256:bedb023bfc792ce8dd00ccf82bc868c180879fff78c4f0032b73ff21c53fdc16", size = 6691638, upload-time = "2027-01-02T09:49:16.218Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/97/da101502b6dbc94a9d36d7bf60adc90f4929529c209e57e66b1fb0718b24/pillow-13.1.0-cp315-cp315t-win_amd64.whl", hash = "sha256:6243d47fa844fc9f21dc4d2e686656e4d79183b3a2b33a0189b37597fc2d295b", size = 7513955, upload-time = "2027-01-02T09:49:17.981Z" },
-    { url = "https://files.pythonhosted.org/packages/94/70/80ccfa1df7e0e2cefdc042c412077313fd6c01516c1827590c8cc8fd635a/pillow-13.1.0-cp315-cp315t-win_arm64.whl", hash = "sha256:c8197596d9a507ed8dfc20f3926fa8c19198e0ceafeb252dca9261be97348f5d", size = 2785688, upload-time = "2027-01-02T09:49:19.408Z" },
-]
-
-[[package]]
 name = "platformdirs"
 version = "4.14.5"
 source = { registry = "https://pypi.org/simple" }
@@ -815,7 +784,6 @@ dependencies = [
     { name = "crdt-sync" },
     { name = "httpx" },
     { name = "msgspec" },
-    { name = "pillow" },
     { name = "rtdb-relay" },
 ]
 
@@ -836,7 +804,6 @@ requires-dist = [
     { name = "crdt-sync", git = "https://github.com/kuhyx/utils?subdirectory=crdt-sync&rev=crdt-sync-v0.11.1" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "msgspec", specifier = "==0.23.0" },
-    { name = "pillow", specifier = "==13.1.0" },
     { name = "rtdb-relay", git = "https://github.com/kuhyx/utils?subdirectory=rtdb_relay&rev=rtdb-relay-v0.3.6" },
 ]
 

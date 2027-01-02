@@ -55,11 +55,12 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
   throwaway `claude` only in `~/.cache/todoImplementer/test-sessions/<name>`: the board, the app and the notifications
   skip that folder. Never make a test note or card in his real todo app. Delete the test when its check is done.
 - Markdown: only `README.md`, `CLAUDE*.md`, `DOCS*.md`. Tasks live in the todo app, never in a TODO file.
-- Python 3.15.2 (newest stable, enforced by the freshness gate), uv, exact pins, newest stable. Runtime deps: stdlib,
-  plus `httpx`, `crdt-sync` and `rtdb_relay` for the relay worker (kuhy,
-  2026-11-16; `DOCS-native-app.md`), and `msgspec` (fast run-file JSON reads for `/api/board`, kuhy, 2026-12-04;
-  `server/todoimpl/fastjson.py`), and `pillow` (board turns' screenshots shrink to a 1,280 px long side in the trim
-  proxy, token round 2026-12-11; `server/todoimpl/runner/imgshrink.py`). UI: one Flutter app (`app/`) for the phone and the PC page; no second frontend.
+- The server runs on Python 3.15.2 and `uv`.
+  Each pin is exact and new.
+  The server needs four packages.
+  The phone uses `httpx`, `crdt-sync` and `rtdb_relay`.
+  The board reads its files with `msgspec`.
+  The folder `app/` has the one page for the phone and the PC.
 
 ## Boundaries
 
