@@ -1,7 +1,8 @@
 /// The temporary default (4789e9db-0): one model and effort for every card,
 /// automatic ones too, for the time he picks. The strip's button opens the
-/// sheet: a row of models, a row of effort levels (the default glyph leaves
-/// that half as usual), how long, then the check. Glyphs and his own picks
+/// sheet: a row of models, a row of effort levels (the chip with the default
+/// glyph leaves that half as usual and names what that is now: 21b9c44a-0),
+/// how long, then the check. Glyphs and his own picks
 /// only; the words are spoken and in the tooltips (textgate).
 library;
 
@@ -86,7 +87,13 @@ class _OverrideSheetState extends State<OverrideSheet> {
             _Row(
               glyph: Icons.smart_toy_outlined,
               spoken: 'Model of every task',
-              chips: _choices('model', on.models, _model, (id) => _model = id),
+              chips: _choices(
+                'model',
+                on.models,
+                on.usualModel,
+                _model,
+                (id) => _model = id,
+              ),
             ),
             _Row(
               glyph: Icons.speed,
@@ -94,6 +101,7 @@ class _OverrideSheetState extends State<OverrideSheet> {
               chips: _choices(
                 'effort',
                 on.efforts,
+                on.effortOn(_model), // a level belongs to its model
                 _effort,
                 (id) => _effort = id,
               ),
@@ -152,16 +160,24 @@ class _OverrideSheetState extends State<OverrideSheet> {
   List<Widget> _choices(
     String half,
     List<OverrideChoice> all,
+    String? usual,
     String picked,
     ValueChanged<String> pick,
   ) => [
     ChoiceChip(
       key: ValueKey('override-$half-$usualChoice'),
       tooltip: 'usual',
-      label: Icon(
-        Icons.auto_mode,
-        size: 18,
-        color: _chipInk(context, on: picked == usualChoice),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.xs,
+        children: [
+          if (usual != null) Text(usual),
+          Icon(
+            Icons.auto_mode,
+            size: 18,
+            color: _chipInk(context, on: picked == usualChoice),
+          ),
+        ],
       ),
       selected: picked == usualChoice,
       onSelected: (_) => setState(() => pick(usualChoice)),

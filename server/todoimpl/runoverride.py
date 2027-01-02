@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from todoimpl import atomic, effortpick, modelpick, runpush
 from todoimpl.credits import setting
+from todoimpl.term.effort import effort_of
 
 if TYPE_CHECKING:
     from todoimpl.board.state import RunState
@@ -97,12 +98,28 @@ def save(model: str, effort: str, hours: float | None, now: float) -> None:
     atomic.write_text(setting.settings_path(), json.dumps(data, indent=2) + "\n")
 
 
+def _usual() -> dict[str, str]:
+    """Return what a card runs on with no pick at all: his settings' model (left out when they name none) and effort."""
+    name = (runpush.his_model() or modelpick.DEFAULT).split("[")[0]  # his settings may say "opus[1m]"
+    if name == modelpick.DEFAULT:
+        return {"effort": _usual_effort(None)}
+    model = modelpick.resolve(name)
+    return {"model": modelpick.label_of(model), "effort": _usual_effort(model)}
+
+
+def _usual_effort(model: str | None) -> str:
+    """Return the level his settings give a session of `model`."""
+    level = effort_of(model)
+    return level if level in effortpick.LEVELS else effortpick.FALLBACK
+
+
 def view(now: float) -> dict[str, Any]:
-    """Return the board's `run_override`: what is on, and what he can pick."""
+    """Return the board's `run_override`: what is on, what usual means now, and what he can pick."""
     on = read(now)
     return {
         "model": on.model, "effort": on.effort, "until": on.until,
-        "models": [{"id": m.id, "label": m.label} for m in modelpick.models()],
+        "usual": _usual(),
+        "models": [{"id": m.id, "label": m.label, "effort": _usual_effort(m.id)} for m in modelpick.models()],
         "efforts": [{"id": level, "label": level} for level in effortpick.LEVELS],
     }  # fmt: skip
 

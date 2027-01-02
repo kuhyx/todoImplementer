@@ -11,6 +11,7 @@ from todoimpl import effortpick, modelpick, runoverride
 from todoimpl.board import board
 from todoimpl.board.card import build_card
 from todoimpl.board.state import RunState
+from todoimpl.term import effort
 
 FABLE, OPUS = modelpick.models()[0].id, "claude-opus-5-6"
 OFF = runoverride.OFF
@@ -66,3 +67,19 @@ def test_the_card_pickers_press_it_until_the_card_has_its_own() -> None:
     assert pressed(None) == [OPUS, "max"]
     assert pressed({"last_model": "sonnet"}) == [OPUS, "max"]
     assert pressed({modelpick.PIN: FABLE, effortpick.PIN: "low"}) == [FABLE, "low"]
+
+
+def test_the_sheet_is_told_what_usual_means() -> None:
+    path = effort.settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        assert runoverride.view(0.0)["usual"] == {"effort": effortpick.FALLBACK}  # no settings: no model to name
+        levels = {OPUS: {"effortLevel": "max"}}
+        path.write_text(json.dumps({"model": "opus[1m]", "effortLevel": "low", "modelSettings": levels}))
+        runoverride.save(FABLE, "high", None, 0.0)  # an override changes nothing about what usual is
+        shown = runoverride.view(0.0)
+        assert shown["usual"] == {"model": modelpick.label_of(OPUS), "effort": "max"}
+        assert {m["id"]: m["effort"] for m in shown["models"]}[FABLE] == "low"
+        validate("board", {**board.build_board([], {}, ctx(), "b"), "run_override": shown})
+    finally:
+        path.unlink(missing_ok=True)

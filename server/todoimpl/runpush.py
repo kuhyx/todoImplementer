@@ -62,7 +62,8 @@ def _family(model: str) -> int:
     return next((i for i, family in enumerate(modelfeed.FAMILIES) if family in name), len(modelfeed.FAMILIES))
 
 
-def _his_model() -> str | None:
+def his_model() -> str | None:
+    """Return the model his Claude Code settings give a session, None when they name none."""
     try:
         model = json.loads(usual.settings_path().read_text(encoding="utf-8")).get("model")
     except (OSError, ValueError, AttributeError):
@@ -76,7 +77,7 @@ def current(now: float) -> tuple[str | None, str | None, float] | None:
     if push is None or not push["from"] <= now < push["until"]:
         return None
     model, effort = modelpick.resolve(push["model"]), push["effort"]
-    his = _his_model()
+    his = his_model()
     bigger = his is not None and _family(his) < _family(model)
     level = usual.effort_of(modelpick.resolve(his.split("[")[0]) if bigger and his else model)
     higher = level in effortpick.LEVELS and effortpick.LEVELS.index(level) > effortpick.LEVELS.index(effort)

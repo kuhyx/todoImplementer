@@ -17,6 +17,13 @@ session was last given, `run-on.repl` marks a credit REPL session, whose usual m
 hands over to the plan takes what the card runs on then. One-shot calls (the classifier, the overseer's own Opus
 call) are untouched.
 
+## The sheet names the model of a card with no pick
+
+- The sheet shows the model that a card has with no pick.
+  The first chip of the row shows the name.
+  The board reads it from `~/.claude/settings.json`.
+  The board sends it as `usual`.
+
 ## The board can plan a push (`runpush.py`)
 
 - kuhy set this rule on 2026-12-24.

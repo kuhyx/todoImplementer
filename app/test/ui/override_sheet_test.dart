@@ -10,7 +10,7 @@ import '../support/fakes.dart';
 const _picks = {
   'models': [
     {'id': 'claude-fable-5-2', 'label': 'Fable 5.2'},
-    {'id': 'claude-opus-5-6', 'label': 'Opus 5.6'},
+    {'id': 'claude-opus-5-6', 'label': 'Opus 5.6', 'effort': 'max'},
   ],
   'efforts': [
     {'id': 'low', 'label': 'low'},
@@ -83,6 +83,26 @@ void main() {
     expect(find.byKey(const Key('override-apply')), findsNothing); // closed
     final call = callOf(relay.sent.single.$1, relay.sent.single.$2);
     expect(call?.target, '/api/settings/run-override');
+  });
+
+  testWidgets('the usual chips name what usual is; the level follows the '
+      'model', (tester) async {
+    await _pump(
+      tester,
+      now: {
+        'usual': {'model': 'Sonnet 5.6', 'effort': 'medium'},
+      },
+    );
+    await _tap(tester, 'override');
+    Finder on(String half, String text) => find.descendant(
+      of: find.byKey(ValueKey('override-$half-default')),
+      matching: find.text(text),
+    );
+    expect(on('model', 'Sonnet 5.6'), findsOneWidget);
+    expect(on('effort', 'medium'), findsOneWidget);
+    await _tap(tester, 'override-model-claude-opus-5-6');
+    expect(on('effort', 'max'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('no end leaves the hours out; the other half stays as usual', (
