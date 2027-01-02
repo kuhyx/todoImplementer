@@ -113,32 +113,53 @@ Future<Map<String, FileStamp>> findTranscripts(String root) async => {
     path: (size: mark.size, changed: changedOf(mark.nanos)),
 };
 
-/// The same with the nanoseconds.
-Future<Map<String, FileMark>> findMarks(String root) async {
-  if (!Directory(root).existsSync()) return const {};
+const int _mostFolders = 1000;
+
+Future<List<String>> _find(String root, List<String> arguments) async {
   final found = await Process.run(
     'find',
-    [
-      ...['-L', '.', '-mindepth', '2', '-maxdepth', '4'],
-      ...['-path', './*/*/*', '-type', 'd', '!', '-name', 'subagents'],
-      ...['-prune', '-o', '-type', 'f', '-name', '*.jsonl'],
-      ...['-printf', r'%s %T@ %P\0'],
-    ],
+    ['-L', ...arguments],
     workingDirectory: root,
     stdoutEncoding: const Utf8Codec(allowMalformed: true),
   );
+  return '${found.stdout}'.split('\x00')..removeLast();
+}
+
+/// The same with the nanoseconds.
+///
+/// Level by level: the `find` of a session's shell waits for a place and reads
+/// slowly when it goes through the whole folder, not when it looks at the top.
+Future<Map<String, FileMark>> findMarks(String root) async {
+  if (!Directory(root).existsSync()) return const {};
+  const print = ['-printf', r'%s %T@ %p\0'];
+  final top = await _find(root, [
+    ...['.', '-mindepth', '2', '-maxdepth', '2'],
+    ...['-type', 'f', '-name', '*.jsonl', ...print],
+    ...['-o', '-type', 'd', '-printf', r'%p\0'],
+  ]);
+  bool isFolder(String line) => line.startsWith('./');
+  final agents = [
+    for (final folder in top.where(isFolder))
+      if (Directory('$root/$folder/subagents').existsSync())
+        '$folder/subagents',
+  ];
+  final files = top.where((line) => !isFolder(line)).toList();
+  for (var at = 0; at < agents.length; at += _mostFolders) {
+    files.addAll(
+      await _find(root, [
+        ...agents.skip(at).take(_mostFolders),
+        ...['-mindepth', '1', '-maxdepth', '1', '-type', 'f'],
+        ...['-name', 'agent-*.jsonl', ...print],
+      ]),
+    );
+  }
   final out = <String, FileMark>{};
-  for (final line in '${found.stdout}'.split('\x00')) {
-    final parts = line.split(' ');
-    if (parts.length < 3) continue;
-    final path = parts.sublist(2).join(' ');
-    final steps = path.split('/');
-    final isAgent =
-        steps.length == 4 &&
-        steps[2] == 'subagents' &&
-        steps[3].startsWith('agent-');
-    if (steps.length != 2 && !isAgent) continue;
-    out['$root/$path'] = (size: int.parse(parts[0]), nanos: _nanosOf(parts[1]));
+  for (final line in files) {
+    final [size, changed, ...path] = line.split(' ');
+    out['$root/${path.join(' ').substring(2)}'] = (
+      size: int.parse(size),
+      nanos: _nanosOf(changed),
+    );
   }
   return out;
 }
