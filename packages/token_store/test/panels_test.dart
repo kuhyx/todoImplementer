@@ -7,15 +7,27 @@ import 'package:token_store/src/api/ab.dart';
 import 'package:token_store/src/api/anomalies.dart';
 import 'package:token_store/src/api/carry.dart';
 import 'package:token_store/src/api/context.dart';
+import 'package:token_store/src/api/context_growth.dart';
 import 'package:token_store/src/api/efficiency.dart';
+import 'package:token_store/src/api/errors.dart';
+import 'package:token_store/src/api/estimator.dart';
 import 'package:token_store/src/api/export.dart';
 import 'package:token_store/src/api/filters.dart';
+import 'package:token_store/src/api/hooks.dart';
+import 'package:token_store/src/api/latency.dart';
 import 'package:token_store/src/api/levers.dart';
 import 'package:token_store/src/api/model_group.dart';
+import 'package:token_store/src/api/output.dart';
 import 'package:token_store/src/api/overview.dart';
+import 'package:token_store/src/api/prefix.dart';
+import 'package:token_store/src/api/prompt_habits.dart';
+import 'package:token_store/src/api/prompts.dart';
 import 'package:token_store/src/api/session_stats.dart';
 import 'package:token_store/src/api/sessions.dart';
+import 'package:token_store/src/api/spend_more.dart';
+import 'package:token_store/src/api/subagents.dart';
 import 'package:token_store/src/api/token_classes.dart';
+import 'package:token_store/src/api/tools.dart';
 import 'package:token_store/src/files.dart';
 import 'package:token_store/src/prices.dart';
 import 'package:token_store/src/record.dart';
@@ -38,6 +50,18 @@ void main() {
   final book = PriceBook.load(priceFile);
   final source = readObject(priceFile)!['_source']! as String;
   final panels = <String, Json Function(Database db, Filters filters)>{
+    'context_growth': contextGrowth,
+    'errors': errors,
+    'estimator': estimator,
+    'hooks': (db, filters) => hooks(db, filters, '$root$home'),
+    'latency': latency,
+    'output': (db, filters) => output(db, filters, book),
+    'prefix': prefix,
+    'prompts': prompts,
+    'prompt_habits': (db, filters) => promptHabits(db, filters, home),
+    'spend_more': spendMore,
+    'subagents': (db, filters) => subagents(db, filters, '$root$home'),
+    'tools': tools,
     'ab': ab,
     'anomalies': anomalies,
     'carry': carry,
@@ -60,7 +84,20 @@ void main() {
     final (panel, query) = (one['panel']! as String, one['query']! as String);
     test('$panel $query', () {
       final filters = Filters.read(db, query, all['now']! as double);
-      expect(panels[panel]!(db, filters), one['out']);
+      expect(_plain(panels[panel]!(db, filters)), _plain(one['out']));
     });
   }
 }
+
+/// [value] with the means to 14 digits: Python takes them from fractions, so
+/// the last digit of a double can differ.
+Object? _plain(Object? value) => switch (value) {
+  final List<Object?> list => [for (final item in list) _plain(item)],
+  final Json row => {
+    for (final MapEntry(:key, value: found) in row.entries)
+      key: key == 'mean_usd' && found is num
+          ? found.toDouble().toStringAsPrecision(14)
+          : _plain(found),
+  },
+  _ => value,
+};

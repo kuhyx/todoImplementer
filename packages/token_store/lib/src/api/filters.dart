@@ -86,6 +86,10 @@ class Filters {
     ...[_scopes[scope], _scopes[scope]],
   ];
 
+  /// The same dates and folder, with every model and every session.
+  Filters get unscoped =>
+      Filters(since: since, until: until, cwd: cwd, query: query);
+
   /// The values of the clause that the panels share.
   List<Object?> get values => [since, until, ...rest];
 

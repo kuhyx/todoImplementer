@@ -110,7 +110,8 @@ List<Json> _expensive(Database db, Filters filters, double over) {
   ];
 }
 
-List<Json> _loops(Database db, Filters filters) => sortedBy(
+/// The same call made again and again in a session, the dearest first.
+List<Json> loopsIn(Database db, Filters filters) => sortedBy(
   [
     for (final row in db.select(
       'SELECT key, MIN(name) AS name, MIN(target) AS target,'
@@ -183,7 +184,7 @@ Json anomalies(Database db, Filters filters) {
   final over = named == null || !named.isFinite ? _over : max<double>(0, named);
   final spikes = _spikes(db, filters);
   final expensive = _expensive(db, filters, over);
-  final loops = _loops(db, filters);
+  final loops = loopsIn(db, filters);
   final categories = _categories(db, filters);
   return {
     'caption': kAnomaliesTokens,
