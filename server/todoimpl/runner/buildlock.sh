@@ -179,7 +179,7 @@ one_compile() {
 # each file on its own and gets its temp folder in RAM (ram_tmp).
 tune() {
 	local -a words=("$@") extra=()
-	local at=0 i wide=0
+	local at=0 i wide=0 files=0
 	ARGS=("$@")
 	quiet "$@"
 	web_width "$@"
@@ -191,6 +191,7 @@ tune() {
 	test_browser "${words[@]:at+1}"
 	for ((i = at + 1; i < ${#words[@]}; i++)); do
 		[[ "${words[i]}" == -j* || "${words[i]}" == --concurrency* ]] && wide=1
+		[[ "${words[i]}" == *.dart ]] && files=$((files + 1))
 	done
 	((wide)) || extra+=("--concurrency=$TEST_JOBS")
 	local -a parts=(@PARTS@) # filled in by buildlock.py: the Dart program, or flutter_parts.py
@@ -201,7 +202,8 @@ tune() {
 	elif [[ " ${words[*]:at+1} " == *" --coverage"* ]] && grep -qsxE '# buildlock: (one-bundle-coverage|coverage-parts)' dart_test.yaml; then
 		PARTS=("${parts[@]}") # the faster mode cannot measure coverage: one generated test file does (2637d18d)
 	fi
-	[[ " ${extra[*]} " == *" --experimental-faster-testing "* ]] || ram_tmp
+	[[ " ${extra[*]} " == *" --experimental-faster-testing "* ]] || ram_tmp "$files" "$wide"
+	[[ -z "$RAM_JOBS" ]] || extra[0]="--concurrency=$RAM_JOBS" # only without a width of the caller's own
 	ARGS=("${words[@]:0:at+1}" "${extra[@]}" "${words[@]:at+1}")
 }
 

@@ -109,10 +109,31 @@
 - The run takes `0.5 GB` of RAM for this.
 - The run needs `6 GB` of free RAM for this.
 - With less, it keeps its files on the disk.
-- `capped.sh` keeps them on the disk too.
+- `capped.sh` gives a run `2 GB`, and the folder takes part of it.
+- Such runs wrote `1.1 TB` in one day, and the disk got hot.
+- Now `capped.sh` runs use the folder in RAM too.
+- A run of one test file needs `1.9 GB` free there.
+- A run of more files then does `2` at a time, not `4`.
+- `34` files wrote `530 MB` this way, not `5.3 GB`.
+- The run took the same time.
+- A run with less RAM keeps its files on the disk.
 - The mode with one build for all files does not need this.
 - The lock drops the folder when the run ends.
 - `disktmp.py` drops the folder of a killed run.
+
+## A hot disk gets less work
+
+- A hot disk takes more time for its work.
+- A write took `4 ms` at `68 °C` and `104 ms` at `72 °C`.
+- `57` builds lost too much time to the disk.
+- `42` of these builds used a hot disk.
+- `diskshare.py` reads the heat of the disk.
+- It calls the disk hot at `70 °C`.
+- It calls the disk cool below `69 °C`.
+- A hot disk gives a card with no build `100 MB` each second.
+- `company.py` runs one build at a time on a hot disk with much work.
+- The queue can always run one build.
+- The board puts no limit on writes, since a limit can stop all programs.
 
 ## `sdk.sh` sends an SDK's own `flutter` to the queue
 

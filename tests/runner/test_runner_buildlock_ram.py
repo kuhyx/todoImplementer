@@ -17,7 +17,7 @@ from todoimpl.runner import buildlock
 # Says which TMPDIR it got and whether that is a dir, and leaves a file there as a killed compiler would.
 FAKE = (
     '#!/bin/bash\n[[ -d "$TMPDIR" ]] && echo x > "$TMPDIR/left.dill"\n'
-    'echo "$TMPDIR" > "$PROBE_LOG"\nexit "${FAKE_CODE:-0}"\n'
+    'echo "$TMPDIR" > "$PROBE_LOG"\necho "$*" > "$PROBE_LOG.args"\nexit "${FAKE_CODE:-0}"\n'
 )
 
 
@@ -33,6 +33,9 @@ def ram(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("TMPDIR", str(tmp_path / "disk"))
     monkeypatch.setenv("PROBE_LOG", str(tmp_path / "log"))
     monkeypatch.setenv("PATH", f"{shims}:{tmp_path / 'fakebin'}:{os.environ['PATH']}")
+    monkeypatch.setenv("TODOIMPL_BUILD_CGROUP_ROOT", str(tmp_path / "fs"))
+    monkeypatch.setenv("TODOIMPL_BUILD_CGROUP_FILE", str(tmp_path / "group"))
+    (tmp_path / "group").write_text("0::/user.slice/a.scope\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path / "package")
     return tmp_path / "ram"
 
@@ -43,7 +46,6 @@ def _tmpdir(ram: Path, *argv: str, code: int = 0) -> Path:
     return Path((ram.parent / "log").read_text(encoding="utf-8").strip())
 
 
-@pytest.mark.skipif("/capped-" in Path("/proc/self/cgroup").read_text(), reason="a capped scope keeps the disk")
 @pytest.mark.parametrize(
     "argv",
     [
@@ -56,7 +58,6 @@ def test_a_plain_test_run_gets_a_folder_in_ram(ram: Path, argv: tuple[str, ...])
     assert _tmpdir(ram, *argv).parent == ram
 
 
-@pytest.mark.skipif("/capped-" in Path("/proc/self/cgroup").read_text(), reason="a capped scope keeps the disk")
 @pytest.mark.skipif("/gatecap.slice/" in Path("/proc/self/cgroup").read_text(), reason="the hook runs the tool itself")
 @pytest.mark.parametrize("code", [0, 3])
 def test_the_folder_goes_with_the_run_and_the_exit_code_stays(
@@ -85,3 +86,58 @@ def test_a_run_keeps_the_disk_when_ram_will_not_do(ram: Path, monkeypatch: pytes
     else:
         monkeypatch.setenv("TODOIMPL_BUILD_RAM", "")
     assert _tmpdir(ram, "flutter", "test") == ram.parent / "disk"
+
+
+SCOPE = "capped.slice/capped-5e55.slice/capped-7-1.scope"  # as capped.sh names them
+
+
+def _capped(ram: Path, scope: tuple[int, int] = (2048, 20), session: tuple[int, int] = (2048, 20)) -> None:
+    """Put the run in a capped.sh scope: (the cap, what is used that cannot be dropped) in MB, of it and its slice."""
+    (ram.parent / "group").write_text(f"0::/{SCOPE}\n", encoding="utf-8")
+    group = ram.parent / "fs" / SCOPE
+    group.mkdir(parents=True)
+    for folder, (cap, used) in ((group, scope), (group.parent, session)):
+        (folder / "memory.max").write_text(f"{cap << 20}\n", encoding="utf-8")
+        stat = f"anon {used // 2 << 20}\nfile {cap << 20}\nshmem {(used - used // 2) << 20}\n"  # files count as free
+        (folder / "memory.stat").write_text(stat, encoding="utf-8")
+
+
+def _args(ram: Path) -> str:
+    return (ram.parent / "log.args").read_text(encoding="utf-8").strip()
+
+
+def test_one_file_in_a_capped_scope_goes_to_ram(ram: Path) -> None:
+    _capped(ram)
+    assert _tmpdir(ram, "flutter", "test", "test/a_test.dart").parent == ram
+    assert _args(ram) == "test --concurrency=4 test/a_test.dart"
+
+
+def test_many_files_in_a_capped_scope_go_to_ram_two_at_a_time(ram: Path) -> None:
+    _capped(ram)
+    assert _tmpdir(ram, "flutter", "test").parent == ram
+    assert _args(ram) == "test --concurrency=2"
+
+
+def test_a_scope_with_more_room_keeps_the_width(ram: Path) -> None:
+    _capped(ram, (4096, 20), (4096, 20))
+    assert _tmpdir(ram, "flutter", "test").parent == ram
+    assert _args(ram) == "test --concurrency=4"
+
+
+def test_a_width_of_the_callers_own_stays_and_keeps_the_disk(ram: Path) -> None:
+    _capped(ram)
+    assert _tmpdir(ram, "flutter", "test", "--concurrency=6") == ram.parent / "disk"
+    assert _args(ram) == "test --concurrency=6"
+
+
+@pytest.mark.parametrize("full", ["scope", "session"])
+def test_a_capped_run_with_little_room_keeps_the_disk(ram: Path, full: str) -> None:
+    """A run over the cap is killed, so another run of the same session counts too."""
+    _capped(ram, **{full: (2048, 400)})
+    assert _tmpdir(ram, "flutter", "test", "test/a_test.dart") == ram.parent / "disk"
+    assert _args(ram) == "test --concurrency=4 test/a_test.dart"
+
+
+def test_a_capped_run_keeps_the_disk_when_nobody_says_its_cap(ram: Path) -> None:
+    (ram.parent / "group").write_text(f"0::/{SCOPE}\n", encoding="utf-8")
+    assert _tmpdir(ram, "flutter", "test", "test/a_test.dart") == ram.parent / "disk"

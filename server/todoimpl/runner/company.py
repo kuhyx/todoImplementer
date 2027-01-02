@@ -15,7 +15,9 @@ that are known to be short pair up (`GAME_STEPS`).
 Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
 compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as
 many as its free cores can feed (threads of one core share it: 24 threads are 12 cores). A full disk holds
-one: the SSD slows itself down when it is hot, and each read then takes ten times as long.
+one: the SSD slows itself down when it is hot, and each read then takes ten times as long. That is too late for the
+builds that run by then, so a hot SSD (`diskshare.Heat`) that is busy half of the time holds one too: 30 of 57 builds
+that waited for the disk past 60 s started on such a one (2026-12-27 to 2027-01-02).
 
 A deploy restarts the board. On 2027-01-02 that took longer than the 12 s its file was good for, and two builds went in
 beside a third: one of 59 s took 126. So the file is good for `FRESH`, longer than a restart takes, and a new server
@@ -41,7 +43,7 @@ from todoimpl import atomic
 
 from . import buildroom, heavybuild
 from .buildticket import WIDE
-from .diskshare import BLOCK, disk_of
+from .diskshare import BLOCK, Heat, disk_of
 from .files import read_json
 from .halves import NEED, allowed, cpu_list
 
@@ -68,6 +70,7 @@ FRESH = 60  # s the file is good for: a restart of the board, and some looks of 
 WINDOW = 15.0  # s the use of the PC is averaged over
 LEAST = 6.0  # s of it at least, before it says anything
 BUSY, SLOW = 0.9, 1.0  # share of the time, ms per request: from here the disk is full (cool: 0.2 to 0.6 ms)
+HALF = 0.5  # share of the time: a hot disk that is busy for so long is full
 FILE = re.compile(r"[/\\]|\.\w+$")
 
 
@@ -130,6 +133,7 @@ class Use:
         """`disk`: the `major:minor` of the disk the builds use; `most`: what to say until we looked long enough."""
         self._most = most
         self._stat = None if disk is None else BLOCK / disk / "stat"
+        self._heat = Heat(disk)
         self._builds: dict[Hashable, float] = {}
         self._own = 0.0  # CPU s all builds used while we looked
         self._seen: deque[tuple[float, ...]] = deque()
@@ -145,8 +149,10 @@ class Use:
         while now - self._seen[0][0] > WINDOW:
             self._seen.popleft()
         span, used, asked, waited, busy = (b - a for a, b in zip(self._seen[0], self._seen[-1], strict=True))
+        hot = self._heat.hot()
         if span >= LEAST:
-            full = busy >= BUSY * span * 1000 and waited >= SLOW * asked
+            share = busy / (span * 1000)
+            full = (share >= BUSY and waited >= SLOW * asked) or (hot and share >= HALF)
             self._most = 1 if full else min(MANY, max(1, round((cores() - used / span) / NEED)))
         return self._most
 

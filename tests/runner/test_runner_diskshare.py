@@ -203,3 +203,48 @@ def test_systemd_sets_the_same_limit_after_its_next_start() -> None:
     lines = DROPIN.read_text().splitlines()
     assert f"IOReadBandwidthMax=/ {diskshare.LIMIT // 1_000_000}M" in lines
     assert f"IOReadIOPSMax=/ {diskshare.READS}" in lines
+
+
+def _drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return the temperature file of an NVMe drive; the disk's entry is a link to the disk below the drive."""
+    drive, block = tmp_path / "nvme0", tmp_path / "block"
+    (drive / "nvme0n1").mkdir(parents=True)
+    (drive / "hwmon0").mkdir()
+    block.mkdir()
+    (block / "259:0").symlink_to(drive / "nvme0n1")
+    monkeypatch.setattr(diskshare, "BLOCK", block)
+    return drive / "hwmon0" / "temp1_input"
+
+
+def test_a_disk_is_hot_until_it_has_cooled_down(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sensor = _drive(tmp_path, monkeypatch)
+    sensor.write_text("69850\n")
+    heat = diskshare.Heat("259:0")
+    said = [heat.hot()]
+    for degrees in (70, 69, 68, 69):
+        sensor.write_text(f"{degrees * 1000}\n")
+        said.append(heat.hot())
+    assert said == [False, True, True, False, False]
+    sensor.write_text("90000\n")
+    assert heat.hot()
+    sensor.unlink()
+    assert not heat.hot()
+
+
+def test_a_disk_without_a_sensor_is_never_hot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _drive(tmp_path, monkeypatch)
+    assert not diskshare.Heat("259:0").hot()
+    assert not diskshare.Heat(None).hot()
+
+
+def test_while_the_disk_is_hot_a_card_without_a_build_reads_less(
+    share: diskshare.DiskShare, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sensor = _drive(tmp_path, monkeypatch)
+    sensor.write_text("72000\n")
+    hot = diskshare.DiskShare(tmp_path, share.folder)
+    hot.look([7])
+    assert (_limit(hot, "a.scope"), _limit(hot, "b.scope")) == (FREE, f"259:0 {diskshare.COOLING}\n")
+    sensor.write_text("60000\n")
+    hot.look([7])
+    assert (_limit(hot, "a.scope"), _limit(hot, "b.scope")) == (FREE, CAP)

@@ -25,6 +25,10 @@ under its cap, and only what is missing. Until 2026-12-30 each went down to `KEE
 hours, with 4 to 7 GB of memory free. That took the tools' own files too (Gradle, Flutter, Python), so each
 build read them from the disk again: 1 % of Gradle's was left 4 minutes after a build, and the last call of a
 release took 72 to 140 s, not 14 to 30.
+An SSD that gets too hot slows itself down: on this PC, at the same 45 MB/s, a write took 1 to 4 ms up to 68 degrees, 10 at
+70 and 104 at 72 (three days to 2027-01-02). 42 of 57 builds that waited for the disk past 60 s ran while it was at 70 or
+more, and busy. So from `HOT` on, a card without a build reads at most `COOLING`, until the SSD is under `COOL` again.
+
 A file that a program has mapped is in use and stays: a language model of 3.3 GB was dropped every 2 s and read
 from the disk again as often, for as long as its server ran.
 """
@@ -44,6 +48,8 @@ MANAGER = "/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service"
 LIMIT = 400_000_000  # bytes per second
 READS = 10_000  # reads per second
 CAPPED, FREE = f"rbps={LIMIT} riops={READS}", "rbps=max riops=max"
+COOLING = "rbps=100000000 riops=2500"  # a card without a build, while the disk is hot
+HOT, COOL = 70.0, 69.0  # degrees C: hot from here on, and until it is under this (with nothing to do it has 67 to 69)
 SEARCHES = "rbps=50000000 riops=2000"  # all wide searches together (`search`)
 WEIGHT = "1"  # of 1 to 1000; a card has 100
 KEEP = 1 << 30  # bytes of files a group without a build keeps in memory at least
@@ -65,6 +71,27 @@ def disk_of(path: Path) -> str | None:
     return (folder / "dev").read_text(encoding="utf-8").strip()
 
 
+class Heat:
+    """Says whether the disk is so hot that it slows itself down; never for a disk that names no temperature."""
+
+    def __init__(self, disk: str | None) -> None:
+        """`disk`: its `major:minor`."""
+        above = None if disk is None else (BLOCK / disk).resolve().parent  # the NVMe drive, above its one disk
+        self._sensor = None if above is None else next(iter(sorted(above.glob("hwmon*/temp1_input"))), None)
+        self._hot = False
+
+    def hot(self) -> bool:
+        """Read the sensor: hot from `HOT` on, until it is under `COOL`."""
+        if self._sensor is None:
+            return False
+        try:
+            degrees = int(self._sensor.read_text(encoding="utf-8")) / 1000
+        except OSError, ValueError:
+            degrees = 0.0  # the drive does not answer: no reason to hold anything back
+        self._hot = degrees >= (COOL if self._hot else HOT)
+        return self._hot
+
+
 class DiskShare:
     """Keeps the read limits up to date; it only writes what changed."""
 
@@ -72,6 +99,7 @@ class DiskShare:
         """`root`: a path on the disk the builds use; `folder`: the group of the board's slice."""
         self.folder = folder or Path(MANAGER.format(uid=os.getuid())) / SLICE
         self.disk = disk_of(root)
+        self._heat = Heat(self.disk)
         self._set: dict[str, str] = {}  # group -> the limit it has
         self._walks = Walks(self.folder)
 
@@ -84,8 +112,9 @@ class DiskShare:
         free = {group_of(pid) for pid in pids} - {GROUP, BEHIND, SEARCH}
         found = {path.name for path in self.folder.iterdir() if path.is_dir()}
         self._set = {name: limit for name, limit in self._set.items() if name in found}
+        capped = COOLING if self._heat.hot() else CAPPED
         for name in found:
-            limit = SEARCHES if name == SEARCH else FREE if name in free else CAPPED
+            limit = SEARCHES if name == SEARCH else FREE if name in free else capped
             if self._set.get(name) == limit:
                 continue
             try:

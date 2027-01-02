@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from test_runner_buildroom import QUEUE_SH, _build, _pin, _ticket, base, env
-from todoimpl.runner import buildqueue, buildroom, company, contention, heavybuild, holdceiling
+from todoimpl.runner import buildqueue, buildroom, company, contention, diskshare, heavybuild, holdceiling
 
 __all__ = ["base", "env"]  # the fixtures
 
@@ -88,6 +88,22 @@ def test_a_full_disk_holds_one_build(pc: Path, disk: tuple[int, int, int], most:
     use = company.Use("disk")
     use.look(100, {})
     _pc(pc, 0, disk)
+    assert use.look(110, {}) == most
+
+
+@pytest.mark.parametrize(
+    ("degrees", "busy", "most"),
+    [(71, 6000, 1), (71, 4000, 3), (68, 6000, 3)],  # busy for 6 of 10 s: full once it is hot, before it gets slow
+)
+def test_a_hot_disk_that_is_busy_holds_one_build(
+    pc: Path, monkeypatch: pytest.MonkeyPatch, degrees: int, busy: int, most: int
+) -> None:
+    (pc / "hwmon0").mkdir()
+    (pc / "hwmon0" / "temp1_input").write_text(f"{degrees * 1000}\n")
+    monkeypatch.setattr(diskshare, "BLOCK", pc)
+    use = company.Use("disk")
+    use.look(100, {})
+    _pc(pc, 0, (100_000, 20_000, busy))
     assert use.look(110, {}) == most
 
 
