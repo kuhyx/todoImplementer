@@ -189,6 +189,7 @@
 - The board never moves `claude` or your own apps.
 - A moved command can start a build.
 - The board puts that build back in its old group.
+- The board makes a new group if the old one is gone.
 - The board does the same for the commands of a card.
 - One card left `36` loops with no end on 2026-12-29.
 - They took `18` of the `24` threads for `11` minutes.

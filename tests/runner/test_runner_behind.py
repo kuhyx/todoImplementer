@@ -126,6 +126,18 @@ def test_a_build_that_starts_below_a_moved_command_goes_home(pc: Pc) -> None:
     assert pc.home == [(pc.scope, 31)]
 
 
+def test_a_build_whose_home_a_restart_forgot_still_leaves_the_idle_class(card: Card) -> None:
+    """A script behind the builds ran its test runs there after a deploy: 62 s for 43 s of work (2027-01-02)."""
+    (card.manager / behind.CARDS).mkdir()
+    for pid, parent in ((40, 2), (41, 40), (42, 41)):  # the script outlived its session; 41 is its build
+        card.add(pid, parent, "sh", behind.CARDS)
+    card.look(41, 42)
+    builds = card.manager / behind.BUILDS
+    assert sorted(card.home) == [(builds, 41), (builds, 42)]
+    assert builds.is_dir()
+    assert not (builds / "cpu.idle").exists()
+
+
 BROWSER, PAGE = 50, 51
 
 

@@ -148,7 +148,7 @@ def test_a_build_near_the_limit_gets_no_company(tmp_path: Path, monkeypatch: pyt
 
 @pytest.mark.usefixtures("pc")
 def test_beside_a_game_only_known_short_builds_pair_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """On the six cores a game leaves, a first run of 52 s took 61 beside another build (2027-01-02)."""
+    """On the six cores a game leaves, two test runs each took 14 and 20 % longer as a pair (2027-01-02)."""
     monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: "kuhyx/x")
     monkeypatch.setattr(buildroom, "PROC", tmp_path)
     monkeypatch.setattr(company, "allowed", lambda: frozenset({*range(6, 12), *range(18, 24)}))

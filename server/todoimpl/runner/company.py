@@ -8,8 +8,9 @@ ran so far counts like a past run: nobody had timed kartka's coverage run, and a
 still let in beside it and took 69 (2027-01-01). Once it runs for longer than any company allows, its own use of the
 CPUs decides: one that only waits (an app driven by a program, 0.3 CPUs for 6 min) kept 16 builds in the queue.
 
-While a game has half the cores the builds share the other six, and a pair there costs each 15 to 30 %, not 5: a first
-run of 52 s took 61 beside another (2027-01-02). So then only builds that are known to be short pair up (`GAME_STEPS`).
+While a game has half the cores the builds share the other six, and a pair there costs each more than 5 %: two test
+runs of cs2-coach took 14 and 20 % longer (2027-01-02), and with a busy disk pairs took up to 60 %. So then only builds
+that are known to be short pair up (`GAME_STEPS`).
 
 Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
 compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as

@@ -20,6 +20,10 @@ each of those loops had half a CPU. Of these only what computes goes: an `adb` s
 serves all. What a command of a session in a terminal left running counts the same way, known by `OF_CLAUDE`: on
 2027-01-02 a script started with `&` ran 48 game simulations beside the builds at full weight. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
 
+A build goes back to the group its command came from. Only this process knows that, and a deploy restarts it: on
+2027-01-02 a script that had gone behind started all its test runs there, on two cores of the idle class, and after
+each restart they stayed: 62 s for 43 s of work. So a build whose group nobody knows, or is gone, goes to `BUILDS`.
+
 The idle class is for the CPU alone. Until 2027-01-02 `GROUP` had five times the disk weight of all builds together,
 and a test run in it that wrote 165 MB/s went before them, so both groups get `LAST` too.
 
@@ -48,6 +52,7 @@ PROC = Path("/proc")
 TERMINALS = "app.slice"
 GROUP = "todoimplbehind.slice"  # `halves` finds it by its end and its `cpu.idle`
 CARDS = f"{SLICE}/{BEHIND}"
+BUILDS = f"{SLICE}/todoimpl-builds"  # of level weight, for a held build that has no group to go back to
 SCOPES = "tmux-spawn-*.scope"  # the terminals of the cards
 MOST = "800000 100000"  # `cpu.max` of `CARDS`: 8 CPUs, as `deploy/todoimpl-side.slice` has
 LAST = "1"  # `io.weight`, the kernel's lowest; a new group has 100, and the board's slice with every build in it 20
@@ -131,8 +136,9 @@ class Behind:
         self._homes = {pid: home for pid, home in self._homes.items() if pid in moved}
         for pid, group in moved.items():
             back = pid in builds or (group == CARDS and _emulator(pid))
-            if back and (home := self._home(pid)) is not None:
-                self._move([pid], home)
+            if back:
+                home = self._home(pid)
+                self._move([pid], home if home and home.is_dir() else self._manager / BUILDS)
         for browser, pids in (self._strays() if moved else {}).items():
             line = [browser, *_above(browser)]
             if (group := next((moved[pid] for pid in line if pid in moved), None)) and not set(line) & set(builds):
@@ -215,6 +221,8 @@ class Behind:
             if group.name in {GROUP, BEHIND}:
                 group.mkdir(exist_ok=True)
                 (group / "cpu.idle").write_text("1", encoding="utf-8")
+            elif group == self._manager / BUILDS:
+                group.mkdir(exist_ok=True)
             if group.name == BEHIND:
                 (group / "cpu.max").write_text(MOST, encoding="utf-8")
         except OSError:  # no such class here: then nothing goes there
