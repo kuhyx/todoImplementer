@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:python_compat/python_compat.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
+import 'package:token_store/src/api/ab.dart';
+import 'package:token_store/src/api/efficiency.dart';
 import 'package:token_store/src/api/filters.dart';
+import 'package:token_store/src/api/levers.dart';
 import 'package:token_store/src/api/model_group.dart';
 import 'package:token_store/src/api/overview.dart';
 import 'package:token_store/src/record.dart';
@@ -17,7 +20,12 @@ void main() {
     return;
   }
   final home = Platform.environment['HOME']!;
+  // The folder that stands for / in both versions.
+  final root = Platform.environment['TODOIMPL_ROOT'] ?? '';
   final panels = <String, Json Function(Database db, Filters filters)>{
+    'ab': ab,
+    'efficiency': (db, filters) => efficiency(db, filters, '$root$home'),
+    'levers': (db, filters) => levers(db, filters, home),
     'overview': (db, filters) => overview(db, filters, home),
   };
   final all = pythonJsonDecode(File(path).readAsStringSync())! as Json;
