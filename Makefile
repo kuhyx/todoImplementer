@@ -7,7 +7,7 @@ CAP ?= $(HOME)/.claude/scripts/capped.sh
 UV := $(CAP) uv run --frozen
 MESSAGE ?=
 
-.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish web-test-part test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-test apk relay-calls
+.PHONY: fast fast-steps fast-tests fast-chunks fast-chunk fast-finish web-test-part test-dir-chunks test-dir-chunk lines private md regressions lint types test test-shard test-cov cov-clean web web-build web-test packages apk relay-calls
 
 # The tree's key is taken before the steps run and stored once they pass; pre-commit skips the gate for a
 # tree that already passed (scripts/fast_stamp.py, T2410). A suite that already passed on this tree (the board's
@@ -146,6 +146,10 @@ test-%:
 web:
 	@$(MAKE) --no-print-directory web-build
 	@$(MAKE) --no-print-directory web-test
+
+# The Dart packages that take over from the Python server, one after the other.
+packages:
+	@for d in packages/*/; do (cd "$$d" && $(APPCAP) dart test) || exit 1; done
 
 web-build:
 	@$(KEY); $(SKIP) || PAGE_CAP="$(APPCAP)" scripts/build_page.sh; $(MARK)

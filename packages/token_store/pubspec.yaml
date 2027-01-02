@@ -1,0 +1,29 @@
+name: token_store
+description: >-
+  What Claude Code spent, kept in SQLite: reads the transcripts, prices each
+  call and fills the store that the board shows. The Python twin is in
+  ../../server/todoimpl/tokens and writes the same rows.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  args: 2.7.0
+  crypto: 3.0.8
+  python_compat:
+    git:
+      url: https://github.com/kuhyx/utils.git
+      path: python_compat_dart
+      ref: python_compat_dart-v0.1.3
+  sqlite3: 3.9.6
+
+dev_dependencies:
+  test: 1.34.0
+  very_good_analysis: ^11.1.0
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
