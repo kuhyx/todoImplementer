@@ -196,7 +196,7 @@ class _UsageWeekState extends State<UsageWeek> {
           key: const Key('usage-week-before'),
           tooltip: 'earlier',
           onPressed: !_whole && _back < _most ? () => _step(1) : null,
-          icon: Icon(Icons.chevron_left),
+          icon: const Icon(Icons.chevron_left),
         ),
         Flexible(
           child: FittedBox(

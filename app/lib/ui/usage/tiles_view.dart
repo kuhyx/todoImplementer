@@ -126,10 +126,10 @@ class _Tile extends StatelessWidget {
   }
 }
 
-AppPillTone _tone(Level level) => switch (level) {
-  Level.green => AppPillTone.success,
-  Level.grey => AppPillTone.neutral,
-  Level.red => AppPillTone.danger,
+AppTone _tone(Level level) => switch (level) {
+  Level.green => AppTone.success,
+  Level.grey => AppTone.neutral,
+  Level.red => AppTone.danger,
 };
 
 /// Height of a banner.
@@ -166,7 +166,12 @@ class BannerView extends StatelessWidget {
           excludeSemantics: true,
           child: Row(
             children: [
-              AppPill.icon(icon, label: word, tone: _tone(block.level)),
+              Icon(
+                icon,
+                color: _tone(block.level)
+                    .iconColor(Theme.of(context).colorScheme),
+                semanticLabel: word,
+              ),
               const Spacer(),
               if (block.text.isNotEmpty) const Icon(Icons.expand_more),
             ],

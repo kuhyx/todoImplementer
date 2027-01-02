@@ -121,7 +121,7 @@ class _PageFrameState extends State<PageFrame> {
               : Center(
                   child: Icon(
                     Icons.cloud_off,
-                    key: Key('server-offline'),
+                    key: const Key('server-offline'),
                     color: context.tone(Tone.danger),
                     semanticLabel: 'server not answering',
                   ),

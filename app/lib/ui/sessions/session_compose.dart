@@ -20,10 +20,14 @@ import 'package:todo_implementer/ui/shade.dart';
 Widget modelChip(String model) => Semantics(
   label: '${spoken['model']}: ${modelLabel(model)}',
   excludeSemantics: true,
-  child: AppPill(
-    modelLabel(model),
+  child: Row(
     key: const Key('session-model'),
-    icon: Icons.psychology_outlined,
+    mainAxisSize: MainAxisSize.min,
+    spacing: AppSpacing.xs,
+    children: [
+      const Icon(Icons.psychology_outlined, size: 16),
+      Flexible(child: Text(modelLabel(model))),
+    ],
   ),
 );
 

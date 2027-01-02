@@ -231,7 +231,7 @@ class _AppGateState extends State<AppGate> {
         body: Center(
           child: Icon(
             Icons.settings_suggest_outlined,
-            key: Key('not-configured'),
+            key: const Key('not-configured'),
             size: AppSpacing.xxl,
             color: context.tone(Tone.danger),
           ),

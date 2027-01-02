@@ -211,7 +211,7 @@ class _IssuesPageState extends State<IssuesPage> {
             [] => Center(
               child: Icon(
                 Icons.check_circle_outline,
-                key: Key('issues-none'),
+                key: const Key('issues-none'),
                 size: AppSpacing.xxl,
                 color: context.tone(Tone.success),
                 semanticLabel: 'no issues logged',

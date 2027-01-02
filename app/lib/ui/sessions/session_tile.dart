@@ -127,7 +127,7 @@ class SessionTile extends StatelessWidget {
                 if (selected)
                   Icon(
                     Icons.check_box,
-                    key: Key('tile-selected'),
+                    key: const Key('tile-selected'),
                     size: AppTextSize.body,
                     color: context.tone(Tone.accent),
                   ),
@@ -152,14 +152,14 @@ class SessionTile extends StatelessWidget {
     if (session.turnRuns && session.status != SessionStatus.running)
       Icon(
         Icons.autorenew,
-        key: Key('tile-running'),
+        key: const Key('tile-running'),
         size: AppTextSize.body,
         color: context.tone(Tone.info),
       ),
     if (session.waiting)
       Icon(
         Icons.notifications_active_outlined,
-        key: Key('tile-waiting'),
+        key: const Key('tile-waiting'),
         size: AppTextSize.body,
         color: context.tone(Tone.warning),
       ),
@@ -169,7 +169,7 @@ class SessionTile extends StatelessWidget {
         key: const Key('tile-failure-tip'),
         Icon(
           Icons.error_outline,
-          key: Key('tile-failure'),
+          key: const Key('tile-failure'),
           size: AppTextSize.body,
           color: context.tone(Tone.danger),
         ),
