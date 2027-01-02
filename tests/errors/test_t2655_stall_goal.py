@@ -5,7 +5,6 @@ from __future__ import annotations
 from errfakes import rec
 from todoimpl.errors import ticket
 from todoimpl.errors.record import AppError, parse
-from todoimpl.stall.report import MESSAGE
 
 
 def _record(**over: object) -> AppError:
@@ -14,7 +13,7 @@ def _record(**over: object) -> AppError:
     return found
 
 
-STALL = MESSAGE.format(cause="job-python3")
+STALL = "a running card had no activity for over 60 s (job-python3)"
 
 
 def test_t2655_a_stall_ticket_says_60_s() -> None:

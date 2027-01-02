@@ -16,6 +16,7 @@ from todoimpl.board import sessioncards
 from todoimpl.board.board import build_board, build_task, repo_checker
 from todoimpl.board.card import Context
 from todoimpl.board.diff import worktree_diff
+from todoimpl.board.lastactivity import card_activity
 from todoimpl.board.outrank import backlog, mark
 from todoimpl.board.state import load, load_runs, run_dir
 from todoimpl.board.status import TERM
@@ -25,7 +26,6 @@ from todoimpl.lessons import LessonError, approve, draft_lesson, latest_lesson, 
 from todoimpl.repotask.files import overlay as ticks_overlay
 from todoimpl.runner import modelswitch, prepin
 from todoimpl.runner.scheduler import RunnerError
-from todoimpl.stall.scan import card_activity
 from todoimpl.term import step
 from todoimpl.todo_mcp.model import TodoError, upstream_text
 from todoimpl.umbrella.view import overlay_for
@@ -45,9 +45,9 @@ if TYPE_CHECKING:
     from todoimpl.gateway.monitor import GatewayMonitor
     from todoimpl.merge.service import MergeService
     from todoimpl.newtask.service import NewTaskService
-    from todoimpl.service.archive import NoteArchive
     from todoimpl.nolimit.tick import Loop as NoLimitLoop
     from todoimpl.runner.limitprobe import LimitProbe
+    from todoimpl.service.archive import NoteArchive
     from todoimpl.triage.service import TriageService
 
     from .cache import TaskCache

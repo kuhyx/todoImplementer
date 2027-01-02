@@ -53,7 +53,7 @@ fast-chunk:
 fast-finish:
 	@$(KEY); python3 scripts/fast_affected.py finish "$$k" && $(STAMP_MARK) test "$$k"
 
-# Some test directories as separate calls (T2659): `make test-dir-chunks DIRS="tests/runner tests/stall"` prints the
+# Some test directories as separate calls (T2659): `make test-dir-chunks DIRS="tests/runner tests/errors"` prints the
 # number of chunks, `make test-dir-chunk DIRS="..." N=k` runs chunk k. Each is one pytest under 60 s.
 test-dir-chunks:
 	@python3 scripts/fast_affected.py dirs count $(DIRS)

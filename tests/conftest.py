@@ -17,7 +17,6 @@ from todoimpl.board import clone as clones
 from todoimpl.board import retired
 from todoimpl.relay.status import NOTIFY, STATUS
 from todoimpl.sessions import live as sessions_live
-from todoimpl.stall import subagent
 
 # A commit hook exports its own index: a test's `git add` emptied the checkout's (2026-12-24, 21b9c44a-0).
 for _name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX"):
@@ -252,12 +251,6 @@ def _no_real_archived(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TODOIMPL_RETIRED_CACHE", "/nonexistent/todoimpl-archive-folders.json")
     monkeypatch.setattr(archive, "listing", dict)
     monkeypatch.setattr(archive, "ask_one", lambda _repo: False)
-
-
-@pytest.fixture(autouse=True)
-def _no_real_transcripts(_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point the stall scan's sub-agent transcripts at a temp dir, never kuhy's ~/.claude/projects (T2561)."""
-    monkeypatch.setattr(subagent, "PROJECTS", _scratch / "claude-projects")
 
 
 def _kept(config: pytest.Config) -> set[str] | None:

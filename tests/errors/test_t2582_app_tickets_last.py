@@ -12,9 +12,9 @@ from __future__ import annotations
 from errfakes import kartka_entry, write_kartka
 from loopfakes import World
 from todoimpl.board.state import RunState, run_dir, save
-from todoimpl.errors.sources import Source
+from todoimpl.errors import slowstep
+from todoimpl.errors.sources import Source, state_base
 from todoimpl.repotask import lane
-from todoimpl.stall import report
 from todoimpl.umbrella import note
 
 
@@ -72,8 +72,9 @@ def test_t2687_every_ticket_is_low_whatever_the_note_says(world: World) -> None:
 
 
 def test_t2582_a_board_ticket_starts_while_other_cards_run(world: World) -> None:
-    report.file("parse-miss", "a turn's reply had no tag", 1000.0, kind="board.parse")
-    world.loop.sources = lambda: [Source(report.APP, "", "contract", report.path())]
+    slowstep.file("kuhyx/todoImplementer", "gate-test-s3", "cut at 60 s", 1000.0)
+    path = state_base() / "app-errors" / slowstep.FILE
+    world.loop.sources = lambda: [Source("todoimplementer", "", "contract", path)]
     _busy(world, "abcd1234-0", "implement")
     world.tick()
     world.tick()

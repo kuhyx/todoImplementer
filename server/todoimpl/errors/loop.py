@@ -19,10 +19,22 @@ from todoimpl.board.status import CYCLE_ENDS
 from todoimpl.http.backend import BackendError
 from todoimpl.http.newtask import NewTask
 from todoimpl.runner import freeok
-from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
-from . import autotwin, idle, ledger, offfree, onenote, repair, route, settle, ticket, twin, userfirst
+from . import (
+    autotwin,
+    idle,
+    ledger,
+    offfree,
+    onenote,
+    repair,
+    route,
+    settle,
+    slowstep,
+    ticket,
+    twin,
+    userfirst,
+)
 from . import program as dart
 from . import sources as sources_mod
 from .gate import Gate
@@ -44,8 +56,8 @@ MISSING_TICKS = 2  # ticks a ticket may be gone before it counts as closed by ha
 
 
 def _order(keys: list[str]) -> int:
-    if any(is_stall(key) for key in keys):
-        return idle.STALL
+    if any(slowstep.is_slow(key) for key in keys):
+        return idle.SLOW
     return idle.APP if idle.app_only(keys) else idle.BOARD
 
 
@@ -265,9 +277,8 @@ class ErrorLoop:
 
         now = self.clock()
         data = ledger.load(self.root)
-        # A stall ticket (DOCS-errors-stalls.md, "Stalls") goes first, behind the usage gate like every automatic
-        # card (kuhy, 2026-12-24); then the board's other tickets; other apps' reports last, and only on an idle board
-        # (T2582).
+        # A slow step (`slowstep.py`) goes first, behind the usage gate like every automatic card (kuhy,
+        # 2026-12-24); then the board's other tickets; other apps' reports last, on an idle board (T2582).
         wanted = sorted(self._wanted(cards).items(), key=lambda kv: _order([k for k, _f in kv[1]]))
         for card, parts in wanted:
             keys = [key for key, _found in parts]

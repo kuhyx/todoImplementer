@@ -127,7 +127,7 @@ class Tickets {
   ]);
 
   /// Counts one sighting of a step that the limit of a minute cut: the same
-  /// ticket as the slow step of a card (Python: `stall/slowstep.py`).
+  /// ticket as the slow step of a card (Python: `errors/slowstep.py`).
   Future<void> slow(Checkout repo, Step step, DateTime now) => _count(
     repo,
     now,

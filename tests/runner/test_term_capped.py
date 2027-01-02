@@ -216,7 +216,8 @@ def test_0a14297a_a_send_to_a_capped_session_continues_it_from_the_handoff(
         sched.send(CARD, "[Image #1] [Image #2]")
         assert tmux.typed == [(CARD, "first")]  # the capped pane would refuse it
         assert tmux.killed == [CARD]
-        assert tmux.started[-1][2] == f'claude "$(<{run_dir / host.PROMPT})"'
+        system = f'--append-system-prompt "$(<{run_dir / driver.SYSTEM})"'  # every session gets the board's lines
+        assert tmux.started[-1][2] == f'claude {system} "$(<{run_dir / host.PROMPT})"'
         prompt = (run_dir / host.PROMPT).read_text(encoding="utf-8")
         assert prompt == f"Implement {path}\n\n[Image #1] [Image #2]"
 

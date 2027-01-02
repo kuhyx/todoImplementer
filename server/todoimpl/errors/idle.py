@@ -1,7 +1,7 @@
 """Other apps' tickets have the lowest priority: they start only on an idle board (T2582).
 
 kuhy, 2026-11-27: "auto-called issues should have lowest available priority, wait for all other tasks to
-finish or for the user to run them manually". The board's own tickets (stalls, slow steps, heavy builds, its
+finish or for the user to run them manually". The board's own tickets (slow steps, heavy builds, its
 own errors) are not other apps' reports and keep going first (`marks.board_key`).
 """
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 # Stages of a run that is working, queued or paused for a limit; a run resting on kuhy is not busy.
 WORKING = ("spec", "plan", "implement", "live_check", "checks", "gate", "shipping")
 BUSY = frozenset((*WORKING, "paused_limit", "paused_retry"))
-STALL, BOARD, APP = 0, 1, 2  # the start order of the loop's cards
+SLOW, BOARD, APP = 0, 1, 2  # the start order of the loop's cards
 RUN = re.compile(r"[A-Za-z0-9]{8}-[0-9]+")  # a run dir: a card's, an umbrella child's or an older section's
 
 

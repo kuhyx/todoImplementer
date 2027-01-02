@@ -3,7 +3,7 @@
 Red: the step's failing tests (pytest `FAILED <id>` and `ERROR <id>`, vitest `FAIL <file>`) are one record each; a red step
 that names none is one record of its own. Records live in `<error state>/app-errors/nolimit.json`, a contract
 report keyed by repo and signature, so the same failure seen again counts up instead of filing twice.
-Cut at 60 s: `stall.slowstep.file`, the same `slow-<step>` ticket a stalled card's gate step files.
+Cut at 60 s: `errors.slowstep.file`, a `slow-<step>` ticket.
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
+from todoimpl.errors import slowstep
 from todoimpl.errors.sources import state_base
 from todoimpl.runner import heavybuild
 from todoimpl.runner.files import read_json
-from todoimpl.stall import slowstep
 
 from .worktree import exclusive
 

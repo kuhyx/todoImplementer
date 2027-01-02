@@ -1,16 +1,25 @@
 # App errors become self-fixing tickets
 
-kuhy's rule (2026-11-17): every app error, and every wait the user sees for more than 1 s, is reported by the app,
-becomes ONE ticket per identical error, and the board works on it with no questions until it is fixed, shipped and
-deployed. kuhy's rule (2026-11-27, T2582): other apps' reports have the lowest priority. Their card starts by
-itself only when no other run works, is queued or paused, and only while weekly Claude usage is under 80 % or free
-credits are ready; it runs on Haiku 5.5 (Sonnet until T2647); a Start click of kuhy's starts it at any time. The board's own tickets
-(its stalls and errors, slow steps, heavy builds, no-limit reds, stray edits) keep going first. A fix that is pushed
-but not yet on his phone reads "wait for phone to connect, then update the app" and finishes by itself when the
-phone connects.
-Code: `server/todoimpl/errors/` (`record`, `adapters`, `sources`, `ledger`, `ticket`, `gate`, `loop`, `settle`,
-`marks`), `runner/appfix.py`, `runner/phone_sched.py`. Contract: `contracts/app-error.schema.json`. The apps' side
-(reporting) is each app's; kartka's is `~/src/kartka/docs/DOCS-error-reports.md`.
+kuhy set these rules on 2026-11-17 and 2026-11-27 (`T2582`).
+
+- Each app tells the board each error.
+- Each app tells the board each wait past `1 s`.
+- The board makes ONE task for each error.
+- The board asks nothing and ships the fix.
+- The board takes its own errors first.
+- The board takes the errors of other apps last.
+- The board runs all other cards before them.
+- They need `20 %` of the week or free credits.
+- `Haiku 5.5` does this work.
+- kuhy can start it at any time.
+- An app on his phone needs the phone too.
+- The card then reads `wait for phone to connect, then update the app`.
+- The board ends the card when it finds the phone.
+
+`server/todoimpl/errors/`, `runner/appfix.py` and `runner/phone_sched.py` hold the code.
+`contracts/app-error.schema.json` holds the shape of an error.
+Each app writes its own errors.
+`~/src/kartka/docs/DOCS-error-reports.md` shows one case.
 
 ## The contract (`app-error.schema.json`)
 
@@ -97,7 +106,7 @@ backticks become quotes, so an error cannot split the note.
 | archived (`errors/archive.py`) | any | not tracked: never filed, its ledger entry dropped, an open part closed | - |
 | private (or unknown) | any | the one private note, `Tier: haiku` (`DOCS-umbrella-onenote.md`) | Haiku 5.5 |
 | public | no-limit red, slow step (`slow-`), heavy build (`heavy-`) | the one free note, `Tier: free` | free models |
-| public | anything else (kartka's reader waits, the board's own stalls and builds) | its repo's card, all its tickets together | Haiku 5.5 (T2647); an app's slow wait `perf.slow` Sonnet 5.5 (T2663) |
+| public | anything else (kartka's reader waits, the board's own slow steps and builds) | its repo's card, all its tickets together | Haiku 5.5 (T2647); an app's slow wait `perf.slow` Sonnet 5.5 (T2663) |
 
 Archived comes from one `gh repo list kuhyx` per 6 h; another owner's repo (Sepci0/codename-game) is asked
 alone; a failed answer (no network at boot) reads "not archived" and is asked again after 10 min, never
@@ -193,6 +202,6 @@ test_board_appfix.py`; regressions T2009 to T2026
 test runs with a temp HOME, `$TODOIMPL_HOME`, `$TODOIMPL_ERROR_STATE_ROOT` and `$TODOIMPL_SETTINGS`: kartka's real
 state file is never read.
 
-The board's own tickets: stalls (T2402, T2403), heavy builds (T2424) and stray edits a deploy set aside (T2514): `DOCS-errors-stalls.md`.
+`DOCS-errors-stalls.md` shows how the board files its own errors.
 
 Defaults chosen without the brief: `DOCS-errors-dedup.md`, last section.

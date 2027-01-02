@@ -1,85 +1,14 @@
-# App errors: the board's own tickets (stalls, heavy builds, stray edits)
+# The board files its own errors
 
 Split out of `DOCS-errors.md` (contract, sources, the loop, start gate, ship policy, settle, the page).
 
-## Stalls (`stall/`, T2402, T2403)
+## The no-limit tick cuts a slow step
 
-Rule (kuhy, 2026-11-20): no running card goes more than 60 s between two real activities. A real activity is one
-of the card's own `activity` events in `events.jsonl` (a tool call, text, a result), or the turn's newest tool result
-or assistant message line in its stream, thinking included (T2418), at that line's own `timestamp` (T2447: claude
-writes `system task_*` lines right after a result, so the last line alone hid it). The board's `system` lines,
-claude's other stream lines and a touched file do not count, so nothing looks alive by pinging. An advisor call
-(`server_tool_use`, answered in 60-140 s with nothing streamed) counts as work for 240 s after it (T2448). A live free worker of the card (`worker*.log.pid`
-names a process) counts as work until its start plus its 3600 s timeout: its manager waits on it (T2451).
-Its end (`worker*.log.exit`) is activity too, so the manager's quiet counts from the worker's end (T2468).
-A sub-agent's own message lines count too: claude keeps its thinking, advisor call and text out of the turn's
-stream, so the watch reads its transcript under `~/.claude/projects` (T2561). A stream line bigger than the
-64 KB tail (a skill list) makes the readers look 4x further back, up to 16 MB (T2560).
-The newest line is the newest stamp, not the line written last: claude writes a queued prompt late with the
-stamp of its queueing (T2562).
-A sub-agent writes nothing while it thinks, so a quiet card with a sub-agent request out (`api-request` with no
-answer in its transcript) is held, up to 240 s from the request (`stall/hold.py`, `stalls-held.json`). The answer
-judges it: its output tokens are taken to have come at 80 tokens/s (the slowest of 111 long sub-agent requests on
-2026-11-27 ran at 82) up to the answer, and the quiet left before that is filed when over 60 s (T2563).
-
-- `stall/watch.py` ticks every 10 s. A card with a live turn (`turn.pid` alive) whose last real activity is over 60 s
-  old is one stall episode. A fresh turn counts from its start. An episode counts once however many ticks it lasts.
-- A card in a tmux terminal (DOCS-term.md) has no `turn.pid`, so the watch never sees it: a transcript is written per
-  finished block, never while the model thinks, so reading its growth would file every long reply (the false
-  positives of this section). `term/status.py` judges those cards.
-- A watch that did not run (a tick over 900 s after the one before: the night's suspend) counts quiet only from its
-  wake-up: card c96b7ce5-0 was filed "quiet 27946 s: waiting on the model" on 2026-12-11 (ticket 00088843).
-- The report's state root (`errors/sources.state_base`) refuses kuhy's real `~/.local/state` in any process that has
-  pytest loaded: tests with a clock of 1000.0 had filed `parse-miss` and `slow-gate-test-s3` into the live store.
-- Each episode is a line in `<run root>/stalls.jsonl`, its end another line with how long it was quiet.
-  `<run root>/stalls.json` holds the open episodes, so a restart never counts one twice.
-- Each episode also counts in the board's own contract report, `<error state>/app-errors/todoimplementer.json`
-  (kind `perf.stall`). The errors loop turns the record into a ticket like any other app's.
-- The signature is the cause (`stall/cause.py`): `stall-memory` (memory pressure on the user slice, checked first,
-  because under pressure every other wait is a symptom), `stall-buildlock`, `stall-job-<tool>`, `stall-model`.
-- `<tool>` is the program the job really runs, read from its whole script (`stall/program.py`), not the card's
-  60-character line: env assignments, `cd`/`export`/`set`, chores (`cat > f <<EOF`, `rm`), heredoc bodies,
-  `$(...)` and wrappers (`timeout`, `nice`, `capped.sh`, `systemd-run ... --wait`, `bash -c`) are skipped. A card's
-  `scratch/` or `children/` script is `script`; only setup left is `shell`. There is no `stall-job-unknown`.
-- A running card quiet over 1 min is reported and filed by this watch on its own: a 10 s tick, one ticket per cause.
-- A session runs its hook with `packages/run_hooks`, a Dart program.
-  - It takes the Python hook when you make `~/.config/todoimplementer/python_side`.
-- `stall/slowstep.py` finds a `stall-job` on a test step of a repo.
-  - It knows `check_gate_stamp.sh step <id>`, `test_shard.sh <shard>` and `test.sh --shard N/M`.
-  - The board writes it to `app-errors/slow-steps.json`.
-  - Its type is `perf.slowstep` and its key is `slow-<step>`.
-  - The repo of the card gets the fix.
-  - The board sees it as a stall too.
-- `gate.py` checks a `stall` card like each card of the board.
-  The board starts it before the other error cards.
-
-## Measuring the stall log (2026-12-04)
-
-`scripts/stall_report.py` (read-only, `stall/tally.py`, `tests/stall/test_stall_tally.py`) prints `stalls.jsonl` as
-a table: per signature its count and the episodes that began after each shipped guard (the 40 s Bash cap, the stall
-clock fixes of 2026-11-27, the `timeout`/`tail` wait shims, the `run_in_background` deny), then every `stall-model`
-episode with the stream gap behind it. `--longest CARD [--since EPOCH]` prints a card's longest gap between two
-message or result lines in seconds: the proof line of a live model wait. Read 2026-12-04 (302 episodes, 14 cards):
-every `stall-job-*` signature has 0 episodes after the guard that closes it (the last `job-tail` came 2 h before
-the shims, the last `job-python3` 5 min before the background deny); `stall-buildlock` has none since 2026-11-27;
-the only live signature is `stall-model`: 21 episodes since 2026-11-27 12:04, all of card bcf6a474-0 on a free
-route (nemotron through the gateway, one answer after 100-515 s, nothing streamed), so the gap is the provider's.
-
-We read the stalls of `3f9de200-0`, `ab42e0a7-0` and `d3142f69-0` on 2026-12-07.
-The stall log shows `gap n/a` for pi turns.
-Pi keeps its own log in `<card>/pi-sessions/*.jsonl`.
-That log shows each slow call took `224 s`, short or long.
-The gateway log tells us why: `docker exec omniroute tail /app/data/logs/application/app.log`.
-The first model of `free-best` (`nvidia` nemotron) hit a `110 s` time cap.
-OmniRoute then tried it once more and hit the cap again.
-Next, `kilo-auto/free` gave its text in `2 s`.
-No config told OmniRoute to race a slow model.
-Commit `c7738e0` of `~/src/utils` holds the fix: `LATENCY` in `omniroute_offload/_gw_api.py`.
-OmniRoute now starts the next model if the first sends no text in `15 s`.
-For scale, `nvidia` sends its first text by `5.6 s` in 95 of 100 calls.
-The health check runs each `10` minutes; it puts a lost config back.
-For the live check, we sent `8` calls with tools while `nvidia` hung.
-Each got its text in `2-16.3 s`; the last call with no race took `223.5 s`.
+- The tick gives each step `60 s`.
+- `errors/slowstep.py` writes the cut step to `app-errors/slow-steps.json`.
+- The step has the type `perf.slowstep` and the key `slow-<step>`.
+- The repo of the step gets the fix.
+- The board starts this fix first.
 
 ## Heavy builds (T2424)
 
