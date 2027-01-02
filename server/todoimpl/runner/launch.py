@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import buildlock, cardslice, orphans
+from . import buildlock, cardslice, dartside, orphans
 from .files import ROUTE_SUFFIX, STREAM_SUFFIX, NeedsYouError, sibling
 from .turnhost import INVOKE_SUFFIX
 
@@ -160,7 +160,9 @@ def start_unit(unit: str, run_dir: Path, module: str, *args: str) -> tuple[int |
     A transient unit like a turn's host in production (same card slice, so Cancel stops it), a plain
     detached child under `TODOIMPL_TURN_LAUNCH=direct` (tests). `jobs.start` starts its host this way.
     """
-    argv = [sys.executable, "-m", module, str(run_dir), *args]
+    program = dartside.program("run_hosts", "run_host") if module.endswith(".jobhost") else None
+    host_of = [sys.executable, "-m", module] if program is None else [str(program), "jobhost"]
+    argv = [*host_of, str(run_dir), *args]
     if direct():
         host = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
             argv, env={"PYTHONPATH": str(SERVER_DIR)}, start_new_session=True,

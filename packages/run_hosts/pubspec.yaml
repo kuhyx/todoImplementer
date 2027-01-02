@@ -1,0 +1,20 @@
+name: run_hosts
+description: >-
+  The programs that hold a long process of a card and write down how it ended.
+  The Python twins are in ../../server/todoimpl/runner.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  python_compat:
+    git:
+      url: https://github.com/kuhyx/utils.git
+      path: python_compat_dart
+      ref: python_compat_dart-v0.1.3
+
+dev_dependencies:
+  test: 1.34.0
+  very_good_analysis: ^11.1.0

@@ -8,16 +8,16 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from todoimpl.board import state as store
 from todoimpl.board.state import RunState
-from todoimpl.runner import jobhost, jobs, launch
+from todoimpl.runner import dartside, jobhost, jobs, launch
 from todoimpl.runner.turnhost import Stop
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     import pytest
 
 
@@ -67,3 +67,18 @@ def test_t2667_a_sessions_job_gets_the_limit(tmp_path: Path, monkeypatch: pytest
     jobs.drop(run)
     jobs.start(tmp_path, "abcd0001-0", "true", "gate", limit=None)
     assert [invoke["limit"] for invoke in seen] == [jobs.SESSION_LIMIT, None]
+
+
+def test_a_job_runs_under_the_dart_host_when_it_is_built(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program = Path.home() / dartside.BUILT / "run_hosts/bundle/bin/run_host"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    seen: list[list[str]] = []
+    monkeypatch.setattr(launch, "direct", lambda: False)
+    monkeypatch.setattr(launch, "_run", lambda argv, **_: seen.append(argv) or SimpleNamespace(returncode=0))
+    assert launch.start_unit("u", tmp_path, jobs.HOST, "a1") == (None, "")
+    launch.start_unit("u", tmp_path, "todoimpl.runner.gatehost", "x")
+    assert seen[0][-5:] == ["--", str(program), "jobhost", str(tmp_path), "a1"]
+    assert seen[1][-3:] == ["todoimpl.runner.gatehost", str(tmp_path), "x"]
