@@ -1,21 +1,17 @@
 """List prices per token class, for pricing input / writes / reads / output.
 
 The store keeps one ``usd`` per call, not per class, so the token-class and
-output panels price each class themselves with the table token_audit used to
-compute ``turns.usd`` (``token_classes_prices.json``, a copy of
-``testsAndMisc/python_pkg/token_audit/prices.json``). The lookup is
-token_audit's: exact id, else the longest known id it starts with, else the
-default model. Turns with no 1h/5m split are priced as 5m writes, as there.
+output panels price each class themselves, with the table and the lookup that
+computed ``turns.usd`` (``tokens/prices.py``). Turns with no 1h/5m split are
+priced as 5m writes, as there.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from pathlib import Path
 
-PRICES = Path(__file__).with_name("token_classes_prices.json")
-PER_MILLION = 1_000_000
+from todoimpl.tokens import prices
 
 
 @dataclass(frozen=True)
@@ -30,40 +26,29 @@ class Price:
 
     def usd(self, tokens: float, per_mtok: float) -> float:
         """``tokens`` at ``per_mtok`` dollars per million."""
-        return tokens * per_mtok / PER_MILLION
+        return tokens * per_mtok / prices.PER_MILLION
 
 
 @dataclass(frozen=True)
 class PriceBook:
-    """Every known model's price plus the fallback for unknown ids."""
+    """The ingest's price book, with the price of a cache write."""
 
-    models: dict[str, Price]
-    default: str
+    book: prices.PriceBook
     source: str
 
     def price(self, model: str) -> Price:
-        """Exact id, else the longest known id it starts with, else default."""
-        if model in self.models:
-            return self.models[model]
-        matches = [known for known in self.models if model.startswith(known)]
-        return self.models[max(matches, key=len) if matches else self.default]
-
-
-def load(path: Path = PRICES) -> PriceBook:
-    """Read the price table shipped next to this module."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    mult = data["cache_write_multipliers"]
-    models = {
-        name: Price(
-            input=float(row["input"]),
-            output=float(row["output"]),
-            cache_read=float(row["cache_read"]),
-            write_5m=float(row["input"]) * float(mult["5m"]),
-            write_1h=float(row["input"]) * float(mult["1h"]),
+        """What the ingest prices ``model`` at."""
+        found = self.book.for_model(model)
+        return Price(
+            input=found.input,
+            output=found.output,
+            cache_read=found.cache_read,
+            write_5m=found.input * prices.WRITE_5M,
+            write_1h=found.input * prices.WRITE_1H,
         )
-        for name, row in data["models"].items()
-    }
-    return PriceBook(models, str(data["default"]), str(data["_source"]))
 
 
-BOOK = load()
+BOOK = PriceBook(
+    prices.PRICES,
+    str(json.loads(prices.PRICES_PATH.read_text(encoding="utf-8"))["_source"]),
+)

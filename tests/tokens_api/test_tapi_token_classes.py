@@ -6,6 +6,7 @@ import pytest
 import tokfix_detail as fd
 import tokfix_token_classes as ft
 import tokfix_tokens as fx
+from todoimpl.tokens import prices
 from todoimpl.tokens_api import db, router, token_classes_prices
 
 if TYPE_CHECKING:
@@ -142,3 +143,13 @@ def test_prices_match_the_audit_table() -> None:
     assert book.price("claude-haiku-4-5-20251001").output == 5.0
     assert book.price("unknown-model").input == 4.0
     assert book.price("claude-opus-5-5").write_1h == pytest.approx(8.0)
+
+
+def test_every_model_costs_what_the_ingest_charged() -> None:
+    for model in (*prices.PRICES.models, "claude-opus-5-9"):
+        found, charged = token_classes_prices.BOOK.price(model), prices.PRICES.for_model(model)
+        assert (found.input, found.output, found.cache_read) == (
+            charged.input,
+            charged.output,
+            charged.cache_read,
+        )
