@@ -104,6 +104,19 @@ def test_a_program_of_his_own_stays(pc: Pc) -> None:
         assert pc.look(BUILD) == []
 
 
+@pytest.mark.parametrize("starter", ["claude", "he himself"])
+def test_what_a_command_of_a_session_left_running_goes_behind(pc: Pc, starter: str) -> None:
+    (pc.proc / "2").mkdir()
+    (pc.proc / "2" / "comm").write_text("systemd\n")  # it takes over what has lost its shell
+    pc.add(40, 2, "bash")
+    pc.add(41, 40, "godot")
+    (pc.proc / "40" / "environ").write_text(f"HOME=/h\0{behind.OF_CLAUDE if starter == 'claude' else 'A=1'}\0")
+    for step in range(3):
+        pc.uses(41, step * ENOUGH, 40)
+        moved = pc.look(BUILD)
+    assert moved == ([40, 41] if starter == "claude" else [])
+
+
 def test_a_build_that_starts_below_a_moved_command_goes_home(pc: Pc) -> None:
     (pc.manager / behind.GROUP).mkdir()
     for pid, parent in ((30, CLAUDE), (31, 30)):

@@ -17,7 +17,8 @@ still holds. On 2026-12-29 a test of a card left 36 endless loops behind: 18 CPU
 CPU quota of that slice in 98 % of its periods, so every card stood still, and a build of 9 s took 73 s. So `CARDS` gets
 `MOST` CPUs at most, as the side jobs do. All that the commands of one terminal left running (`_orphan`) counts as one:
 each of those loops had half a CPU. Of these only what computes goes: an `adb` server that another card started
-serves all. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
+serves all. What a command of a session in a terminal left running counts the same way, known by `OF_CLAUDE`: on
+2027-01-02 a script started with `&` ran 48 game simulations beside the builds at full weight. An emulator stays where it is: `halves` gives it a place of its own. So does what a turn without a terminal runs: Cancel ends its group.
 
 Chromium leaves the group it starts in: it asks systemd for a scope of its own in `app.slice`, with weight 100. On
 2026-12-30 a card rendered with 8 of them. Its command was behind, they were not: 5 CPUs went before the builds, and
@@ -51,6 +52,7 @@ FULL = 2.0  # CPUs
 IDLE = 0.1  # a part of a busy command that used less than this share of the average stays
 WINDOW = 3.0  # s at least; it ends with the next look
 HEADLESS = "--headless"
+OF_CLAUDE = "CLAUDECODE=1"  # in the environment of all that a `claude` starts
 USED = slice(11, 15)  # utime stime cutime cstime, after the `)` that closes the command name
 
 
@@ -97,6 +99,10 @@ def _above(pid: int) -> Iterator[int]:
 def _orphan(parent: int) -> bool:
     """Tell whether a process with this parent outlived the one that started it: systemd takes those over."""
     return _read(PROC / str(parent) / "comm").strip() == "systemd"
+
+
+def _claudes(pid: int) -> bool:
+    return OF_CLAUDE in _read(PROC / str(pid) / "environ").split("\0")
 
 
 def _write(group: Path, pid: int) -> None:
@@ -173,9 +179,8 @@ class Behind:
             if pid not in sessions and pid not in builds and not (group == CARDS and _emulator(pid)):
                 kids.setdefault(parent, []).append(pid)
         tops: dict[int, int | Path] = {kid: kid for session in sessions for kid in kids.get(session, [])}
-        if group == CARDS:
-            left = (kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent])
-            tops |= {pid: self._group(pid) for pid in left}
+        left = (kid for parent in kids.keys() - stats.keys() if _orphan(parent) for kid in kids[parent])
+        tops |= {pid: self._group(pid) for pid in left if group == CARDS or _claudes(pid)}
         for pid in strays:  # after `left`: one whose command has ended may be anybody's
             stats[pid] = _stat(pid)
             if pid not in builds:

@@ -35,7 +35,7 @@ from . import buildroom, heavybuild
 from .buildticket import WIDE
 from .diskshare import BLOCK, disk_of
 from .files import read_json
-from .halves import NEED
+from .halves import NEED, allowed, cpu_list
 
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
@@ -86,9 +86,10 @@ def build_of(ticket: Ticket) -> str | None:
 
 
 def cores() -> int:
-    """Return the number of cores: the threads of one share it."""
+    """Return the number of cores the builds may use: the threads of one share it, and a game takes half of them."""
     paths = CPUS.glob("cpu[0-9]*/topology/thread_siblings_list")
-    return len({path.read_text(encoding="utf-8") for path in paths}) or os.cpu_count() or 1
+    every, free = {cpu_list(path.read_text(encoding="utf-8")) for path in paths}, allowed()
+    return sum(1 for core in every if core & free or not free) or os.cpu_count() or 1
 
 
 class Use:
@@ -97,7 +98,6 @@ class Use:
     def __init__(self, disk: str | None) -> None:
         """`disk`: the `major:minor` of the disk the builds use."""
         self._stat = None if disk is None else BLOCK / disk / "stat"
-        self._cores = cores()
         self._builds: dict[Hashable, float] = {}
         self._own = 0.0  # CPU s all builds used while we looked
         self._seen: deque[tuple[float, ...]] = deque()
@@ -117,7 +117,7 @@ class Use:
             return MANY
         if busy >= BUSY * span * 1000 and waited >= SLOW * asked:
             return 1
-        return min(MANY, max(1, round((self._cores - used / span) / NEED)))
+        return min(MANY, max(1, round((cores() - used / span) / NEED)))
 
     def _disk(self) -> tuple[int, int, int]:
         """Return the requests of the disk so far, the ms they took added up, and the ms it was busy."""

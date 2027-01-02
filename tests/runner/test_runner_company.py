@@ -37,6 +37,7 @@ def pc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name, value in (("PROC", root), ("CPUS", root), ("BLOCK", root)):
         monkeypatch.setattr(company, name, value)
     monkeypatch.setattr(company, "disk_of", lambda _root: "disk")
+    monkeypatch.setattr(company, "allowed", frozenset)
     _pc(root, 0)
     return root
 
@@ -53,6 +54,16 @@ def test_the_more_other_work_the_fewer_builds(pc: Path, others: float, most: int
     use.look(100, {"a": 50})
     _pc(pc, 10 * (others + 6))
     assert use.look(110, {"a": 110}) == most  # the builds themselves used 6 CPUs
+
+
+def test_a_game_that_takes_half_the_cores_leaves_room_for_fewer_builds(
+    pc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use = company.Use("disk")
+    use.look(100, {})
+    monkeypatch.setattr(company, "allowed", lambda: frozenset({*range(6, 12), *range(18, 24)}))
+    _pc(pc, 10 * 2)  # the game itself
+    assert use.look(110, {}) == 1
 
 
 def test_a_short_look_says_nothing_and_an_old_one_is_forgotten(pc: Path) -> None:
@@ -82,6 +93,7 @@ def test_a_full_disk_holds_one_build(pc: Path, disk: tuple[int, int, int], most:
 
 def test_a_pc_that_names_no_cores_counts_its_threads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(company, "CPUS", tmp_path)
+    monkeypatch.setattr(company, "allowed", frozenset)
     assert company.cores() == os.cpu_count()
 
 

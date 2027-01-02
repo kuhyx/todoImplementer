@@ -165,6 +165,7 @@
 - All the other programs then share one half.
 - Then two of the six cores run the work that no build needs.
 - The build can use all six.
+- Then the board lets less builds run at once.
 
 ## `behind.py` lets a build go before the other work of the sessions
 
@@ -196,6 +197,7 @@
 - `todoimpl.slice` holds that group and limits its RAM.
 - The board gives that group `8` threads at most.
 - The board also moves a loop that has lost its shell.
+- It does this for your own sessions too.
 - Each of the `36` loops used only half a thread.
 - So the board adds up all the loops of one card.
 - It moves each loop that takes time.
