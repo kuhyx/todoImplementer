@@ -20,7 +20,7 @@ nodes and guards: `DOCS-native-app-relay.md`; how a node is written and read:
 and how it saves its charge: `DOCS-native-app-relay-phone.md`; an update while the app is in use: `DOCS-native-app-update.md`.
 Page load budget (1 s, 14 KB), kept answers, light answers, message drafts, the kept CSRF token: `DOCS-page-load.md`.
 App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
-the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
+the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`; the watcher of the builds: `DOCS-build-watch.md`.
 One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`; the tick in Dart: `DOCS-errors-tick.md`.
 Notes with no repo (Haiku triage: new_repo, existing_repo, all_repos, research, manual; new repos; research cards): `DOCS-triage.md`.
 The short title of each tile (8 words at most, by Haiku): `DOCS-short-titles.md`.

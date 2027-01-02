@@ -13,6 +13,14 @@ String _given(Map<String, String> env, String name, String usual) =>
 String runRoot(Map<String, String> env) =>
     _given(env, 'TODOIMPL_HOME', '.cache/todoImplementer');
 
+/// The folder of the build queue: the one of the runs, unless a test names
+/// another.
+String buildRoot(Map<String, String> env) =>
+    switch (env['TODOIMPL_BUILD_ROOT']) {
+      null || '' => runRoot(env),
+      final given => given,
+    };
+
 /// Where kuhy's clones are.
 String sourceRoot(Map<String, String> env) =>
     _given(env, 'TODOIMPL_SRC', 'src');

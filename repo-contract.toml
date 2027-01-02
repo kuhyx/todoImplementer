@@ -24,5 +24,6 @@ content = [
   "server/todoimpl/todo_mcp/transport.py",
   "packages/token_store/lib/src/summary.dart",
   "packages/board/lib/src/nolimit/tickets.dart",
+  "packages/board/lib/src/watch/heavy.dart",
 ]
 reason = "names only the screen reader says, invented cards of the two demo boards, prompts and ticket texts a model reads, titles of the two notes the server writes (matched by title), method notes of the usage API that no screen paints, error texts between programs that runner/retry.py and the tests match on, and the prompt text of a row that both versions of the token store write alike"

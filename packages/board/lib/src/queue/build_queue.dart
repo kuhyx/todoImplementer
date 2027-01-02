@@ -92,6 +92,28 @@ bool _isKept(String path, Flock file) {
   return false;
 }
 
+/// The live tickets in [base], the first one first. A dead one found on the way
+/// is settled.
+List<Ticket> listing(String base) {
+  final live = <Ticket>[];
+  for (final path in tickets(base)) {
+    final file = Flock.of(path);
+    if (file == null) continue;
+    try {
+      if (file.tryLock()) {
+        _isKept(path, file);
+        continue;
+      }
+      final build = Ticket.read(path);
+      // Else another process only looks at the kept place.
+      if (build.state != 'parked') live.add(build);
+    } finally {
+      file.close();
+    }
+  }
+  return live;
+}
+
 /// A waiter in [base] with the ticket [mine].
 class _Waiter {
   new(this.base, this.mine, this.room);

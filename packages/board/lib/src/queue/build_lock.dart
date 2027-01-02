@@ -24,10 +24,7 @@ class BuildLock {
   final Map<String, String> env;
 
   /// The folder of the lock, the queue and the shims.
-  String get base => switch (env['TODOIMPL_BUILD_ROOT']) {
-    null || '' => runRoot(env),
-    final given => given,
-  };
+  String get base => buildRoot(env);
 
   /// How many builds may run at once.
   int get slots => switch (int.tryParse(env['TODOIMPL_BUILD_SLOTS'] ?? '')) {

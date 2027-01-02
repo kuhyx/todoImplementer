@@ -125,6 +125,7 @@ def build_backend(
     from todoimpl.runner.halves import Halves  # noqa: PLC0415
     from todoimpl.runner.holdceiling import Ceiling  # noqa: PLC0415 - runner imports the service view
     from todoimpl.runner.limitprobe import LimitProbe  # noqa: PLC0415 - runner imports the service view
+    from todoimpl.runner.watchprogram import BuildWatch  # noqa: PLC0415
     from todoimpl.stall.watch import StallWatch  # noqa: PLC0415 - runner imports the service view
     from todoimpl.term.autopilot import Autopilot  # noqa: PLC0415 - runner imports the service view
     from todoimpl.term.doneclose import DoneWords  # noqa: PLC0415 - kept with the autopilot it sits beside
@@ -173,7 +174,9 @@ def build_backend(
         # An idle build-lock holder gives the lock on after 2 min (T2166); builds that run at once keep to
         # a half of the processor each, one card's search leaves them the disk, and none runs in more company
         # than it has time for (d2c43923). What a terminal's session computes runs behind them.
-        Ceiling(scheduler, halves=Halves(), disk=DiskShare(root), company=Company(root), behind=Behind()).start()
+        BuildWatch(scheduler, root, lambda: Ceiling(
+            scheduler, halves=Halves(), disk=DiskShare(root), company=Company(root), behind=Behind(),
+        )).start()  # fmt: skip
         # App errors: one ticket per identical error, started by the gate (DOCS-errors.md).
         ErrorLoop(
             root, cards=lambda: cache.snapshot().tasks, tasks=client, creator=new_tasks,

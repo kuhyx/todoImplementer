@@ -38,6 +38,7 @@ Code: `server/todoimpl/runner/buildlock.{py,sh}`; `buildlock.SLOTS` (`$TODOIMPL_
   (siege's wrapper finds the godot shim first on PATH and wraps itself again), it holds the lock for the whole
   script instead, since another unlocked run would exec in a loop forever (T2642). Better: run the script plainly; the Bash tool's PATH has the shims; a `systemd-run` job needs
   `-E PATH -E TODOIMPL_BUILD_CARD` (a repo's `scripts/bg.sh` passes PATH). `python -m x` is one tool.
+- `DOCS-build-watch.md` shows the Dart program that does this now.
 - Hold ceiling (T2166, `runner/holdceiling.py`, a server thread): every 10 s it samples each holding ticket's
   process tree (every slot, T2422); 2 min with no CPU beyond 1 %, no read or write bytes, no new or gone process and none in disk
   sleep, and it sends the wrapper SIGUSR1: the wrapper lets go of the lock and ticket, the tool runs on unkilled,
