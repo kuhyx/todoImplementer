@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from todoimpl.runner import buildlock, search
+from todoimpl.runner import buildlock, dartside, search
 
 SCRIPT = Path(search.__file__)
 FILES = ("src/a/x.txt", "src/a/build/x.txt", "src/a/node_modules/m/x.txt", "src/a/.git/x.txt", ".cache/c/x.txt")
@@ -125,3 +125,14 @@ timeout -k 1 9 grep -rl needle ~/; echo --; cd ~/src/a; timeout 9 grep -l needle
         *(x, "--", "own", built, "--", x, "--", x, "--", "1", "--"),
         *(x, "--", "x.txt", "--", "src/a/x.txt", ""),
     ], done.stderr
+
+
+def test_the_dart_program_runs_a_wide_search_when_it_is_built(tmp_path: Path) -> None:
+    root, program = tmp_path / "root", Path.home() / dartside.BUILT / "session_tools/bundle/bin/wide_search"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    shims = buildlock.ensure(root)
+    assert f"{program} {root} find" in (shims / "find").read_text()
+    text = (root / buildlock.SEARCH_LIB).read_text()
+    assert text.count(f"{program} {root} ") == 3
+    assert "python3" not in text

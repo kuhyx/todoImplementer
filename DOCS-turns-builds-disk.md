@@ -91,6 +91,9 @@
 - So it gets the same limit, but it skips no folder.
 - The board does not move your own `find`.
 - `search.py` skips no folder for a `find` with `-delete`.
+- The Dart program `wide_search` does the same work.
+- You can find it in `packages/session_tools`.
+- The board runs `search.py` when it finds no Dart build.
 
 ## `buildlock_ram.sh` keeps test files off the drive
 

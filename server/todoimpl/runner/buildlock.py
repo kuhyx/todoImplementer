@@ -23,7 +23,7 @@ from typing import IO, TYPE_CHECKING
 from todoimpl import atomic
 from todoimpl.board import state as store
 
-from . import buildqueue, cardslice
+from . import buildqueue, cardslice, dartside
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -117,6 +117,13 @@ def _put(path: Path, text: str, mode: int) -> None:
         atomic.write_text(path, text, durable=False, mode=mode)
 
 
+def _search(base: Path) -> str:
+    """Return the command that runs a wide search, up to the name of its tool."""
+    program = dartside.program("session_tools", "wide_search")
+    words = ["/usr/bin/python3", "-S", "-s", base / SEARCH] if program is None else [program, base]
+    return shlex.join(map(str, words))
+
+
 def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
@@ -145,16 +152,16 @@ def ensure(base: Path) -> Path:
     waits = Path(__file__).with_name(WAIT_SOURCE).read_text(encoding="utf-8")
     for tool in WAITS:
         _put(shims / tool, waits, 0o755)
-    here, search = Path(__file__), shlex.quote(str(base / SEARCH))
+    here, search = Path(__file__), _search(base)
     _put(base / SEARCH, here.with_name(SEARCH).read_text(encoding="utf-8"), 0o644)
     sdk = here.with_name(SDK_LIB).read_text(encoding="utf-8").replace(SHIMS_MARK, str(shims))
     _put(base / SDK_LIB, sdk, 0o644)
     functions = here.with_name(SEARCH_LIB).read_text(encoding="utf-8").replace(SEARCH_MARK, search)
     _put(base / SEARCH_LIB, functions.replace(SDK_MARK, str(base / SDK_LIB)), 0o644)
     # `timeout 50 find ~` and `xargs` go by PATH, past the functions. Only the start folders that can be wide
-    # cost a Python start: a script may call `find` a thousand times.
+    # cost a start of the search: a script may call `find` a thousand times.
     may = '/|/home|/home/|/var|/var/|"$HOME"|"$HOME"/|"$HOME"/src|"$HOME"/src/|"$HOME"/.*|.'
-    look = f'case "$a" in {may}) exec /usr/bin/python3 -S -s {search} find "$@";; -[HLP]) ;; -*) break;; esac'
+    look = f'case "$a" in {may}) exec {search} find "$@";; -[HLP]) ;; -*) break;; esac'
     _put(shims / SEARCH_SHIM, f'#!/bin/sh\nfor a; do {look}; done\nexec /usr/bin/find "$@"\n', 0o755)
     return shims
 

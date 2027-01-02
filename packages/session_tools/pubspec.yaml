@@ -1,0 +1,13 @@
+name: session_tools
+description: >-
+  The programs that the shell of a session runs in place of the real ones.
+  The Python twins are in ../../server/todoimpl/runner.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dev_dependencies:
+  test: 1.34.0
+  very_good_analysis: ^11.1.0
