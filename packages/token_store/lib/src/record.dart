@@ -199,17 +199,18 @@ String? leverTable(String text) {
   return rows.isEmpty ? null : rows.join('\n');
 }
 
+/// Whether the name of [path] is that of an image.
+bool isImagePath(String path) {
+  final dot = path.lastIndexOf('.');
+  return dot != -1 &&
+      kImageSuffixes.contains(path.substring(dot).toLowerCase());
+}
+
 /// What the result in [block] takes in the context.
 int resultTokens(Json block, Object? path) {
   final content = block['content'];
   if (content == null) return 0;
-  if (path is String) {
-    final dot = path.lastIndexOf('.');
-    if (dot != -1 &&
-        kImageSuffixes.contains(path.substring(dot).toLowerCase())) {
-      return kImageTokens;
-    }
-  }
+  if (path is String && isImagePath(path)) return kImageTokens;
   return pythonJsonEncode(content).length ~/ kCharsPerToken;
 }
 
@@ -223,6 +224,7 @@ class Turn {
     required this.messageId,
     required this.toolCalls,
     required this.ts,
+    this.isSidechain = false,
   });
 
   /// The answer that [record] is a part of; null when it has no usage.
@@ -256,6 +258,7 @@ class Turn {
                 .length
           : 0,
       ts: stampOf(record) ?? 0,
+      isSidechain: pythonTruthOf(record['isSidechain']),
     );
   }
 
@@ -283,6 +286,9 @@ class Turn {
   /// When.
   final double ts;
 
+  /// A subagent got it.
+  final bool isSidechain;
+
   /// Takes in another record of the same message. Each repeats the usage, so
   /// the largest number counts; the tool calls are spread over them.
   void add(Turn other) {
@@ -300,6 +306,9 @@ class Turn {
 class TurnMerger {
   Turn? _held;
   final Set<String> _seen = {};
+
+  /// Whether more records of an answer may follow.
+  bool get isHolding => _held != null;
 
   /// Takes the next record; gives the answer before it when that is complete.
   Turn? push(Turn turn) {

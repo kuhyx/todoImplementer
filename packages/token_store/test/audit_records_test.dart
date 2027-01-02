@@ -1,16 +1,17 @@
 import 'package:test/test.dart';
 import 'package:token_store/src/audit/model.dart';
 import 'package:token_store/src/audit/records.dart';
+import 'package:token_store/src/record.dart';
 
-Turn _turn(String id, {int context = 100, int output = 0, int calls = 0}) => (
-  usage: {'output_tokens': output},
-  context: context,
-  model: 'm',
-  isSidechain: false,
-  messageId: id,
-  toolCalls: calls,
-  timestamp: 0,
-);
+Turn _turn(String id, {int context = 100, int output = 0, int calls = 0}) =>
+    Turn(
+      usage: {'output_tokens': output},
+      context: context,
+      model: 'm',
+      messageId: id,
+      toolCalls: calls,
+      ts: 0,
+    );
 
 void main() {
   test('the records of one message are one turn, a late one is dropped', () {
@@ -37,11 +38,11 @@ void main() {
 
   test('a window keeps what has no date', () {
     const window = (100.0, 200.0);
-    const inside = {'timestamp': '1970-01-01T00:02:00Z'};
-    const late = {'timestamp': '1970-01-01T00:04:00Z'};
+    const inside = 120.0;
+    const late = 240.0;
     expect(isInWindow(inside, window), isTrue);
     expect(isInWindow(late, window), isFalse);
-    expect(isInWindow(const {}, window), isTrue);
+    expect(isInWindow(null, window), isTrue);
     final bounds = Bounds()..see(inside);
     expect(bounds.isInside(window), isTrue);
     expect((bounds..see(late)).isInside(window), isFalse);

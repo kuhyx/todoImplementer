@@ -5,10 +5,6 @@
 /// loses no more than [kBatchFiles] files.
 library;
 
-import 'dart:collection';
-import 'dart:isolate';
-import 'dart:math';
-
 import 'package:python_compat/python_compat.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:token_store/src/ab.dart';
@@ -17,6 +13,7 @@ import 'package:token_store/src/context_files.dart';
 import 'package:token_store/src/efficiency.dart';
 import 'package:token_store/src/files.dart';
 import 'package:token_store/src/places.dart';
+import 'package:token_store/src/pool.dart';
 import 'package:token_store/src/prices.dart';
 import 'package:token_store/src/rows.dart';
 import 'package:token_store/src/schema.dart';
@@ -31,8 +28,6 @@ const int kBatchFiles = 200;
 
 /// From this many files on, other isolates read them.
 const int kPoolFiles = 100;
-const int _workers = 6;
-const int _chunk = 8;
 
 /// What one pass did.
 typedef Pass = ({int parsed, int refreshed, bool isComplete});
@@ -58,55 +53,16 @@ Future<List<_Changed>> _changed(Database db, String root) async {
   });
 }
 
-List<FileFacts?> _readChunk(
-  List<_Changed> files,
-  String root,
-  PriceBook book,
-) => [for (final file in files) walkFile(file.path, root, book)];
-
-// A function of its own: a closure in [_read] would hold the queue as well,
-// and a queue of futures cannot go to an isolate.
-Future<List<FileFacts?>> _readAside(
-  List<_Changed> chunk,
-  String root,
-  PriceBook book,
-) => Isolate.run(() => _readChunk(chunk, root, book));
-
 /// Each file with what it holds, in order; null for one that is gone.
 Stream<(_Changed, FileFacts?)> _read(
   List<_Changed> files,
   String root,
   PriceBook book,
-) async* {
-  if (files.length < kPoolFiles) {
-    for (final file in files) {
-      yield (file, walkFile(file.path, root, book));
-    }
-    return;
-  }
-  final waiting = Queue<(List<_Changed>, Future<List<FileFacts?>>)>();
-  Future<List<(_Changed, FileFacts?)>> first() async {
-    final (chunk, reading) = waiting.removeFirst();
-    final facts = await reading;
-    return [for (final (at, file) in chunk.indexed) (file, facts[at])];
-  }
-
-  for (var at = 0; at < files.length; at += _chunk) {
-    final chunk = files.sublist(at, min(at + _chunk, files.length));
-    final reading = _readAside(chunk, root, book);
-    // A pass that is out of time waits for none of these.
-    waiting.add((chunk, reading..ignore()));
-    if (waiting.length < _workers) continue;
-    for (final item in await first()) {
-      yield item;
-    }
-  }
-  while (waiting.isNotEmpty) {
-    for (final item in await first()) {
-      yield item;
-    }
-  }
-}
+) => mapAside(
+  files,
+  (file) => (file, walkFile(file.path, root, book)),
+  pool: kPoolFiles,
+);
 
 /// Runs one pass of at most [budget] on the store in [places].
 Future<Pass> ingest(Places places, PriceBook book, Duration budget) async {

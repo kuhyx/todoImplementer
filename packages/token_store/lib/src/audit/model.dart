@@ -19,30 +19,11 @@ const Map<String, double> kWeights = {
   'output_tokens': 5,
 };
 
-/// A context below this part of the one before comes after a compaction: the
-/// images from before it are sent no more.
-const double kCompactionDrop = 0.7;
-
 /// The tokens of [usage], each by its weight.
 double weighted(Map<String, int> usage) => pythonSum([
   for (final MapEntry(:key, :value) in kWeights.entries)
     value * (usage[key] ?? 0),
 ]);
-
-/// One answer of the model, as the API counted it.
-///
-/// The transcript can have several records of one message, one for each tool
-/// call; [messageId] is the same in all of them.
-typedef Turn = ({
-  Map<String, int> usage,
-  // What the request sent again: cache reads and cache writes.
-  int context,
-  String model,
-  bool isSidechain,
-  String messageId,
-  int toolCalls,
-  double timestamp,
-});
 
 /// One call of a tool; the size of its result is an estimate.
 class AuditCall {
@@ -71,11 +52,7 @@ class AuditCall {
   final bool isCommit;
 
   /// The result is a picture.
-  bool get isImage {
-    final dot = path?.lastIndexOf('.') ?? -1;
-    return dot >= 0 &&
-        kImageSuffixes.contains(path!.substring(dot).toLowerCase());
-  }
+  bool get isImage => path != null && isImagePath(path!);
 
   /// The MCP server of the tool; null for one of Claude Code.
   String? get mcpServer {
