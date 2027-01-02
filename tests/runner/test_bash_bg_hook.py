@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 from todoimpl.runner import policy
 from todoimpl.runner.hooks import bash_bg
@@ -68,3 +69,16 @@ def test_t2646_the_settings_carry_both_hooks_only_with_run_job() -> None:
     assert "bash_bg.py" in jobs["hooks"]["PreToolUse"][2]["hooks"][0]["command"]
     assert "stop_bg.py" in jobs["hooks"]["Stop"][0]["hooks"][0]["command"]
     assert jobs["env"] == plain["env"]
+
+
+def test_the_hooks_are_the_dart_program_when_it_is_built() -> None:
+    program = Path.home() / policy.DART_HOOKS
+    program.parent.mkdir(parents=True)
+    program.touch()
+    dart = json.loads(policy.turn_settings(hooks_off=False, jobs=True))["hooks"]
+    said = [hook["hooks"][0]["command"] for hook in [*dart["PreToolUse"], *dart["Stop"]]]
+    assert said == [f"{program} {name}" for name in ("shrink_read", "cache_guard", "bash_bg", "stop_bg")]
+    side = Path.home() / policy.PYTHON_SIDE
+    side.parent.mkdir(parents=True)
+    side.touch()
+    assert ".py" in json.dumps(policy.turn_settings(hooks_off=False))

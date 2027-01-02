@@ -1,0 +1,21 @@
+name: run_hooks
+description: >-
+  The hooks that Claude Code runs at the tool calls of a board session. The
+  Python twins are in ../../server/todoimpl/runner/hooks.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: 3.0.8
+  python_compat:
+    git:
+      url: https://github.com/kuhyx/utils.git
+      path: python_compat_dart
+      ref: python_compat_dart-v0.1.3
+
+dev_dependencies:
+  test: 1.34.0
+  very_good_analysis: ^11.1.0

@@ -54,6 +54,8 @@ judges it: its output tokens are taken to have come at 80 tokens/s (the slowest 
   are in `--settings` only when the peer server (`run_job`) is, fail open, and the prompt (`standing.WAITS`)
   says the same.
   Not fixed by either: `stall-buildlock` (a queued build); a closed ticket of it reopens when seen.
+- A session runs its hooks with `packages/run_hooks`, a Dart program.
+  - It takes the Python hooks when you make `~/.config/todoimplementer/python_side`.
 - `stall/slowstep.py` finds a `stall-job` on a test step of a repo.
   - It knows `check_gate_stamp.sh step <id>`, `test_shard.sh <shard>` and `test.sh --shard N/M`.
   - The board writes it to `app-errors/slow-steps.json`.

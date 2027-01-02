@@ -32,6 +32,9 @@ SHRINK_HOOK = Path(__file__).parent / "hooks" / "shrink_read.py"
 BASH_BG_HOOK = Path(__file__).parent / "hooks" / "bash_bg.py"
 CACHE_HOOK = Path(__file__).parent / "hooks" / "cache_guard.py"
 STOP_BG_HOOK = Path(__file__).parent / "hooks" / "stop_bg.py"
+# The same hooks in Dart (packages/run_hooks), under the home folder; the second file is the way back.
+DART_HOOKS = ".local/lib/todoimplementer/run_hooks/bundle/bin/run_hook"
+PYTHON_SIDE = ".config/todoimplementer/python_side"
 
 
 def shrink_dir() -> Path:
@@ -56,7 +59,12 @@ def shrink_hook() -> dict[str, object]:
 
 
 def _command(script: Path) -> list[dict[str, str]]:
-    return [{"type": "command", "command": f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"}]
+    program = Path.home() / DART_HOOKS
+    if program.exists() and not (Path.home() / PYTHON_SIDE).exists():
+        argv = [str(program), script.stem]
+    else:
+        argv = [sys.executable, str(script)]
+    return [{"type": "command", "command": shlex.join(argv)}]
 
 
 def job_hooks() -> dict[str, object]:
