@@ -34,7 +34,7 @@ Tokenless work while no Claude route runs (trigger, repo visits, autofix commits
 - run: `./run.sh` (`scripts/deploy.sh`: deps, build, restart unless HEAD is served, check `/version`; then opens the page; with the board on the other PC it starts nothing and opens the public page: `DOCS-resilience.md`, "One PC runs the board")
 - deploy: `git -C ~/src/todoImplementer pull --ff-only && ~/src/todoImplementer/scripts/deploy.sh` (the live unit runs from `~/src/todoImplementer`; `DOCS-landing.md`)
 - test: `make test`
-- nightly: `make -k test web packages` (every pytest, the app's tests, the page build and the Dart packages; the night run calls it: `DOCS-nolimit.md`, "The night run tests the code of each repo")
+- nightly: `make -k test web packages` (every pytest, the app's tests, the page build and the Dart packages; the night run calls it: `DOCS-nolimit-night.md`)
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27, token spend); `make lint` still runs ruff on demand
 - coverage: `.venv/bin/python -m pytest -n 4 --dist worksteal -q --cov=todoimpl --cov-branch --cov-report=xml`
