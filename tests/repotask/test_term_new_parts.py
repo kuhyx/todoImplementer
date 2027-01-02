@@ -73,7 +73,8 @@ def test_an_ended_session_resumes_with_the_new_part(rig: Rig, tmux: Tmux) -> Non
     rig.sched.start(card)
 
     assert tmux.typed == []
-    assert tmux.started[-1].startswith("claude --resume s1 ")
+    assert tmux.started[-1].startswith("claude --append-system-prompt ")  # the step line of 4dde9727
+    assert " --resume s1 " in tmux.started[-1]
     assert "Fix the footer" in tmux.started[-1]
 
 
