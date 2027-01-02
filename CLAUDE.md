@@ -21,7 +21,7 @@ and how it saves its charge: `DOCS-native-app-relay-phone.md`; an update while t
 Page load budget (1 s, 14 KB), kept answers, light answers, message drafts, the kept CSRF token: `DOCS-page-load.md`.
 App errors become tickets (contract, sources, start gate, ship policy): `DOCS-errors.md`;
 the board's own stalls, heavy builds and stray edits: `DOCS-errors-stalls.md`.
-One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`.
+One part per error signature and per issue, twins folded, every reporting source: `DOCS-errors-dedup.md`; the tick in Dart: `DOCS-errors-tick.md`.
 Notes with no repo (Haiku triage: new_repo, existing_repo, all_repos, research, manual; new repos; research cards): `DOCS-triage.md`.
 The short title of each tile (8 words at most, by Haiku): `DOCS-short-titles.md`.
 Done manually, both ways (click closes the notes and rests the card; a note done in the todo app does the same): `DOCS-manual.md`.

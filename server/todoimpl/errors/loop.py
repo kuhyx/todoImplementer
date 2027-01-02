@@ -23,6 +23,7 @@ from todoimpl.stall.report import is_stall
 from todoimpl.todo_mcp.model import TodoError
 
 from . import autotwin, idle, ledger, offfree, onenote, repair, route, settle, ticket, twin, userfirst
+from . import program as dart
 from . import sources as sources_mod
 from .gate import Gate
 from .marks import KEY
@@ -97,6 +98,18 @@ class ErrorLoop:
 
     def tick(self) -> None:
         """Settle shipped fixes, keep one ticket per open error, then start at most one card."""
+        built = dart.find()
+        if built is None:
+            self._tickets()
+        else:  # a run that failed is tried again: two sides never file the same error
+            dart.run(built, self.root)
+        userfirst.write(self.root, list(self.cards()))  # what the automatic note waits for (T2687)
+        if built is None:  # misplaced tickets leave
+            offfree.evict(self.root, list(self.cards()), self.tasks, self.reds.retire)
+        self._start_one(list(self.cards()))
+
+    def _tickets(self) -> None:
+        """Do in Python what `errors_tick` does: the way back (`runner/dartside.py`)."""
         found = sources_mod.records(self.sources())
         settle.settle(self.root, settle_owners([source for source, _ in found], self.sources()))
         cards = list(self.cards())
@@ -108,9 +121,6 @@ class ErrorLoop:
         offfree.archived(self.root, list(self.cards()), self.tasks)  # an archived repo's: not tracked (T2641)
         for kind in onenote.KINDS:  # every automatic ticket on ONE note (T2687)
             onenote.fold(self.root, list(self.cards()), self.tasks, self.reds, kind)
-        userfirst.write(self.root, list(self.cards()))  # what the automatic note waits for (T2687)
-        offfree.evict(self.root, list(self.cards()), self.tasks, self.reds.retire)  # misplaced tickets leave
-        self._start_one(list(self.cards()))
 
     def _untracked(self, record: AppError, entry: dict[str, Any] | None) -> bool:
         """Say whether the record's repo is archived: its entry goes, `offfree.archived` closes its ticket."""
@@ -220,7 +230,8 @@ class ErrorLoop:
             text = ticket.refresh(body, record.key, ticket.seen(record)) or (
                 body if body != note.body else None
             )
-            if text is not None and not notesize.fits(note.title, text):  # T2669: the todo app refuses it
+            # T2669: the todo app refuses what does not fit
+            if text is not None and not notesize.fits_note(note.title, text):
                 log.info(
                     "error %s: Seen line not rewritten: note %s is over the 15 KB cap", record.key, found.note
                 )

@@ -6,18 +6,28 @@ has to be told), `fixed` (the source knows; `fixed_build` and `installed_at` jud
 
 from __future__ import annotations
 
+import fcntl
 import json
-import threading
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from todoimpl import atomic
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
     from pathlib import Path
 
 FILE = "app-errors.json"
-_LOCK = threading.Lock()  # the loop thread and a finishing Ship both write
+LOCK = "app-errors.lock"
+
+
+@contextmanager
+def _alone(root: Path) -> Iterator[None]:
+    """Hold the ledger: the server and the Dart programs (`packages/board`) both change it."""
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / LOCK).open("a") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        yield
 
 
 def load(root: Path) -> dict[str, dict[str, Any]]:
@@ -35,7 +45,7 @@ def _save(root: Path, data: dict[str, dict[str, Any]]) -> None:
 
 def put(root: Path, key: str, **fields: object) -> None:
     """Merge `fields` into the entry of `key` (created when missing)."""
-    with _LOCK:
+    with _alone(root):
         data = load(root)
         data[key] = {**data.get(key, {}), **fields}
         _save(root, data)
@@ -43,7 +53,7 @@ def put(root: Path, key: str, **fields: object) -> None:
 
 def drop(root: Path, key: str) -> None:
     """Forget the entry of `key`; a missing one is fine."""
-    with _LOCK:
+    with _alone(root):
         data = load(root)
         if data.pop(key, None) is not None:
             _save(root, data)
@@ -51,7 +61,7 @@ def drop(root: Path, key: str) -> None:
 
 def mark_shipped(root: Path, keys: Iterable[str], commit: str, now: float) -> None:
     """Move the ticket entries a Ship pushed and deployed in `commit` to `shipped` (resolve is next)."""
-    with _LOCK:
+    with _alone(root):
         data = load(root)
         for key in keys:
             if data.get(key, {}).get("state") == "ticket":

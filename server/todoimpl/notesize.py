@@ -22,4 +22,9 @@ def fits(*texts: str | None) -> bool:
     return size(*texts) <= MAX_BYTES
 
 
+def fits_note(title: str, body: str) -> bool:
+    """Say whether a note fits as the todo app counts it: `# <title>`, an empty line and the body."""
+    return fits(f"# {title}\n\n{body}")
+
+
 TOO_BIG: Final = f"note is over {MAX_BYTES // 1024} KB: shorten it"

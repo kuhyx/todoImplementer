@@ -47,6 +47,10 @@ class TodoClient {
   Future<Task> getTask(String id) async =>
       parseDetail(await _transport.callTool('get_task', {'id': id}));
 
+  /// The open notes without a repo; they have no body.
+  Future<List<Task>> listIdeas() async =>
+      parseList(await _transport.callTool('list_tasks', {'no_repo': true}));
+
   /// Gives the note [id] a new text.
   Future<void> setBody(String id, String body) =>
       _transport.callTool('update_task', {'id': id, 'body': body});

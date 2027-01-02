@@ -250,7 +250,7 @@ def file(
 def _fitting(title: str, body: str, entries: Sequence[Entry]) -> int:
     """Return how many of the entries (in order) the body takes within 15 KB, at least one on a new note."""
     n = 0
-    while n < len(entries) and notesize.fits(title, grow(body, entries[: n + 1])):
+    while n < len(entries) and notesize.fits_note(title, grow(body, entries[: n + 1])):
         n += 1
     return n
 

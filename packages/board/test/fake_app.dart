@@ -16,6 +16,9 @@ class FakeApp {
   final Map<String, String> notes = {};
   final Set<String> closed = {};
 
+  /// The notes that it changed, in their order.
+  final List<String> changed = [];
+
   /// The methods it got.
   final List<String> methods = [];
 
@@ -54,7 +57,19 @@ class FakeApp {
     await response.close();
   }
 
+  List<String> get _ideas => [
+    for (final MapEntry(:key, :value) in notes.entries)
+      if (!closed.contains(key))
+        '$key\ttodo\tlow\t-\t${value.split('\n').first}',
+  ];
+
   Map<String, Object?> _tool(Object? params) {
+    if (params case {
+      'name': 'update_task',
+      'arguments': {'id': final String id},
+    }) {
+      changed.add(id);
+    }
     final (text, isError) = switch (params) {
       {'arguments': {'id': final String id}} when !notes.containsKey(id) => (
         'error: id: no live note with id $id',
@@ -65,6 +80,10 @@ class FakeApp {
         'arguments': {'id': final String id, 'body': final String body},
       } =>
         (notes[id] = '${notes[id]!.split('\n').first}\n\n$body', false),
+      {'name': 'list_tasks', 'arguments': {'no_repo': true}} => (
+        _ideas.isEmpty ? 'no tasks match' : _ideas.join('\n'),
+        false,
+      ),
       {'name': 'close_task', 'arguments': {'id': final String id}} => (
         '${closed.add(id)}',
         false,

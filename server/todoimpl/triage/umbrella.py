@@ -72,7 +72,7 @@ def body(title: str, text: str, repos: list[str], note: str) -> str:
 
 def too_big(title: str, body: str, repos: list[str]) -> str | None:
     """Return why the umbrella is over the note cap, naming what the note's text and the repo list take."""
-    if notesize.fits(title, body):
+    if notesize.fits_note(title, body):
         return None
     listed = notesize.size(*(f"- [ ] {repo} (12345678)\n" for repo in repos))
     return (
