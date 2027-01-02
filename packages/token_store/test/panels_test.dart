@@ -9,6 +9,8 @@ import 'package:token_store/src/api/filters.dart';
 import 'package:token_store/src/api/levers.dart';
 import 'package:token_store/src/api/model_group.dart';
 import 'package:token_store/src/api/overview.dart';
+import 'package:token_store/src/api/session_stats.dart';
+import 'package:token_store/src/api/sessions.dart';
 import 'package:token_store/src/record.dart';
 
 /// Each panel over a copy of the real store, against the answers of the Python
@@ -26,6 +28,9 @@ void main() {
     'ab': ab,
     'efficiency': (db, filters) => efficiency(db, filters, '$root$home'),
     'levers': (db, filters) => levers(db, filters, home),
+    'session': (db, filters) => sessionDetail(db, filters.query)!,
+    'session_stats': sessionStats,
+    'sessions': sessions,
     'overview': (db, filters) => overview(db, filters, home),
   };
   final all = pythonJsonDecode(File(path).readAsStringSync())! as Json;

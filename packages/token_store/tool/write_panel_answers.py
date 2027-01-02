@@ -9,7 +9,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from todoimpl.tokens_api import db, router
+from todoimpl.tokens_api import db, router, sessions
 
 QUERIES = ("", "scope=sub", "model=Opus&scope=main", "cwd=%2Fhome%2Fkuhy%2Fsrc%2Futils", "from=2026-12-01&to=2026-12-20")
 
@@ -19,6 +19,10 @@ with closing(db.connect()) as conn:
     found = [
         {"panel": name, "query": q, "out": router.PANELS[name].build(conn, db.parse_filters(conn, q, now))}
         for name in names
+        if name != "session"
         for q in QUERIES
     ]
+    if "session" in names:
+        keys = [r[0] for r in conn.execute("SELECT key FROM session_summary ORDER BY usd DESC LIMIT 40")]
+        found += [{"panel": "session", "query": key, "out": sessions.detail(conn, key)} for key in keys]
 Path(out).write_text(json.dumps({"now": now, "store": db.store_path(), "found": found}), encoding="utf-8")
