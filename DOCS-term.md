@@ -142,7 +142,10 @@ Its overseer (`term/autopilot.py`): `DOCS-term-autopilot.md`.
 
 - Since `a4dee20`, the board does not shut a fixed `ticket`.
 - So the board ends a `ticket` card's first prompt with this line:
-  `PYTHONPATH=<server> <python> -m todoimpl.errors.close --root <run root> <card> <name>...`
+  `<program> --root <run root> <card> <name>...`
+- `packages/board` makes the Dart program: `close_tickets`.
+- The Python module `todoimpl.errors.close` does the same job without it.
+- The tool shows an error when the todo app is down.
 - Each `<name>` names a box tag (`6bb3e5b5-0`), a part key or a `<card>-<n>` child.
 - The tool ticks the box or shuts the part.
 - Then `errors/shipmark.py` sets each `Error-Signature:` to `shipped`.

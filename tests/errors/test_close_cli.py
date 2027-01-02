@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from todoimpl.errors import close, ledger
 from todoimpl.repotask.ids import repo_card_id
+from todoimpl.runner import dartside
 from todoimpl.term import driver
 from todoimpl.term import parts as term_parts
 from todoimpl.todo_mcp.client import TodoClient
 from todoimpl.todo_mcp.items import Item, split_items
+from todoimpl.todo_mcp.model import TodoError
 from todoimpl.umbrella import note
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from fake_todo_mcp import FakeTodoMcp
     from todoimpl.repotask.model import Part
 
@@ -123,6 +124,20 @@ def test_main_prints_what_it_did_or_why_not(
     assert "kuhy's own work" in capsys.readouterr().err
     assert close.main(["--root", str(tmp_path), f"{note8}-0", "bbbb2222-0"]) == 0
     assert "beta:sig2: shipped at ffffffffffff" in capsys.readouterr().out
+
+
+def test_an_app_that_gives_no_answer_is_not_a_wrong_name(fake: FakeTodoMcp, tmp_path: Path) -> None:
+    note8 = _umbrella(fake, tmp_path)
+    fake.fail_next(401)
+    with pytest.raises(TodoError, match="token rejected"):
+        close.close(_client(fake), tmp_path, f"{note8}-0", ["aaaa1111"], head=lambda _r: HEAD)
+
+
+def test_the_command_is_the_dart_program_when_it_is_built(tmp_path: Path) -> None:
+    program = Path.home() / dartside.BUILT / "board/bundle/bin/close_tickets"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    assert close.command("abcd1234-0", tmp_path) == f"{program} --root {tmp_path} abcd1234-0"
 
 
 def _item(body: str, parts: tuple[Part, ...] = ()) -> Item:

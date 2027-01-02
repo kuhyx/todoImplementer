@@ -160,7 +160,8 @@ class FakeTodoMcp:
             self._released.wait(30)
             return
         with self._lock:
-            status, ctype, body, extra = self._respond(dict(req.headers.items()), raw)
+            headers = {key.title(): value for key, value in req.headers.items()}  # Dart sends small letters
+            status, ctype, body, extra = self._respond(headers, raw)
         try:
             req.send_response(status)
             req.send_header("Content-Type", ctype)

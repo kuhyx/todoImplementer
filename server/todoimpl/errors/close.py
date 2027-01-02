@@ -32,8 +32,9 @@ from todoimpl.board.parse import StateError
 from todoimpl.board.state import run_root
 from todoimpl.repotask import ledger as ship_ledger
 from todoimpl.repotask.ids import repo_card_id
+from todoimpl.runner import dartside
 from todoimpl.todo_mcp.items import split_items
-from todoimpl.todo_mcp.model import TodoError
+from todoimpl.todo_mcp.model import TodoError, is_absent
 from todoimpl.umbrella import note
 
 from . import marks, shipmark
@@ -68,7 +69,10 @@ class Target:
 
 
 def command(card: str, root: Path) -> str:
-    """Return the shell line a prompt hands to the session (this package on the path, card and root given)."""
+    """Return the shell line a prompt hands to the session: the Dart program, else this module on the path."""
+    program = dartside.program("board", "close_tickets")
+    if program is not None:
+        return f"{program} --root {root} {card}"
     src = Path(__file__).resolve().parents[2]
     return f"PYTHONPATH={src} {sys.executable} -m todoimpl.errors.close --root {root} {card}"
 
@@ -102,7 +106,9 @@ class _Notes:
         if id8 not in self._seen:
             try:
                 self._seen[id8] = self.tasks.get_task(id8)
-            except TodoError:
+            except TodoError as err:
+                if not is_absent(err):  # no answer or a bad token says nothing about the note
+                    raise
                 self._seen[id8] = None
         return self._seen[id8]
 
