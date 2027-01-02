@@ -157,6 +157,20 @@ restart_server() {
 }
 
 # served_build: the build /version reports, empty while nothing answers.
+# token-ingest.service starts a Dart program (scripts/token_ingest.sh). It is built beside the deploy and behind the
+# other builds: until it is there, the service runs the Python version.
+queue_packages() {
+	[[ -e "${UNIT_DIR}/token-ingest.service" ]] || return 0 # deploy/install.sh --with-token-ingest puts it there
+	install_unit token-ingest.service
+	systemctl --user daemon-reload
+	systemctl --user is-active --quiet todoimpl-packages.service && return 0
+	systemctl --user reset-failed todoimpl-packages.service 2>/dev/null || true
+	step "todoimpl-packages.service builds the Dart programs"
+	systemd-run --user --quiet --unit=todoimpl-packages --slice=todoimpl-side.slice \
+		--description="todoImplementer: the Dart programs" --setenv=PATH \
+		"${REPO_DIR}/scripts/build_packages.sh" || step "not started: run scripts/build_packages.sh"
+}
+
 served_build() {
 	curl -fsS --max-time 2 "http://127.0.0.1:${APP_PORT}/version" 2>/dev/null | jq -r '.build // empty' 2>/dev/null || true
 }
@@ -223,6 +237,7 @@ main() {
 	ensure_sdk_venv
 	ensure_peer_mcp
 	ensure_linger
+	queue_packages
 	if other_pc_runs_board; then
 		install_units
 		step "ready, not started: the other PC runs the board (failover.py starts it here when that PC is off)"
