@@ -69,6 +69,8 @@ A build of `55 s` then broke the limit of `60 s`.
   A live build of `53 s` or more gets no new build next to it.
   A long build that only waits still shares the PC.
 - A new build can share the PC with one build.
+- A game takes half of the cores.
+  The board then pairs two builds if each needs less than `45 s`.
 - Other work can fill the PC too.
   The board counts the cores that this work leaves free.
 - Each build needs three of the 12 cores.

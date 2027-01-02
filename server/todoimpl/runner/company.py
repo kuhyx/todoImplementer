@@ -8,6 +8,9 @@ ran so far counts like a past run: nobody had timed kartka's coverage run, and a
 still let in beside it and took 69 (2027-01-01). Once it runs for longer than any company allows, its own use of the
 CPUs decides: one that only waits (an app driven by a program, 0.3 CPUs for 6 min) kept 16 builds in the queue.
 
+While a game has half the cores the builds share the other six, and a pair there costs each 15 to 30 %, not 5: a first
+run of 52 s took 61 beside another (2027-01-02). So then only builds that are known to be short pair up (`GAME_STEPS`).
+
 Work that is no build counts too: an app window, an emulator, kuhy's own upgrade. Three builds beside one that
 compiled on 5 to 10 CPUs took 82 s for 23 s of work. A build uses `NEED` CPUs on average, so the PC holds as
 many as its free cores can feed (threads of one core share it: 24 threads are 12 cores). A full disk holds
@@ -53,6 +56,7 @@ TICK = os.sysconf("SC_CLK_TCK")
 MANY = 3  # builds at once at most (the slots)
 UNKNOWN = 2  # for a build nobody has timed yet
 STEPS = ((45.0, MANY), (53.0, 2))  # under so many s alone: in this much company (45 * 1.29, 53 * 1.05 < 60)
+GAME_STEPS = ((45.0, 2),)  # while a game has half the cores (45 * 1.3 < 60); an unknown build goes alone then
 LIGHT = 1.0  # CPUs: a long build that uses fewer on average slows nobody down
 TIMES = "build-times.json"  # under the run root: build -> the s its last runs would have taken alone
 RUNS = 5  # runs kept of each build: the slowest counts, as a second run may find most of its work done
@@ -101,6 +105,12 @@ def cores() -> int:
     paths = CPUS.glob("cpu[0-9]*/topology/thread_siblings_list")
     every, free = {cpu_list(path.read_text(encoding="utf-8")) for path in paths}, allowed()
     return sum(1 for core in every if core & free or not free) or os.cpu_count() or 1
+
+
+def game() -> bool:
+    """Return whether something took cores from the builds: only a game of kuhy's does."""
+    free = allowed()
+    return bool(free) and len(free) < len(list(CPUS.glob("cpu[0-9]*/topology")))
 
 
 def _said(root: Path) -> int:
@@ -154,6 +164,7 @@ class Company:
         """`root`: the run root, on the disk the builds use."""
         self._root = root
         self._use = Use(disk_of(root), _said(root))
+        self._steps, self._unknown = STEPS, UNKNOWN
         self._names: dict[tuple[int, int], str | None] = {}
         found = read_json(root / TIMES)
         self._times: dict[str, list[float]] = found if isinstance(found, dict) else {}
@@ -163,6 +174,7 @@ class Company:
 
         `builds`: the CPU s of the held ones; `ran`: how each of them did so far.
         """
+        self._steps, self._unknown = (GAME_STEPS, 1) if game() else (STEPS, UNKNOWN)
         tickets, now = {(t.seq, t.pid): t for t in live}, time.time()
         self._names = {k: self._names[k] if k in self._names else build_of(t) for k, t in tickets.items()}
         words = [f"{now + FRESH:.0f}", str(self._use.look(now, builds))]
@@ -174,11 +186,11 @@ class Company:
             return 1
         runs = self._times.get(self._names[key] or "")
         so_far = ran.alone if ran else 0.0
-        if ran and so_far >= STEPS[-1][0]:
+        if ran and so_far >= self._steps[-1][0]:
             return UNKNOWN if ran.cpu < LIGHT * so_far else 1
         longest = max(so_far, *runs) if runs else so_far
-        most = next((most for limit, most in STEPS if longest < limit), 1)
-        return most if runs else min(UNKNOWN, most)
+        most = next((most for limit, most in self._steps if longest < limit), 1)
+        return most if runs else min(self._unknown, most)
 
     def ended(self, ticket: Ticket, meter: Meter) -> None:
         """Remember how long a build that ended would have taken alone."""

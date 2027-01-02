@@ -147,6 +147,23 @@ def test_a_build_near_the_limit_gets_no_company(tmp_path: Path, monkeypatch: pyt
 
 
 @pytest.mark.usefixtures("pc")
+def test_beside_a_game_only_known_short_builds_pair_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On the six cores a game leaves, a first run of 52 s took 61 beside another build (2027-01-02)."""
+    monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: "kuhyx/x")
+    monkeypatch.setattr(buildroom, "PROC", tmp_path)
+    monkeypatch.setattr(company, "allowed", lambda: frozenset({*range(6, 12), *range(18, 24)}))
+    board, one = company.Company(tmp_path), _held()
+    for ran, most in ((None, 1), (_ran(40), 2), (_ran(50), 1)):
+        if ran is not None:
+            board.ended(one, ran)
+        board.look([one], {}, {})
+        assert _said(tmp_path)[2][-1] == str(most)
+    monkeypatch.setattr(company, "allowed", lambda: frozenset(range(24)))  # the game has ended
+    board.look([one], {}, {})
+    assert _said(tmp_path)[2].endswith("=2")
+
+
+@pytest.mark.usefixtures("pc")
 def test_a_build_that_turns_out_long_gets_no_new_company(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """kartka's first coverage run took 314 s; after 150 s a build of 52 s joined it and took 69 (2027-01-01)."""
     monkeypatch.setattr(heavybuild, "repo_in", lambda _cwd: "kuhyx/x")
