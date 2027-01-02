@@ -17,6 +17,10 @@ bool isInWindow(double? stamp, Window? window) =>
     stamp == null ||
     (window.$1 <= stamp && stamp <= window.$2);
 
+/// What a window cuts off of a file: its start when dates are before it, its
+/// end when dates are after it.
+typedef Cut = (double?, double?);
+
 /// The first and the last date in a file, also outside of the window.
 ///
 /// A window that has both cuts nothing off: what was read of the file then
@@ -38,10 +42,14 @@ class Bounds {
     high = max(high ?? stamp, stamp);
   }
 
+  /// Where [window] cuts the file.
+  Cut cutBy(Window window) => (
+    low != null && low! < window.$1 ? window.$1 : null,
+    high != null && high! > window.$2 ? window.$2 : null,
+  );
+
   /// Whether every date is in [window].
-  bool isInside(Window window) =>
-      (low == null || window.$1 <= low!) &&
-      (high == null || high! <= window.$2);
+  bool isInside(Window window) => cutBy(window) == (null, null);
 }
 
 /// The weighted tokens of sending images again: about each turn after an image

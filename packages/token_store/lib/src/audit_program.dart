@@ -33,6 +33,14 @@ const int kExitDrift = 2;
 /// There is no transcript with usage in the window.
 const int kExitNoData = 3;
 
+/// The time was over: the same command again reads on where this one stopped.
+const int kExitAgain = 75;
+
+// No call may take over 60 s, and a first run has gigabytes to read: this long
+// it starts on more files, the rest of the time is for the last ones and the
+// report.
+const Duration _readTime = Duration(seconds: 40);
+
 const double _maxDrift = 0.01;
 const int _day = 86400;
 const int _pool = 64;
@@ -76,6 +84,7 @@ Stream<AuditSession> _sessions(
   files,
   (file) => readSession(file, root, window, cache),
   pool: _pool,
+  until: cache.until,
 );
 
 List<MarkedFile> _newestFirst(Map<String, FileMark> files, double since) =>
@@ -285,6 +294,7 @@ Future<int> runAudit(
   List<String> arguments, {
   Map<String, String>? environment,
   StringSink? out,
+  Duration readTime = _readTime,
 }) async {
   final around = environment ?? Platform.environment;
   final parser = _parser();
@@ -303,7 +313,7 @@ Future<int> runAudit(
     );
     final setting = (
       places: places,
-      cache: AuditCache.of(around),
+      cache: AuditCache.of(around, until: DateTime.now().add(readTime)),
       prices: named('prices')!,
       out: out ?? stdout,
     );
@@ -328,6 +338,12 @@ Future<int> runAudit(
         return 0;
     }
     return await _audit(found, setting);
+  } on OutOfTime catch (stop) {
+    stderr.writeln(
+      'Read ${stop.done} of ${stop.all} files, and kept what they say.'
+      ' Run the same command again: it reads on from there.',
+    );
+    return kExitAgain;
   } on FormatException catch (error) {
     stderr.writeln('${error.message}\n${parser.usage}');
     return 64;

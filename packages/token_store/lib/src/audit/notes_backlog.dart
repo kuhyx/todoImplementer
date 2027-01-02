@@ -11,7 +11,14 @@ import 'package:python_compat/python_compat.dart';
 import 'package:token_store/src/audit/cache.dart';
 import 'package:token_store/src/files.dart';
 import 'package:token_store/src/places.dart';
+import 'package:token_store/src/pool.dart';
 import 'package:token_store/src/record.dart';
+
+// A backup is large: a few are worth an isolate, but each takes its whole size
+// in memory.
+const int _pool = 4;
+const int _atOnce = 2;
+const int _part = 1 << 20;
 
 const List<String> _statuses = ['todo', 'inProgress', 'done', 'abandoned'];
 
@@ -113,10 +120,33 @@ Map<String, NoteStatus> statusesIn(Json devices) {
   return merged;
 }
 
+// Without the whole as bytes and as text on the way: it is up to 500 MB.
+Object? _unpacked(String path) {
+  Object? found;
+  final sink = gzip.decoder
+      .fuse(utf8.decoder.fuse(json.decoder))
+      .startChunkedConversion(
+        ChunkedConversionSink.withCallback((values) => found = values.single),
+      );
+  final file = File(path).openSync();
+  try {
+    for (
+      var part = file.readSync(_part);
+      part.isNotEmpty;
+      part = file.readSync(_part)
+    ) {
+      sink.add(part);
+    }
+  } finally {
+    file.closeSync();
+  }
+  sink.close();
+  return found;
+}
+
 Map<String, NoteStatus> _readBackup(String path) {
   try {
-    final bytes = gzip.decode(File(path).readAsBytesSync());
-    final data = loadLine(utf8.decode(bytes));
+    final data = objectOf(_unpacked(path));
     final notes = objectOf(objectOf(data?['todo-sync'])?['notes']);
     return statusesIn(notes ?? const {});
   } on FileSystemException {
@@ -142,13 +172,29 @@ Map<String, NoteStatus> _backup(MarkedFile file, AuditCache cache) {
   return found;
 }
 
-_Seen _firstSeen(String folder, AuditCache cache) {
+List<MarkedFile> _backupsIn(String folder) => [
+  for (final name in namesIn(folder))
+    if (name.startsWith('kuhy-syncs-') && name.endsWith('.json.gz'))
+      if (markOf('$folder/$name') case final mark?)
+        (path: '$folder/$name', mark: mark),
+];
+
+// A function of its own: see [mapAside].
+Stream<Map<String, NoteStatus>> _readAll(
+  List<MarkedFile> files,
+  AuditCache cache,
+) => mapAside(
+  files,
+  (file) => _backup(file, cache),
+  pool: _pool,
+  chunk: 1,
+  workers: _atOnce,
+  until: cache.until,
+);
+
+Future<_Seen> _firstSeen(String folder, AuditCache cache) async {
   final seen = <String, Map<String, double>>{};
-  for (final name in namesIn(folder)) {
-    if (!name.startsWith('kuhy-syncs-') || !name.endsWith('.json.gz')) continue;
-    final mark = markOf('$folder/$name');
-    if (mark == null) continue;
-    final backup = _backup((path: '$folder/$name', mark: mark), cache);
+  await for (final backup in _readAll(_backupsIn(folder), cache)) {
     for (final MapEntry(key: id, value: (value, clock)) in backup.entries) {
       final status = _statuses.elementAtOrNull(value < 0 ? 0 : value) ?? 'todo';
       final time = _clock.matchAsPrefix(clock)?[1];
@@ -165,10 +211,11 @@ _Seen _firstSeen(String folder, AuditCache cache) {
 String backlogOf(Places places) => '${places.sources}/todo/BACKLOG.md';
 
 /// All notes; null without a `BACKLOG.md`.
-List<Note>? notesOf(Places places, AuditCache cache) {
+Future<List<Note>?> notesOf(Places places, AuditCache cache) async {
   final text = pythonReadText(backlogOf(places));
   if (text == null) return null;
-  final seen = _firstSeen('${places.home}/data/cloud/firebase_backups', cache);
+  final folder = '${places.home}/data/cloud/firebase_backups';
+  final seen = await _firstSeen(folder, cache);
   return [
     for (final note in notesIn(text))
       if (!kClosed.contains(note.status))

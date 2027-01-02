@@ -86,7 +86,12 @@ Stream<Spend> _readAll(
   List<MarkedFile> files,
   PriceBook book,
   AuditCache cache,
-) => mapAside(files, (file) => _fileSpend(file, book, cache), pool: _pool);
+) => mapAside(
+  files,
+  (file) => _fileSpend(file, book, cache),
+  pool: _pool,
+  until: cache.until,
+);
 
 /// The transcript at [main] and those of its subagents.
 List<String> _filesOf(String main, Map<String, List<String>> subagents) {
@@ -170,7 +175,7 @@ Future<NoteCosts?> noteCosts(
   List<AuditSession> sessions = const [],
   double since = double.infinity,
 }) async {
-  final notes = notesOf(places, cache);
+  final notes = await notesOf(places, cache);
   if (notes == null) return null;
   final found = await factsOf(files, cache);
   final links = linksOf({

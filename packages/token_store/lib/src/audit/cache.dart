@@ -13,29 +13,35 @@ import 'package:token_store/src/files.dart';
 typedef MarkedFile = ({String path, FileMark mark});
 
 const int _idleDays = 90;
-const Map<String, int> _idleDaysOf = {'session': 14};
+const Map<String, int> _idleDaysOf = {'session': 14, 'session-cut': 14};
 
 /// A folder for each kind, with a file for each path.
 ///
 /// An entry that cannot be read or written counts as not there.
 class AuditCache {
   /// The cache in [folder].
-  const new(this.folder);
+  const new(this.folder, {this.until});
 
   /// The one of the user with this [environment].
-  factory of(Map<String, String> environment) {
+  factory of(Map<String, String> environment, {DateTime? until}) {
     String? named(String name) => switch (environment[name]) {
       null || '' => null,
       final value => value,
     };
     final board = named('TODOIMPL_HOME');
-    if (board != null) return AuditCache('$board/cache/audit');
+    if (board != null) {
+      return AuditCache('$board/cache/audit', until: until);
+    }
     final base = named('XDG_CACHE_HOME') ?? '${named('HOME') ?? ''}/.cache';
-    return AuditCache('$base/todoimpl/audit');
+    return AuditCache('$base/todoimpl/audit', until: until);
   }
 
   /// Where.
   final String folder;
+
+  /// When a run stops reading files. What it read is kept here, and the next
+  /// run reads the rest.
+  final DateTime? until;
 
   static final Converter<List<int>, Object?> _decoder = utf8.decoder.fuse(
     json.decoder,

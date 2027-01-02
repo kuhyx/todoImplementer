@@ -109,5 +109,9 @@ Future<UsageTable> usageOf(
   );
 }
 
-Stream<Json> _countAll(List<MarkedFile> files, AuditCache cache) =>
-    mapAside(files, (file) => _counted(file, cache), pool: _pool);
+Stream<Json> _countAll(List<MarkedFile> files, AuditCache cache) => mapAside(
+  files,
+  (file) => _counted(file, cache),
+  pool: _pool,
+  until: cache.until,
+);

@@ -26,11 +26,21 @@ Object? _json(String name) =>
     jsonDecode(File('$_home/.claude/token-report/$name').readAsStringSync());
 
 /// What [arguments] print.
-Future<String> _ask(List<String> arguments, {int code = 0}) async {
+Future<String> _ask(
+  List<String> arguments, {
+  int code = 0,
+  Duration readTime = const Duration(minutes: 1),
+}) async {
   final out = StringBuffer();
   final prices = ['--prices', '../../server/todoimpl/tokens/prices.json'];
   final all = [...prices, ...arguments];
-  expect(await runAudit(all, environment: _environment, out: out), code);
+  final said = runAudit(
+    all,
+    environment: _environment,
+    out: out,
+    readTime: readTime,
+  );
+  expect(await said, code);
   return '$out';
 }
 
@@ -64,6 +74,29 @@ void main() {
     final kept = Directory('$_home/.cache/todoimpl/audit');
     expect(kept.listSync(recursive: true), isNotEmpty);
     expect(await _ask(ask), wanted);
+  });
+
+  test('a run without time left says so, and the next one goes on', () async {
+    final ask = [...window, '--recommend', '--no-write'];
+    final text = await _ask(ask, code: kExitAgain, readTime: Duration.zero);
+    expect(text, isEmpty);
+    final kept = Directory('$_home/.cache/todoimpl/audit');
+    expect(kept.listSync(recursive: true).whereType<File>(), isNotEmpty);
+    final wanted = _here(_case['report']).replaceFirst(_leftOut, '');
+    expect(await _ask(ask), wanted);
+  });
+
+  test('what one window cut off is not taken for another', () async {
+    final middle = '${(since + until) / 2}';
+    final ask = ['--since', middle, '--until', '$until', '--no-write'];
+    final cold = await _ask(ask);
+    expect(
+      Directory('$_home/.cache/todoimpl/audit/session-cut').existsSync(),
+      isTrue,
+    );
+    expect(await _ask(ask), cold);
+    final wanted = _here(_case['report']).replaceFirst(_leftOut, '');
+    expect(await _ask([...window, '--recommend', '--no-write']), wanted);
   });
 
   test('the snapshot and the notes are the ones of Python', () async {

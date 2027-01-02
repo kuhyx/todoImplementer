@@ -222,4 +222,5 @@ Stream<Facts> _readAll(List<MarkedFile> files, AuditCache cache) => mapAside(
   files,
   (file) => _facts(file, cache, isMain: !file.path.contains('/subagents/')),
   pool: _pool,
+  until: cache.until,
 );

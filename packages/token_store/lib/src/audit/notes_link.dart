@@ -16,7 +16,9 @@ const double _alike = 0.5;
 const int _leastWords = 4;
 const int _mostPictured = 2;
 
-final RegExp _word = RegExp(r'[\p{L}\p{N}]{3,}', unicode: true);
+const int _leastLetters = 3;
+
+final RegExp _letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
 final RegExp _number = RegExp(r'^\p{Nd}+$', unicode: true);
 const Set<String> _stop = {
   ...{'the', 'and', 'for', 'that', 'this', 'with', 'you', 'are', 'not'},
@@ -29,10 +31,34 @@ const Set<String> _stop = {
 /// The notes of a session, and the rule that found them.
 typedef Link = ({List<String> notes, String rule});
 
+final Map<int, bool> _isLetter = {};
+
+bool _isInWord(int rune) =>
+    rune >= 0x61 && rune <= 0x7a ||
+    rune >= 0x30 && rune <= 0x39 ||
+    rune >= 0x80 &&
+        (_isLetter[rune] ??= _letter.hasMatch(String.fromCharCode(rune)));
+
+/// The runs of three or more letters and digits in [text], which is in lower
+/// case. By hand: the pattern took half of an audit, as prompts are long.
+Iterable<String> _runs(String text) sync* {
+  var (from, length) = (0, 0);
+  final runes = text.runes.iterator;
+  while (runes.moveNext()) {
+    if (_isInWord(runes.current)) {
+      if (length++ == 0) from = runes.rawIndex;
+      continue;
+    }
+    if (length >= _leastLetters) yield text.substring(from, runes.rawIndex);
+    length = 0;
+  }
+  if (length >= _leastLetters) yield text.substring(from);
+}
+
 /// The words in [text] that say something.
 Set<String> contentWords(String text) => {
-  for (final match in _word.allMatches(text.toLowerCase()))
-    if (!_stop.contains(match[0]) && !_number.hasMatch(match[0]!)) match[0]!,
+  for (final word in _runs(text.toLowerCase()).toSet())
+    if (!_stop.contains(word) && !_number.hasMatch(word)) word,
 };
 
 /// The notes by word: only one that shares a word can be like a prompt.
@@ -65,12 +91,17 @@ class NoteIndex {
   }
 
   /// The id of the note that is most like [prompt], of two the newer; null
-  /// when none is enough. The whole prompt goes against the text of a note, and
-  /// its first line against the title.
+  /// when none is enough, or when [prompt] has too few words. The whole prompt
+  /// goes against the text of a note, and its first line against the title.
   String? best(String prompt) {
+    final words = contentWords(prompt);
+    if (words.length < _leastWords) return null;
     final scores = <int, double>{};
-    void score(String text, List<int> sizes, Map<String, List<int>> index) {
-      final wanted = contentWords(text);
+    void score(
+      Set<String> wanted,
+      List<int> sizes,
+      Map<String, List<int>> index,
+    ) {
       final shared = <int, int>{};
       for (final word in wanted) {
         for (final at in index[word] ?? const <int>[]) {
@@ -83,10 +114,10 @@ class NoteIndex {
       }
     }
 
-    score(prompt, _bodies, _inBody);
+    score(words, _bodies, _inBody);
     final text = pythonStrip(prompt);
     if (text.isNotEmpty) {
-      score(pythonSplitLines(text).first, _titles, _inTitle);
+      score(contentWords(pythonSplitLines(text).first), _titles, _inTitle);
     }
     if (scores.isEmpty) return null;
     final top = scores.entries.reduce((a, b) => _compare(b, a) > 0 ? b : a);
@@ -136,8 +167,7 @@ Map<String, Link> linksOf(Map<String, Facts> sessions, List<Note> notes) {
     if (pictured.isNotEmpty && pictured.length <= _mostPictured) {
       return (notes: pictured, rule: 'b');
     }
-    final goesOn = facts.handoff != null;
-    if (!goesOn && contentWords(facts.firstPrompt).length >= _leastWords) {
+    if (facts.handoff == null) {
       final alike = index.best(facts.firstPrompt);
       if (alike != null) return (notes: [alike], rule: 'c');
     }

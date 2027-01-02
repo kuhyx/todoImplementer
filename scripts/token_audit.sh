@@ -6,7 +6,8 @@
 #   token_audit.sh ledger JSON               notes an applied lever
 #   token_audit.sh surfaces                  JSON: surface -> tokens
 #   token_audit.sh notes                     the cost of each todo note
-# A cold run reads gigabytes: start it with ~/.claude/scripts/capped.sh in front.
+# Start it with ~/.claude/scripts/capped.sh in front. A first run has gigabytes to read: it stops in time, keeps
+# what it read and exits with 75; the same command run again reads on from there.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"

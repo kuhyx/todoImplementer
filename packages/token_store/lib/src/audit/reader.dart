@@ -11,6 +11,10 @@ import 'package:token_store/src/record.dart';
 
 const String _kind = 'session';
 
+// What a window cut off. Python shares the other kind, and would take a part
+// for the whole.
+const String _cutKind = 'session-cut';
+
 // Another number when the same file reads as something else.
 const String _parser = '2';
 const int _labelLength = 60;
@@ -164,19 +168,30 @@ AuditCall _toolOf(Object? row) {
 
 double? _seconds(Object? value) => (value as num?)?.toDouble();
 
-/// What [file] below [root] has in [window]. Kept in [cache] when the window
-/// cuts nothing off.
+/// What the cache has of [file] for [window]; null when it must be read.
+Json? _held(MarkedFile file, Window window, AuditCache cache) {
+  for (final kind in const [_kind, _cutKind]) {
+    if (cache.load(kind, file, _parser) case final Json data) {
+      final cut = Bounds(
+        _seconds(data['low']),
+        _seconds(data['high']),
+      ).cutBy(window);
+      final [from, to] = data['cut'] as List<Object?>? ?? const [null, null];
+      if (cut == (_seconds(from), _seconds(to))) return data;
+    }
+  }
+  return null;
+}
+
+/// What [file] below [root] has in [window], kept in [cache]: the next audit
+/// with the same start, or a run that goes on, reads only what changed.
 AuditSession readSession(
   MarkedFile file,
   String root,
   Window window,
   AuditCache cache,
 ) {
-  if (cache.load(_kind, file, _parser) case final Json data
-      when Bounds(
-        _seconds(data['low']),
-        _seconds(data['high']),
-      ).isInside(window)) {
+  if (_held(file, window, cache) case final data?) {
     return _session(
       file.path,
       root,
@@ -194,8 +209,11 @@ AuditSession readSession(
     events.whereType<AuditCall>().toList(),
     imageCostOf(events),
   );
-  if (bounds.isInside(window)) {
-    cache.store(_kind, file, _dump(session, bounds), _parser);
-  }
+  final (from, to) = bounds.cutBy(window);
+  final isWhole = from == null && to == null;
+  cache.store(isWhole ? _kind : _cutKind, file, {
+    ..._dump(session, bounds),
+    if (!isWhole) 'cut': [from, to],
+  }, _parser);
   return session;
 }
