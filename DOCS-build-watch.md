@@ -16,6 +16,13 @@ The folder `packages/board/lib/src/watch/` holds its code.
 - `strays.dart` stops a browser that a test left.
 - `heavy.dart` writes down a slow build.
 
+## The program cleans up each 5 minutes
+
+- The disk can hold the folder of a dead test run.
+- `leftovers.dart` drops this folder after 15 minutes.
+- It keeps the folder of a run that still works.
+- It drops each folder after 6 hours.
+
 ## The program takes the slot of a dead build
 
 - It takes the slot after 2 minutes with no work.

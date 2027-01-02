@@ -119,7 +119,7 @@
 - A run with less RAM keeps its files on the disk.
 - The mode with one build for all files does not need this.
 - The lock drops the folder when the run ends.
-- `disktmp.py` drops the folder of a killed run.
+- `leftovers.dart` drops the folder of a killed run.
 
 ## A hot disk gets less work
 

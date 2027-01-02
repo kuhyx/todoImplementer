@@ -33,7 +33,10 @@ class Board:
         self.events: list[tuple[str, dict[str, Any]]] = []
         self.bus = self
         monkeypatch.setattr(dartside, "program", lambda *_names: self.path if self.path.exists() else None)
-        self.watch = watchprogram.BuildWatch(self, tmp_path, lambda: Ceiling(self.python), retry=0.05)  # type: ignore[arg-type,return-value]
+        self.sweeps = list[str]()
+        self.watch = watchprogram.BuildWatch(
+            self, tmp_path, lambda: Ceiling(self.python), retry=0.05, sweeper=lambda: Ceiling(self.sweeps)
+        )
 
     def publish(self, card: str, event: dict[str, Any]) -> None:
         self.events.append((card, event))
@@ -85,7 +88,7 @@ def test_without_the_program_python_watches_until_it_is_there(board: Board) -> N
     _until(lambda: board.python == ["start"])
     board.build("cat")
     _until(lambda: board.count() == 1)
-    assert board.python == ["start", "stop"]
+    assert board.python == board.sweeps == ["start", "stop"]
 
 
 def test_one_that_does_not_stay_up_gives_way_to_python_until_its_next_build(board: Board) -> None:

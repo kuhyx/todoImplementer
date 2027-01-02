@@ -7,8 +7,10 @@ kept each one 6 h. A dir now goes once nothing in it was written for GRACE s and
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
+import pytest
 from todoimpl.runner import disktmp
 
 NOW = 1_000_000.0
@@ -96,3 +98,17 @@ def test_d2c43923_a_killed_runs_ram_dir_goes_at_once_and_a_live_ones_stays(tmp_p
     assert live.exists()
     assert orphan.exists()
     assert other.exists()
+
+
+def test_the_way_back_sweeps_at_its_start_and_ends_at_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(disktmp.VAR, str(tmp_path))
+    dead = _dir(tmp_path, "flutter_tools.DEAD", disktmp.STALE)  # NOW is long ago: stale by the real clock
+    sweeper = disktmp.Sweeper(ram=tmp_path / "shm")
+    sweeper.start()
+    deadline = time.monotonic() + 10
+    while dead.exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    sweeper.stop()

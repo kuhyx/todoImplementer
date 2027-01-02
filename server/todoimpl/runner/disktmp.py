@@ -8,7 +8,8 @@ started wrote to RAM. The server now sets TMPDIR at start, before any child: tur
 checks inherit it (claude.turn_env copies the server env), gate and deploy units get it through UNIT_ENV.
 
 On disk the leftovers still pile up (20 GB in 8.5 h; tmpfiles.d keeps /var/disktmp 10 days): a killed
-`flutter test` never removes its `flutter_tools.*` dir. `start_sweeper` removes them every `EVERY` s.
+`flutter test` never removes its `flutter_tools.*` dir. The sweep removes them every `EVERY` s. It is in Dart
+(`packages/board`, `watch/leftovers.dart`); `Sweeper` is the way back.
 
 2026-12-07: the 63 GB disk filled up anyway (95 dirs, 51 GB; tests failed with "No space left on device").
 Board runs left about 10 GB an hour, and a 6 h window holds more than the disk. Most of the dirs were dead
@@ -142,14 +143,27 @@ def sweep_ram(root: Path = RAM, proc: Path = PROC) -> int:
     return len(gone)
 
 
-def start_sweeper(root: str | None) -> None:
-    """Sweep `root` (None when `apply` changed nothing) and the RAM dirs now and every `EVERY` s in a daemon thread."""
+class Sweeper:
+    """The way back of the Dart sweep: sweeps now and every `EVERY` s until `stop`."""
 
-    def loop() -> None:
-        while True:
-            if root is not None:
-                sweep(Path(root))
-            sweep_ram()
-            time.sleep(EVERY)
+    def __init__(self, ram: Path = RAM, every: float = EVERY) -> None:
+        """Nothing goes before `start`."""
+        self._ram, self._every = ram, every
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, name="disktmp-sweep", daemon=True)
 
-    threading.Thread(target=loop, name="disktmp-sweep", daemon=True).start()
+    def start(self) -> None:
+        """Begin in a thread of its own."""
+        self._thread.start()
+
+    def stop(self) -> None:
+        """End, and wait for the end."""
+        self._stop.set()
+        self._thread.join()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            if (root := target()) is not None:
+                sweep(root)
+            sweep_ram(self._ram)
+            self._stop.wait(self._every)

@@ -121,7 +121,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # which kuhy's PC refuses to non-root (yama ptrace_scope=1), so py-spy cannot attach.
     with contextlib.suppress(OSError, ValueError):  # a closed fd 2 skips it
         faulthandler.register(signal.SIGUSR2, file=2, all_threads=True)  # fd 2: the journal
-    disktmp.start_sweeper(disktmp.apply())  # before any child: /tmp is RAM on kuhy's PC (T2653)
+    disktmp.apply()  # before any child: /tmp is RAM on kuhy's PC (T2653)
     # Open terminals call the build shims this server's code writes: a deploy reaches them now, not at the next
     # session start (38ffe144).
     with contextlib.suppress(OSError):

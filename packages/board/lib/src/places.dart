@@ -33,14 +33,20 @@ String stateRoot(Map<String, String> env) =>
 ///
 /// `TODOIMPL_TMPDIR` names another folder; an empty one changes nothing.
 Map<String, String> withDiskTemp(Map<String, String> env) {
+  final folder = diskTemp(env);
+  return folder == null ? env : {...env, 'TMPDIR': folder};
+}
+
+/// The folder on the disk for temp files; null when nothing can write there.
+String? diskTemp(Map<String, String> env) {
   final folder = env['TODOIMPL_TMPDIR'] ?? '/var/disktmp';
-  if (folder.isEmpty) return env;
+  if (folder.isEmpty) return null;
   try {
     Directory(folder).createTempSync('.can-write-').deleteSync();
   } on FileSystemException {
-    return env;
+    return null;
   }
-  return {...env, 'TMPDIR': folder};
+  return folder;
 }
 
 /// Runs [work] with a new folder that goes away after it.
