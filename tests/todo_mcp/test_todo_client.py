@@ -154,13 +154,6 @@ def test_close_task_requires_evidence(fake: FakeTodoMcp, client: TodoClient) -> 
     assert fake.store.notes[full].status == "todo"
 
 
-def test_search_tasks(fake: FakeTodoMcp, client: TodoClient) -> None:
-    fake.seed("kuhyx/a", "a todos", "needle here", status="done")
-    fake.seed("kuhyx/b", "b todos")
-    assert [t.repo for t in client.search_tasks("NEEDLE")] == ["kuhyx/a"]
-    assert client.search_tasks("zzz") == []
-
-
 def test_unexpected_tool_text_is_error(fake: FakeTodoMcp, client: TodoClient) -> None:
     fake.force_text("list_tasks", "a\tb")
     with pytest.raises(TodoError, match="malformed"):

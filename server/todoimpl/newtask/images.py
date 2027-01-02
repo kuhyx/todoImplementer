@@ -96,9 +96,3 @@ def localize(text: str, base: Path) -> tuple[str, tuple[Path, ...]]:
         return str(path)
 
     return LINK.sub(local, text), tuple(found)
-
-
-def session_dirs() -> tuple[Path, ...]:
-    """Return the images root as an extra directory a turn may read, when it exists on this PC."""
-    found = root()
-    return (found,) if found.is_dir() else ()

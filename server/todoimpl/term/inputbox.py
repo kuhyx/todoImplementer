@@ -31,11 +31,6 @@ def draft(screen: str) -> str | None:
     return None
 
 
-def is_empty(screen: str) -> bool:
-    """Say whether the pane (read with its colours) ends in an input box with nothing in it."""
-    return draft(screen) == ""
-
-
 def _rule(line: str) -> bool:
     return line[:1] in _RULE and line[-1:] in _RULE
 

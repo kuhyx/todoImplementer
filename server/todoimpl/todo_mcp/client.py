@@ -107,9 +107,6 @@ class TodoClient:
         _written[0] += 1
         self._bodies.pop(id8[:8], None)
 
-    def search_tasks(self, query: str) -> list[Task]:  # noqa: D102
-        return parse_list(self._transport.call_tool("search_tasks", {"query": query}))
-
     def get_task(self, id8: str, *, max_age: float = 0.0) -> Task:
         """Read one note; ``max_age`` > 0 accepts a read made that many seconds ago (see `list_tasks`)."""
         seen = self._bodies.get(id8[:8])

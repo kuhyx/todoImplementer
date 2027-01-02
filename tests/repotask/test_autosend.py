@@ -182,9 +182,9 @@ def test_a_session_that_takes_no_typing_gets_it_later(
     ],
 )
 def test_the_input_box_is_empty_only_without_words_of_his(line: str, *, empty: bool) -> None:
-    assert inputbox.is_empty(f"❯ an old prompt\n● done\n{RULE}\n{line}\n{RULE}\n{FOOT}") is empty
+    assert (inputbox.draft(f"❯ an old prompt\n● done\n{RULE}\n{line}\n{RULE}\n{FOOT}") == "") is empty
 
 
 def test_a_pane_without_an_input_box_is_not_empty() -> None:
-    assert not inputbox.is_empty("")
-    assert not inputbox.is_empty("Do you want to proceed?\n❯ 1. Yes\n  2. No")
+    assert inputbox.draft("") is None
+    assert inputbox.draft("Do you want to proceed?\n❯ 1. Yes\n  2. No") is None

@@ -32,7 +32,6 @@ def test_allow_list_is_exact_strings(tmp_path: Path) -> None:
     assert json.loads((tmp_path / allow.FILE).read_text()) == ["make fast"]
     assert allow.mode(tmp_path, "make fast") == "run"
     assert allow.mode(tmp_path, "make fast ") == "add_run"
-    assert allow.is_allowed(tmp_path, "make fast")
 
 
 @pytest.mark.parametrize(
@@ -55,9 +54,9 @@ def test_never_add_and_root_commands_only_get_the_terminal_button(tmp_path: Path
     assert not (tmp_path / allow.FILE).exists()
 
 
-def test_a_listed_never_add_command_is_not_allowed(tmp_path: Path) -> None:
+def test_a_listed_never_add_command_stays_in_the_terminal(tmp_path: Path) -> None:
     (tmp_path / allow.FILE).write_text(json.dumps(["sudo ls", 5]))
-    assert not allow.is_allowed(tmp_path, "sudo ls")
+    assert allow.mode(tmp_path, "sudo ls") == "terminal"
 
 
 def test_corrupt_allow_file_is_empty(tmp_path: Path) -> None:

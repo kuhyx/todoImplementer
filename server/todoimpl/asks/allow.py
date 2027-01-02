@@ -28,11 +28,6 @@ def listed(root: Path) -> list[str]:
     return [c for c in data if isinstance(c, str)] if isinstance(data, list) else []
 
 
-def is_allowed(root: Path, command: str) -> bool:
-    """Return True when this exact string was added before and is not in the never-add set."""
-    return command in listed(root) and not NEVER_ADD.search(command)
-
-
 def mode(root: Path, command: str) -> str:
     """Return the button: `run`, `add_run` (not listed yet) or `terminal` (never-add set: copy text)."""
     if NEVER_ADD.search(command) or ROOT.search(command):
