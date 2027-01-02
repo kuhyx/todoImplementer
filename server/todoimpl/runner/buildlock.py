@@ -38,6 +38,7 @@ SLOTS_VAR = "TODOIMPL_BUILD_SLOTS"  # tests pin it; the wrapper reads it too
 SLOTS_MARK = "@SLOTS@"
 WRAPPER = "buildlock.sh"
 WEB_LIB = "buildlock_web.sh"  # the room lib sources it: written before that one
+DART_LIB = "buildlock_dart.sh"  # the same: the Dart jobs of the small lane
 ROOM_LIB = "buildlock_room.sh"  # the queue lib sources it, so it is written before that one
 TICKET_LIB = "buildlock_tickets.sh"  # sourced by the queue lib too
 POOL_LIB = "buildlock_pool.sh"  # the same: the memory one session's builds share
@@ -136,7 +137,7 @@ def ensure(base: Path) -> Path:
     """Write the wrapper, its queue lib and one shim per tool under `base`; return the shim dir."""
     wrapper = base / WRAPPER
     tuned = shlex.quote(TUNING["GRADLE_OPTS"])
-    for lib in (WEB_LIB, ROOM_LIB, TICKET_LIB, POOL_LIB, QUEUE_LIB, GRADLE_LIB, SERVES_LIB, RAM_LIB):
+    for lib in (WEB_LIB, DART_LIB, ROOM_LIB, TICKET_LIB, POOL_LIB, QUEUE_LIB, GRADLE_LIB, SERVES_LIB, RAM_LIB):
         _put(base / lib, Path(__file__).with_name(lib).read_text(encoding="utf-8").replace(GRADLE_MARK, tuned), 0o644)
     for part in PARTS:
         _put(base / part, Path(__file__).with_name(part).read_text(encoding="utf-8"), 0o644)
