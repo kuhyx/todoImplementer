@@ -82,6 +82,22 @@ A build of `55 s` then broke the limit of `60 s`.
 - The board never stops a live build for this.
 - A build starts at once when no other build runs.
 
+## One session shares its RAM
+
+`capped.sh` gives `4 GB` to each session.
+Three builds filled it on 2027-01-01.
+The PC then read the same files again and again.
+It stopped 196 programs in five hours.
+This made each build on the PC slow.
+
+- `flutter` needs `2500 MB` (`POOL_FLUTTER`).
+- All other builds need `1600 MB` (`POOL_MB`).
+- The queue starts a build when its session has room.
+- The queue also counts the builds that wait before it.
+- A build without room waits, and other sessions pass it.
+- The queue always starts the first build of a session.
+- `buildlock_pool.sh` has the code for this.
+
 ## A place in line keeps a free slot for a short time
 
 A build waits `40 s` in one call. The card must then make the same call again.

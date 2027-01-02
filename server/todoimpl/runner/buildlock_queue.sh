@@ -23,6 +23,8 @@ CUTOFF=""           # the `since` at or before which a waiter is aged; wait_turn
 source "${BASH_SOURCE[0]%/*}/buildlock_room.sh"
 # shellcheck source-path=SCRIPTDIR source=buildlock_tickets.sh
 source "${BASH_SOURCE[0]%/*}/buildlock_tickets.sh"
+# shellcheck source-path=SCRIPTDIR source=buildlock_pool.sh
+source "${BASH_SOURCE[0]%/*}/buildlock_pool.sh"
 
 # slot_lock N: print slot N's lock file (slot 0 is build.lock, which old wrappers take).
 slot_lock() {
@@ -199,7 +201,7 @@ went_before() {
 # need plus what the builds ahead may still take (ahead_grows); the only live build always goes, so nothing starves.
 # What is left then is its SHARE: a test in parts starts no more parts than that holds. A build that needs every CPU
 # (whole) goes with no other: it waits for those before it, and those behind wait for it, also while it waits.
-# So does one that has no time for company, or that finds the PC full (MOST, company.py).
+# So does one that has no time for company, or that finds the PC full (MOST, company.py). One session's memory: pass_short.
 wait_turn() {
 	local mine="${TICKET##*/}" f n prev held fd ahead line me now words skip=" " busy need young own full wait
 	local -a before
@@ -254,6 +256,7 @@ wait_turn() {
 			fi
 			exec {fd}<&-
 		done
+		((SMALL)) || pass_short
 		AHEAD="$ahead"
 		MTIMES=()
 		if ((ahead < SLOTS)); then
@@ -268,6 +271,8 @@ wait_turn() {
 			((busy)) || break
 			if ((full)); then
 				SHORT="; a slot is free but a C++ build needs every CPU: it runs with no other build"
+			elif ((!SMALL)) && pool_of "$$" "($WHAT)" && POOL_COUNTS="held wait" pool_short "$POOL" "($WHAT)" "${before[@]}"; then
+				SHORT="; a slot is free but this session's memory is short: $POOL_LEFT MB left, $POOL_NEED MB needed"
 			elif ((ahead >= MOST)); then
 				SHORT="; a slot is free but the PC is full or a build has no time to share it: $MOST at once now"
 			else
