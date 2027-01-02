@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 import 'package:token_store/src/api/ab.dart';
 import 'package:token_store/src/api/anomalies.dart';
+import 'package:token_store/src/api/context.dart';
 import 'package:token_store/src/api/efficiency.dart';
 import 'package:token_store/src/api/filters.dart';
 import 'package:token_store/src/api/levers.dart';
@@ -12,6 +13,7 @@ import 'package:token_store/src/api/model_group.dart';
 import 'package:token_store/src/api/overview.dart';
 import 'package:token_store/src/api/session_stats.dart';
 import 'package:token_store/src/api/sessions.dart';
+import 'package:token_store/src/files.dart';
 import 'package:token_store/src/record.dart';
 
 /// Each panel over a copy of the real store, against the answers of the Python
@@ -25,9 +27,14 @@ void main() {
   final home = Platform.environment['HOME']!;
   // The folder that stands for / in both versions.
   final root = Platform.environment['TODOIMPL_ROOT'] ?? '';
+  final limits = readObject(
+    '../../server/todoimpl/tokens_api/context_limits.json',
+  )!;
   final panels = <String, Json Function(Database db, Filters filters)>{
     'ab': ab,
     'anomalies': anomalies,
+    'context': (db, filters) => contextFiles(db, filters, limits),
+    'context_file': (db, filters) => contextFile(db, filters.query)!,
     'efficiency': (db, filters) => efficiency(db, filters, '$root$home'),
     'levers': (db, filters) => levers(db, filters, home),
     'session': (db, filters) => sessionDetail(db, filters.query)!,
